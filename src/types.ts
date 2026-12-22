@@ -88,6 +88,8 @@ export interface ResumeDesignConfig {
   datePosition?: 'right' | 'below';
   sidebarSide?: 'left' | 'right';
   hiddenSections?: ResumeSectionKey[];
+  /** Where a profile headshot renders: circular in the matte sidebar, rounded-square flush-right in the header, or never (ATS-pure). */
+  photoLayout?: 'sidebar-circle' | 'header-right' | 'none';
 }
 
 export interface ResumeProfile {
@@ -109,6 +111,10 @@ export interface ResumeProfile {
   education: string;
   rawResumeText?: string;
   githubUrl?: string;
+  /** base64 data-URL or local file path of the candidate headshot. */
+  photoUrl?: string;
+  /** false hides the photo everywhere (strict US ATS mode) without deleting it. */
+  showPhoto?: boolean;
   extraSections?: ExtraResumeSection[];
   design?: ResumeDesignConfig;
   approved: boolean;

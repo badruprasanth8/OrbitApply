@@ -1,12 +1,26 @@
 import { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, ZoomIn } from 'lucide-react';
-import type { ResumeProfile, ResumeTemplateCategory, ResumeTemplateId } from '../types';
-import { RESUME_TEMPLATES, estimateA4PageFillPct, clampDesignConfig } from '../lib/resumeDesign';
+import type { ResumeProfile, ResumeTemplateId } from '../types';
+import { RESUME_TEMPLATES, estimateA4PageFillPct, clampDesignConfig, templateArchetypeTags, templateIsPhotoCapable } from '../lib/resumeDesign';
 import { analyzeResume } from '../wasm/engine';
 import { A4PageDocument } from './LiveA4ResumePreview';
 
-const CATEGORIES: Array<'All' | ResumeTemplateCategory> = ['All', 'Simple', 'Modern', 'Technical', 'Executive', 'Creative', 'International'];
+type ArchetypeFilter = 'all' | 'photo' | 'ats-pure' | 'sidebar' | 'minimal' | 'executive';
+
+const ARCHETYPE_FILTERS: Array<{ id: ArchetypeFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'photo', label: 'With Photo' },
+  { id: 'ats-pure', label: 'ATS Pure (No Photo)' },
+  { id: 'sidebar', label: 'Sidebar' },
+  { id: 'minimal', label: 'Minimal' },
+  { id: 'executive', label: 'Executive' },
+];
+
+function matchesArchetype(tpl: (typeof RESUME_TEMPLATES)[number], filter: ArchetypeFilter): boolean {
+  if (filter === 'all') return true;
+  return templateArchetypeTags(tpl).includes(filter);
+}
 
 const LETTER = (i: number) => String.fromCharCode(65 + i);
 
@@ -33,12 +47,12 @@ export function TemplateGallery({
   onConfirm?: () => void;
   confirmLabel?: string;
 }) {
-  const [category, setCategory] = useState<'All' | ResumeTemplateCategory>('All');
+  const [filter, setFilter] = useState<ArchetypeFilter>('all');
   const [zoomId, setZoomId] = useState<ResumeTemplateId | null>(null);
 
   const templates = useMemo(
-    () => RESUME_TEMPLATES.filter((t) => category === 'All' || t.category === category),
-    [category]
+    () => RESUME_TEMPLATES.filter((t) => matchesArchetype(t, filter)),
+    [filter]
   );
   const scores = useMemo(() => {
     const map = new Map<string, number>();
@@ -50,21 +64,23 @@ export function TemplateGallery({
 
   return (
     <div className="h-full flex flex-col" data-testid="template-gallery">
-      {/* Filter pills */}
+      {/* Archetype filter pills */}
       <div className="flex items-center gap-2 flex-wrap mb-4">
-        {CATEGORIES.map((c) => (
-          <button
-            key={c}
-            data-testid={`gallery-filter-${c.toLowerCase()}`}
-            onClick={() => setCategory(c)}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              category === c ? 'bg-[#0066CC] text-white' : 'bg-white border border-[#E2E6EA] text-[#5B6470] hover:border-[#0066CC]/50'
-            }`}
-          >
-            {c}
-            {c !== 'All' && <span className="ml-1 opacity-60">{RESUME_TEMPLATES.filter((t) => t.category === c).length}</span>}
-          </button>
-        ))}
+        {ARCHETYPE_FILTERS.map((f) => {
+          const count = f.id === 'all' ? RESUME_TEMPLATES.length : RESUME_TEMPLATES.filter((t) => matchesArchetype(t, f.id)).length;
+          return (
+            <button
+              key={f.id}
+              data-testid={`gallery-filter-${f.id}`}
+              onClick={() => setFilter(f.id)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+                filter === f.id ? 'bg-[#0066CC] text-white' : 'bg-white border border-[#E2E6EA] text-[#5B6470] hover:border-[#0066CC]/50'
+              }`}
+            >
+              {f.label} <span className="opacity-60">({count})</span>
+            </button>
+          );
+        })}
         <span className="flex-1" />
         {onConfirm && (
           <button
@@ -139,6 +155,15 @@ export function TemplateGallery({
                       <div className="text-xs font-semibold text-[#1F2937] truncate">Resume {letter} — {t.name}</div>
                       <div className="text-[10px] text-[#5B6470] truncate">{t.category} · {t.tagline}</div>
                     </div>
+                    <span
+                      data-testid={`gallery-phototag-${t.id}`}
+                      className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 uppercase tracking-wide ${
+                        templateIsPhotoCapable(t) ? 'bg-[#EBF4FF] text-[#0066CC]' : 'bg-[#F1F3F5] text-[#5B6470]'
+                      }`}
+                      title={templateIsPhotoCapable(t) ? 'Renders your headshot' : 'Photo-free, maximum ATS parse compatibility'}
+                    >
+                      {templateIsPhotoCapable(t) ? 'Photo' : 'ATS-Pure'}
+                    </span>
                     <span
                       className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
                         score >= 70 ? 'bg-[#ECFDF5] text-[#047857]' : score >= 45 ? 'bg-[#FFFBEB] text-[#B45309]' : 'bg-[#FEF2F2] text-[#BE123C]'

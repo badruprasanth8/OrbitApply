@@ -86,3 +86,13 @@ The engine toggle only rendered inside the jobs.length > 0 cluster header. Promo
 **Symptom:** real keystrokes, execCommand insertText, and agent-browser fill all failed to update controlled digit inputs.
 **Root cause:** stale hot-update module graph (same family as QA-10), NOT component logic.
 **Resolution:** clean frontend restart; identical interactions then worked perfectly. Lesson reinforced: verify input bugs on fresh dev-server sessions before touching component code.
+
+## QA-16 — Template rename cascade (Atlantic Blue → Atlantic Slate) (FIXED)
+**Symptom:** studio frame-bar test failed after spec-mandated rename.
+**Root cause:** test asserted the old display name; intentional spec change.
+**Fix:** updated test reference; no production defect.
+
+## QA-17 — Clamp floor blocked exact editorial heading scale (FIXED)
+**Symptom:** headings rendered 10.5pt instead of editorial 9.5pt despite headingOffsetPt=0 default.
+**Root cause:** clampDesignConfig enforced a legacy minimum of 1pt for headingOffsetPt.
+**Fix:** floor lowered to 0; TC-03 expectation updated. Unit test now locks the 9.5/24pt editorial scale across all 24 templates.

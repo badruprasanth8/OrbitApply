@@ -19,14 +19,14 @@ function baseConfig(overrides: Partial<ResumeDesignConfig>): ResumeDesignConfig 
     columns: 'one',
     headerPosition: 'top',
     leftColumnPct: 34,
-    baseFontPt: 10,
-    nameOffsetPt: 12,
-    headingOffsetPt: 2,
-    lineHeight: 1.35,
+    baseFontPt: 9.5,
+    nameOffsetPt: 14.5,
+    headingOffsetPt: 0,
+    lineHeight: 1.45,
     marginXMm: 14,
     marginYMm: 14,
     fontFamily: 'Inter',
-    accentColor: '#0F172A',
+    accentColor: '#111827',
     headingIconStyle: 'outline',
     headingUppercase: true,
     sectionOrder: ['summary', 'experience', 'skills', 'education', 'projects', 'certificates', 'languages', 'awards'],
@@ -39,6 +39,7 @@ function baseConfig(overrides: Partial<ResumeDesignConfig>): ResumeDesignConfig 
     datePosition: 'right',
     sidebarSide: 'left',
     hiddenSections: [],
+    photoLayout: 'none',
     ...overrides,
   };
 }
@@ -54,7 +55,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'classic-ats',
       columns: 'one',
       headerPosition: 'top',
-      accentColor: '#0F172A',
+      accentColor: '#111827',
       fontFamily: 'Inter',
       headingFontFamily: 'DM Sans',
       headingIconStyle: 'outline',
@@ -72,7 +73,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'nordic-clean',
       columns: 'one',
       headerPosition: 'top',
-      accentColor: '#334155',
+      accentColor: '#1E293B',
       fontFamily: 'DM Sans',
       headingFontFamily: 'DM Sans',
       headingIconStyle: 'outline',
@@ -81,6 +82,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       bulletStyle: 'dash',
       marginXMm: 18,
       lineHeight: 1.45,
+      photoLayout: 'header-right',
       colorMode: 'accent',
     }),
   },
@@ -93,7 +95,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'harvard-academic',
       columns: 'one',
       headerPosition: 'top',
-      accentColor: '#1E293B',
+      accentColor: '#111827',
       fontFamily: 'Source Serif 4',
       headingFontFamily: 'Source Serif 4',
       headingIconStyle: 'none',
@@ -112,7 +114,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'geneva-minimal',
       columns: 'one',
       headerPosition: 'top',
-      accentColor: '#475569',
+      accentColor: '#1E293B',
       fontFamily: 'Georgia',
       headingFontFamily: 'Georgia',
       headingIconStyle: 'none',
@@ -123,14 +125,15 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       lineHeight: 1.5,
       marginXMm: 20,
       marginYMm: 16,
+      photoLayout: 'header-right',
       colorMode: 'accent',
     }),
   },
   // ----- Modern -----
   {
     id: 'atlantic-split',
-    name: 'Atlantic Blue',
-    tagline: 'Colored sidebar with contact & skills',
+    name: 'Atlantic Slate',
+    tagline: 'Matte slate sidebar, circular headshot',
     category: 'Modern',
     badge: 'Popular',
     config: baseConfig({
@@ -138,13 +141,14 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       columns: 'two',
       headerPosition: 'left',
       leftColumnPct: 34,
-      accentColor: '#16324F',
+      accentColor: '#1E293B',
       fontFamily: 'DM Sans',
       headingFontFamily: 'DM Sans',
       headingIconStyle: 'filled',
       headingUppercase: true,
       headingStyle: 'underline',
       skillStyle: 'soft-pills',
+      photoLayout: 'sidebar-circle',
       colorMode: 'banner',
     }),
   },
@@ -163,7 +167,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       headingIconStyle: 'outline',
       headingStyle: 'underline',
       skillStyle: 'outline-tags',
-      baseFontPt: 10,
+      baseFontPt: 9.5,
       lineHeight: 1.4,
       colorMode: 'banner',
     }),
@@ -178,13 +182,14 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       columns: 'two',
       headerPosition: 'left',
       leftColumnPct: 32,
-      accentColor: '#BE123C',
+      accentColor: '#4338CA',
       fontFamily: 'IBM Plex Sans',
       headingFontFamily: 'IBM Plex Sans',
       headingIconStyle: 'outline',
       headingStyle: 'left-bar',
       skillStyle: 'outline-tags',
       bulletStyle: 'timeline',
+      photoLayout: 'sidebar-circle',
       colorMode: 'accent',
     }),
   },
@@ -198,12 +203,13 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       columns: 'two',
       headerPosition: 'left',
       leftColumnPct: 34,
-      accentColor: '#064E3B',
+      accentColor: '#14532D',
       fontFamily: 'Plus Jakarta Sans',
       headingFontFamily: 'Plus Jakarta Sans',
       headingIconStyle: 'filled',
       headingStyle: 'underline',
       skillStyle: 'soft-pills',
+      photoLayout: 'sidebar-circle',
       colorMode: 'banner',
       sidebarSide: 'right',
     }),
@@ -218,13 +224,14 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       columns: 'two',
       headerPosition: 'top',
       leftColumnPct: 30,
-      accentColor: '#155E75',
+      accentColor: '#1E293B',
       fontFamily: 'Inter',
       headingFontFamily: 'DM Sans',
       headingIconStyle: 'outline',
       headingStyle: 'left-bar',
       skillStyle: 'compact-list',
       bulletStyle: 'dash',
+      photoLayout: 'header-right',
       colorMode: 'banner',
     }),
   },
@@ -239,12 +246,13 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'plum-studio',
       columns: 'mix',
       headerPosition: 'top',
-      accentColor: '#200E32',
+      accentColor: '#4C1D95',
       fontFamily: 'DM Sans',
       headingFontFamily: 'Playfair Display',
       headingIconStyle: 'filled',
       headingStyle: 'pill',
       skillStyle: 'soft-pills',
+      photoLayout: 'header-right',
       colorMode: 'banner',
       headingUppercase: false,
     }),
@@ -259,12 +267,13 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       columns: 'two',
       headerPosition: 'left',
       leftColumnPct: 34,
-      accentColor: '#B45309',
+      accentColor: '#9A3412',
       fontFamily: 'DM Sans',
       headingFontFamily: 'Source Serif 4',
       headingIconStyle: 'outline',
       headingStyle: 'left-bar',
       skillStyle: 'soft-pills',
+      photoLayout: 'sidebar-circle',
       colorMode: 'soft-tint',
       paperTint: 'warm-ivory',
       headingUppercase: false,
@@ -279,7 +288,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'royal-violet',
       columns: 'mix',
       headerPosition: 'top',
-      accentColor: '#6D28D9',
+      accentColor: '#4C1D95',
       fontFamily: 'DM Sans',
       headingFontFamily: 'DM Sans',
       headingIconStyle: 'filled',
@@ -299,12 +308,13 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       columns: 'two',
       headerPosition: 'top',
       leftColumnPct: 33,
-      accentColor: '#C81E68',
+      accentColor: '#9A3412',
       fontFamily: 'DM Sans',
       headingFontFamily: 'DM Sans',
       headingIconStyle: 'outline',
       headingStyle: 'left-bar',
       skillStyle: 'outline-tags',
+      photoLayout: 'header-right',
       colorMode: 'accent',
     }),
   },
@@ -317,7 +327,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'saffron-studio',
       columns: 'mix',
       headerPosition: 'top',
-      accentColor: '#B45309',
+      accentColor: '#9A3412',
       fontFamily: 'DM Sans',
       headingFontFamily: 'Playfair Display',
       headingIconStyle: 'none',
@@ -325,7 +335,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       skillStyle: 'soft-pills',
       bulletStyle: 'dash',
       headingUppercase: false,
-      nameOffsetPt: 18,
+      nameOffsetPt: 14.5,
       colorMode: 'banner',
       paperTint: 'warm-ivory',
     }),
@@ -340,15 +350,16 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'executive-minimal',
       columns: 'one',
       headerPosition: 'top',
-      accentColor: '#1E1B4B',
+      accentColor: '#1E293B',
       fontFamily: 'Georgia',
       headingFontFamily: 'Playfair Display',
       headingIconStyle: 'none',
       headingStyle: 'double-rule',
       skillStyle: 'inline-dots',
       headingUppercase: false,
-      baseFontPt: 10.5,
+      baseFontPt: 9.5,
       lineHeight: 1.45,
+      photoLayout: 'header-right',
       colorMode: 'accent',
     }),
   },
@@ -361,12 +372,13 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'obsidian-gold',
       columns: 'mix',
       headerPosition: 'top',
-      accentColor: '#18181B',
+      accentColor: '#111827',
       fontFamily: 'IBM Plex Sans',
       headingFontFamily: 'Playfair Display',
       headingIconStyle: 'none',
       headingStyle: 'underline',
       skillStyle: 'outline-tags',
+      photoLayout: 'header-right',
       colorMode: 'banner',
       headingUppercase: false,
     }),
@@ -380,15 +392,16 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'bordeaux-boardroom',
       columns: 'one',
       headerPosition: 'top',
-      accentColor: '#7C2D3E',
+      accentColor: '#4C1D95',
       fontFamily: 'Georgia',
       headingFontFamily: 'Source Serif 4',
       headingIconStyle: 'none',
       headingStyle: 'double-rule',
       skillStyle: 'inline-dots',
       headingUppercase: true,
-      baseFontPt: 10.5,
+      baseFontPt: 9.5,
       lineHeight: 1.45,
+      photoLayout: 'header-right',
       colorMode: 'accent',
     }),
   },
@@ -401,7 +414,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'vanguard-leadership',
       columns: 'one',
       headerPosition: 'top',
-      accentColor: '#200E32',
+      accentColor: '#111827',
       fontFamily: 'Inter',
       headingFontFamily: 'DM Sans',
       headingIconStyle: 'none',
@@ -426,7 +439,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       columns: 'two',
       headerPosition: 'top',
       leftColumnPct: 32,
-      accentColor: '#0E7490',
+      accentColor: '#4338CA',
       fontFamily: 'IBM Plex Sans',
       headingFontFamily: 'JetBrains Mono',
       headingIconStyle: 'outline',
@@ -447,7 +460,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       columns: 'two',
       headerPosition: 'top',
       leftColumnPct: 30,
-      accentColor: '#0369A1',
+      accentColor: '#1E293B',
       fontFamily: 'IBM Plex Sans',
       headingFontFamily: 'IBM Plex Sans',
       headingIconStyle: 'outline',
@@ -470,7 +483,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       columns: 'two',
       headerPosition: 'top',
       leftColumnPct: 32,
-      accentColor: '#1E3A8A',
+      accentColor: '#4338CA',
       fontFamily: 'IBM Plex Sans',
       headingFontFamily: 'JetBrains Mono',
       headingIconStyle: 'outline',
@@ -494,7 +507,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       columns: 'two',
       headerPosition: 'top',
       leftColumnPct: 30,
-      accentColor: '#065F46',
+      accentColor: '#14532D',
       fontFamily: 'IBM Plex Sans',
       headingFontFamily: 'JetBrains Mono',
       headingIconStyle: 'none',
@@ -516,7 +529,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'europass-editorial',
       columns: 'one',
       headerPosition: 'top',
-      accentColor: '#1E40AF',
+      accentColor: '#4338CA',
       fontFamily: 'Inter',
       headingFontFamily: 'DM Sans',
       headingIconStyle: 'outline',
@@ -524,6 +537,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       skillStyle: 'soft-pills',
       bulletStyle: 'disc',
       sectionOrder: ['summary', 'experience', 'education', 'languages', 'skills', 'projects', 'certificates', 'awards'],
+      photoLayout: 'header-right',
       colorMode: 'accent',
     }),
   },
@@ -536,7 +550,7 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
       templateId: 'research-vita',
       columns: 'one',
       headerPosition: 'top',
-      accentColor: '#200E32',
+      accentColor: '#111827',
       fontFamily: 'Source Serif 4',
       headingFontFamily: 'Source Serif 4',
       headingIconStyle: 'none',
@@ -552,6 +566,34 @@ export const RESUME_TEMPLATES: ResumeTemplateMeta[] = [
     }),
   },
 ];
+
+
+/* ---------- photo & archetype helpers ---------- */
+
+/** Two-letter uppercase monogram for photo-free fallback slots. */
+export function initialsFor(name: string): string {
+  const parts = (name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+/** Whether the template renders a headshot slot at all. */
+export function templateIsPhotoCapable(tpl: ResumeTemplateMeta): boolean {
+  return (tpl.config.photoLayout ?? 'none') !== 'none';
+}
+
+/** Archetype filter tags used by the Step 3 gallery. */
+export function templateArchetypeTags(tpl: ResumeTemplateMeta): Array<'photo' | 'ats-pure' | 'sidebar' | 'minimal' | 'executive'> {
+  const tags: Array<'photo' | 'ats-pure' | 'sidebar' | 'minimal' | 'executive'> = [];
+  const layout = tpl.config.photoLayout ?? 'none';
+  if (layout !== 'none') tags.push('photo');
+  else tags.push('ats-pure');
+  if (tpl.config.columns === 'two' && tpl.config.headerPosition === 'left') tags.push('sidebar');
+  if (tpl.category === 'Simple') tags.push('minimal');
+  if (tpl.category === 'Executive') tags.push('executive');
+  return tags;
+}
 
 /* ---------- overflow auto-fit ---------- */
 
@@ -594,18 +636,16 @@ export interface CuratedSwatch {
 }
 
 export const CURATED_ACCENT_SWATCHES: CuratedSwatch[] = [
-  { id: 'royal-violet', label: 'Royal Violet', hex: '#6D28D9' },
-  { id: 'deep-aubergine', label: 'Deep Aubergine', hex: '#200E32' },
-  { id: 'forest-emerald', label: 'Forest Emerald', hex: '#065F46' },
-  { id: 'atlantic-navy', label: 'Atlantic Navy', hex: '#1E3A8A' },
-  { id: 'terracotta-clay', label: 'Terracotta Clay', hex: '#C2410C' },
-  { id: 'warm-slate', label: 'Warm Slate', hex: '#475569' },
-  { id: 'burgundy-ink', label: 'Burgundy Ink', hex: '#7C2D3E' },
-  { id: 'charcoal-gold', label: 'Charcoal Gold', hex: '#92600A' },
+  { id: 'deep-slate', label: 'Deep Slate', hex: '#1E293B' },
+  { id: 'royal-indigo', label: 'Royal Indigo', hex: '#4338CA' },
+  { id: 'forest-pine', label: 'Forest Pine', hex: '#14532D' },
+  { id: 'warm-terracotta', label: 'Warm Terracotta', hex: '#9A3412' },
+  { id: 'plum-noir', label: 'Plum Noir', hex: '#4C1D95' },
+  { id: 'classic-mono', label: 'Classic Monochrome', hex: '#111827' },
 ];
 
 export const STUDIO_ACCENT_SWATCHES = [
-  '#16324F', '#0F172A', '#0E7490', '#1E1B4B', '#6D28D9', '#0F766E', '#9F1239', '#334155', '#92400E', '#BE123C',
+  '#1E293B', '#4338CA', '#14532D', '#9A3412', '#4C1D95', '#111827', '#334155', '#1E3A8A', '#065F46', '#7C2D3E',
 ];
 
 export const DEFAULT_RESUME_DESIGN: ResumeDesignConfig = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!.config;
@@ -660,6 +700,7 @@ export function clampDesignConfig(cfg: Partial<ResumeDesignConfig>): ResumeDesig
   merged.paperTint = pick(merged.paperTint, ['pure-white', 'warm-ivory'] as const, 'pure-white');
   merged.headingStyle = pick(merged.headingStyle, ['underline', 'left-bar', 'pill', 'double-rule', 'minimal'] as const, 'underline');
   merged.skillStyle = pick(merged.skillStyle, ['soft-pills', 'outline-tags', 'inline-dots', 'compact-list'] as const, 'soft-pills');
+  merged.photoLayout = pick(merged.photoLayout, ['sidebar-circle', 'header-right', 'none'] as const, 'none');
   merged.bulletStyle = pick(merged.bulletStyle, ['disc', 'timeline', 'dash'] as const, 'disc');
   merged.datePosition = pick(merged.datePosition, ['right', 'below'] as const, 'right');
   merged.sidebarSide = pick(merged.sidebarSide, ['left', 'right'] as const, 'left');
@@ -672,7 +713,7 @@ export function clampDesignConfig(cfg: Partial<ResumeDesignConfig>): ResumeDesig
     leftColumnPct: clamp(merged.leftColumnPct, 28, 48, 1),
     baseFontPt: clamp(merged.baseFontPt, 8.5, 12, 0.5),
     nameOffsetPt: clamp(merged.nameOffsetPt, 8, 18, 1),
-    headingOffsetPt: clamp(merged.headingOffsetPt, 1, 5, 0.5),
+    headingOffsetPt: clamp(merged.headingOffsetPt, 0, 5, 0.5),
     lineHeight: clamp(merged.lineHeight, 1.15, 1.6, 0.05),
     marginXMm: clamp(merged.marginXMm, 10, 24, 2),
     marginYMm: clamp(merged.marginYMm, 10, 24, 2),
@@ -928,13 +969,21 @@ export function exportResumeAsStandaloneHtml(profile: ResumeProfile, design: Res
     )
     .join('');
 
+  const photoImg = (() => {
+    if (!profile.photoUrl || profile.showPhoto === false || (cfg.photoLayout ?? 'none') === 'none') return '';
+    const round = cfg.photoLayout === 'sidebar-circle';
+    const size = round ? 76 : 72;
+    const radius = round ? '50%' : '10%';
+    return '<img src="' + profile.photoUrl + '" alt="" style="width:' + size + 'px;height:' + size + 'px;border-radius:' + radius + ';object-fit:cover;float:right;margin:0 0 6pt 12pt;" />';
+  })();
+
   const useBanner = cfg.colorMode === 'banner';
   const useTint = cfg.colorMode === 'soft-tint';
   const headerBlock = useBanner
-    ? '<div class="band"><h1 style="color:' + ink + ';">' + esc(profile.fullName || 'Your Name') + '</h1><div class="headline" style="color:' + ink + ';opacity:0.85;">' + esc(profile.headline) + '</div><div class="contact" style="color:' + ink + ';opacity:0.75;">' + contact + '</div></div>'
+    ? '<div class="band">' + photoImg + '<h1 style="color:' + ink + ';">' + esc(profile.fullName || 'Your Name') + '</h1><div class="headline" style="color:' + ink + ';opacity:0.85;">' + esc(profile.headline) + '</div><div class="contact" style="color:' + ink + ';opacity:0.75;">' + contact + '</div></div>'
     : useTint
-      ? '<div class="tintband"><h1 style="color:' + esc(cfg.accentColor) + ';">' + esc(profile.fullName || 'Your Name') + '</h1><div class="headline">' + esc(profile.headline) + '</div><div class="contact">' + contact + '</div></div>'
-      : '<h1 style="color:' + esc(cfg.accentColor) + ';">' + esc(profile.fullName || 'Your Name') + '</h1><div class="headline">' + esc(profile.headline) + '</div><div class="contact">' + contact + '</div>';
+      ? '<div class="tintband">' + photoImg + '<h1 style="color:' + esc(cfg.accentColor) + ';">' + esc(profile.fullName || 'Your Name') + '</h1><div class="headline">' + esc(profile.headline) + '</div><div class="contact">' + contact + '</div></div>'
+      : photoImg + '<h1 style="color:' + esc(cfg.accentColor) + ';">' + esc(profile.fullName || 'Your Name') + '</h1><div class="headline">' + esc(profile.headline) + '</div><div class="contact">' + contact + '</div>';
 
   const sidebarOrder = cfg.sidebarSide === 'right' ? 'direction:rtl;' : '';
 

@@ -4,6 +4,8 @@ import { Upload, ChevronDown, AlertTriangle, Check } from 'lucide-react';
 import type { ResumeProfile, ResumeTemplateId, ExperienceItem } from '../types';
 import { EMPTY_PROFILE } from '../data/defaults';
 import { parseUploadedResumeText } from '../lib/resumeParser';
+import { extractEmbeddedPhoto } from '../lib/photoExtract';
+import { PhotoUploader } from './PhotoUploader';
 import { profileCompletion, requiredMissing, isProfileReady } from '../lib/onboarding';
 import { DEFAULT_RESUME_DESIGN, clampDesignConfig, RESUME_TEMPLATES } from '../lib/resumeDesign';
 import { TemplateGallery } from './TemplateGallery';
@@ -111,9 +113,14 @@ export function OnboardingWizard({
     try {
       const text = await file.text();
       const parsed = parseUploadedResumeText(text, draft);
+      const embeddedPhoto = await extractEmbeddedPhoto(file);
+      if (embeddedPhoto && !parsed.photoUrl) {
+        parsed.photoUrl = embeddedPhoto;
+        parsed.showPhoto = true;
+      }
       setDraft(parsed);
       setExtracted(true);
-      notify(`Extracted career graph from ${file.name}`);
+      notify(embeddedPhoto ? `Extracted career graph + headshot photo from ${file.name}` : `Extracted career graph from ${file.name}`);
       setStep(2);
       setOpenSection('personal');
     } catch {
@@ -235,6 +242,15 @@ export function OnboardingWizard({
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-3">
             <Section title="Personal Info" open={openSection === 'personal'} onToggle={() => setOpenSection(openSection === 'personal' ? '' : 'personal')}
               needsReview={slotMissing('fullName') || slotMissing('email') || slotMissing('headline')}>
+              <div className="mb-3 pb-3 border-b border-[#F1F3F5]">
+                <PhotoUploader
+                  photoUrl={draft.photoUrl}
+                  showPhoto={draft.showPhoto !== false}
+                  fullName={draft.fullName}
+                  onChange={(p) => patch(p)}
+                  notify={notify}
+                />
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Full name" value={draft.fullName} missing={slotMissing('fullName')} onChange={(v) => patch({ fullName: v })} placeholder="Ada Lovelace" />
                 <Field label="Email" value={draft.email} missing={slotMissing('email')} onChange={(v) => patch({ email: v })} placeholder="ada@example.com" />

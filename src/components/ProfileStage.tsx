@@ -9,6 +9,7 @@ import { DEMO_PROFILE, EMPTY_PROFILE, SKILL_SUGGESTIONS } from '../data/defaults
 import { parseUploadedResumeText } from '../lib/resumeParser';
 import { analyzeResume } from '../wasm/engine';
 import { DEFAULT_RESUME_DESIGN, clampDesignConfig, enhanceBulletWithAi, createHistoryStack } from '../lib/resumeDesign';
+import { PhotoUploader } from './PhotoUploader';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { CustomizeStudio } from './CustomizeStudio';
 import { AddSectionModal } from './AddSectionModal';
@@ -490,6 +491,13 @@ export function ProfileStage({
 
   const personalDetails = (
     <div className="space-y-4">
+      <PhotoUploader
+        photoUrl={profile.photoUrl}
+        showPhoto={profile.showPhoto !== false}
+        fullName={profile.fullName}
+        onChange={(patch) => set(patch)}
+        notify={notify}
+      />
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className={labelCls}>FULL NAME</label>

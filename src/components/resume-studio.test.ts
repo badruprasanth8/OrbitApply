@@ -97,6 +97,6 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
     expect(html).toContain('Print / PDF');
     expect(html).toContain('HTML');
     expect(html).toContain('Copy Text');
-    expect(html).toContain('Atlantic Blue');
+    expect(html).toContain('Atlantic Slate');
   });
 });

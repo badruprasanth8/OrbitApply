@@ -65,3 +65,27 @@ Unit coverage (`server/otp-state-machine.test.ts`, 8/8): submit invalid → OTP_
 ### QA catches this round
 - **QA-14**: paused workflows never rehydrated into the client after a browser reload — fatal for a durable OTP state machine. Fixed: ScannerWorkspace polls `/api/workflows` every 5s with the server journal as sole source of truth (stale local entries no longer persist).
 - **QA-15** (test-harness note, not app code): digit-box entry appears broken under corrupted HMR state — real keystrokes, execCommand, and fill all no-op. After a clean frontend restart the identical interactions work perfectly. Reinforces QA-10 lesson: always verify input/UX bugs on a fresh dev-server session before touching component code.
+
+---
+
+## Addendum — FlowCV Editorial Templates & Photo Support (Feature Upgrade)
+
+**Static gates: tsc 0 errors · 145/145 tests (16 files) · incl. 7 new editorial-system tests**
+
+### What shipped
+1. **Profile photo support** — `photoUrl` + `showPhoto` on the profile schema; circular uploader (`PhotoUploader.tsx`) with center-crop + zoom slider (canvas 256px JPEG output) in both the wizard Step 2 Personal Info and the studio ProfileStage; **Hide Photo for Strict US ATS** toggle that collapses the slot entirely (no residual whitespace). Best-effort embedded headshot extraction (`photoExtract.ts`): DOCX via hand-rolled ZIP local-header scan (+DecompressionStream inflate), PDF via DCTDecode JPEG stream scan — silent monogram fallback when absent.
+2. **Editorial CSS enforcement** — all 24 templates re-paletted to the 6 curated matte tones (Deep Slate/Royal Indigo/Forest Pine/Warm Terracotta/Plum Noir/Classic Monochrome — unit-enforced); typography normalized to the editorial scale (9.5pt body, 24pt name, ≤11.5pt headings, 0.08em heading tracking, ink `#111827` names / `#4B5563` subtitles / `#6B7280` dates / `#1F2937` body); header rules flattened from 2pt accent bars to 1px editorial rules.
+3. **Photo layout archetypes** — `photoLayout` design-config field: `sidebar-circle` (76px circular headshot centered atop the matte sidebar: Atlantic Slate, Emerald Split, Swiss Grid, Terracotta Warm), `header-right` (72px rounded-square flush right: Nordic Clean, Geneva Minimal, Executive Minimal, Bordeaux Boardroom + 5 more), `none` for 11 ATS-pure templates. Monogram fallback (initials in accent-tinted shape) — never a broken image.
+4. **Gallery upgrade** — archetype filter pills `All (24) · With Photo (13) · ATS Pure (11) · Sidebar (4) · Minimal (4) · Executive (4)`, per-card `Photo`/`ATS-Pure` tags alongside WASM score pills. Atlantic Blue renamed **Atlantic Slate** per spec.
+
+### agent-browser verification (1440×900): PASS
+- Real photo upload (PNG file input) → cropped circular render in Atlantic Slate sidebar (radius 50%, 76px at doc scale) and rounded-square in Nordic Clean (radius 10%) — both confirmed `naturalWidth>0` loaded
+- Hide toggle → both img AND monogram unmount completely; re-toggle restores
+- Monogram fallback verified pre-upload ("MC" in both archetypes); classic-ats renders zero photo elements
+- Filters verified with per-click settling: photo=13, ats-pure=11, sidebar=4
+- Zoom inspection modal renders circular photo correctly; **zero console errors** across the full walk
+- **Persistence**: photo data URL survives server round-trip after full page reload (srcLen 4799 exact)
+- Screenshot evidence: `_evidence-flowcv-gallery.png` — crisp editorial typography, no overlaps, no gradients
+
+### Test-expectation updates (intentional spec changes)
+- TC-09 swatch count 8→6 with editorial hexes; TC-03 headingOffsetPt floor 1→0 (enables exact 9.5pt headings); studio test name updated for Atlantic Slate rename

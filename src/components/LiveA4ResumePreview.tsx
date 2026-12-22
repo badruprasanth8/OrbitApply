@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Printer, FileDown, Copy, Wand2, Undo2, Redo2, Loader2 } from 'lucide-react';
 import type { ResumeProfile, ResumeDesignConfig, ResumeSectionKey } from '../types';
-import { RESUME_TEMPLATES, estimateA4PageFillPct, getAutoContrastInk, exportResumeAsStandaloneHtml, clampDesignConfig, computeAutoFitConfig } from '../lib/resumeDesign';
+import { RESUME_TEMPLATES, estimateA4PageFillPct, getAutoContrastInk, exportResumeAsStandaloneHtml, clampDesignConfig, computeAutoFitConfig, initialsFor } from '../lib/resumeDesign';
 import { ResumeIcon, type ResumeIconName } from './ResumeIcons';
 
 const SECTION_ICONS: Record<ResumeSectionKey, ResumeIconName> = {
@@ -42,9 +42,66 @@ function hexAlpha(hex: string, alphaPct: number): string {
   return `${hex}${a}`;
 }
 
+/** Flat editorial headshot — circular or rounded-square, with initials-monogram fallback (never a broken image). */
+function Headshot({
+  profile,
+  shape,
+  sizePx,
+  accent,
+  onAccent,
+}: {
+  profile: ResumeProfile;
+  shape: 'circle' | 'rounded';
+  sizePx: number;
+  accent: string;
+  onAccent: boolean;
+}) {
+  const radius = shape === 'circle' ? '50%' : '10%';
+  const base: CSSProperties = {
+    width: sizePx,
+    height: sizePx,
+    borderRadius: radius,
+    overflow: 'hidden',
+    flexShrink: 0,
+  };
+  if (profile.photoUrl) {
+    return (
+      <img
+        src={profile.photoUrl}
+        alt=""
+        data-testid="resume-headshot"
+        style={{ ...base, objectFit: 'cover', display: 'block', border: onAccent ? '2px solid rgba(255,255,255,0.85)' : '2px solid #F3F4F6' }}
+      />
+    );
+  }
+  const mono = initialsFor(profile.fullName);
+  if (!mono) return null;
+  return (
+    <div
+      data-testid="resume-headshot-monogram"
+      style={{
+        ...base,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: onAccent ? 'rgba(255,255,255,0.16)' : hexAlpha(accent, 10),
+        border: onAccent ? '2px solid rgba(255,255,255,0.5)' : `2px solid ${hexAlpha(accent, 25)}`,
+        color: onAccent ? '#FFFFFF' : accent,
+        fontWeight: 700,
+        fontSize: sizePx * 0.32,
+        letterSpacing: '0.04em',
+      }}
+    >
+      {mono}
+    </div>
+  );
+}
+
 export function A4PageDocument({ profile, design }: { profile: ResumeProfile; design: ResumeDesignConfig }) {
   const d = clampDesignConfig(design);
   const ink = getAutoContrastInk(d.accentColor);
+  const photoLayout = d.photoLayout ?? 'none';
+  const wantsPhoto = photoLayout !== 'none' && profile.showPhoto !== false;
   const nameSize = d.baseFontPt + d.nameOffsetPt;
   const headSize = d.baseFontPt + d.headingOffsetPt;
   const iconStyle = d.headingIconStyle;
@@ -59,7 +116,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
     fontFamily: headingFont,
     fontSize: pt(headSize),
     fontWeight: 700,
-    letterSpacing: d.headingStyle === 'minimal' ? '0.14em' : '0.06em',
+    letterSpacing: d.headingStyle === 'minimal' ? '0.14em' : '0.08em',
     textTransform: d.headingUppercase ? 'uppercase' : 'none',
     marginBottom: '4pt',
   };
@@ -104,7 +161,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
   };
 
   const contactRow = (onAccent: boolean) => (
-    <div style={{ fontSize: pt(Math.max(8, d.baseFontPt - 1)), color: onAccent ? ink : '#64748b', opacity: onAccent ? 0.85 : 1, display: 'flex', flexWrap: 'wrap', gap: '3pt 8pt' }}>
+    <div style={{ fontSize: pt(Math.max(8, d.baseFontPt - 1)), color: onAccent ? ink : '#6B7280', opacity: onAccent ? 0.85 : 1, display: 'flex', flexWrap: 'wrap', gap: '3pt 8pt' }}>
       {[
         { icon: 'mail' as const, v: profile.email },
         { icon: 'phone' as const, v: profile.phone },
@@ -116,7 +173,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
         .filter((x) => x.v)
         .map((x, i) => (
           <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: '2.5pt' }}>
-            {iconStyle !== 'none' && <ResumeIcon name={x.icon} variant={iconStyle === 'filled' ? 'filled' : 'outline'} size={9} color={onAccent ? ink : '#64748b'} />}
+            {iconStyle !== 'none' && <ResumeIcon name={x.icon} variant={iconStyle === 'filled' ? 'filled' : 'outline'} size={9} color={onAccent ? ink : '#6B7280'} />}
             {x.v}
           </span>
         ))}
@@ -125,11 +182,11 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
 
   const dateNode = (date: string) =>
     d.datePosition === 'below' ? null : (
-      <span style={{ fontWeight: 400, color: '#64748b', fontSize: pt(smallPt), float: 'right' }}>{date}</span>
+      <span style={{ fontWeight: 400, color: '#6B7280', fontSize: pt(smallPt), float: 'right' }}>{date}</span>
     );
   const dateBelow = (date: string) =>
     d.datePosition === 'below' && date ? (
-      <div style={{ color: '#64748b', fontSize: pt(smallPt) }}>{date}</div>
+      <div style={{ color: '#6B7280', fontSize: pt(smallPt) }}>{date}</div>
     ) : null;
 
   const bulletLine = (h: string, i: number) => {
@@ -260,14 +317,26 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
     );
   };
 
-  const headerBlock = (
+  const headerBlockFor = (onAccentBg: boolean) => (
     <div>
-      <div style={{ fontFamily: headingFont, fontSize: pt(nameSize), fontWeight: 800, letterSpacing: '-0.01em', lineHeight: 1.1 }}>
+      <div style={{ fontFamily: headingFont, fontSize: pt(nameSize), fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.1, color: onAccentBg ? ink : '#111827' }}>
         {profile.fullName || 'Your Name'}
       </div>
-      <div style={{ fontWeight: 600, color: 'inherit', opacity: 0.85, marginTop: '1pt' }}>{profile.headline}</div>
+      <div style={{ fontWeight: 500, fontSize: pt(Math.max(8.5, d.baseFontPt + 1.5)), color: onAccentBg ? ink : '#4B5563', opacity: onAccentBg ? 0.85 : 1, marginTop: '1pt' }}>{profile.headline}</div>
     </div>
   );
+
+  /** Header row with optional flush-right rounded-square headshot (72px) — no residual whitespace when hidden. */
+  const headerWithPhoto = (onAccentBg: boolean) => {
+    const block = headerBlockFor(onAccentBg);
+    if (!wantsPhoto || photoLayout !== 'header-right') return block;
+    return (
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14pt' }}>
+        <div style={{ flex: 1, minWidth: 0 }}>{block}</div>
+        <Headshot profile={profile} shape="rounded" sizePx={72} accent={accent} onAccent={onAccentBg} />
+      </div>
+    );
+  };
 
   const sidebarKeys: ResumeSectionKey[] = ['skills', 'languages', 'certificates'];
   const mainFilter = (k: ResumeSectionKey) => !sidebarKeys.includes(k) && !hidden.has(k);
@@ -296,8 +365,13 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
           ...sidebarExtra,
         }}
       >
+        {wantsPhoto && photoLayout === 'sidebar-circle' && (
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2pt' }}>
+            <Headshot profile={profile} shape="circle" sizePx={76} accent={accent} onAccent={sidebarOnAccent} />
+          </div>
+        )}
         <div>
-          <div style={{ fontFamily: headingFont, fontSize: pt(nameSize * 0.8), fontWeight: 800, lineHeight: 1.15 }}>{profile.fullName || 'Your Name'}</div>
+          <div style={{ fontFamily: headingFont, fontSize: pt(nameSize * 0.8), fontWeight: 700, lineHeight: 1.15 }}>{profile.fullName || 'Your Name'}</div>
           <div style={{ opacity: 0.85, fontWeight: 600, marginTop: '2pt' }}>{profile.headline}</div>
         </div>
         <div>
@@ -314,7 +388,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
     );
     const main = <div style={{ flex: 1, padding: '24pt 18pt' }}>{order.filter(mainFilter).map((k) => renderSection(k))}</div>;
     return (
-      <div style={{ display: 'flex', flexDirection: d.sidebarSide === 'right' ? 'row-reverse' : 'row', minHeight: '1123px', fontFamily }}>
+      <div style={{ display: 'flex', flexDirection: d.sidebarSide === 'right' ? 'row-reverse' : 'row', minHeight: '1123px', fontFamily, color: '#1F2937' }}>
         {sidebar}
         {main}
       </div>
@@ -334,8 +408,8 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
     const rightCol = <div style={{ flex: 1 }}>{order.filter((k) => !['skills', 'certificates', 'languages', 'awards'].includes(k)).map((k) => renderSection(k))}</div>;
     return (
       <div style={{ padding: `${d.marginYMm * 2.83}pt ${d.marginXMm * 2.83}pt`, fontFamily }}>
-        <div style={{ borderBottom: `2pt solid ${accent}`, paddingBottom: '6pt', marginBottom: '8pt', color: accent }}>
-          {headerBlock}
+        <div style={{ borderBottom: `1px solid ${accent}`, paddingBottom: '6pt', marginBottom: '8pt' }}>
+          {headerWithPhoto(false)}
           <div style={{ marginTop: '3pt' }}>{contactRow(false)}</div>
         </div>
         <div style={{ display: 'flex', flexDirection: d.sidebarSide === 'right' ? 'row-reverse' : 'row', gap: '12pt' }}>
@@ -351,17 +425,17 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
     const band =
       d.colorMode === 'banner' ? (
         <div style={{ background: accent, color: ink, padding: '18pt 22pt' }}>
-          {headerBlock}
+          {headerWithPhoto(true)}
           <div style={{ marginTop: '4pt' }}>{contactRow(true)}</div>
         </div>
       ) : d.colorMode === 'soft-tint' ? (
         <div style={{ background: tint, borderBottom: `1.5pt solid ${accent}`, color: '#1F2937', padding: '18pt 22pt' }}>
-          <div style={{ color: accent }}>{headerBlock}</div>
+          {headerWithPhoto(false)}
           <div style={{ marginTop: '4pt' }}>{contactRow(false)}</div>
         </div>
       ) : (
-        <div style={{ borderBottom: `2pt solid ${accent}`, color: accent, padding: '18pt 22pt 10pt' }}>
-          {headerBlock}
+        <div style={{ borderBottom: `1px solid ${accent}`, padding: '18pt 22pt 10pt' }}>
+          {headerWithPhoto(false)}
           <div style={{ marginTop: '4pt' }}>{contactRow(false)}</div>
         </div>
       );
@@ -374,7 +448,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
     );
     const rightCol = <div style={{ flex: 1 }}>{order.filter((k) => !['skills', 'certificates', 'languages'].includes(k)).map((k) => renderSection(k))}</div>;
     return (
-      <div style={{ fontFamily }}>
+      <div style={{ fontFamily, color: '#1F2937' }}>
         {band}
         <div style={{ display: 'flex', flexDirection: d.sidebarSide === 'right' ? 'row-reverse' : 'row', gap: '12pt', padding: '12pt 22pt' }}>
           {leftCol}
@@ -387,8 +461,8 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
   // Single column classic
   return (
     <div style={{ padding: `${d.marginYMm * 2.83}pt ${d.marginXMm * 2.83}pt`, fontFamily }}>
-      <div style={{ borderBottom: `1.5pt solid ${accent}`, paddingBottom: '5pt', marginBottom: '8pt', color: accent }}>
-        {headerBlock}
+      <div style={{ borderBottom: `1px solid ${accent}`, paddingBottom: '5pt', marginBottom: '8pt' }}>
+        {headerWithPhoto(false)}
         <div style={{ marginTop: '3pt' }}>{contactRow(false)}</div>
       </div>
       {order.map((k) => renderSection(k))}

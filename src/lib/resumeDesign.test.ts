@@ -113,7 +113,7 @@ describe('TC-03 — clampDesignConfig bounds & A4 page fill transitions', () => 
     expect(clamped.marginYMm).toBe(10);
     expect(clamped.lineHeight).toBeLessThanOrEqual(1.6);
     expect(clamped.nameOffsetPt).toBeLessThanOrEqual(18);
-    expect(clamped.headingOffsetPt).toBeGreaterThanOrEqual(1);
+    expect(clamped.headingOffsetPt).toBeGreaterThanOrEqual(0);
   });
 
   it('empty resume is light, populated demo is optimal, dense oversized is overflow', () => {
@@ -361,10 +361,10 @@ describe('TC-08 — overflow auto-fit helper', () => {
 });
 
 describe('TC-09 — curated accent palettes achieve WCAG AA auto-contrast', () => {
-  it('all 8 curated swatches present with valid hex and AA contrast ink', () => {
-    expect(CURATED_ACCENT_SWATCHES).toHaveLength(8);
+  it('all 6 editorial matte swatches present with valid hex and AA contrast ink', () => {
+    expect(CURATED_ACCENT_SWATCHES).toHaveLength(6);
     const hexes = CURATED_ACCENT_SWATCHES.map((s) => s.hex);
-    for (const required of ['#6D28D9', '#200E32', '#065F46', '#1E3A8A', '#C2410C', '#475569', '#7C2D3E', '#92600A']) {
+    for (const required of ['#1E293B', '#4338CA', '#14532D', '#9A3412', '#4C1D95', '#111827']) {
       expect(hexes).toContain(required);
     }
     for (const sw of CURATED_ACCENT_SWATCHES) {
