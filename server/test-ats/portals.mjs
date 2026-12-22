@@ -97,6 +97,8 @@ const PORTALS = {
 <input type="text" id="gh_q_comp" name="gh_q_comp" placeholder="e.g. 185000" />
 <label for="gh_q_location">Current metro area / city</label>
 <input type="text" id="gh_q_location" name="gh_q_location" placeholder="City, State or Remote" />
+<label for="gh_q_notice_days">Notice period in days?</label>
+<input type="text" id="gh_q_notice_days" name="gh_q_notice_days" required placeholder="e.g. 30" />
 <label for="gh_q_story">Why do you want to build with Stripe?</label>
 <textarea id="gh_q_story" name="gh_q_story" placeholder="Tell us what draws you to economic infrastructure..."></textarea>`,
       }),
@@ -164,6 +166,8 @@ const PORTALS = {
 <input type="url" id="lv_linkedin_href" name="lv_linkedin_href" placeholder="linkedin.com/in/…" />
 <label for="lv_core_skills">Core skills & technologies</label>
 <textarea id="lv_core_skills" name="lv_core_skills" placeholder="TypeScript, React, GraphQL…"></textarea>
+<label for="lv_notice_period">What is your current notice period?</label>
+<input type="text" id="lv_notice_period" name="lv_notice_period" required placeholder="e.g. 30 days, immediate�" />
 <label for="lv_education_bg">Education background</label>
 <input type="text" id="lv_education_bg" name="lv_education_bg" placeholder="Degree, University" />
 <label for="lv_cover_blurb">Cover note for the hiring team</label>

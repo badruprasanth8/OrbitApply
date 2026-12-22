@@ -713,6 +713,18 @@ export function createApp() {
     if (answers.length === 0) {
       return res.status(400).json({ ok: false, error: 'answers array required' });
     }
+    // ONNX screening memory bank: persist answers the user opted to remember
+    const saveToBank = req.body?.saveToMemoryBank !== false;
+    if (saveToBank) {
+      try {
+        const { saveAnswer } = await import('./services/qaMemoryBank.mjs');
+        for (const row of answers) {
+          const question = String(row.label ?? row.question ?? '').trim();
+          const answer = String(row.answer ?? '').trim();
+          if (question && answer) await saveAnswer(question, answer);
+        }
+      } catch { /* memory bank persistence is best-effort — never block the resume */ }
+    }
     const result = await resumeWorkflowWithHumanInput(req.params.id, {
       answers,
       persistApplication: (args) => persistApplication({ ...args, profile: withHumanInputMemory(args.profile ?? {}) }),
@@ -763,6 +775,64 @@ export function createApp() {
   app.post('/api/vault/generate-password', async (req, res) => {
     const { generateAtsPassword } = await import('./state/vault.mjs');
     res.json({ ok: true, password: generateAtsPassword() });
+  });
+
+  app.post('/api/vault/rotate', async (req, res) => {
+    try {
+      const { portalHost, id } = req.body ?? {};
+      if (!portalHost && !id) return res.status(400).json({ ok: false, error: 'portalHost or id required' });
+      const { rotateCredential } = await import('./state/vault.mjs');
+      const rec = await rotateCredential({ portalHost, id });
+      if (!rec) return res.status(404).json({ ok: false, error: 'credential_not_found' });
+      res.json({ ok: true, credential: rec });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'vault rotate failed' });
+    }
+  });
+
+  // ---- ONNX screening Q&A memory bank (Gap-Closer 2) ----
+  app.post('/api/qa-memory/lookup', async (req, res) => {
+    try {
+      const question = String(req.body?.question ?? '').trim();
+      if (!question) return res.status(400).json({ ok: false, error: 'question required' });
+      const { lookupAnswer } = await import('./services/qaMemoryBank.mjs');
+      const hit = await lookupAnswer(question);
+      res.json({ ok: true, ...hit });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'qa lookup failed' });
+    }
+  });
+
+  app.post('/api/qa-memory/save', async (req, res) => {
+    try {
+      const question = String(req.body?.question ?? '').trim();
+      const answer = String(req.body?.answer ?? '').trim();
+      if (!question || !answer) return res.status(400).json({ ok: false, error: 'question and answer required' });
+      const { saveAnswer } = await import('./services/qaMemoryBank.mjs');
+      const result = await saveAnswer(question, answer, { category: req.body?.category ?? null });
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'qa save failed' });
+    }
+  });
+
+  app.get('/api/qa-memory/bank', async (req, res) => {
+    try {
+      const { listMemory } = await import('./services/qaMemoryBank.mjs');
+      const entries = await listMemory();
+      res.json({ ok: true, count: entries.length, entries });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'qa bank list failed' });
+    }
+  });
+
+  app.delete('/api/qa-memory/bank/:id', async (req, res) => {
+    try {
+      const { deleteMemoryEntry } = await import('./services/qaMemoryBank.mjs');
+      res.json({ ok: true, ...(await deleteMemoryEntry(req.params.id)) });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'qa delete failed' });
+    }
   });
 
   // ---- Q&A memory bank stats (Gap-Closer 2) ----

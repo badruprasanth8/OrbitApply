@@ -136,6 +136,20 @@ export async function getCredentialForHost(portalHost) {
   return { id: row.id, portalHost: row.portalHost, portalFamily: row.portalFamily, company: row.company, username: row.username, password: decrypt(key, row) };
 }
 
+/** Rotate: generate a fresh strong password for an existing credential (by id or portalHost). */
+export async function rotateCredential({ portalHost, id } = {}) {
+  const row = id
+    ? db().prepare('SELECT * FROM ats_credentials WHERE id = ?').get(id)
+    : db().prepare('SELECT * FROM ats_credentials WHERE portalHost = ? ORDER BY createdAt DESC LIMIT 1').get(portalHost);
+  if (!row) return null;
+  const key = loadKey();
+  const fresh = generateAtsPassword();
+  const enc = encrypt(key, fresh);
+  db().prepare('UPDATE ats_credentials SET passwordEnc = ?, iv = ?, authTag = ?, lastUsedAt = ?, status = ? WHERE id = ?')
+    .run(enc.passwordEnc, enc.iv, enc.authTag, new Date().toISOString(), 'active', row.id);
+  return { id: row.id, portalHost: row.portalHost, portalFamily: row.portalFamily, company: row.company, username: row.username, rotatedAt: new Date().toISOString(), status: 'active' };
+}
+
 /** Round-trip helper used by tests: encrypt then decrypt must reproduce the input. */
 export function vaultRoundTrip(plaintext) {
   const key = loadKey();

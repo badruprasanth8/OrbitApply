@@ -1,0 +1,241 @@
+/**
+ * Screening Q&A Memory Bank — Gap-Closer 2.
+ *
+ * SQLite table `screening_qa_memory` storing answers to recurring ATS screening
+ * questions (visa sponsorship, notice period, salary, relocation, EEO, behavioral).
+ * Questions are embedded locally with Xenova/all-MiniLM-L6-v2 (quantized ONNX);
+ * a cosine similarity >= 0.84 against a saved question auto-fills the answer
+ * instead of pausing the worker for human input.
+ *
+ * Schema: screening_qa_memory(id PK, questionText, normalizedText, embeddingBlob,
+ *                             answerText, category, usageCount, createdAt, updatedAt)
+ */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = process.env.ORBIT_DATA_DIR
+  ? path.resolve(process.env.ORBIT_DATA_DIR)
+  : path.join(__dirname, '..', '..', 'data');
+const DB_FILE = path.join(DATA_DIR, 'orbit-state.db');
+
+const require = createRequire(import.meta.url);
+
+export const QA_MATCH_THRESHOLD = 0.84;
+
+function openDb() {
+  const Database = require('better-sqlite3');
+  const db = new Database(DB_FILE);
+  db.pragma('journal_mode = WAL');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS screening_qa_memory (
+      id TEXT PRIMARY KEY,
+      questionText TEXT,
+      normalizedText TEXT,
+      embeddingBlob BLOB,
+      answerText TEXT,
+      category TEXT,
+      usageCount INTEGER DEFAULT 1,
+      createdAt TEXT,
+      updatedAt TEXT
+    );
+  `);
+  return db;
+}
+
+const QUESTION_STOPWORDS = new Set([
+  'what', 'is', 'are', 'your', 'yours', 'the', 'a', 'an', 'please', 'specify', 'currently',
+  'current', 'do', 'does', 'you', 'have', 'has', 'in', 'for', 'of', 'to', 'enter',
+  'indicate', 'provide', 'how', 'many', 'much', 'will', 'would', 'be', 'been', 'or',
+  'and', 'if', 'any', 'kindly', 'state', 'select', 'choose', 'when', 'can', 'could',
+]);
+
+export function normalizeQuestion(text) {
+  const base = String(text ?? '')
+    .toLowerCase()
+    .replace(/[*]+/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+  const tokens = base.split(' ').filter((t) => t && !QUESTION_STOPWORDS.has(t));
+  return tokens.length > 0 ? tokens.join(' ') : base;
+}
+
+/** Pure cosine similarity — exported for unit tests. */
+export function cosineSimilarity(a, b) {
+  if (!a || !b || a.length !== b.length || a.length === 0) return 0;
+  let dot = 0;
+  let na = 0;
+  let nb = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    na += a[i] * a[i];
+    nb += b[i] * b[i];
+  }
+  if (na === 0 || nb === 0) return 0;
+  return dot / (Math.sqrt(na) * Math.sqrt(nb));
+}
+
+export function embeddingToBlob(vec) {
+  return Buffer.from(Float32Array.from(vec).buffer);
+}
+
+export function blobToEmbedding(blob) {
+  const buf = Buffer.isBuffer(blob) ? blob : Buffer.from(blob);
+  return new Float32Array(buf.buffer, buf.byteOffset, Math.floor(buf.byteLength / 4));
+}
+
+/* ---------- ONNX embedder (lazy singleton, shared model with form intelligence) ---------- */
+
+let embedderPromise = null;
+let embedderFailed = false;
+
+async function getEmbedder() {
+  if (embedderFailed) return null;
+  if (!embedderPromise) {
+    embedderPromise = (async () => {
+      try {
+        const { pipeline } = await import('@huggingface/transformers');
+        return await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', { dtype: 'q8' });
+      } catch {
+        embedderFailed = true;
+        return null;
+      }
+    })();
+  }
+  return embedderPromise;
+}
+
+/** Embed a question into a normalized mean-pooled vector. Returns null when the model is unavailable. */
+export async function embedQuestion(text) {
+  const pipe = await getEmbedder();
+  if (!pipe) return null;
+  try {
+    const out = await pipe(String(text), { pooling: 'mean', normalize: true });
+    const data = out.data ?? out;
+    return Float32Array.from(data);
+  } catch {
+    return null;
+  }
+}
+
+/** Test hook — override the embedder (avoids loading ONNX in unit tests). */
+export function __setEmbedderForTests(fn) {
+  embedderPromise = Promise.resolve(fn);
+  embedderFailed = false;
+}
+
+/** Test hook � clear the override so the real ONNX lazy-loader runs. */
+export function __resetEmbedderForTests() {
+  embedderPromise = null;
+  embedderFailed = false;
+}
+
+function categorize(questionText) {
+  const q = normalizeQuestion(questionText);
+  if (/visa|sponsor|h1b|immigration|work authori/.test(q)) return 'visa-work-auth';
+  if (/notice period|notice in|joining|start date|availability/.test(q)) return 'notice-period';
+  if (/salary|compensation|ctc|pay expectation/.test(q)) return 'compensation';
+  if (/relocat|willing to move|move to/.test(q)) return 'relocation';
+  if (/eeo|gender|ethnicity|disability|veteran|diversity/.test(q)) return 'eeo';
+  if (/why|tell us|describe|behavioral|strength|weakness/.test(q)) return 'behavioral';
+  return 'general';
+}
+
+/**
+ * Look up the best matching saved answer for an incoming screening question.
+ * Returns { matched, answer, similarity, entry } — matched=true only at >= 0.84.
+ * Embedding blobs are compared with cosine similarity; exact normalized-text
+ * equality short-circuits at similarity 1.
+ */
+export async function lookupAnswer(questionText, { threshold = QA_MATCH_THRESHOLD, embedding = null } = {}) {
+  const db = openDb();
+  const rows = db.prepare('SELECT * FROM screening_qa_memory').all();
+  db.close();
+  if (rows.length === 0) return { matched: false, answer: null, similarity: 0, entry: null };
+
+  const normalized = normalizeQuestion(questionText);
+  const exact = rows.find((r) => r.normalizedText === normalized);
+  if (exact) {
+    incrementUsage(exact.id);
+    return { matched: true, answer: exact.answerText, similarity: 1, entry: publicEntry(exact) };
+  }
+
+  const vec = embedding ?? (await embedQuestion(normalized));
+  if (!vec) return { matched: false, answer: null, similarity: 0, entry: null, degraded: 'embedder_unavailable' };
+
+  let best = { similarity: 0, row: null };
+  for (const row of rows) {
+    if (!row.embeddingBlob) continue;
+    const sim = cosineSimilarity(vec, blobToEmbedding(row.embeddingBlob));
+    if (sim > best.similarity) best = { similarity: sim, row };
+  }
+  if (best.row && best.similarity >= threshold) {
+    incrementUsage(best.row.id);
+    return { matched: true, answer: best.row.answerText, similarity: best.similarity, entry: publicEntry(best.row) };
+  }
+  return { matched: false, answer: null, similarity: best.similarity, entry: best.row ? publicEntry(best.row) : null };
+}
+
+function publicEntry(row) {
+  return {
+    id: row.id,
+    questionText: row.questionText,
+    answerText: row.answerText,
+    category: row.category,
+    usageCount: row.usageCount,
+    updatedAt: row.updatedAt,
+  };
+}
+
+function incrementUsage(id) {
+  try {
+    const db = openDb();
+    db.prepare('UPDATE screening_qa_memory SET usageCount = usageCount + 1, updatedAt = ? WHERE id = ?').run(new Date().toISOString(), id);
+    db.close();
+  } catch {
+    /* non-critical */
+  }
+}
+
+/**
+ * Save a human-verified answer into the memory bank. If the same normalized
+ * question already exists, the answer is updated (latest wins) and usageCount
+ * is preserved. Embedding is stored as a Float32Array blob.
+ */
+export async function saveAnswer(questionText, answerText, { category = null, embedding = null } = {}) {
+  const db = openDb();
+  const normalized = normalizeQuestion(questionText);
+  const now = new Date().toISOString();
+  const vec = embedding ?? (await embedQuestion(normalized));
+  const blob = vec ? embeddingToBlob(vec) : null;
+  const existing = db.prepare('SELECT * FROM screening_qa_memory WHERE normalizedText = ?').get(normalized);
+  if (existing) {
+    db.prepare('UPDATE screening_qa_memory SET questionText = ?, answerText = ?, embeddingBlob = COALESCE(?, embeddingBlob), category = ?, updatedAt = ? WHERE id = ?')
+      .run(String(questionText), String(answerText), blob, category ?? existing.category ?? categorize(questionText), now, existing.id);
+    const row = db.prepare('SELECT * FROM screening_qa_memory WHERE id = ?').get(existing.id);
+    db.close();
+    return { entry: publicEntry(row), updated: true };
+  }
+  const id = 'qa-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now().toString(36);
+  db.prepare('INSERT INTO screening_qa_memory (id, questionText, normalizedText, embeddingBlob, answerText, category, usageCount, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?,?,?)')
+    .run(id, String(questionText), normalized, blob, String(answerText), category ?? categorize(questionText), 1, now, now);
+  const row = db.prepare('SELECT * FROM screening_qa_memory WHERE id = ?').get(id);
+  db.close();
+  return { entry: publicEntry(row), updated: false };
+}
+
+export async function listMemory() {
+  const db = openDb();
+  const rows = db.prepare('SELECT * FROM screening_qa_memory ORDER BY usageCount DESC, updatedAt DESC').all();
+  db.close();
+  return rows.map(publicEntry);
+}
+
+export async function deleteMemoryEntry(id) {
+  const db = openDb();
+  const info = db.prepare('DELETE FROM screening_qa_memory WHERE id = ?').run(id);
+  db.close();
+  return { deleted: info.changes > 0 };
+}

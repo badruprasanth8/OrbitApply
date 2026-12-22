@@ -96,3 +96,9 @@ The engine toggle only rendered inside the jobs.length > 0 cluster header. Promo
 **Symptom:** headings rendered 10.5pt instead of editorial 9.5pt despite headingOffsetPt=0 default.
 **Root cause:** clampDesignConfig enforced a legacy minimum of 1pt for headingOffsetPt.
 **Fix:** floor lowered to 0; TC-03 expectation updated. Unit test now locks the 9.5/24pt editorial scale across all 24 templates.
+
+## QA-18..20 (Milestone 3 — memory bank + vault + prep)
+- QA-18: raw MiniLM cosine 0.67 for spec rephrase pair — fixed with stopword normalization before embedding (0.858-0.89 after)
+- QA-19: TC-14 exact-slot inventory broken by memory-bank fixture fields — test now asserts human-input gate routing for unmapped required questions
+- QA-20: Prepare Interview button was not highlighted in Interviewing column — solid cobalt style added per spec
+

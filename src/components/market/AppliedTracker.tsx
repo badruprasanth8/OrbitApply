@@ -176,7 +176,9 @@ export function AppliedTracker({
                       <button
                         data-testid={`prep-interview-${card.id}`}
                         onClick={() => openPrep(card)}
-                        className="mt-2 flex items-center gap-1 px-2 py-1 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-[10px] font-medium hover:bg-[#EBF4FF] transition-colors"
+                        className={card.stage === 'interviewing'
+                          ? 'mt-2 flex items-center gap-1 px-2 py-1 rounded-md bg-[#0066CC] text-white text-[10px] font-semibold shadow-[0_1px_3px_rgba(0,102,204,0.35)] hover:bg-[#0052A3] transition-colors'
+                          : 'mt-2 flex items-center gap-1 px-2 py-1 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-[10px] font-medium hover:bg-[#EBF4FF] transition-colors'}
                         title="Generate interview prep brief — honest gap defense + recruiter note"
                       >
                         <GraduationCap size={10} /> Prepare Interview

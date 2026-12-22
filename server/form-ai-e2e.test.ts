@@ -243,6 +243,12 @@ describe('TC-14 — 100% exact field-by-field slot accuracy across all 6 ATS por
     },
   };
 
+  // memory-bank screening fixtures: intentionally unmapped required questions
+  const HUMAN_INPUT_FIXTURES: Record<string, string[]> = {
+    greenhouse: ['gh_q_notice_days'],
+    lever: ['lv_notice_period'],
+  };
+
   for (const [portal, expectMap] of Object.entries(EXPECTED_SLOTS)) {
     it(portal + ': every field maps to its exact canonical slot', async () => {
       const html = renderPortalHtml(portal);
@@ -254,8 +260,15 @@ describe('TC-14 — 100% exact field-by-field slot accuracy across all 6 ATS por
         expect(byField[fieldId].matchedSlot).toBe(slot);
       }
       // no field in the portal may fall outside the expected inventory
+      const inventory = [...Object.keys(expectMap), ...(HUMAN_INPUT_FIXTURES[portal] ?? [])];
       for (const fld of fields) {
-        expect(Object.keys(expectMap)).toContain(fld.fieldId);
+        expect(inventory).toContain(fld.fieldId);
+      }
+      // memory-bank fixtures: required screening questions with no canonical slot must
+      // route to the human-input gate (never silently filled with a wrong-slot value)
+      for (const fixtureField of HUMAN_INPUT_FIXTURES[portal] ?? []) {
+        const hiFields = result.humanInputRequired.map((q) => q.fieldId);
+        expect(hiFields, portal + ' fixture ' + fixtureField + ' must pause for human input').toContain(fixtureField);
       }
     });
   }

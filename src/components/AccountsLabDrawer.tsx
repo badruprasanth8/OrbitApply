@@ -4,6 +4,7 @@ import { X, FlaskConical } from 'lucide-react';
 import type { AccountItem, ResumeProfile } from '../types';
 import { AccountsWorkspace } from './AccountsWorkspace';
 import { FormIntelligencePanel } from './FormIntelligencePanel';
+import { CredentialVaultCard } from './CredentialVaultCard';
 import { ProviderIcon } from './ProviderIcon';
 
 export function AccountsLabDrawer({
@@ -164,7 +165,8 @@ export function AccountsLabDrawer({
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 bg-[#F8F9FA]" style={{ display: tab === 'ai' ? 'block' : 'none' }}>
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 bg-[#F8F9FA] space-y-4" style={{ display: tab === 'ai' ? 'block' : 'none' }}>
+          <CredentialVaultCard notify={notify} />
           <FormIntelligencePanel
             profile={profile}
             onUseTempEmailInProfile={onUseTempEmailInProfile}

@@ -734,12 +734,51 @@ export async function startDurableApplyWorkflow({
   });
 
   if (shResult.needsHumanInput && shResult.humanInputChallenge) {
+    // ONNX screening memory bank: auto-answer any question matching a saved answer
+    // at cosine >= 0.84 before ever surfacing a human pause.
+    const questions = shResult.humanInputChallenge.questions ?? [];
+    const autoAnswers = [];
+    const unresolved = [];
+    try {
+      const { lookupAnswer } = await import('../services/qaMemoryBank.mjs');
+      for (const q of questions) {
+        const hit = await lookupAnswer(q.label ?? q.fieldId ?? '');
+        if (hit.matched) {
+          autoAnswers.push({ fieldId: q.fieldId, label: q.label, answer: hit.answer, autoFilled: true, similarity: hit.similarity });
+        } else {
+          unresolved.push(q);
+        }
+      }
+    } catch {
+      unresolved.push(...questions.filter((q) => !autoAnswers.some((a) => a.fieldId === q.fieldId)));
+    }
+
+    if (autoAnswers.length > 0) {
+      checkpointStep(workflow, 'qa_memory_autofill', {
+        autoAnswered: autoAnswers.length,
+        unresolvedCount: unresolved.length,
+        similarities: autoAnswers.map((a) => Math.round((a.similarity ?? 0) * 100) / 100),
+      });
+    }
+
+    if (unresolved.length === 0 && autoAnswers.length > 0) {
+      // Full coverage — never pause: continue the workflow exactly as if a human answered.
+      return continueWorkflowWithAnswers(workflow, autoAnswers, { persistApplication, autoFilled: true });
+    }
+
+    if (autoAnswers.length > 0) {
+      // Partial coverage — bank answers ride along so they are not re-asked.
+      workflow.humanInputAnswers = autoAnswers;
+      workflow.humanInputChallenge = { ...shResult.humanInputChallenge, questions: unresolved };
+    } else {
+      workflow.humanInputChallenge = shResult.humanInputChallenge;
+    }
     workflow.status = 'awaiting_human_input';
-    workflow.humanInputChallenge = shResult.humanInputChallenge;
     workflow.updatedAt = new Date().toISOString();
     checkpointStep(workflow, 'human_input_required', {
-      questionCount: shResult.humanInputChallenge.questions.length,
-      fields: shResult.humanInputChallenge.questions.map((q) => q.fieldId),
+      questionCount: (workflow.humanInputChallenge.questions ?? []).length,
+      fields: (workflow.humanInputChallenge.questions ?? []).map((q) => q.fieldId),
+      autoAnsweredByMemoryBank: autoAnswers.length,
     });
     upsertWorkflow(workflow);
     return { workflow, application: null };
@@ -799,29 +838,24 @@ export async function resumeWorkflowWithEmailOtp(workflowId, { otpCode, verified
   return { workflow, application };
 }
 
-export async function resumeWorkflowWithHumanInput(workflowId, { answers, persistApplication }) {
-  await initDbosEngine();
-
-  const workflow = normalizeLoadedWorkflowForResume(getDurableWorkflow(workflowId));
-  if (!workflow) {
-    return { error: 'workflow_not_found', workflow: null, application: null };
+/**
+ * Shared continuation: re-run the portal fill with human (or ONNX memory-bank
+ * auto-filled) answers and finish the workflow. Extracted so the memory-bank
+ * auto-fill path never has to surface a pause when every question is covered.
+ */
+async function continueWorkflowWithAnswers(workflow, answers, { persistApplication, autoFilled = false }) {
+  if (!autoFilled) {
+    // Persist answers as durable evidence before resuming. This makes memory
+    // reuse available even if the process crashes immediately after this step.
+    await storeHumanInputAnswers({ answers }, { challenge: workflow.humanInputChallenge, source: `workflow:${workflow.id ?? 'unknown'}` });
   }
-  if (workflow.status !== 'awaiting_human_input') {
-    return { error: `workflow_not_awaiting_human_input (status=${workflow.status})`, workflow, application: null };
-  }
-  if (!Array.isArray(answers) || answers.length === 0) {
-    return { error: 'answers_required', workflow, application: null };
-  }
-
-  // Persist answers as durable evidence before resuming. This makes memory
-  // reuse available even if the process crashes immediately after this step.
-  await storeHumanInputAnswers({ answers }, { challenge: workflow.humanInputChallenge, source: `workflow:${workflowId}` });
 
   workflow.status = 'running';
-  workflow.humanInputAnswers = answers;
-  checkpointStep(workflow, 'human_input_received', {
+  workflow.humanInputAnswers = [...(workflow.humanInputAnswers ?? []).filter((a) => a.autoFilled && !answers.some((x) => x.fieldId === a.fieldId)), ...answers];
+  checkpointStep(workflow, autoFilled ? 'qa_memory_autofill_resume' : 'human_input_received', {
     answerCount: answers.length,
     fieldIds: answers.map((a) => a.fieldId).filter(Boolean),
+    autoFilled,
   });
 
   const job = workflowJobSnapshot(workflow);
@@ -852,6 +886,22 @@ export async function resumeWorkflowWithHumanInput(workflowId, { answers, persis
 
   const application = await finalizeWorkflowApplication(workflow, persistApplication);
   return { workflow, application };
+}
+
+export async function resumeWorkflowWithHumanInput(workflowId, { answers, persistApplication }) {
+  await initDbosEngine();
+
+  const workflow = normalizeLoadedWorkflowForResume(getDurableWorkflow(workflowId));
+  if (!workflow) {
+    return { error: 'workflow_not_found', workflow: null, application: null };
+  }
+  if (workflow.status !== 'awaiting_human_input') {
+    return { error: `workflow_not_awaiting_human_input (status=${workflow.status})`, workflow, application: null };
+  }
+  if (!Array.isArray(answers) || answers.length === 0) {
+    return { error: 'answers_required', workflow, application: null };
+  }
+  return continueWorkflowWithAnswers(workflow, answers, { persistApplication });
 }
 
 /** Test support: reset runtime flags; does not delete durable workflow files. */
