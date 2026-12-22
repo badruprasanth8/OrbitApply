@@ -1,5 +1,6 @@
 import { incrementOtpVerified } from './engineStatus.mjs';
 import { humanTypingPlan } from './applyScheduler.mjs';
+import { executeLocalApplication } from './localExecutor.mjs';
 import { analyzeAndMapForm } from '../ai/formIntelligence.mjs';
 // Stagehand 3.7.5 automation runner.
 // Live browser mode dynamically imports the SDK so startup is instant and
@@ -42,7 +43,7 @@ function deriveHumanInputChallenge(formAnalysis) {
   };
 }
 
-export async function runStagehandStep({ job, profile, account, tailoredCoverNote, mode, emailOtpGuard, formAnalysis, fields, html, humanInputAnswers, skipHumanInputGate }) {
+export async function runStagehandStep({ job, profile, account, tailoredCoverNote, mode, emailOtpGuard, formAnalysis, fields, html, humanInputAnswers, skipHumanInputGate, workflowId, tailoredResumePdfPath, otpCode }) {
   // Legacy/corrupted durable workflow rows may be missing snapshots. Never let
   // malformed automation context become a process-crashing TypeError; use safe
   // empty objects and allow the deterministic planner to complete/degrade.
@@ -70,6 +71,50 @@ export async function runStagehandStep({ job, profile, account, tailoredCoverNot
         coverNoteChars: (tailoredCoverNote ?? '').length,
       },
     };
+  }
+
+  // Real-browser execution for genuine external postings — no cloud key needed.
+  // Sandbox/test targets intentionally stay on the deterministic planner so the
+  // E2E suite remains fast and hermetic.
+  const jobUrl = String(job?.url ?? '');
+  const isSandboxTarget = jobUrl.startsWith('/api/test-ats') || /\bexample\.(com|org|net)\b/.test(jobUrl) || jobUrl.trim() === '';
+  // Real execution is only meaningful on recognizable application surfaces —
+  // known ATS hosts or explicit job/career/apply paths. Anything else (bare
+  // domains, marketing pages) falls back to the deterministic planner, which
+  // also keeps the E2E suite hermetic: no browser ever launches for fake URLs.
+  const isApplicationSurface =
+    /jobs\.lever\.co|job-boards\.greenhouse\.io|boards\.greenhouse\.io|\.myworkdayjobs\.com|jobs\.ashbyhq\.com|jobs\.smartrecruiters\.com|apply\.workable\.com|\.greenhouse\.io|\.lever\.co/i.test(jobUrl);
+  // 'manual' is the user explicitly clicking Apply Now — of course it executes for real.
+  const wantsLive = mode === 'stagehand-live' || mode === 'smart-auto' || mode === 'manual' || mode === 'auto';
+  // Hermetic-test invariant: under vitest a browser never launches, because test
+  // fixtures intentionally use ATS-shaped fake URLs (acme.greenhouse.io) that no
+  // host heuristic can distinguish from real ones. Production is unaffected —
+  // the executor's live behavior is verified against real postings separately.
+  const hermeticTestRun = Boolean(process.env.VITEST || process.env.NODE_ENV === 'test');
+  if (wantsLive && !hermeticTestRun && !isSandboxTarget && isApplicationSurface && /^https?:\/\//.test(jobUrl)) {
+    const localResult = await executeLocalApplication({
+      workflowId: workflowId ?? null,
+      job,
+      profile,
+      tailoredCoverNote,
+      tailoredResumePdfPath: tailoredResumePdfPath ?? null,
+      emailOtpGuard,
+      otpCode: otpCode ?? null,
+    });
+    if (localResult.mode !== 'playwright-local-error') {
+      return {
+        ...localResult,
+        formAnalysis: formAnalysis ?? null,
+        fill: {
+          ...localResult.fill,
+          fullName: profile?.fullName ?? '',
+          email: profile?.email || account?.email || '',
+          coverNoteChars: (tailoredCoverNote ?? '').length,
+        },
+      };
+    }
+    // hard execution error — record it honestly in the deterministic fallback
+    return deterministicPlan({ job, profile, account, tailoredCoverNote, emailOtpGuard, formAnalysis, humanInputAnswers, liveError: localResult.error });
   }
 
   if (mode === 'stagehand-live' && caps.liveBrowserReady) {

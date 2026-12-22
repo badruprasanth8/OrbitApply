@@ -32,39 +32,116 @@ function escapePdfText(text) {
 }
 
 function synthesizeResumePdf({ workflowId, profile, tailoredCoverNote }) {
-  const lines = [
-    `OrbitApply Tailored Resume Artifact`,
-    `Workflow: ${workflowId}`,
-    `Candidate: ${profile?.fullName ?? 'Unknown candidate'}`,
-    `Headline: ${profile?.headline ?? ''}`,
-    `Email: ${profile?.email ?? ''}`,
-    `Phone: ${profile?.phone ?? ''}`,
-    `Location: ${profile?.location ?? ''}`,
-    `Skills: ${(profile?.skills ?? []).slice(0, 14).join(', ')}`,
-    `Tailored note: ${tailoredCoverNote ?? ''}`,
-  ].filter(Boolean);
-  const textOps = lines
-    .map((line, i) => `BT /F1 ${i === 0 ? 16 : 10} Tf 48 ${780 - i * 22} Td (${escapePdfText(line)}) Tj ET`)
-    .join('\n');
-  const stream = `${textOps}\n`;
-  const objects = [
-    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
-    '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
-    '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >> endobj',
-    '4 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
-    `5 0 obj << /Length ${Buffer.byteLength(stream)} >> stream\n${stream}endstream endobj`,
-  ];
+  void workflowId;
+  // Employer-facing layout: this PDF is what a hiring team actually opens.
+  const content = [];
+  const push = (text, size = 10, gap = 16) => content.push({ text: String(text ?? ''), size, gap });
+  push(profile?.fullName ?? 'Candidate', 18, 26);
+  if (profile?.headline) push(profile.headline, 12, 18);
+  const contact = [profile?.email, profile?.phone, profile?.location].filter(Boolean).join('  |  ');
+  if (contact) push(contact, 9, 20);
+  if (profile?.linkedInUrl) push(profile.linkedInUrl, 9, 16);
+  if (profile?.summary) {
+    push('SUMMARY', 10, 14);
+    for (const line of wrapText(profile.summary, 95)) push(line, 9, 13);
+  }
+  const roles = Array.isArray(profile?.experience) ? profile.experience : [];
+  if (roles.length > 0) {
+    push('EXPERIENCE', 10, 16);
+    for (const role of roles) {
+      const heading = [role?.role, role?.company].filter(Boolean).join(' — ');
+      const dates = [role?.start, role?.end].filter(Boolean).join(' – ');
+      push(heading + (dates ? '  (' + dates + ')' : ''), 10, 14);
+      for (const bullet of (role?.bullets ?? []).slice(0, 6)) {
+        for (const [i, line] of wrapText(String(bullet), 92).entries()) {
+          push((i === 0 ? '• ' : '  ') + line, 9, 12);
+        }
+      }
+    }
+  }
+  if ((profile?.skills ?? []).length > 0) {
+    push('SKILLS', 10, 16);
+    for (const line of wrapText(profile.skills.join(', '), 95)) push(line, 9, 13);
+  }
+  if (profile?.education) {
+    push('EDUCATION', 10, 16);
+    for (const line of wrapText(String(profile.education), 95)) push(line, 9, 13);
+  }
+  if (tailoredCoverNote) {
+    push('COVER NOTE', 10, 16);
+    for (const line of wrapText(tailoredCoverNote, 95)) push(line, 9, 13);
+  }
+
+  // paginate at 52 lines per page
+  const pages = [];
+  let current = [];
+  let y = 0;
+  for (const item of content) {
+    if (y + item.gap > 740 && current.length > 0) {
+      pages.push(current);
+      current = [];
+      y = 0;
+    }
+    current.push(item);
+    y += item.gap;
+  }
+  if (current.length > 0) pages.push(current);
+
+  const objects = [];
+  const pageRefs = [];
+  // object numbering: 1 catalog, 2 pages, then per page: pageObj + contentObj, font last
+  const fontObjNum = 3 + pages.length * 2;
+  let nextObj = 3;
+  const kids = [];
+  for (const pg of pages) {
+    const pageNum = nextObj++;
+    const contentNum = nextObj++;
+    kids.push(pageNum + ' 0 R');
+    let yy = 770;
+    const ops = pg.map((item) => {
+      const op = 'BT /F1 ' + item.size + ' Tf 48 ' + yy + ' Td (' + escapePdfText(item.text) + ') Tj ET';
+      yy -= item.gap;
+      return op;
+    }).join('\n');
+    const stream = ops + '\n';
+    objects.push({ num: pageNum, body: pageNum + ' 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ' + fontObjNum + ' 0 R >> >> /Contents ' + contentNum + ' 0 R >> endobj' });
+    objects.push({ num: contentNum, body: contentNum + ' 0 obj << /Length ' + Buffer.byteLength(stream) + ' >> stream\n' + stream + 'endstream endobj' });
+    pageRefs.push(pageNum);
+  }
+  objects.push({ num: fontObjNum, body: fontObjNum + ' 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj' });
+
+  const totalObjs = fontObjNum;
   let pdf = '%PDF-1.4\n';
   const offsets = [0];
-  for (const object of objects) {
-    offsets.push(Buffer.byteLength(pdf));
-    pdf += `${object}\n`;
-  }
+  const byNum = new Map(objects.map((o) => [o.num, o.body]));
+  const writeObj = (num, body) => {
+    offsets[num] = Buffer.byteLength(pdf);
+    pdf += body + '\n';
+  };
+  writeObj(1, '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj');
+  writeObj(2, '2 0 obj << /Type /Pages /Kids [' + kids.join(' ') + '] /Count ' + kids.length + ' >> endobj');
+  for (let n = 3; n <= totalObjs; n++) writeObj(n, byNum.get(n));
   const xrefStart = Buffer.byteLength(pdf);
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i <= objects.length; i++) pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
-  pdf += `trailer << /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`;
+  pdf += 'xref\n0 ' + (totalObjs + 1) + '\n0000000000 65535 f \n';
+  for (let i = 1; i <= totalObjs; i++) pdf += String(offsets[i]).padStart(10, '0') + ' 00000 n \n';
+  pdf += 'trailer << /Size ' + (totalObjs + 1) + ' /Root 1 0 R >>\nstartxref\n' + xrefStart + '\n%%EOF\n';
   return Buffer.from(pdf, 'utf8');
+}
+
+function wrapText(text, width) {
+  const words = String(text ?? '').split(/\s+/).filter(Boolean);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    if ((cur + ' ' + w).trim().length > width) {
+      if (cur) lines.push(cur);
+      cur = w;
+    } else {
+      cur = (cur + ' ' + w).trim();
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines.length > 0 ? lines : [''];
 }
 
 /**

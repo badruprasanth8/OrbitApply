@@ -479,8 +479,27 @@ export function newWorkflowId() {
   return `dbos-wf-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
 }
 
+function isPlaceholderEmail(email) {
+  const e = String(email ?? '').trim().toLowerCase();
+  if (!e) return true;
+  return e === 'me@gmail.com' || e.endsWith('@example.com') || e.endsWith('@test.com') || e.endsWith('@localhost');
+}
+
 function baseWorkflowRecord({ workflowId = newWorkflowId(), job, profile, account, mode, status = 'running' }) {
   const safeJob = job && typeof job === 'object' ? job : {};
+  // Email binding invariant: an application must never pause on a placeholder inbox.
+  // If the account carries no real email, bind the profile's real email instead —
+  // that is the inbox the candidate actually watches.
+  let boundAccount = account;
+  const profileEmail = String(profile?.email ?? '').trim();
+  if (profileEmail && !isPlaceholderEmail(profileEmail)) {
+    if (!boundAccount || typeof boundAccount !== 'object') {
+      boundAccount = { id: 'profile-bound', label: profileEmail, email: profileEmail, provider: 'profile' };
+    } else if (isPlaceholderEmail(boundAccount.email)) {
+      boundAccount = { ...boundAccount, email: profileEmail };
+    }
+  }
+  account = boundAccount;
   return {
     workflowId,
     jobId: safeJob.id ?? '',
@@ -755,6 +774,7 @@ export async function restartOtpStepAction(workflowId) {
     emailOtpGuard: workflow.emailOtpGuard,
     formAnalysis: workflow.formAnalysis,
     tailoredResumePdfPath: workflow.tailoredResumePdfPath,
+    workflowId: workflow.workflowId,
   });
   checkpointStep(workflow, 'stagehand_fill_form', {
     mode: shResult.mode,
@@ -825,6 +845,7 @@ export async function startDurableApplyWorkflow({
     html,
     humanInputAnswers,
     tailoredResumePdfPath: artifact.pdfPath,
+    workflowId,
   });
   if (!workflow.formAnalysis && shResult.formAnalysis) {
     workflow.formAnalysis = snapshotFormAnalysisForWorkflow(shResult.formAnalysis);
@@ -974,6 +995,8 @@ async function continueWorkflowWithAnswers(workflow, answers, { persistApplicati
     formAnalysis: workflow.formAnalysis,
     humanInputAnswers: answers,
     skipHumanInputGate: true,
+    tailoredResumePdfPath: workflow.tailoredResumePdfPath ?? null,
+    workflowId: workflow.workflowId,
   });
   checkpointStep(workflow, 'stagehand_fill_form_after_human_input', {
     mode: shResult.mode,

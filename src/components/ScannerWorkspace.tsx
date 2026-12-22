@@ -15,7 +15,7 @@ import type {
   ResumeTemplateId,
 } from '../types';
 import { analyzeResume, generateTailoredCoverNote, getWasmEngineState, scoreJobsWithWasm } from '../wasm/engine';
-import { scanJobs, submitApplication, fetchSystemResources, startDurableWorkflow, sendOtpAction, fetchDurableWorkflows } from '../lib/api';
+import { scanJobs, fetchSystemResources, startDurableWorkflow, sendOtpAction, fetchDurableWorkflows } from '../lib/api';
 import { ProfileStage, type ProfileTabOps } from './ProfileStage';
 import { WorkflowCommandHub } from './WorkflowCommandHub';
 import { ResultsStage } from './ResultsStage';
@@ -82,7 +82,30 @@ export function ScannerWorkspace({
   tabOps: ProfileTabOps;
   onTelemetryChange?: (props: ScannerStageCompositionProps) => void;
 }) {
-  const [jobs, setJobs] = useState<JobListing[]>([]);
+  const [jobs, setJobs] = useState<JobListing[]>(() => {
+    // Jobs survive backend/browser restarts — scans and .hbs imports are real user work.
+    try {
+      const raw = localStorage.getItem('orbit-market-jobs');
+      const parsed = raw ? JSON.parse(raw) : null;
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      if (jobs.length > 0) localStorage.setItem('orbit-market-jobs', JSON.stringify(jobs.slice(0, 120)));
+      else localStorage.removeItem('orbit-market-jobs');
+    } catch { /* quota exceeded is non-fatal */ }
+  }, [jobs]);
+  // Rehydrated jobs without a live scan: derive honest insights so the
+  // workspace unlocks exactly as an import would.
+  useEffect(() => {
+    if (!insights && jobs.length > 0) {
+      setInsights(deriveInsights(jobs, [{ name: 'Restored workspace', count: jobs.length, status: 'live' }]));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [insights, setInsights] = useState<MarketInsights | null>(null);
   const [scanMeta, setScanMeta] = useState<{ liveApiCount: number; total: number }>(() => {
     try {
@@ -297,17 +320,24 @@ export function ScannerWorkspace({
       }
       const note = job.tailoredCoverNote?.trim() || generateTailoredCoverNote(profile, job);
       try {
-        const { application } = await submitApplication({
+        const res = await startDurableWorkflow({
           job,
           profile,
-          accountId: account.id,
-          accountLabel: account.label,
+          account: null,
           mode: 'manual',
           tailoredCoverNote: note,
+          emailOtpGuard: true,
         });
-        onApplicationSubmitted(application);
-        updateJob({ ...job, status: 'applied', tailoredCoverNote: note });
-        notify(`Applied to ${job.company} — ${application.confirmationCode}`);
+        const wf = res.workflow;
+        if (wf?.workflowId) {
+          if (wf.status === 'awaiting_email_otp') {
+            setAwaitingWorkflows((aws) => (aws.some((w) => w.workflowId === wf.workflowId) ? aws : [...aws, wf]));
+          }
+          log(`  ⟳ REAL APPLICATION STARTED — ${job.company} · ${job.title} (workflow ${wf.workflowId.slice(0, 12)})`, 'info');
+          notify(`Real application started for ${job.company} — track it in Apply; if the portal asks for email verification it will pause there for you`);
+        } else {
+          notify(`Could not start workflow for ${job.company} — see Apply view`);
+        }
       } catch {
         notify('Application failed — network error');
       }
@@ -1001,7 +1031,7 @@ export function ScannerWorkspace({
 
 
 
-          {!insights && !scanning && (
+          {!insights && !scanning && jobs.length === 0 && (
             <div className="surface-card max-w-xl mx-auto mt-16 p-8 text-center">
               <div className="font-display text-xl font-bold text-[#0F172A] mb-2">No market scan yet</div>
               <p className="text-sm text-[#475569] leading-relaxed mb-5">

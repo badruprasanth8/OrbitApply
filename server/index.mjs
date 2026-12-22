@@ -202,8 +202,10 @@ async function fetchJson(url) {
   return res.json();
 }
 
-async function scanRemotive() {
-  const data = await fetchJson('https://remotive.com/api/remote-jobs?limit=30');
+async function scanRemotive(targetRoles) {
+  const role = (targetRoles ?? [])[0];
+  const query = role ? '?search=' + encodeURIComponent(role) + '&limit=30' : '?limit=30';
+  const data = await fetchJson('https://remotive.com/api/remote-jobs' + query);
   return (data.jobs || []).slice(0, 30).map((j) =>
     normalizeJob(
       {
@@ -243,8 +245,11 @@ async function scanArbeitnow() {
   );
 }
 
-async function scanJobicy() {
-  const data = await fetchJson('https://jobicy.com/api/v2/remote-jobs?count=25');
+async function scanJobicy(targetRoles) {
+  const roles = (targetRoles ?? []).join(' ').toLowerCase();
+  const isHr = /\bhr\b|human resources|recruit|talent|people operations/.test(roles);
+  const query = isHr ? '?count=25&industry=hr' : '?count=25';
+  const data = await fetchJson('https://jobicy.com/api/v2/remote-jobs' + query);
   return (data.jobs || []).slice(0, 25).map((j) =>
     normalizeJob(
       {
@@ -397,7 +402,7 @@ export function createApp() {
       { name: 'Jobicy', fn: scanJobicy },
     ];
 
-    const results = await Promise.allSettled(scanners.map((s) => s.fn()));
+    const results = await Promise.allSettled(scanners.map((s) => s.fn(body.targetRoles)));
     results.forEach((result, i) => {
       if (result.status === 'fulfilled' && result.value.length > 0) {
         allJobs.push(...result.value);
