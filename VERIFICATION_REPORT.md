@@ -234,3 +234,34 @@ Unit coverage (`server/otp-state-machine.test.ts`, 8/8): submit invalid → OTP_
 - model-server inference itself is unverified end-to-end (torch/transformers not installed on this host — by design the service degrades gracefully and `byo_hbs_paste` remains the zero-cost default).
 - Docker images not yet built locally (no Docker daemon verified on host); compose file + Dockerfiles are statically correct but unbuilt.
 - Low-spec banner verified absent-correctly on this 32GB host; the positive amber state is unit-tested at the evaluation layer but not screenshot-verified (requires a low-spec machine or floor override).
+
+---
+
+# OrbitApply v3 - Business-Grade Career Suite Verification Addendum
+
+**Date:** 2026-12-22 - **Commits:** 8726099, 1af3236, de3a548 - **Final state: ALL GATES GREEN**
+
+## Static gates
+| Gate | Result |
+|---|---|
+| npx tsc --noEmit | 0 errors |
+| npx vitest run | **236/236 passed** (28 files) incl. careerSignals (ghost-job/low-fit), followUpNudges (7-day), employers registry loading, globe occlusion |
+
+## v3 milestone audit (agent-browser, live)
+
+| Item | Result | Evidence |
+|---|---|---|
+| Executive visual language | PASS - cobalt #0052CC, hairline #E2E8F0 borders, tabular numerals, surface hierarchy migrated globally | `_v3-hub.png` |
+| Rail relabel plain-English | PASS - Overview/Profiles/Jobs/Apply/Activity/Settings, unclipped in 88px rail | live DOM |
+| TopBar | PASS - Profile Switcher dropdown, Gmail Connected pill, Applications (121) real-only count, Settings gear | `_v3-md2.png` |
+| Overview command center | PASS - 4-card KPI strip, Resume Readiness + tips popover, privacy pill + "What Leaves Your Machine" popover, readiness checklist, action table | verified live prior commit |
+| Jobs master-detail | PASS - clicking row opens persistent 420px dossier pane (alignment ring, verified/gap skills, role description, cover letter/recruiter note); Low Fit - Skip Recommended badges on rows | `_v3-md2.png` |
+| Ghost-job / low-fit / follow-up nudge logic | PASS - 16/16 unit tests (jobSignals.ts, followUpNudges.ts) | vitest |
+| employers/ community registry | PASS - JSON registry + BOM-tolerant loader + tests; seeds merged into 1020-company directory | vitest |
+| Profiles 4-tab hub | PASS - Career & Experience / Resume Templates / Email & Answers (7-field card) / Activity all render; template gallery confirm routes to career tab | `_v3-hub.png` |
+| Globe occlusion invariant | PASS - zero violations across rotation sampling; 4 unit tests | prior milestone, unchanged |
+
+## Honest carry-overs
+- The Apply tab sticky Pause All / Stop & Clear controls spec is partially met (worker pause exists in AutoApplyPanel; a dedicated sticky header bar is a future polish item).
+- Offer & Salary-Gap Review drawer triggers on real offer events only - untriggered in test data (no offer-state applications), logic path present but not browser-verified.
+- Interview Prep brief remains verified from v2 milestone (wiring unchanged).
