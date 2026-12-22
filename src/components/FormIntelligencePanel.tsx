@@ -24,9 +24,9 @@ import { ProcessIcon } from './ProcessIcon';
 import { formatCurrency } from '../lib/format';
 
 const METHOD_BADGE: Record<string, string> = {
-  'hf-onnx-embedding': 'border-[#0066CC]/40 bg-[#0066CC]/10 text-[#0066CC]',
-  'hybrid-hf+dom': 'border-[#0066CC]/40 bg-[#0066CC]/10 text-[#0066CC]',
-  'dom-heuristic': 'border-slate-400/40 bg-slate-400/10 text-[#1F2937]',
+  'hf-onnx-embedding': 'border-[#0052CC]/40 bg-[#0052CC]/10 text-[#0052CC]',
+  'hybrid-hf+dom': 'border-[#0052CC]/40 bg-[#0052CC]/10 text-[#0052CC]',
+  'dom-heuristic': 'border-slate-400/40 bg-slate-400/10 text-[#0F172A]',
 };
 
 const METHOD_LABEL: Record<string, string> = {
@@ -160,46 +160,46 @@ export function FormIntelligencePanel({
         <div className="rounded-md bg-[#F1F3F5] p-4">
           <div className="flex items-center gap-2 mb-3">
             <ProcessIcon state={sh?.state && sh.state !== 'idle' ? 'active' : 'idle'} size={14} />
-            <h3 className="font-display text-sm font-semibold text-[#1F2937]">Stagehand Engine</h3>
+            <h3 className="font-display text-sm font-semibold text-[#0F172A]">Stagehand Engine</h3>
             <span className={`ml-auto px-2 py-0.5 rounded-full border font-mono text-[11px] tracking-widest ${
-              sh?.state === 'idle' ? 'border-emerald-400/40 bg-emerald-400/10 text-[#10B981]' : 'border-[#0066CC]/40 bg-[#0066CC]/10 text-[#0066CC] animate-pulse-soft'
+              sh?.state === 'idle' ? 'border-emerald-400/40 bg-emerald-400/10 text-[#10B981]' : 'border-[#0052CC]/40 bg-[#0052CC]/10 text-[#0052CC] animate-pulse-soft'
             }`}>
               {(sh?.state ?? 'unknown').toUpperCase()}
             </span>
           </div>
-          <div className="space-y-1.5 font-mono text-[11px] text-[#5B6470]">
-            <div className="flex justify-between"><span>SDK</span><span className="text-[#1F2937]">3.7.5</span></div>
-            <div className="flex justify-between"><span>TOTAL RUNS</span><span className="text-[#0066CC]">{sh?.totalRuns ?? 0}</span></div>
+          <div className="space-y-1.5 font-mono text-[11px] text-[#475569]">
+            <div className="flex justify-between"><span>SDK</span><span className="text-[#0F172A]">3.7.5</span></div>
+            <div className="flex justify-between"><span>TOTAL RUNS</span><span className="text-[#0052CC]">{sh?.totalRuns ?? 0}</span></div>
             <div className="flex justify-between"><span>OTPS VERIFIED</span><span className="text-[#10B981]">{sh?.totalOtpVerified ?? 0}</span></div>
-            <div className="flex justify-between gap-2"><span className="shrink-0">LAST ACTION</span><span className="text-[#1F2937] truncate">{sh?.lastAction ?? '—'}</span></div>
+            <div className="flex justify-between gap-2"><span className="shrink-0">LAST ACTION</span><span className="text-[#0F172A] truncate">{sh?.lastAction ?? '—'}</span></div>
           </div>
         </div>
 
         {/* HF ONNX + NPU */}
         <div className="rounded-md bg-[#F1F3F5] p-4">
           <div className="flex items-center gap-2 mb-3">
-            <Brain size={14} className="text-[#0066CC]" />
-            <h3 className="font-display text-sm font-semibold text-[#1F2937]">HF ONNX + Accelerators</h3>
+            <Brain size={14} className="text-[#0052CC]" />
+            <h3 className="font-display text-sm font-semibold text-[#0F172A]">HF ONNX + Accelerators</h3>
             <span className={`ml-auto px-2 py-0.5 rounded-full border font-mono text-[11px] tracking-widest ${
               hf?.hfStatus === 'ready' ? 'border-emerald-400/40 bg-emerald-400/10 text-[#10B981]'
-                : hf?.hfStatus === 'loading' ? 'border-[#0066CC]/40 bg-[#0066CC]/10 text-[#0066CC] animate-pulse-soft'
-                : 'border-[#E2E6EA] bg-[#F8F6F2] text-[#5B6470]'
+                : hf?.hfStatus === 'loading' ? 'border-[#0052CC]/40 bg-[#0052CC]/10 text-[#0052CC] animate-pulse-soft'
+                : 'border-[#E2E8F0] bg-[#F8F6F2] text-[#475569]'
             }`}>
               {(hf?.hfStatus ?? 'cold').toUpperCase()}
             </span>
           </div>
-          <div className="space-y-1.5 font-mono text-[11px] text-[#5B6470] mb-3">
-            <div className="flex justify-between gap-2"><span>MODEL</span><span className="text-[#1F2937]">all-MiniLM-L6-v2 q8</span></div>
-            <div className="flex justify-between gap-2"><span>NPU</span><span className={accelerators?.npuDetected ? 'text-[#10B981]' : 'text-[#5B6470]'}>
+          <div className="space-y-1.5 font-mono text-[11px] text-[#475569] mb-3">
+            <div className="flex justify-between gap-2"><span>MODEL</span><span className="text-[#0F172A]">all-MiniLM-L6-v2 q8</span></div>
+            <div className="flex justify-between gap-2"><span>NPU</span><span className={accelerators?.npuDetected ? 'text-[#10B981]' : 'text-[#475569]'}>
               {accelerators?.npuDetected ? accelerators.npuName || 'Detected' : 'not detected'}
             </span></div>
-            <div className="flex justify-between gap-2"><span>GPU</span><span className="text-[#1F2937] truncate">{accelerators?.gpuName || '—'}</span></div>
-            <div className="flex justify-between gap-2"><span>DEVICE</span><span className="text-[#0066CC]">{accelerators?.recommendedHfDevice ?? 'cpu'} · onnxruntime-node</span></div>
+            <div className="flex justify-between gap-2"><span>GPU</span><span className="text-[#0F172A] truncate">{accelerators?.gpuName || '—'}</span></div>
+            <div className="flex justify-between gap-2"><span>DEVICE</span><span className="text-[#0052CC]">{accelerators?.recommendedHfDevice ?? 'cpu'} · onnxruntime-node</span></div>
           </div>
           <button
             onClick={() => void warmup()}
             disabled={warming || hf?.hfStatus === 'ready' || hf?.hfStatus === 'loading'}
-            className="w-full py-2 rounded-lg bg-violet-500/80 hover:bg-[#0066CC] text-white text-xs font-bold transition-colors disabled:opacity-40"
+            className="w-full py-2 rounded-lg bg-violet-500/80 hover:bg-[#0052CC] text-white text-xs font-bold transition-colors disabled:opacity-40"
           >
             <span className="inline-flex items-center gap-1.5 justify-center">{(warming || hf?.hfStatus === 'loading') && <ProcessIcon state="active" size={12} />}{hf?.hfStatus === 'ready' ? `✓ Model Warm (${aiStatus?.formAi.embeddingSlots ?? 19} slot embeddings)` : warming || hf?.hfStatus === 'loading' ? 'Loading ONNX weights…' : 'Warm Up HF Model'}</span>
           </button>
@@ -209,11 +209,11 @@ export function FormIntelligencePanel({
         {/* Temp email */}
         <div className="rounded-md bg-[#F1F3F5] p-4">
           <div className="flex items-center gap-2 mb-3">
-            <Mail size={14} className="text-[#0066CC]" />
-            <h3 className="font-display text-sm font-semibold text-[#1F2937]">Temp Email Testing</h3>
+            <Mail size={14} className="text-[#0052CC]" />
+            <h3 className="font-display text-sm font-semibold text-[#0F172A]">Temp Email Testing</h3>
             {inbox && (
               <span className={`ml-auto px-2 py-0.5 rounded-full border font-mono text-[11px] tracking-widest ${
-                inbox.provider === 'mail.tm-live' ? 'border-emerald-400/40 bg-emerald-400/10 text-[#10B981]' : 'border-[#0066CC]/40 bg-[#0066CC]/10 text-[#0066CC]'
+                inbox.provider === 'mail.tm-live' ? 'border-emerald-400/40 bg-emerald-400/10 text-[#10B981]' : 'border-[#0052CC]/40 bg-[#0052CC]/10 text-[#0052CC]'
               }`}>
                 {inbox.provider === 'mail.tm-live' ? 'mail.tm LIVE' : 'LOCAL TEST'}
               </span>
@@ -221,23 +221,23 @@ export function FormIntelligencePanel({
           </div>
           {inbox ? (
             <>
-              <div className="font-mono text-[11px] text-[#0066CC] truncate mb-2">{inbox.address}</div>
+              <div className="font-mono text-[11px] text-[#0052CC] truncate mb-2">{inbox.address}</div>
               <div className="flex flex-wrap gap-1.5 mb-2">
                 <button
                   onClick={() => { onUseTempEmailInProfile(inbox.address); notify('Temp email set as active profile email'); }}
-                  className="flex-1 px-2 py-1.5 rounded-lg border border-[#0066CC]/40 bg-[#0066CC]/10 text-[#0066CC] text-[11px] font-medium hover:bg-[#5B21B6]/20"
+                  className="flex-1 px-2 py-1.5 rounded-lg border border-[#0052CC]/40 bg-[#0052CC]/10 text-[#0052CC] text-[11px] font-medium hover:bg-[#5B21B6]/20"
                 >
                   Use in Active Profile
                 </button>
-                <button onClick={() => void refreshInbox()} className="p-1.5 rounded-lg border border-[#E2E6EA] text-[#5B6470] hover:text-[#0066CC]" title="Refresh inbox">
+                <button onClick={() => void refreshInbox()} className="p-1.5 rounded-lg border border-[#E2E8F0] text-[#475569] hover:text-[#0052CC]" title="Refresh inbox">
                   <RefreshCcw size={12} />
                 </button>
               </div>
               <div className="space-y-1 max-h-24 overflow-y-auto">
-                {messages.length === 0 && <div className="font-mono text-[11px] text-[#5B6470] py-1">inbox empty — OTP mails appear here instantly</div>}
+                {messages.length === 0 && <div className="font-mono text-[11px] text-[#475569] py-1">inbox empty — OTP mails appear here instantly</div>}
                 {messages.slice(0, 4).map((m) => (
                   <div key={m.id} className="flex items-center gap-1.5 text-[11px] font-mono">
-                    <span className="text-[#5B6470] truncate flex-1">{m.subject}</span>
+                    <span className="text-[#475569] truncate flex-1">{m.subject}</span>
                     {m.otpCode && (
                       <span className="flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-[#D97706]/15 border border-amber-400/30 text-[#D97706] shrink-0">
                         <KeyRound size={8} />{m.otpCode}
@@ -251,7 +251,7 @@ export function FormIntelligencePanel({
             <button
               onClick={() => void generateInbox()}
               disabled={creatingInbox}
-              className="w-full py-2 rounded-lg bg-[#0066CC] hover:bg-[#5B21B6] text-white text-xs font-bold transition-colors disabled:opacity-40"
+              className="w-full py-2 rounded-lg bg-[#0052CC] hover:bg-[#5B21B6] text-white text-xs font-bold transition-colors disabled:opacity-40"
             >
               {creatingInbox ? 'Creating inbox…' : 'Generate Temp Email (mail.tm)'}
             </button>
@@ -263,14 +263,14 @@ export function FormIntelligencePanel({
       <div className="rounded-md bg-[#F1F3F5] p-5">
         <div className="flex flex-wrap items-center gap-3 mb-4">
           <FlaskConical size={15} className="text-[#10B981]" />
-          <h3 className="font-display text-sm font-semibold text-[#1F2937]">Interactive Unique Form Analyzer</h3>
+          <h3 className="font-display text-sm font-semibold text-[#0F172A]">Interactive Unique Form Analyzer</h3>
           <div className="flex gap-1.5">
             {catalog.map((c) => (
               <button
                 key={c.portal}
                 onClick={() => { setSelectedPortal(c.portal); setAnalysis(null); }}
                 className={`px-2.5 py-1.5 rounded-lg border text-xs transition-colors ${
-                  selectedPortal === c.portal ? 'border-emerald-400/50 bg-emerald-400/10 text-[#10B981]' : 'border-[#E2E6EA] text-[#5B6470] hover:bg-[#F1F3F5]'
+                  selectedPortal === c.portal ? 'border-emerald-400/50 bg-emerald-400/10 text-[#10B981]' : 'border-[#E2E8F0] text-[#475569] hover:bg-[#F1F3F5]'
                 }`}
               >
                 {c.brand} ({c.company})
@@ -283,7 +283,7 @@ export function FormIntelligencePanel({
               href={selectedMeta.url}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E6EA] text-xs text-[#1F2937] hover:bg-[#F1F3F5]"
+              className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] text-xs text-[#0F172A] hover:bg-[#F1F3F5]"
             >
               <ExternalLink size={11} /> Open Live Portal
             </a>
@@ -291,7 +291,7 @@ export function FormIntelligencePanel({
           <button
             onClick={() => void analyzePortal()}
             disabled={analyzing}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1F2937] hover:bg-[#1F2937] text-white text-xs font-bold transition-colors disabled:opacity-40"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-[#0F172A] text-white text-xs font-bold transition-colors disabled:opacity-40"
           >
             <Brain size={12} /> {analyzing ? 'Analyzing…' : 'Analyze & Map Form with HF AI'}
           </button>
@@ -299,11 +299,11 @@ export function FormIntelligencePanel({
 
         {analysis && (
           <>
-            <div className="flex flex-wrap items-center gap-4 mb-3 font-mono text-[11px] text-[#5B6470]">
+            <div className="flex flex-wrap items-center gap-4 mb-3 font-mono text-[11px] text-[#475569]">
               <span>COVERAGE <span className="text-[#10B981] tabular-nums">{analysis.coveragePct}%</span></span>
-              <span>AVG CONFIDENCE <span className="text-[#0066CC] tabular-nums">{analysis.avgConfidence}%</span></span>
-              <span>INFERENCE <span className="text-[#0066CC] tabular-nums">{analysis.inferenceMs}ms</span></span>
-              <span>ENGINE <span className="text-[#1F2937]">{analysis.modelStatus}</span></span>
+              <span>AVG CONFIDENCE <span className="text-[#0052CC] tabular-nums">{analysis.avgConfidence}%</span></span>
+              <span>INFERENCE <span className="text-[#0052CC] tabular-nums">{analysis.inferenceMs}ms</span></span>
+              <span>ENGINE <span className="text-[#0F172A]">{analysis.modelStatus}</span></span>
               <span className="flex-1" />
               {(
                 [
@@ -317,7 +317,7 @@ export function FormIntelligencePanel({
                   key={f.id}
                   onClick={() => setConfFilter(f.id)}
                   className={`px-2 py-1 rounded-lg border text-[11px] transition-colors ${
-                    confFilter === f.id ? 'border-[#0066CC]/50 bg-[#EBF4FF] text-[#0066CC]' : 'border-[#E2E6EA] text-[#5B6470] hover:bg-[#F1F3F5]'
+                    confFilter === f.id ? 'border-[#0052CC]/50 bg-[#EBF4FF] text-[#0052CC]' : 'border-[#E2E8F0] text-[#475569] hover:bg-[#F1F3F5]'
                   }`}
                 >
                   {f.label}
@@ -328,15 +328,15 @@ export function FormIntelligencePanel({
                   void navigator.clipboard.writeText(JSON.stringify(analysis.mappings, null, 2));
                   notify('Field mappings copied as JSON');
                 }}
-                className="px-2 py-1 rounded-lg border border-[#E2E6EA] text-[11px] text-[#1F2937] hover:bg-[#F1F3F5] transition-colors"
+                className="px-2 py-1 rounded-lg border border-[#E2E8F0] text-[11px] text-[#0F172A] hover:bg-[#F1F3F5] transition-colors"
               >
                 Copy JSON
               </button>
             </div>
-            <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-md border border-[#E2E6EA]">
+            <div className="overflow-x-auto max-h-[420px] overflow-y-auto rounded-md border border-[#E2E8F0]">
               <table className="w-full text-left">
                 <thead className="sticky top-0 z-10 bg-[#FFFFFF]/95 backdrop-blur-xl">
-                  <tr className="font-mono text-[11px] tracking-widest text-[#5B6470] border-b border-[#E2E6EA]">
+                  <tr className="font-mono text-[11px] tracking-widest text-[#475569] border-b border-[#E2E8F0]">
                     <th className="pb-2 pr-3">DOM FIELD</th>
                     <th className="pb-2 pr-3">LABEL</th>
                     <th className="pb-2 pr-3">MAPPED SLOT</th>
@@ -354,25 +354,25 @@ export function FormIntelligencePanel({
                       return true;
                     })
                     .map((m) => (
-                    <tr key={m.fieldId} className="border-b border-[#E2E6EA] text-xs">
-                      <td className="py-2 pr-3 font-mono text-[11px] text-[#5B6470]">{m.fieldId}</td>
-                      <td className="py-2 pr-3 text-[#1F2937] max-w-[180px] truncate" title={m.domLabel}>{m.domLabel || '—'}</td>
+                    <tr key={m.fieldId} className="border-b border-[#E2E8F0] text-xs">
+                      <td className="py-2 pr-3 font-mono text-[11px] text-[#475569]">{m.fieldId}</td>
+                      <td className="py-2 pr-3 text-[#0F172A] max-w-[180px] truncate" title={m.domLabel}>{m.domLabel || '—'}</td>
                       <td className="py-2 pr-3">
                         {m.matchedSlot ? (
                           <span className="px-1.5 py-0.5 rounded bg-emerald-400/15 border border-emerald-400/30 text-[#10B981] font-mono text-[11px]">{m.matchedSlot}</span>
                         ) : (
-                          <span className="text-[#5B6470] font-mono text-[11px]">unmapped</span>
+                          <span className="text-[#475569] font-mono text-[11px]">unmapped</span>
                         )}
                       </td>
                       <td className="py-2 pr-3 w-28">
                         <div className="flex items-center gap-1.5">
                           <div className="flex-1 h-1.5 rounded-full bg-[#F1F3F5] overflow-hidden">
                             <div
-                              className={`h-full rounded-full ${m.confidence >= 70 ? 'bg-emerald-400' : m.confidence >= 45 ? 'bg-[#0066CC]' : 'bg-[#D97706]'}`}
+                              className={`h-full rounded-full ${m.confidence >= 70 ? 'bg-emerald-400' : m.confidence >= 45 ? 'bg-[#0052CC]' : 'bg-[#D97706]'}`}
                               style={{ width: `${m.confidence}%` }}
                             />
                           </div>
-                          <span className="font-mono text-[11px] text-[#5B6470] w-8 text-right tabular-nums">{m.confidence}%</span>
+                          <span className="font-mono text-[11px] text-[#475569] w-8 text-right tabular-nums">{m.confidence}%</span>
                         </div>
                       </td>
                       <td className="py-2 pr-3">
@@ -382,7 +382,7 @@ export function FormIntelligencePanel({
                       </td>
                       <td className="py-2 pr-2 w-[240px]">
                         <input
-                          className="w-full bg-[#F8F6F2] border border-[#E2E6EA] rounded px-2 py-1 font-mono text-[11px] text-[#1F2937] outline-none focus:shadow-[0_0_0_2px_#0066CC]"
+                          className="w-full bg-[#F8F6F2] border border-[#E2E8F0] rounded px-2 py-1 font-mono text-[11px] text-[#0F172A] outline-none focus:shadow-[0_0_0_2px_#0052CC]"
                           value={valueOverrides[m.fieldId] ?? (m.matchedSlot === 'desiredSalary' && /^\d+$/.test(m.valueToFill) ? formatCurrency(Number(m.valueToFill)) : m.valueToFill)}
                           onChange={(e) => setValueOverrides((v) => ({ ...v, [m.fieldId]: e.target.value }))}
                           title={m.reasoning}
@@ -396,25 +396,25 @@ export function FormIntelligencePanel({
           </>
         )}
         {!analysis && !analyzing && (
-          <div className="text-xs text-[#5B6470] py-6 text-center">
+          <div className="text-xs text-[#475569] py-6 text-center">
             Pick a portal and run the analyzer — cryptic unseen fields get semantically mapped to your profile slots
           </div>
         )}
         {analyzing && (
-          <div className="text-center py-6 font-mono text-xs text-[#0066CC] animate-pulse-soft">EMBEDDING FIELDS · COMPUTING COSINE SIMILARITY · FUSING DOM PRIORS…</div>
+          <div className="text-center py-6 font-mono text-xs text-[#0052CC] animate-pulse-soft">EMBEDDING FIELDS · COMPUTING COSINE SIMILARITY · FUSING DOM PRIORS…</div>
         )}
       </div>
 
       {/* E2E suite */}
       <div className="rounded-md bg-[#F1F3F5] p-5">
         <div className="flex flex-wrap items-center gap-3 mb-4">
-          <Cpu size={15} className="text-[#0066CC]" />
-          <h3 className="font-display text-sm font-semibold text-[#1F2937]">End-to-End Validation Test Suite</h3>
+          <Cpu size={15} className="text-[#0052CC]" />
+          <h3 className="font-display text-sm font-semibold text-[#0F172A]">End-to-End Validation Test Suite</h3>
           <div className="flex-1" />
           <button
             onClick={() => void runSuite()}
             disabled={runningE2e}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1F2937] text-white text-xs font-bold hover:brightness-105 transition-all disabled:opacity-40 glow-violet"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F172A] text-white text-xs font-bold hover:brightness-105 transition-all disabled:opacity-40 glow-violet"
           >
             <Play size={12} /> {runningE2e ? 'Suite Running…' : 'Run Full E2E Suite (Temp Email + HF + Stagehand + DBOS)'}
           </button>
@@ -425,7 +425,7 @@ export function FormIntelligencePanel({
         )}
 
         {runningE2e && (
-          <div className="text-center py-6 font-mono text-xs text-[#0066CC] animate-pulse-soft">
+          <div className="text-center py-6 font-mono text-xs text-[#0052CC] animate-pulse-soft">
             CREATING TEMP INBOX · MAPPING 3 UNIQUE PORTALS · PAUSING DBOS AT OTP GATES · EXTRACTING 6-DIGIT CODES · RESUMING WORKFLOWS…
           </div>
         )}
@@ -434,36 +434,36 @@ export function FormIntelligencePanel({
           <div className="space-y-3">
             <div className={`flex items-center gap-3 rounded-md border p-3 ${e2e.ok ? 'border-emerald-400/30 bg-emerald-400/5' : 'border-red-400/30 bg-red-400/5'}`}>
               <ProcessIcon state={e2e.ok ? 'success' : 'error'} size={16} />
-              <span className="text-sm font-medium text-[#1F2937]">
+              <span className="text-sm font-medium text-[#0F172A]">
                 {e2e.summary.passed}/{e2e.summary.total} portals passed
               </span>
-              <span className="font-mono text-[11px] text-[#5B6470]">
+              <span className="font-mono text-[11px] text-[#475569]">
                 {e2e.summary.durationMs}ms · inbox {e2e.summary.tempEmailUsed} ({e2e.summary.inboxProvider})
               </span>
             </div>
             {e2e.testCases.map((tc) => (
-              <div key={tc.id} className={`rounded-md border p-4 ${tc.status === 'passed' ? 'border-emerald-400/25 bg-[#F8F9FA]' : 'border-red-400/30 bg-red-400/5'}`}>
+              <div key={tc.id} className={`rounded-md border p-4 ${tc.status === 'passed' ? 'border-emerald-400/25 bg-[#F8FAFC]' : 'border-red-400/30 bg-red-400/5'}`}>
                 <div className="flex flex-wrap items-center gap-2 mb-2">
                   <span className={`px-2 py-0.5 rounded-full border font-mono text-[11px] tracking-widest ${
                     tc.status === 'passed' ? 'border-emerald-400/40 bg-emerald-400/10 text-[#10B981]' : 'border-red-400/40 bg-red-400/10 text-[#BE123C]'
                   }`}>
                     {tc.status.toUpperCase()}
                   </span>
-                  <span className="text-sm font-medium text-[#1F2937]">{tc.title}</span>
-                  <span className="font-mono text-[11px] text-[#5B6470]">{tc.durationMs}ms</span>
+                  <span className="text-sm font-medium text-[#0F172A]">{tc.title}</span>
+                  <span className="font-mono text-[11px] text-[#475569]">{tc.durationMs}ms</span>
                 </div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-[#5B6470] mb-2">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-[#475569] mb-2">
                   <span>coverage <span className="text-[#10B981]">{tc.coveragePct}%</span></span>
-                  <span>confidence <span className="text-[#0066CC]">{tc.avgConfidence}%</span></span>
+                  <span>confidence <span className="text-[#0052CC]">{tc.avgConfidence}%</span></span>
                   <span>otp <span className="text-[#D97706]">{tc.otpExtracted ?? '—'}</span></span>
                   <span>confirmation <span className="text-[#10B981]">{tc.confirmationCode ?? '—'}</span></span>
-                  <span className="text-[#5B6470]">{tc.workflowId}</span>
+                  <span className="text-[#475569]">{tc.workflowId}</span>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-4">
                   {tc.assertions.map((a, i) => (
                     <div key={i} className="flex items-start gap-1.5 text-[11px] py-0.5">
                       <span className="mt-0.5 shrink-0"><ProcessIcon state={a.pass ? 'success' : 'error'} size={11} /></span>
-                      <span className={a.pass ? 'text-[#5B6470]' : 'text-[#BE123C]'}>{a.check}</span>
+                      <span className={a.pass ? 'text-[#475569]' : 'text-[#BE123C]'}>{a.check}</span>
                     </div>
                   ))}
                 </div>

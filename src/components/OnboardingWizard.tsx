@@ -25,13 +25,13 @@ function DottedProgressRing({ pct, size = 128 }: { pct: number; size?: number })
       <svg width={size} height={size} className="-rotate-90">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#D7DCE2" strokeWidth={stroke} strokeLinecap="round" strokeDasharray="1 9" />
         <circle
-          cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#0066CC" strokeWidth={stroke} strokeLinecap="round"
+          cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#0052CC" strokeWidth={stroke} strokeLinecap="round"
           strokeDasharray={`${filled} ${c - filled}`}
           style={{ transition: 'stroke-dasharray 400ms ease' }}
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="font-mono text-xl font-bold text-[#1F2937] tabular-nums" data-testid="onboarding-progress-pct">{pct}%</span>
+        <span className="font-mono text-xl font-bold text-[#0F172A] tabular-nums" data-testid="onboarding-progress-pct">{pct}%</span>
       </div>
     </div>
   );
@@ -42,10 +42,10 @@ function Section({
   title, open, onToggle, needsReview, children,
 }: { title: string; open: boolean; onToggle: () => void; needsReview: boolean; children: React.ReactNode }) {
   return (
-    <div className={`rounded-md border transition-colors ${needsReview ? 'border-[#F59E0B]/70 bg-[#FFFBEB]/40' : 'border-[#E2E6EA] bg-white'}`}>
+    <div className={`rounded-md border transition-colors ${needsReview ? 'border-[#F59E0B]/70 bg-[#FFFBEB]/40' : 'border-[#E2E8F0] bg-white'}`}>
       <button type="button" onClick={onToggle} className="w-full flex items-center gap-2 px-4 py-3 text-left">
-        <ChevronDown size={14} className={`text-[#5B6470] transition-transform ${open ? '' : '-rotate-90'}`} />
-        <span className="flex-1 text-sm font-semibold text-[#1F2937]">{title}</span>
+        <ChevronDown size={14} className={`text-[#475569] transition-transform ${open ? '' : '-rotate-90'}`} />
+        <span className="flex-1 text-sm font-semibold text-[#0F172A]">{title}</span>
         {needsReview && (
           <span className="flex items-center gap-1 text-[10px] font-medium text-[#B45309] bg-[#F59E0B]/15 px-2 py-0.5 rounded-full">
             <AlertTriangle size={10} /> Needs review
@@ -61,12 +61,12 @@ function Section({
 function Field({
   label, value, onChange, missing, placeholder, textarea,
 }: { label: string; value: string; onChange: (v: string) => void; missing?: boolean; placeholder?: string; textarea?: boolean }) {
-  const cls = `w-full rounded-md px-3 py-2 text-sm text-[#1F2937] outline-none transition-all duration-150 bg-white border focus:shadow-[0_0_0_2px_#0066CC] ${
-    missing ? 'border-[#F59E0B] shadow-[0_0_0_1px_#F59E0B]' : 'border-[#E2E6EA]'
+  const cls = `w-full rounded-md px-3 py-2 text-sm text-[#0F172A] outline-none transition-all duration-150 bg-white border focus:shadow-[0_0_0_2px_#0052CC] ${
+    missing ? 'border-[#F59E0B] shadow-[0_0_0_1px_#F59E0B]' : 'border-[#E2E8F0]'
   }`;
   return (
     <label className="block">
-      <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#5B6470] mb-1">
+      <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#475569] mb-1">
         {label}
         {missing && <span className="text-[9px] font-semibold text-[#B45309] bg-[#F59E0B]/15 px-1.5 py-px rounded-full">missing</span>}
       </span>
@@ -158,8 +158,8 @@ export function OnboardingWizard({
         <div className="flex items-center gap-4 mb-3">
           <DottedProgressRing pct={100} size={64} />
           <div className="flex-1">
-            <h2 className="text-lg font-bold text-[#1F2937]">Choose your resume design</h2>
-            <p className="text-xs text-[#5B6470] mt-0.5">Step 3 — every variant below is rendered live with your verified career data. Click to select, then continue to market role prediction.</p>
+            <h2 className="text-lg font-bold text-[#0F172A]">Choose your resume design</h2>
+            <p className="text-xs text-[#475569] mt-0.5">Step 3 — every variant below is rendered live with your verified career data. Click to select, then continue to market role prediction.</p>
           </div>
         </div>
         <TemplateGallery
@@ -181,13 +181,13 @@ export function OnboardingWizard({
         <div className="flex items-center gap-5">
           <DottedProgressRing pct={completion.pct} />
           <div>
-            <h2 className="text-lg font-bold text-[#1F2937]">Build your profile</h2>
-            <p className="text-xs text-[#5B6470] mt-0.5">
+            <h2 className="text-lg font-bold text-[#0F172A]">Build your profile</h2>
+            <p className="text-xs text-[#475569] mt-0.5">
               {step === 1 ? 'Step 1 of 2 — upload a resume to auto-extract your career graph' : 'Step 2 of 2 — review extracted fields and fill the gaps'}
             </p>
             <div className="mt-2 flex items-center gap-1.5">
               {[1, 2].map((s) => (
-                <span key={s} className={`h-1.5 rounded-full transition-all ${s === step ? 'w-8 bg-[#0066CC]' : s < step ? 'w-4 bg-[#10B981]' : 'w-4 bg-[#D7DCE2]'}`} />
+                <span key={s} className={`h-1.5 rounded-full transition-all ${s === step ? 'w-8 bg-[#0052CC]' : s < step ? 'w-4 bg-[#10B981]' : 'w-4 bg-[#D7DCE2]'}`} />
               ))}
             </div>
           </div>
@@ -208,16 +208,16 @@ export function OnboardingWizard({
               }}
               onClick={() => fileRef.current?.click()}
               className={`cursor-pointer rounded-md border-2 border-dashed px-6 py-12 flex flex-col items-center gap-3 text-center transition-colors ${
-                dragOver ? 'border-[#0066CC] bg-[#EBF4FF]' : 'border-[#C7D0DA] bg-white hover:border-[#0066CC]/60'
+                dragOver ? 'border-[#0052CC] bg-[#EBF4FF]' : 'border-[#C7D0DA] bg-white hover:border-[#0052CC]/60'
               }`}
             >
-              <span className="w-12 h-12 rounded-full bg-[#EBF4FF] text-[#0066CC] flex items-center justify-center">
+              <span className="w-12 h-12 rounded-full bg-[#EBF4FF] text-[#0052CC] flex items-center justify-center">
                 <Upload size={20} strokeWidth={1.8} />
               </span>
-              <div className="text-sm font-semibold text-[#1F2937]">
+              <div className="text-sm font-semibold text-[#0F172A]">
                 {extracting ? 'Extracting career graph…' : 'Drop your resume here, or click to browse'}
               </div>
-              <div className="text-xs text-[#5B6470]">Accepts .pdf, .docx, or .txt — extraction fills the form and knowledge graph automatically</div>
+              <div className="text-xs text-[#475569]">Accepts .pdf, .docx, or .txt — extraction fills the form and knowledge graph automatically</div>
               <input
                 ref={fileRef}
                 type="file"
@@ -234,7 +234,7 @@ export function OnboardingWizard({
               <button
                 data-testid="onboarding-scratch-link"
                 onClick={() => { setStep(2); setOpenSection('personal'); }}
-                className="text-xs font-medium text-[#0066CC] hover:underline"
+                className="text-xs font-medium text-[#0052CC] hover:underline"
               >
                 Or start from scratch
               </button>
@@ -282,9 +282,9 @@ export function OnboardingWizard({
             <Section title="Experience" open={openSection === 'experience'} onToggle={() => setOpenSection(openSection === 'experience' ? '' : 'experience')} needsReview={slotMissing('experience')}>
 
               {draft.experience.map((exp: ExperienceItem, expIdx: number) => (
-                <div key={exp.id} className="grid grid-cols-2 gap-3 border-t border-[#E2E6EA] pt-3 first:border-0 first:pt-0" data-testid={`wizard-exp-entry-${expIdx}`}>
+                <div key={exp.id} className="grid grid-cols-2 gap-3 border-t border-[#E2E8F0] pt-3 first:border-0 first:pt-0" data-testid={`wizard-exp-entry-${expIdx}`}>
                   <div className="col-span-2 flex items-center gap-2 -mb-1">
-                    <span className="text-[10px] font-mono font-semibold tracking-wider text-[#5B6470] uppercase">Role {expIdx + 1}</span>
+                    <span className="text-[10px] font-mono font-semibold tracking-wider text-[#475569] uppercase">Role {expIdx + 1}</span>
                     <span className="flex-1" />
                     <button
                       data-testid={`wizard-exp-delete-${expIdx}`}
@@ -310,7 +310,7 @@ export function OnboardingWizard({
               <button
                 data-testid="wizard-add-experience"
                 onClick={() => patch({ experience: [...draft.experience, { id: `exp-${Date.now()}`, role: '', company: '', duration: '', highlights: [] }] })}
-                className="text-xs font-medium text-[#0066CC] border border-[#0066CC] rounded-md px-3 py-1.5 bg-white hover:bg-[#EBF4FF]"
+                className="text-xs font-medium text-[#0052CC] border border-[#0052CC] rounded-md px-3 py-1.5 bg-white hover:bg-[#EBF4FF]"
               >
                 + Add experience entry
               </button>
@@ -321,14 +321,14 @@ export function OnboardingWizard({
             </Section>
 
             <div className="flex items-center justify-between pt-2">
-              <span className="text-xs text-[#5B6470]">
+              <span className="text-xs text-[#475569]">
                 {ready ? 'All required fields complete' : `${missing.length} required field${missing.length === 1 ? '' : 's'} remaining: ${missing.slice(0, 2).join(', ')}${missing.length > 2 ? '…' : ''}`}
               </span>
               <button
                 data-testid="onboarding-next"
                 onClick={finish}
                 disabled={!ready}
-                className="px-8 py-2.5 rounded-md bg-[#0066CC] text-white text-sm font-semibold hover:bg-[#0052A3] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="px-8 py-2.5 rounded-md bg-[#0052CC] text-white text-sm font-semibold hover:bg-[#0747A6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               >
                 Generate Resume Previews →
               </button>
@@ -340,15 +340,15 @@ export function OnboardingWizard({
       {/* Right column — live A4 preview */}
       <div className="w-[420px] shrink-0 flex flex-col gap-2 overflow-hidden">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold text-[#1F2937]">Live Resume Preview</span>
+          <span className="text-xs font-semibold text-[#0F172A]">Live Resume Preview</span>
           <span
             data-testid="extracted-fields-badge"
-            className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${extracted || completion.filledCount > 0 ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F3F5] text-[#5B6470]'}`}
+            className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${extracted || completion.filledCount > 0 ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F3F5] text-[#475569]'}`}
           >
             {extracted ? 'Extracted fields' : 'Fields'} {completion.filledCount}/{completion.totalCount} matched
           </span>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto rounded-md border border-[#E2E6EA] bg-[#F1F3F5] p-3">
+        <div className="flex-1 min-h-0 overflow-y-auto rounded-md border border-[#E2E8F0] bg-[#F1F3F5] p-3">
           <div className="mx-auto" style={{ width: 381, height: 539 }}>
             <div style={{ transform: 'scale(0.48)', transformOrigin: 'top left', width: 794, height: 1123 }} className="bg-white shadow-md">
               <A4PageDocument profile={draft} design={design} />
@@ -357,7 +357,7 @@ export function OnboardingWizard({
         </div>
         <AnimatePresence>
           {draft.fullName && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[10px] text-[#5B6470] text-center">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[10px] text-[#475569] text-center">
               Every edit on the left reflects here instantly — 794×1123px A4
             </motion.div>
           )}
@@ -382,7 +382,7 @@ function BulletPolisherControls(props: BulletPolisherControlsProps) {
           type="button"
           data-testid="bullet-polish-toggle"
           onClick={() => setShowDiff((v) => !v)}
-          className="text-[10px] font-medium text-[#0066CC] hover:bg-[#EBF4FF] rounded px-1.5 py-0.5 border border-[#0066CC]/30"
+          className="text-[10px] font-medium text-[#0052CC] hover:bg-[#EBF4FF] rounded px-1.5 py-0.5 border border-[#0052CC]/30"
         >
           {showDiff ? 'Hide diff' : `Polish bullets${changed.length ? ` (${changed.length} improvements)` : ''}`}
         </button>
@@ -391,22 +391,22 @@ function BulletPolisherControls(props: BulletPolisherControlsProps) {
         )}
       </div>
       {showDiff && (
-        <div className="mt-2 rounded-md border border-[#E2E6EA] overflow-hidden">
-          <div className="grid grid-cols-2 text-[9px] font-mono uppercase tracking-wider text-[#5B6470] bg-[#F8F9FA] border-b border-[#E2E6EA]">
+        <div className="mt-2 rounded-md border border-[#E2E8F0] overflow-hidden">
+          <div className="grid grid-cols-2 text-[9px] font-mono uppercase tracking-wider text-[#475569] bg-[#F8FAFC] border-b border-[#E2E8F0]">
             <span className="px-2 py-1">Original</span>
-            <span className="px-2 py-1 border-l border-[#E2E6EA]">Enhanced</span>
+            <span className="px-2 py-1 border-l border-[#E2E8F0]">Enhanced</span>
           </div>
           {results.map((r, i) => (
             <div key={i} className={`grid grid-cols-2 text-[11px] leading-relaxed ${r.changed ? '' : 'opacity-50'}`} data-testid={`bullet-diff-row-${i}`}>
-              <span className="px-2 py-1.5 text-[#5B6470] border-b border-[#F1F3F5]">{r.original}</span>
-              <span className={`px-2 py-1.5 border-l border-b border-[#F1F3F5] ${r.changed ? 'text-[#1F2937] bg-[#F0F9FF]/40' : 'text-[#5B6470]'}`}>
+              <span className="px-2 py-1.5 text-[#475569] border-b border-[#F1F3F5]">{r.original}</span>
+              <span className={`px-2 py-1.5 border-l border-b border-[#F1F3F5] ${r.changed ? 'text-[#0F172A] bg-[#F0F9FF]/40' : 'text-[#475569]'}`}>
                 {r.enhanced}
                 {r.metricPlaceholderAdded && <em className="block text-[9px] text-[#B45309] not-italic">metric placeholder added</em>}
               </span>
             </div>
           ))}
           {changed.length > 0 && (
-            <div className="flex justify-end gap-2 px-2 py-1.5 bg-[#F8F9FA]">
+            <div className="flex justify-end gap-2 px-2 py-1.5 bg-[#F8FAFC]">
               <button
                 type="button"
                 data-testid="bullet-polish-apply"
@@ -414,7 +414,7 @@ function BulletPolisherControls(props: BulletPolisherControlsProps) {
                   onApply(results.map((r) => r.enhanced));
                   setShowDiff(false);
                 }}
-                className="text-[10px] font-semibold text-white bg-[#0066CC] hover:bg-[#0052A3] rounded px-2.5 py-1"
+                className="text-[10px] font-semibold text-white bg-[#0052CC] hover:bg-[#0747A6] rounded px-2.5 py-1"
               >
                 Apply enhanced bullets
               </button>

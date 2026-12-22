@@ -53,10 +53,10 @@ export function HbsMarketEngine({
   return (
     <div className="surface-card px-4 py-4 space-y-4" data-testid="hbs-import-panel">
       <div className="flex items-center gap-2">
-        <FileCode2 size={15} className="text-[#0066CC]" />
-        <span className="text-sm font-semibold text-[#1F2937]">Custom .hbs BYO-AI Market Engine</span>
+        <FileCode2 size={15} className="text-[#0052CC]" />
+        <span className="text-sm font-semibold text-[#0F172A]">Import Jobs from ChatGPT / Gemini</span>
         <span className="flex-1" />
-        <button onClick={onClose} className="text-xs text-[#5B6470] hover:text-[#1F2937]">Close</button>
+        <button onClick={onClose} className="text-xs text-[#475569] hover:text-[#0F172A]">Close</button>
       </div>
 
       {/* presets */}
@@ -67,29 +67,29 @@ export function HbsMarketEngine({
             data-testid={`hbs-preset-${p.id}`}
             onClick={() => selectPreset(p.id)}
             className={`px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-              presetId === p.id && template === null ? 'bg-[#0066CC] text-white' : 'bg-white border border-[#E2E6EA] text-[#5B6470] hover:border-[#0066CC]/50'
+              presetId === p.id && template === null ? 'bg-[#0052CC] text-white' : 'bg-white border border-[#E2E8F0] text-[#475569] hover:border-[#0052CC]/50'
             }`}
             title={p.description}
           >
             {p.name}
           </button>
         ))}
-        <span className="text-[10px] text-[#5B6470]">variables fill automatically from your Knowledge Graph</span>
+        <span className="text-[10px] text-[#475569]">variables fill automatically from your Knowledge Graph</span>
       </div>
 
       {/* editable template */}
       <div>
-        <div className="text-[11px] font-medium text-[#5B6470] mb-1">1 · Edit the Handlebars template (optional)</div>
+        <div className="text-[11px] font-medium text-[#475569] mb-1">1 · Edit the Handlebars template (optional)</div>
         <textarea
           data-testid="hbs-template-editor"
           rows={6}
           value={activeTemplate}
           onChange={(e) => setTemplate(e.target.value)}
-          className="w-full rounded-md px-3 py-2 text-[11px] font-mono border border-[#E2E6EA] outline-none focus:shadow-[0_0_0_2px_#0066CC] bg-white resize-y"
+          className="w-full rounded-md px-3 py-2 text-[11px] font-mono border border-[#E2E8F0] outline-none focus:shadow-[0_0_0_2px_#0052CC] bg-white resize-y"
         />
         <div className="flex gap-1.5 mt-1 flex-wrap">
           {['targetRoles', 'verifiedSkills', 'preferredLocations', 'workMode', 'experienceYears'].map((v) => (
-            <span key={v} className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0066CC]">{`{{${v}}}`}</span>
+            <span key={v} className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0052CC]">{`{{${v}}}`}</span>
           ))}
         </div>
       </div>
@@ -97,21 +97,21 @@ export function HbsMarketEngine({
       {/* rendered prompt + copy */}
       <div>
         <div className="flex items-center justify-between mb-1">
-          <span className="text-[11px] font-medium text-[#5B6470]">2 · Copy the rendered prompt into Google AI / Gemini / ChatGPT</span>
+          <span className="text-[11px] font-medium text-[#475569]">2 · Copy the rendered prompt into Google AI / Gemini / ChatGPT</span>
           <button
             data-testid="hbs-copy-prompt"
             onClick={() => void copyPrompt()}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-[11px] font-medium hover:bg-[#EBF4FF]"
+            className="flex items-center gap-1 px-3 py-1.5 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-[11px] font-medium hover:bg-[#EBF4FF]"
           >
             {copied ? <Check size={11} /> : <Copy size={11} />} {copied ? 'Copied' : 'Copy prompt'}
           </button>
         </div>
-        <div data-testid="hbs-rendered-prompt" className="rounded-md bg-[#F1F3F5] px-3 py-2 text-[11px] font-mono text-[#1F2937] whitespace-pre-wrap max-h-36 overflow-y-auto">{rendered}</div>
+        <div data-testid="hbs-rendered-prompt" className="rounded-md bg-[#F1F3F5] px-3 py-2 text-[11px] font-mono text-[#0F172A] whitespace-pre-wrap max-h-36 overflow-y-auto">{rendered}</div>
       </div>
 
       {/* paste response + validate */}
       <div>
-        <div className="text-[11px] font-medium text-[#5B6470] mb-1">3 · Paste the AI's JSON response — strict validation runs before import</div>
+        <div className="text-[11px] font-medium text-[#475569] mb-1">3 · Paste the AI's JSON response — strict validation runs before import</div>
         <textarea
           data-testid="hbs-import-textarea"
           rows={4}
@@ -121,7 +121,7 @@ export function HbsMarketEngine({
             setError(null);
           }}
           placeholder='[{"title": "Senior Engineer", "company": "Acme", "location": "Bengaluru", "applyUrl": "https://boards.greenhouse.io/…", "requiredSkills": ["…"]}]'
-          className="w-full rounded-md px-3 py-2 text-xs font-mono border border-[#E2E6EA] outline-none focus:shadow-[0_0_0_2px_#0066CC] bg-white resize-y"
+          className="w-full rounded-md px-3 py-2 text-xs font-mono border border-[#E2E8F0] outline-none focus:shadow-[0_0_0_2px_#0052CC] bg-white resize-y"
         />
         {error && (
           <div className="mt-1.5 flex items-start gap-1.5 text-[11px] text-[#BE123C] bg-[#FEF2F2] rounded-md px-2.5 py-1.5" data-testid="hbs-import-error">
@@ -132,11 +132,11 @@ export function HbsMarketEngine({
           <button
             data-testid="hbs-import-validate"
             onClick={runValidation}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0066CC] text-white text-xs font-semibold hover:bg-[#0052A3]"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0052CC] text-white text-xs font-semibold hover:bg-[#0747A6]"
           >
             <Sparkles size={12} /> Validate & Import
           </button>
-          <span className="text-[10px] text-[#5B6470]">markdown fences stripped · https applyUrl required · deduped · portal auto-detected · instant WASM scoring</span>
+          <span className="text-[10px] text-[#475569]">markdown fences stripped · https applyUrl required · deduped · portal auto-detected · instant WASM scoring</span>
         </div>
       </div>
     </div>

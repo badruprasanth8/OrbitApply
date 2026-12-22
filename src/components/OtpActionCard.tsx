@@ -156,14 +156,14 @@ export function OtpActionCard({ workflowId, jobTitle, company, otpState, fallbac
   };
 
   return (
-    <div className="rounded-lg border border-[#E2E6EA] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_24px_-4px_rgba(16,24,40,0.05)]" data-testid={`otp-card-${workflowId}`}>
+    <div className="rounded-lg border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_24px_-4px_rgba(16,24,40,0.05)]" data-testid={`otp-card-${workflowId}`}>
       {/* header */}
       <div className="flex items-center gap-2.5 flex-wrap">
         <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] animate-pulse shrink-0" />
-        <span className="text-sm font-semibold text-[#1F2937]">
+        <span className="text-sm font-semibold text-[#0F172A]">
           Action Needed: Enter OTP for {otpState?.companyName || company}
         </span>
-        <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[10px] font-mono text-[#5B6470]">{otpState?.portalFamily || 'ATS'}</span>
+        <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[10px] font-mono text-[#475569]">{otpState?.portalFamily || 'ATS'}</span>
         <span className="flex-1" />
         <span className={`font-mono text-sm font-bold tabular-nums ${expired ? 'text-[#EF4444]' : 'text-[#D97706]'}`} data-testid="otp-countdown">
           {label}
@@ -194,7 +194,7 @@ export function OtpActionCard({ workflowId, jobTitle, company, otpState, fallbac
               maxLength={6}
               onChange={(e) => setDigit(i, e.target.value)}
               onKeyDown={(e) => onKey(i, e)}
-              className="w-9 h-11 rounded-md border border-[#E2E6EA] bg-white text-center text-lg font-mono font-bold text-[#1F2937] outline-none focus:border-[#0066CC] focus:shadow-[0_0_0_2px_rgba(0,102,204,0.15)] transition-all"
+              className="w-9 h-11 rounded-md border border-[#E2E8F0] bg-white text-center text-lg font-mono font-bold text-[#0F172A] outline-none focus:border-[#0052CC] focus:shadow-[0_0_0_2px_rgba(0,102,204,0.15)] transition-all"
             />
           ))}
         </div>
@@ -202,13 +202,13 @@ export function OtpActionCard({ workflowId, jobTitle, company, otpState, fallbac
           data-testid="otp-verify-submit"
           onClick={() => void submit(digits.join(''))}
           disabled={busy !== null || digits.join('').length < 6}
-          className="flex items-center gap-1.5 px-4 py-2.5 rounded-md bg-[#0066CC] text-white text-xs font-semibold hover:bg-[#0052A3] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex items-center gap-1.5 px-4 py-2.5 rounded-md bg-[#0052CC] text-white text-xs font-semibold hover:bg-[#0747A6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           {busy === 'verify' ? <Loader2 size={12} className="animate-spin" /> : <KeyRound size={12} />}
           Verify &amp; Submit
         </button>
       </div>
-      <div className="mt-2 text-[11px] text-[#5B6470]">
+      <div className="mt-2 text-[11px] text-[#475569]">
         Sent to {email} · Waiting for your input (or auto-fetch if inbox connected)
       </div>
 
@@ -218,18 +218,18 @@ export function OtpActionCard({ workflowId, jobTitle, company, otpState, fallbac
           data-testid="otp-resend"
           onClick={() => void resend()}
           disabled={busy !== null || resendsLeft === 0}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-xs font-medium hover:bg-[#EBF4FF] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-xs font-medium hover:bg-[#EBF4FF] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           {busy === 'resend' ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
           Resend OTP
-          <span className="font-mono text-[10px] text-[#5B6470]">{resendCount}/3</span>
+          <span className="font-mono text-[10px] text-[#475569]">{resendCount}/3</span>
         </button>
         <button
           data-testid="otp-update-contact"
           onClick={() => void updateContact()}
           disabled={busy !== null}
           title="Rebind this run to your active profile's latest email & phone, then resend a fresh OTP to the new inbox"
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#E2E6EA] text-[#0066CC] bg-white text-xs font-medium hover:bg-[#EBF4FF] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#E2E8F0] text-[#0052CC] bg-white text-xs font-medium hover:bg-[#EBF4FF] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           {busy === 'update-contact' ? <Loader2 size={11} className="animate-spin" /> : <MailPlus size={11} />}
           Update Email &amp; Resend OTP
@@ -238,7 +238,7 @@ export function OtpActionCard({ workflowId, jobTitle, company, otpState, fallbac
           data-testid="otp-restart"
           onClick={() => void restart()}
           disabled={busy !== null}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#E2E6EA] text-[#5B6470] bg-white text-xs font-medium hover:bg-[#F8F9FA] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#E2E8F0] text-[#475569] bg-white text-xs font-medium hover:bg-[#F8FAFC] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           {busy === 'restart' ? <Loader2 size={11} className="animate-spin" /> : <RotateCcw size={11} />}
           Restart Process

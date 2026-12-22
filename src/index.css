@@ -3,8 +3,9 @@
 @tailwind utilities;
 
 html, body {
-  background: #F8F9FA;
-  color: #1F2937;
+  font-variant-numeric: tabular-nums;
+  background: #F8FAFC;
+  color: #0F172A;
   font-family: 'DM Sans', Inter, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -94,7 +95,7 @@ webview.orbit-webview {
   width: 100%;
   height: 100%;
   border: 0;
-  background: #F8F9FA;
+  background: #F8FAFC;
 }
 
 /* ---------- Design system: FlowCV floating stationery surfaces ---------- */
@@ -104,36 +105,36 @@ webview.orbit-webview {
 }
 .surface-card {
   background: #FFFFFF;
-  border: 1px solid #E2E6EA;
+  border: 1px solid #E2E8F0;
   border-radius: 8px;
   box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06);
 }
 .surface-elevated {
   background: #FFFFFF;
-  border: 1px solid #E2E6EA;
+  border: 1px solid #E2E8F0;
   border-radius: 10px;
   box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06), 0 12px 32px -8px rgba(16, 24, 40, 0.10);
 }
 
 /* ---------- FlowCV utility primitives ---------- */
 .flow-cta {
-  background: #0066CC;
+  background: #0052CC;
   color: #fff;
   box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12);
   transition: background 0.15s ease;
 }
 .flow-cta:hover {
-  background: #0052A3;
+  background: #0747A6;
 }
 .flow-plum {
-  background: #1F2937;
+  background: #0F172A;
   color: #fff;
 }
 .flow-input {
   background: #F1F3F5;
   border: 1px solid transparent;
   border-radius: 8px;
-  color: #1F2937;
+  color: #0F172A;
   outline: none;
   transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
@@ -143,7 +144,7 @@ webview.orbit-webview {
 .flow-input:focus {
   background: #FFFFFF;
   border-color: transparent;
-  box-shadow: 0 0 0 2px #0066CC;
+  box-shadow: 0 0 0 2px #0052CC;
 }
 
 /* ---------- Numbers ---------- */
@@ -157,7 +158,7 @@ input[type="range"].orbit-slider {
   appearance: none;
   height: 4px;
   border-radius: 999px;
-  background: #E2E6EA;
+  background: #E2E8F0;
   outline: none;
   cursor: pointer;
 }
@@ -167,7 +168,7 @@ input[type="range"].orbit-slider::-webkit-slider-thumb {
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: #0066CC;
+  background: #0052CC;
   border: 2px solid #FFFFFF;
   box-shadow: 0 1px 4px rgba(0, 102, 204, 0.35), 0 0 12px rgba(0, 102, 204, 0.15);
   transition: transform 0.15s ease;
@@ -179,14 +180,14 @@ input[type="range"].orbit-slider::-moz-range-thumb {
   width: 14px;
   height: 14px;
   border-radius: 999px;
-  background: #0066CC;
+  background: #0052CC;
   border: 2px solid #FFFFFF;
   box-shadow: 0 1px 4px rgba(0, 102, 204, 0.35), 0 0 12px rgba(0, 102, 204, 0.15);
 }
 input[type="range"].orbit-slider::-moz-range-track {
   height: 4px;
   border-radius: 999px;
-  background: #E2E6EA;
+  background: #E2E8F0;
 }
 
 /* ---------- Accessibility: reduced motion ---------- */
@@ -210,3 +211,23 @@ input[type="range"].orbit-slider::-moz-range-track {
 @media (prefers-reduced-motion: reduce) {
   .toast-timer-bar { animation: none !important; }
 }
+
+/* ---------- Executive typography & badges ---------- */
+h1, h2, h3, .font-display {
+  letter-spacing: -0.01em;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  white-space: nowrap;
+}
+.badge-emerald { background: #ECFDF5; color: #065F46; }
+.badge-blue { background: #EFF6FF; color: #1E40AF; }
+.badge-amber { background: #FFFBEB; color: #92400E; }
+.badge-rose { background: #FEF2F2; color: #991B1B; }

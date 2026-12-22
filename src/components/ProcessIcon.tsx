@@ -6,7 +6,7 @@ export type ProcessState = 'idle' | 'active' | 'success' | 'warning' | 'error';
 export function ProcessIcon({ state, size = 16 }: { state: ProcessState; size?: number }) {
   switch (state) {
     case 'active':
-      return <Loader2 size={size} className="animate-spin text-[#0066CC]" />;
+      return <Loader2 size={size} className="animate-spin text-[#0052CC]" />;
     case 'success':
       return (
         <motion.span
@@ -23,7 +23,7 @@ export function ProcessIcon({ state, size = 16 }: { state: ProcessState; size?: 
     case 'error':
       return <XCircle size={size} className="text-[#BE123C]" />;
     default:
-      return <CircleDot size={size} className="text-[#5B6470]" />;
+      return <CircleDot size={size} className="text-[#475569]" />;
   }
 }
 
@@ -31,7 +31,7 @@ export function RotatingChevron({ open, size = 14 }: { open: boolean; size?: num
   return (
     <ChevronDown
       size={size}
-      className={`text-[#5B6470] transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
+      className={`text-[#475569] transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
     />
   );
 }

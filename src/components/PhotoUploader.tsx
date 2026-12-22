@@ -86,7 +86,7 @@ export function PhotoUploader({
       <div className="relative shrink-0">
         <div
           className={`w-20 h-20 rounded-full overflow-hidden border flex items-center justify-center transition-opacity ${
-            showPhoto ? 'border-[#E2E6EA] bg-[#F1F3F5]' : 'border-dashed border-[#D5DBE1] bg-[#F8F9FA] opacity-50'
+            showPhoto ? 'border-[#E2E8F0] bg-[#F1F3F5]' : 'border-dashed border-[#D5DBE1] bg-[#F8FAFC] opacity-50'
           }`}
         >
           {photoUrl && showPhoto ? (
@@ -94,7 +94,7 @@ export function PhotoUploader({
           ) : photoUrl && !showPhoto ? (
             <EyeOff size={20} className="text-[#98A2B3]" />
           ) : mono ? (
-            <span className="text-xl font-bold text-[#5B6470]">{mono}</span>
+            <span className="text-xl font-bold text-[#475569]">{mono}</span>
           ) : (
             <Camera size={20} className="text-[#98A2B3]" />
           )}
@@ -102,7 +102,7 @@ export function PhotoUploader({
         <button
           data-testid="photo-upload-trigger"
           onClick={() => fileRef.current?.click()}
-          className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#0066CC] text-white flex items-center justify-center shadow hover:bg-[#0052A3]"
+          className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#0052CC] text-white flex items-center justify-center shadow hover:bg-[#0747A6]"
           title="Upload photo"
         >
           <Camera size={13} />
@@ -128,11 +128,11 @@ export function PhotoUploader({
       </div>
 
       <div className="flex-1 min-w-0 space-y-2">
-        <div className="text-xs font-semibold text-[#1F2937]">Profile Photo</div>
+        <div className="text-xs font-semibold text-[#0F172A]">Profile Photo</div>
         {photoUrl ? (
           <>
             <div className="flex items-center gap-2">
-              <span className="text-[10px] text-[#5B6470] uppercase tracking-wide">Zoom</span>
+              <span className="text-[10px] text-[#475569] uppercase tracking-wide">Zoom</span>
               <input
                 data-testid="photo-zoom-slider"
                 type="range"
@@ -141,7 +141,7 @@ export function PhotoUploader({
                 step={0.05}
                 value={zoom}
                 onChange={(e) => reCrop(Number(e.target.value))}
-                className="w-28 accent-[#0066CC]"
+                className="w-28 accent-[#0052CC]"
               />
               <button
                 data-testid="photo-remove"
@@ -166,18 +166,18 @@ export function PhotoUploader({
                   onChange({ showPhoto: !showPhoto });
                   notify?.(!showPhoto ? 'Photo visible on photo-capable templates' : 'Photo hidden — strict US ATS mode');
                 }}
-                className={`w-8 h-4.5 h-[18px] rounded-full transition-colors relative ${!showPhoto ? 'bg-[#F59E0B]' : 'bg-[#E2E6EA]'}`}
+                className={`w-8 h-4.5 h-[18px] rounded-full transition-colors relative ${!showPhoto ? 'bg-[#F59E0B]' : 'bg-[#E2E8F0]'}`}
               >
                 <span className={`absolute top-[2px] w-3.5 h-3.5 w-[14px] h-[14px] rounded-full bg-white shadow transition-all ${!showPhoto ? 'left-[16px]' : 'left-[2px]'}`} />
               </button>
-              <span className="text-[11px] text-[#5B6470] flex items-center gap-1">
+              <span className="text-[11px] text-[#475569] flex items-center gap-1">
                 {!showPhoto ? <EyeOff size={11} /> : <Eye size={11} />}
                 Hide Photo for Strict US ATS
               </span>
             </label>
           </>
         ) : (
-          <p className="text-[11px] text-[#5B6470] leading-snug">
+          <p className="text-[11px] text-[#475569] leading-snug">
             Optional — used by photo-capable templates. When empty, a clean initials monogram fills the slot; strict ATS templates never show it.
           </p>
         )}

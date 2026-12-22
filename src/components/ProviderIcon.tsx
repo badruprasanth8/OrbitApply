@@ -65,7 +65,7 @@ export function ProviderIcon({
     <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
       {mark}
       <span
-        className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#E2E6EA] ${status === 'syncing' ? 'animate-pulse-soft' : ''}`}
+        className={`absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full border border-[#E2E8F0] ${status === 'syncing' ? 'animate-pulse-soft' : ''}`}
         style={{ background: STATUS_DOT[status] ?? '#64748b' }}
       />
     </span>

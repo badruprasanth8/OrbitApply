@@ -4,11 +4,11 @@ import type { KnowledgeGraphNode, ProfileKnowledgeGraph } from '../types';
 import { queryNodeNeighborhood } from '../lib/knowledgeGraph';
 
 const TYPE_COLORS: Record<string, string> = {
-  candidate: '#1F2937',
+  candidate: '#0F172A',
   company: '#0284C7',
-  role: '#0066CC',
+  role: '#0052CC',
   skill: '#10B981',
-  metric: '#0066CC',
+  metric: '#0052CC',
   project: '#C81E68',
   education: '#8B5CF6',
   target_role: '#BE123C',
@@ -120,12 +120,12 @@ export function KnowledgeGraphPanel({
   return (
     <div className="surface-card overflow-hidden">
       {/* stats strip */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 border-b border-[#E2E6EA] bg-[#F8F6F2]">
-        <span className="font-mono text-[11px] tracking-widest text-[#0066CC]">KNOWLEDGE GRAPH</span>
-        <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] border border-[#0066CC]/30 font-mono text-[11px] text-[#0066CC]">GRAPHOLOGY · DIRECTED GRAPH</span>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-2.5 border-b border-[#E2E8F0] bg-[#F8F6F2]">
+        <span className="font-mono text-[11px] tracking-widest text-[#0052CC]">KNOWLEDGE GRAPH</span>
+        <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] border border-[#0052CC]/30 font-mono text-[11px] text-[#0052CC]">GRAPHOLOGY · DIRECTED GRAPH</span>
         {statItems.map((s) => (
-          <span key={s.label} className="font-mono text-[11px] text-[#5B6470]">
-            {s.label} <span className="text-[#1F2937] tabular-nums">{s.value}</span>
+          <span key={s.label} className="font-mono text-[11px] text-[#475569]">
+            {s.label} <span className="text-[#0F172A] tabular-nums">{s.value}</span>
           </span>
         ))}
         <div className="flex-1" />
@@ -135,7 +135,7 @@ export function KnowledgeGraphPanel({
               key={f.id}
               onClick={() => setFilter(f.id)}
               className={`px-2 py-0.5 rounded-full text-[11px] font-medium transition-colors ${
-                filter === f.id ? 'bg-[#EBF4FF] text-[#0066CC] border border-[#0066CC]/40' : 'text-[#5B6470] border border-transparent hover:text-[#1F2937]'
+                filter === f.id ? 'bg-[#EBF4FF] text-[#0052CC] border border-[#0052CC]/40' : 'text-[#475569] border border-transparent hover:text-[#0F172A]'
               }`}
             >
               {f.label}
@@ -148,8 +148,8 @@ export function KnowledgeGraphPanel({
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full block" style={{ maxHeight: 340 }}>
           <defs>
             <radialGradient id="kgHub" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#0066CC" stopOpacity="0.5" />
-              <stop offset="100%" stopColor="#0066CC" stopOpacity="0" />
+              <stop offset="0%" stopColor="#0052CC" stopOpacity="0.5" />
+              <stop offset="100%" stopColor="#0052CC" stopOpacity="0" />
             </radialGradient>
           </defs>
           {/* orbit rings */}
@@ -180,7 +180,7 @@ export function KnowledgeGraphPanel({
 
           {/* nodes */}
           {positioned.map(({ node, x, y }) => {
-            const color = TYPE_COLORS[node.type] ?? '#5B6470';
+            const color = TYPE_COLORS[node.type] ?? '#475569';
             const isMatched = node.type === 'skill' && matchedSet.has(node.label.toLowerCase());
             const isSelected = selectedId === node.id;
             const r = node.type === 'candidate' ? 17 : Math.max(5.5, 4 + node.weight * 0.9);
@@ -197,11 +197,11 @@ export function KnowledgeGraphPanel({
                 }}
               >
                 {(isMatched || isSelected) && (
-                  <circle r={r + 5} fill="none" stroke={isMatched ? '#10B981' : '#0066CC'} strokeWidth={1.4} strokeOpacity={0.7} strokeDasharray={isMatched ? undefined : '2 3'} />
+                  <circle r={r + 5} fill="none" stroke={isMatched ? '#10B981' : '#0052CC'} strokeWidth={1.4} strokeOpacity={0.7} strokeDasharray={isMatched ? undefined : '2 3'} />
                 )}
                 <circle
                   r={r}
-                  fill={node.type === 'candidate' ? '#0066CC' : `${color}22`}
+                  fill={node.type === 'candidate' ? '#0052CC' : `${color}22`}
                   stroke={color}
                   strokeWidth={node.verified ? 1.6 : 1}
                   strokeDasharray={node.verified ? undefined : '2 2'}
@@ -215,7 +215,7 @@ export function KnowledgeGraphPanel({
                   textAnchor="middle"
                   dy={r + 10}
                   fontSize="8.5"
-                  fill={isMatched ? '#10B981' : hoveredId === node.id ? '#1F2937' : '#5B6470'}
+                  fill={isMatched ? '#10B981' : hoveredId === node.id ? '#0F172A' : '#475569'}
                   fontFamily="'JetBrains Mono', monospace"
                   style={{ pointerEvents: 'none' }}
                 >
@@ -225,7 +225,7 @@ export function KnowledgeGraphPanel({
             );
           })}
           {/* center label */}
-          <text x={CX} y={CY + 3} textAnchor="middle" fontSize="9" fill="#1F2937" fontWeight="700" fontFamily="'Space Grotesk', sans-serif" style={{ pointerEvents: 'none' }}>
+          <text x={CX} y={CY + 3} textAnchor="middle" fontSize="9" fill="#0F172A" fontWeight="700" fontFamily="'Space Grotesk', sans-serif" style={{ pointerEvents: 'none' }}>
             {graph.nodes.find((n) => n.type === 'candidate')?.label.split(' ')[0] ?? 'You'}
           </text>
         </svg>
@@ -237,20 +237,20 @@ export function KnowledgeGraphPanel({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-            className="absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 rounded-md border border-[#E2E6EA] bg-[#FFFFFF]/95 backdrop-blur-xl shadow-2xl p-3.5"
+            className="absolute bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:w-80 rounded-md border border-[#E2E8F0] bg-[#FFFFFF]/95 backdrop-blur-xl shadow-2xl p-3.5"
           >
             <div className="flex items-center justify-between mb-1.5">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: TYPE_COLORS[selected.type] }} />
-                <span className="text-xs font-semibold text-[#1F2937] truncate">{selected.label}</span>
+                <span className="text-xs font-semibold text-[#0F172A] truncate">{selected.label}</span>
               </div>
-              <button onClick={() => setSelectedId(null)} className="text-[#5B6470] hover:text-[#1F2937] text-xs px-1">×</button>
+              <button onClick={() => setSelectedId(null)} className="text-[#475569] hover:text-[#0F172A] text-xs px-1">×</button>
             </div>
             <div className="flex items-center gap-2 mb-2 flex-wrap">
-              <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] border border-[#E2E6EA] font-mono text-[11px] text-[#5B6470]">{TYPE_LABELS[selected.type]}</span>
-              <span className="font-mono text-[11px] text-[#5B6470] tabular-nums">weight {selected.weight}</span>
-              <span className="font-mono text-[11px] text-[#5B6470] tabular-nums">{selectedEdges.length} edges</span>
-              <span className="font-mono text-[11px] text-[#0066CC] tabular-nums">centrality {Math.round((selected.centrality ?? 0) * 100)}%</span>
+              <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] border border-[#E2E8F0] font-mono text-[11px] text-[#475569]">{TYPE_LABELS[selected.type]}</span>
+              <span className="font-mono text-[11px] text-[#475569] tabular-nums">weight {selected.weight}</span>
+              <span className="font-mono text-[11px] text-[#475569] tabular-nums">{selectedEdges.length} edges</span>
+              <span className="font-mono text-[11px] text-[#0052CC] tabular-nums">centrality {Math.round((selected.centrality ?? 0) * 100)}%</span>
               {selected.verified && (
                 <span className="px-1.5 py-0.5 rounded bg-emerald-400/15 border border-emerald-400/30 font-mono text-[11px] text-[#10B981]">Verified in Profile ✓</span>
               )}
@@ -264,9 +264,9 @@ export function KnowledgeGraphPanel({
               const neighbors = [...nb.outgoing, ...nb.incoming.filter((x) => !nb.outgoing.some((o) => o.id === x.id))].slice(0, 6);
               return (
                 <div className="flex flex-wrap items-center gap-1 mb-2">
-                  <span className="font-mono text-[11px] text-[#5B6470] mr-0.5">neighbors:</span>
+                  <span className="font-mono text-[11px] text-[#475569] mr-0.5">neighbors:</span>
                   {neighbors.map((n) => (
-                    <span key={n.id} className="px-1.5 py-0.5 rounded bg-[#F1F3F5] border border-[#E2E6EA] font-mono text-[11px]" style={{ color: TYPE_COLORS[n.type] }}>
+                    <span key={n.id} className="px-1.5 py-0.5 rounded bg-[#F1F3F5] border border-[#E2E8F0] font-mono text-[11px]" style={{ color: TYPE_COLORS[n.type] }}>
                       {n.label.length > 14 ? n.label.slice(0, 13) + '…' : n.label}
                     </span>
                   ))}
@@ -276,13 +276,13 @@ export function KnowledgeGraphPanel({
             {selected.evidence.length > 0 ? (
               <div className="space-y-1 max-h-28 overflow-y-auto">
                 {selected.evidence.map((ev, i) => (
-                  <div key={i} className="text-[11px] text-[#5B6470] leading-snug border-l-2 pl-2" style={{ borderColor: TYPE_COLORS[selected.type] }}>
+                  <div key={i} className="text-[11px] text-[#475569] leading-snug border-l-2 pl-2" style={{ borderColor: TYPE_COLORS[selected.type] }}>
                     {ev}
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="text-[11px] text-[#5B6470] italic">No direct evidence bullets — declared skill without experience backing.</div>
+              <div className="text-[11px] text-[#475569] italic">No direct evidence bullets — declared skill without experience backing.</div>
             )}
           </motion.div>
         )}

@@ -74,7 +74,7 @@ export function TemplateGallery({
               data-testid={`gallery-filter-${f.id}`}
               onClick={() => setFilter(f.id)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                filter === f.id ? 'bg-[#0066CC] text-white' : 'bg-white border border-[#E2E6EA] text-[#5B6470] hover:border-[#0066CC]/50'
+                filter === f.id ? 'bg-[#0052CC] text-white' : 'bg-white border border-[#E2E8F0] text-[#475569] hover:border-[#0052CC]/50'
               }`}
             >
               {f.label} <span className="opacity-60">({count})</span>
@@ -87,7 +87,7 @@ export function TemplateGallery({
             data-testid="gallery-confirm"
             onClick={onConfirm}
             disabled={!selectedId}
-            className="px-6 py-2.5 rounded-md bg-[#0066CC] text-white text-sm font-semibold hover:bg-[#0052A3] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="px-6 py-2.5 rounded-md bg-[#0052CC] text-white text-sm font-semibold hover:bg-[#0747A6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             {confirmLabel ?? 'Next: Predict Target Roles →'}
           </button>
@@ -116,8 +116,8 @@ export function TemplateGallery({
                   onClick={() => onSelect(t.id)}
                   className={`group relative cursor-pointer rounded-md bg-white border overflow-hidden transition-all duration-150 ${
                     selected
-                      ? 'border-transparent shadow-[0_0_0_2.5px_#0066CC]'
-                      : 'border-[#E2E6EA] hover:border-[#0066CC]/50 hover:shadow-md'
+                      ? 'border-transparent shadow-[0_0_0_2.5px_#0052CC]'
+                      : 'border-[#E2E8F0] hover:border-[#0052CC]/50 hover:shadow-md'
                   }`}
                 >
                   {/* scaled live preview */}
@@ -134,31 +134,31 @@ export function TemplateGallery({
                         e.stopPropagation();
                         setZoomId(t.id);
                       }}
-                      className="absolute top-3.5 right-3.5 w-7 h-7 rounded-md bg-white/95 border border-[#E2E6EA] text-[#5B6470] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center hover:text-[#0066CC]"
+                      className="absolute top-3.5 right-3.5 w-7 h-7 rounded-md bg-white/95 border border-[#E2E8F0] text-[#475569] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center hover:text-[#0052CC]"
                       title="Inspect full size"
                     >
                       <ZoomIn size={13} />
                     </button>
                     {/* selected check */}
                     {selected && (
-                      <span className="absolute top-3.5 left-3.5 w-6 h-6 rounded-full bg-[#0066CC] text-white flex items-center justify-center">
+                      <span className="absolute top-3.5 left-3.5 w-6 h-6 rounded-full bg-[#0052CC] text-white flex items-center justify-center">
                         <Check size={13} strokeWidth={2.6} />
                       </span>
                     )}
                   </div>
                   {/* card meta */}
                   <div className="px-3 py-2.5 flex items-center gap-2">
-                    <span className={`w-5.5 h-5.5 min-w-[22px] h-[22px] rounded text-[10px] font-bold flex items-center justify-center ${selected ? 'bg-[#0066CC] text-white' : 'bg-[#F1F3F5] text-[#5B6470]'}`}>
+                    <span className={`w-5.5 h-5.5 min-w-[22px] h-[22px] rounded text-[10px] font-bold flex items-center justify-center ${selected ? 'bg-[#0052CC] text-white' : 'bg-[#F1F3F5] text-[#475569]'}`}>
                       {letter}
                     </span>
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs font-semibold text-[#1F2937] truncate">Resume {letter} — {t.name}</div>
-                      <div className="text-[10px] text-[#5B6470] truncate">{t.category} · {t.tagline}</div>
+                      <div className="text-xs font-semibold text-[#0F172A] truncate">Resume {letter} — {t.name}</div>
+                      <div className="text-[10px] text-[#475569] truncate">{t.category} · {t.tagline}</div>
                     </div>
                     <span
                       data-testid={`gallery-phototag-${t.id}`}
                       className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 uppercase tracking-wide ${
-                        templateIsPhotoCapable(t) ? 'bg-[#EBF4FF] text-[#0066CC]' : 'bg-[#F1F3F5] text-[#5B6470]'
+                        templateIsPhotoCapable(t) ? 'bg-[#EBF4FF] text-[#0052CC]' : 'bg-[#F1F3F5] text-[#475569]'
                       }`}
                       title={templateIsPhotoCapable(t) ? 'Renders your headshot' : 'Photo-free, maximum ATS parse compatibility'}
                     >
@@ -186,7 +186,7 @@ export function TemplateGallery({
           <>
             <motion.button
               aria-label="Close preview"
-              className="fixed inset-0 z-[60] bg-[#1F2937]/40 cursor-default"
+              className="fixed inset-0 z-[60] bg-[#0F172A]/40 cursor-default"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -200,24 +200,24 @@ export function TemplateGallery({
               className="fixed z-[61] inset-x-0 top-[4vh] mx-auto w-[min(680px,calc(100vw-48px))] max-h-[92vh] overflow-y-auto rounded-lg bg-white shadow-2xl"
               data-testid="gallery-zoom-modal"
             >
-              <div className="sticky top-0 z-10 flex items-center gap-2 px-4 py-3 bg-white border-b border-[#E2E6EA]">
-                <span className="w-6 h-6 rounded bg-[#0066CC] text-white text-[11px] font-bold flex items-center justify-center">
+              <div className="sticky top-0 z-10 flex items-center gap-2 px-4 py-3 bg-white border-b border-[#E2E8F0]">
+                <span className="w-6 h-6 rounded bg-[#0052CC] text-white text-[11px] font-bold flex items-center justify-center">
                   {LETTER(RESUME_TEMPLATES.indexOf(zoomTemplate))}
                 </span>
                 <div className="flex-1 min-w-0">
-                  <div className="text-sm font-bold text-[#1F2937]">{zoomTemplate.name}</div>
-                  <div className="text-[11px] text-[#5B6470]">{zoomTemplate.category} · ATS readability {scores.get(zoomTemplate.id)}%</div>
+                  <div className="text-sm font-bold text-[#0F172A]">{zoomTemplate.name}</div>
+                  <div className="text-[11px] text-[#475569]">{zoomTemplate.category} · ATS readability {scores.get(zoomTemplate.id)}%</div>
                 </div>
                 <button
                   onClick={() => {
                     onSelect(zoomTemplate.id);
                     setZoomId(null);
                   }}
-                  className="px-4 py-1.5 rounded-md bg-[#0066CC] text-white text-xs font-semibold hover:bg-[#0052A3]"
+                  className="px-4 py-1.5 rounded-md bg-[#0052CC] text-white text-xs font-semibold hover:bg-[#0747A6]"
                 >
                   Select this template
                 </button>
-                <button onClick={() => setZoomId(null)} className="w-8 h-8 rounded-md text-[#5B6470] hover:bg-[#F1F3F5] flex items-center justify-center">
+                <button onClick={() => setZoomId(null)} className="w-8 h-8 rounded-md text-[#475569] hover:bg-[#F1F3F5] flex items-center justify-center">
                   <X size={15} />
                 </button>
               </div>

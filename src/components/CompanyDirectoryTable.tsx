@@ -23,8 +23,8 @@ interface QueryResult {
 
 function affinityTone(score: number) {
   if (score >= 75) return 'bg-[#ECFDF5] text-[#047857]';
-  if (score >= 55) return 'bg-[#EBF4FF] text-[#0066CC]';
-  return 'bg-[#F1F3F5] text-[#5B6470]';
+  if (score >= 55) return 'bg-[#EBF4FF] text-[#0052CC]';
+  return 'bg-[#F1F3F5] text-[#475569]';
 }
 
 /**
@@ -143,23 +143,23 @@ export function CompanyDirectoryTable({
     }
   };
 
-  const selectCls = 'bg-white border border-[#E2E6EA] rounded-md px-2 py-1.5 text-[11px] text-[#1F2937] focus:outline-none focus:border-[#0066CC]';
+  const selectCls = 'bg-white border border-[#E2E8F0] rounded-md px-2 py-1.5 text-[11px] text-[#0F172A] focus:outline-none focus:border-[#0052CC]';
 
   return (
     <div data-testid="company-directory" className="surface-card p-5 space-y-3">
       <div className="flex items-center gap-2.5 flex-wrap">
-        <span className="w-8 h-8 rounded-lg bg-[#EBF4FF] text-[#0066CC] flex items-center justify-center shrink-0">
+        <span className="w-8 h-8 rounded-lg bg-[#EBF4FF] text-[#0052CC] flex items-center justify-center shrink-0">
           <Building2 size={15} />
         </span>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold text-[#1F2937]">Company Directory</div>
-          <div className="text-[11px] text-[#5B6470]">{facets.count} companies · ONNX semantic affinity vs your verified graph</div>
+          <div className="text-sm font-semibold text-[#0F172A]">Company Directory</div>
+          <div className="text-[11px] text-[#475569]">{facets.count} companies · ONNX semantic affinity vs your verified graph</div>
         </div>
         <button
           data-testid="queue-selected-companies"
           onClick={() => void queueSelected()}
           disabled={selected.size === 0 || queueing}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0066CC] text-white text-xs font-semibold hover:bg-[#0052A3] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0052CC] text-white text-xs font-semibold hover:bg-[#0747A6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           {queueing ? <RotateCw size={12} className="animate-spin" /> : <ListPlus size={12} />}
           Target Selected Companies ({selected.size})
@@ -169,13 +169,13 @@ export function CompanyDirectoryTable({
       {/* search + filters */}
       <div className="flex items-center gap-2 flex-wrap">
         <div className="relative flex-1 min-w-[180px]">
-          <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#5B6470]" />
+          <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#475569]" />
           <input
             data-testid="company-search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search companies — Razorpay, fintech, Bengaluru…"
-            className="w-full bg-[#F1F3F5] rounded-md pl-8 pr-3 py-1.5 text-[12px] text-[#1F2937] outline-none focus:bg-white focus:shadow-[0_0_0_2px_#0066CC] transition-all"
+            className="w-full bg-[#F1F3F5] rounded-md pl-8 pr-3 py-1.5 text-[12px] text-[#0F172A] outline-none focus:bg-white focus:shadow-[0_0_0_2px_#0052CC] transition-all"
           />
         </div>
         <select data-testid="filter-city" value={city} onChange={(e) => setCity(e.target.value)} className={selectCls}>
@@ -199,13 +199,13 @@ export function CompanyDirectoryTable({
       </div>
 
       {/* table */}
-      <div className="rounded-md border border-[#E2E6EA] overflow-hidden bg-white">
+      <div className="rounded-md border border-[#E2E8F0] overflow-hidden bg-white">
         <div className="max-h-[380px] overflow-y-auto">
           <table className="w-full text-left">
-            <thead className="sticky top-0 bg-[#F8F9FA] z-10">
-              <tr className="text-[10px] uppercase tracking-wide text-[#5B6470] font-semibold">
+            <thead className="sticky top-0 bg-[#F8FAFC] z-10">
+              <tr className="text-[10px] uppercase tracking-wide text-[#475569] font-semibold">
                 <th className="px-3 py-2 w-8">
-                  <input data-testid="select-page-checkbox" type="checkbox" checked={allPageSelected} onChange={togglePage} className="w-3.5 h-3.5 accent-[#0066CC]" />
+                  <input data-testid="select-page-checkbox" type="checkbox" checked={allPageSelected} onChange={togglePage} className="w-3.5 h-3.5 accent-[#0052CC]" />
                 </th>
                 <th className="px-3 py-2">Company</th>
                 <th className="px-3 py-2">Location</th>
@@ -216,18 +216,18 @@ export function CompanyDirectoryTable({
             </thead>
             <tbody>
               {result.rows.map((co) => (
-                <tr key={co.id} data-testid={`company-row-${co.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`} className="border-t border-[#F1F3F5] hover:bg-[#F8F9FA] transition-colors">
+                <tr key={co.id} data-testid={`company-row-${co.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`} className="border-t border-[#F1F3F5] hover:bg-[#F8FAFC] transition-colors">
                   <td className="px-3 py-2">
-                    <input data-testid={`select-${co.id}`} type="checkbox" checked={selected.has(co.id)} onChange={() => toggle(co.id)} className="w-3.5 h-3.5 accent-[#0066CC]" />
+                    <input data-testid={`select-${co.id}`} type="checkbox" checked={selected.has(co.id)} onChange={() => toggle(co.id)} className="w-3.5 h-3.5 accent-[#0052CC]" />
                   </td>
                   <td className="px-3 py-2">
-                    <div className="text-[12px] font-semibold text-[#1F2937]">{co.name}</div>
-                    <div className="text-[10px] text-[#5B6470]">{co.size}</div>
+                    <div className="text-[12px] font-semibold text-[#0F172A]">{co.name}</div>
+                    <div className="text-[10px] text-[#475569]">{co.size}</div>
                   </td>
-                  <td className="px-3 py-2 text-[11px] text-[#1F2937]">{co.city}<span className="text-[#5B6470]"> · {co.country}</span></td>
-                  <td className="px-3 py-2 text-[11px] text-[#5B6470]">{co.industry}</td>
+                  <td className="px-3 py-2 text-[11px] text-[#0F172A]">{co.city}<span className="text-[#475569]"> · {co.country}</span></td>
+                  <td className="px-3 py-2 text-[11px] text-[#475569]">{co.industry}</td>
                   <td className="px-3 py-2">
-                    <span className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-[#F1F3F5] text-[#5B6470] uppercase">{co.atsPortal}</span>
+                    <span className="text-[9px] font-mono font-semibold px-1.5 py-0.5 rounded-full bg-[#F1F3F5] text-[#475569] uppercase">{co.atsPortal}</span>
                   </td>
                   <td className="px-3 py-2 text-right">
                     <span data-testid={`affinity-${co.id}`} className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-full ${affinityTone(co.affinity ?? 0)}`}>
@@ -237,11 +237,11 @@ export function CompanyDirectoryTable({
                 </tr>
               ))}
               {!loading && result.rows.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-[#5B6470]">No companies match these filters</td></tr>
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-[#475569]">No companies match these filters</td></tr>
               )}
               {loading && result.rows.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-[#5B6470]">
-                  <RotateCw size={14} className="animate-spin inline-block mr-2 text-[#0066CC]" />Scoring semantic affinity…
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-xs text-[#475569]">
+                  <RotateCw size={14} className="animate-spin inline-block mr-2 text-[#0052CC]" />Scoring semantic affinity…
                 </td></tr>
               )}
             </tbody>
@@ -251,7 +251,7 @@ export function CompanyDirectoryTable({
 
       {/* pagination */}
       <div className="flex items-center gap-3 flex-wrap">
-        <span className="text-[11px] text-[#5B6470]" data-testid="directory-total">
+        <span className="text-[11px] text-[#475569]" data-testid="directory-total">
           {result.total} companies · page {result.page} of {result.pages}
         </span>
         <span className="flex-1" />
@@ -265,7 +265,7 @@ export function CompanyDirectoryTable({
             data-testid="page-prev"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={result.page <= 1}
-            className="w-7 h-7 rounded-md border border-[#E2E6EA] text-[#5B6470] flex items-center justify-center hover:text-[#0066CC] disabled:opacity-40"
+            className="w-7 h-7 rounded-md border border-[#E2E8F0] text-[#475569] flex items-center justify-center hover:text-[#0052CC] disabled:opacity-40"
           >
             <ChevronLeft size={13} />
           </button>
@@ -273,7 +273,7 @@ export function CompanyDirectoryTable({
             data-testid="page-next"
             onClick={() => setPage((p) => Math.min(result.pages, p + 1))}
             disabled={result.page >= result.pages}
-            className="w-7 h-7 rounded-md border border-[#E2E6EA] text-[#5B6470] flex items-center justify-center hover:text-[#0066CC] disabled:opacity-40"
+            className="w-7 h-7 rounded-md border border-[#E2E8F0] text-[#475569] flex items-center justify-center hover:text-[#0052CC] disabled:opacity-40"
           >
             <ChevronRight size={13} />
           </button>

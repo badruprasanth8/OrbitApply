@@ -90,7 +90,7 @@ const Bar: React.FC<{ label: string; value: number; color: string; delay: number
   return (
     <div style={{ width: 200 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 3 }}>
-        <span style={{ ...mono, fontSize: 10, color: '#5B6470', letterSpacing: 1.5 }}>{label}</span>
+        <span style={{ ...mono, fontSize: 10, color: '#475569', letterSpacing: 1.5 }}>{label}</span>
         <span style={{ ...mono, fontSize: 10, color }}>{Math.round(value * s)}</span>
       </div>
       <div style={{ height: 5, borderRadius: 3, background: 'rgba(148,163,184,0.12)', overflow: 'hidden' }}>
@@ -100,7 +100,7 @@ const Bar: React.FC<{ label: string; value: number; color: string; delay: number
   );
 };
 
-const KineticWord: React.FC<{ text: string; delay: number; size?: number; color?: string }> = ({ text, delay, size = 26, color = '#1F2937' }) => {
+const KineticWord: React.FC<{ text: string; delay: number; size?: number; color?: string }> = ({ text, delay, size = 26, color = '#0F172A' }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   return (
@@ -156,24 +156,24 @@ const ProfileScene: React.FC<ScannerStageCompositionProps> = (p) => {
     <AbsoluteFill style={{ padding: '18px 26px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 28 }}>
       <ScanlineGrid />
       <div style={{ position: 'relative', width: 130, height: 130, opacity: s }}>
-        <ScoreRing score={p.resumeScore} size={130} stroke={9} color="#0066CC" />
+        <ScoreRing score={p.resumeScore} size={130} stroke={9} color="#0052CC" />
         <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          <span style={{ ...display, fontSize: 30, fontWeight: 700, color: '#1F2937' }}>{Math.round(p.resumeScore * s)}</span>
-          <span style={{ ...mono, fontSize: 8, color: '#5B6470', letterSpacing: 2 }}>RESUME</span>
+          <span style={{ ...display, fontSize: 30, fontWeight: 700, color: '#0F172A' }}>{Math.round(p.resumeScore * s)}</span>
+          <span style={{ ...mono, fontSize: 8, color: '#475569', letterSpacing: 2 }}>RESUME</span>
         </div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-        <Bar label="ATS PARSE" value={p.atsScore} color="#0066CC" delay={6} />
-        <Bar label="IMPACT" value={p.impactScore} color="#0066CC" delay={10} />
+        <Bar label="ATS PARSE" value={p.atsScore} color="#0052CC" delay={6} />
+        <Bar label="IMPACT" value={p.impactScore} color="#0052CC" delay={10} />
         <Bar label="KEYWORDS" value={p.keywordScore} color="#10B981" delay={14} />
-        <Bar label="STRUCTURE" value={p.structureScore} color="#0066CC" delay={18} />
+        <Bar label="STRUCTURE" value={p.structureScore} color="#0052CC" delay={18} />
       </div>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12, alignItems: 'flex-start' }}>
         <KineticWord
           text={p.approved ? 'PROFILE APPROVED — READY TO SCAN' : p.readyToScan ? 'IS THIS RESUME GOOD? READY FOR APPROVAL' : 'WAITING FOR PROFILE'}
           delay={4}
           size={22}
-          color={p.approved || p.readyToScan ? '#10B981' : '#5B6470'}
+          color={p.approved || p.readyToScan ? '#10B981' : '#475569'}
         />
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <WasmPill mode={p.wasmMode} timeUs={p.wasmTimeUs} />
@@ -194,7 +194,7 @@ const ProfileScene: React.FC<ScannerStageCompositionProps> = (p) => {
               {p.activeTemplateName.toUpperCase()} · A4 FILL {Math.round(p.pageFillPct ?? 0)}%
             </div>
           )}
-          <div style={{ ...mono, fontSize: 10, color: '#5B6470', letterSpacing: 1.5, opacity: useSpringIn(16) }}>
+          <div style={{ ...mono, fontSize: 10, color: '#475569', letterSpacing: 1.5, opacity: useSpringIn(16) }}>
             STAGE 01 · PROFILE BUILDER
           </div>
         </div>
@@ -222,9 +222,9 @@ const ScanningScene: React.FC<ScannerStageCompositionProps> = (p) => {
           <line x1={13} y1={75} x2={137} y2={75} stroke="rgba(148,163,184,0.12)" strokeWidth={1} />
           <g transform={`rotate(${rot} 75 75)`}>
             <path d="M 75 75 L 75 13 A 62 62 0 0 1 119 31 Z" fill="rgba(34,211,238,0.22)" />
-            <line x1={75} y1={75} x2={75} y2={13} stroke="#0066CC" strokeWidth={2} />
+            <line x1={75} y1={75} x2={75} y2={13} stroke="#0052CC" strokeWidth={2} />
           </g>
-          <circle cx={75} cy={75} r={4} fill="#0066CC" />
+          <circle cx={75} cy={75} r={4} fill="#0052CC" />
         </svg>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -233,22 +233,22 @@ const ScanningScene: React.FC<ScannerStageCompositionProps> = (p) => {
           const scanTick = Math.max(0, Math.min(1, (frame - i * 14) / 40));
           return (
             <div key={src} style={{ display: 'flex', alignItems: 'center', gap: 10, opacity: sp, transform: `translateX(${(1 - sp) * 20}px)` }}>
-              <div style={{ width: 7, height: 7, borderRadius: 4, background: scanTick >= 1 ? '#10B981' : '#0066CC', opacity: 0.4 + scanTick * 0.6 }} />
-              <span style={{ ...mono, fontSize: 10, color: scanTick >= 1 ? '#10B981' : '#5B6470', letterSpacing: 2, width: 110 }}>{src}</span>
+              <div style={{ width: 7, height: 7, borderRadius: 4, background: scanTick >= 1 ? '#10B981' : '#0052CC', opacity: 0.4 + scanTick * 0.6 }} />
+              <span style={{ ...mono, fontSize: 10, color: scanTick >= 1 ? '#10B981' : '#475569', letterSpacing: 2, width: 110 }}>{src}</span>
               <div style={{ width: 120, height: 4, background: 'rgba(148,163,184,0.12)', borderRadius: 2, overflow: 'hidden' }}>
-                <div style={{ width: `${scanTick * 100}%`, height: '100%', background: scanTick >= 1 ? '#10B981' : '#0066CC' }} />
+                <div style={{ width: `${scanTick * 100}%`, height: '100%', background: scanTick >= 1 ? '#10B981' : '#0052CC' }} />
               </div>
             </div>
           );
         })}
       </div>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10, alignItems: 'flex-start' }}>
-        <KineticWord text="SCANNING LIVE MARKET" delay={2} size={22} color="#0066CC" />
+        <KineticWord text="SCANNING LIVE MARKET" delay={2} size={22} color="#0052CC" />
         <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-          <span style={{ ...display, fontSize: 44, fontWeight: 700, color: '#1F2937' }}>
+          <span style={{ ...display, fontSize: 44, fontWeight: 700, color: '#0F172A' }}>
             {Math.round(p.jobsFound * useSpringIn(10))}
           </span>
-          <span style={{ ...mono, fontSize: 11, color: '#5B6470', letterSpacing: 2 }}>JOBS DISCOVERED</span>
+          <span style={{ ...mono, fontSize: 11, color: '#475569', letterSpacing: 2 }}>JOBS DISCOVERED</span>
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
           {Array.from({ length: 24 }).map((_, i) => {
@@ -277,7 +277,7 @@ const StatTile: React.FC<{ label: string; value: string; accent: string; delay: 
         transform: `translateY(${(1 - s) * 24}px) scale(${0.85 + s * 0.15})`,
       }}
     >
-      <div style={{ ...mono, fontSize: 9, color: '#5B6470', letterSpacing: 2, marginBottom: 6 }}>{label}</div>
+      <div style={{ ...mono, fontSize: 9, color: '#475569', letterSpacing: 2, marginBottom: 6 }}>{label}</div>
       <div style={{ ...display, fontSize: 30, fontWeight: 700, color: accent }}>{value}</div>
     </div>
   );
@@ -298,9 +298,9 @@ const ResultsScene: React.FC<ScannerStageCompositionProps> = (p) => {
         <WasmPill mode={p.wasmMode} timeUs={p.wasmTimeUs} />
       </div>
       <div style={{ display: 'flex', gap: 12 }}>
-        <StatTile label="JOBS SCANNED" value={String(p.jobsFound)} accent="#1F2937" delay={4} />
-        <StatTile label="LIVE API FEED" value={String(p.liveApiCount)} accent="#0066CC" delay={8} />
-        <StatTile label="AVG MATCH" value={`${Math.round(p.avgMatch)}%`} accent="#0066CC" delay={12} />
+        <StatTile label="JOBS SCANNED" value={String(p.jobsFound)} accent="#0F172A" delay={4} />
+        <StatTile label="LIVE API FEED" value={String(p.liveApiCount)} accent="#0052CC" delay={8} />
+        <StatTile label="AVG MATCH" value={`${Math.round(p.avgMatch)}%`} accent="#0052CC" delay={12} />
         <StatTile label="AUTO-APPLY READY" value={String(p.appliedCount >= 0 ? p.jobsFound : 0)} accent="#10B981" delay={16} />
       </div>
       <div style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 46, marginTop: 2 }}>
@@ -338,7 +338,7 @@ const AutoApplyingScene: React.FC<ScannerStageCompositionProps> = (p) => {
           SUBMITTED {p.appliedCount}
         </div>
       </div>
-      <div style={{ ...mono, fontSize: 12, color: '#5B6470', letterSpacing: 1, opacity: useSpringIn(6) }}>
+      <div style={{ ...mono, fontSize: 12, color: '#475569', letterSpacing: 1, opacity: useSpringIn(6) }}>
         ▸ {p.activeJobTitle ?? 'preparing queue…'}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 0, marginTop: 8 }}>
@@ -360,7 +360,7 @@ const AutoApplyingScene: React.FC<ScannerStageCompositionProps> = (p) => {
                     transform: `scale(${active ? pulse : 1})`,
                   }}
                 />
-                <span style={{ ...mono, fontSize: 9, letterSpacing: 1.5, color: done ? '#10B981' : active ? '#e879f9' : '#5B6470' }}>
+                <span style={{ ...mono, fontSize: 9, letterSpacing: 1.5, color: done ? '#10B981' : active ? '#e879f9' : '#475569' }}>
                   {step}
                 </span>
               </div>
@@ -370,7 +370,7 @@ const AutoApplyingScene: React.FC<ScannerStageCompositionProps> = (p) => {
                     style={{
                       position: 'absolute',
                       inset: 0,
-                      background: 'linear-gradient(90deg, #10B981, #0066CC)',
+                      background: 'linear-gradient(90deg, #10B981, #0052CC)',
                       transform: `scaleX(${interpolate(frame, [0, 60], [done ? 1 : active ? 0.5 : 0, done ? 1 : active ? 1 : 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })})`,
                       transformOrigin: 'left',
                     }}

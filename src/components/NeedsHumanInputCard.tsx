@@ -65,13 +65,13 @@ export function NeedsHumanInputCard({
   };
 
   return (
-    <div data-testid={`human-input-card-${workflowId}`} className="rounded-lg bg-white border border-[#E2E6EA] shadow-sm overflow-hidden">
+    <div data-testid={`human-input-card-${workflowId}`} className="rounded-lg bg-white border border-[#E2E8F0] shadow-sm overflow-hidden">
       {/* header */}
       <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[#F1F3F5]">
         <span className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] shrink-0" />
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold text-[#1F2937] truncate">Action Needed: Answer Screening Question{questions.length > 1 ? 's' : ''} for {company}</div>
-          {jobTitle && <div className="text-[11px] text-[#5B6470] truncate">{jobTitle}</div>}
+          <div className="text-sm font-semibold text-[#0F172A] truncate">Action Needed: Answer Screening Question{questions.length > 1 ? 's' : ''} for {company}</div>
+          {jobTitle && <div className="text-[11px] text-[#475569] truncate">{jobTitle}</div>}
         </div>
         <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#FFFBEB] text-[#B45309] uppercase tracking-wide shrink-0">Paused</span>
       </div>
@@ -80,7 +80,7 @@ export function NeedsHumanInputCard({
       <div className="px-4 py-3 space-y-3">
         {questions.map((q) => (
           <div key={q.fieldId}>
-            <label className="block text-xs font-medium text-[#1F2937] mb-1.5 leading-snug" data-testid={`human-input-question-${q.fieldId}`}>
+            <label className="block text-xs font-medium text-[#0F172A] mb-1.5 leading-snug" data-testid={`human-input-question-${q.fieldId}`}>
               {q.label}
             </label>
             {q.inputType === 'textarea' ? (
@@ -90,7 +90,7 @@ export function NeedsHumanInputCard({
                 value={drafts[q.fieldId] ?? ''}
                 onChange={(e) => setDrafts((d) => ({ ...d, [q.fieldId]: e.target.value }))}
                 placeholder="Type your answer — it becomes verified evidence"
-                className="w-full px-3 py-2 rounded-md border border-[#E2E6EA] text-sm text-[#1F2937] focus:outline-none focus:border-[#0066CC] focus:ring-1 focus:ring-[#0066CC]/30 resize-y"
+                className="w-full px-3 py-2 rounded-md border border-[#E2E8F0] text-sm text-[#0F172A] focus:outline-none focus:border-[#0052CC] focus:ring-1 focus:ring-[#0052CC]/30 resize-y"
               />
             ) : (
               <input
@@ -99,25 +99,25 @@ export function NeedsHumanInputCard({
                 value={drafts[q.fieldId] ?? ''}
                 onChange={(e) => setDrafts((d) => ({ ...d, [q.fieldId]: e.target.value }))}
                 placeholder="Type your answer — it becomes verified evidence"
-                className="w-full px-3 py-2 rounded-md border border-[#E2E6EA] text-sm text-[#1F2937] focus:outline-none focus:border-[#0066CC] focus:ring-1 focus:ring-[#0066CC]/30"
+                className="w-full px-3 py-2 rounded-md border border-[#E2E8F0] text-sm text-[#0F172A] focus:outline-none focus:border-[#0052CC] focus:ring-1 focus:ring-[#0052CC]/30"
               />
             )}
           </div>
         ))}
-        <div className="text-[11px] text-[#5B6470]">Questions below the ONNX similarity threshold (&lt; 0.84) always pause — genuinely new answers only.</div>
+        <div className="text-[11px] text-[#475569]">Questions below the ONNX similarity threshold (&lt; 0.84) always pause — genuinely new answers only.</div>
       </div>
 
       {/* footer */}
-      <div className="flex items-center gap-3 px-4 py-3 border-t border-[#F1F3F5] bg-[#F8F9FA]">
+      <div className="flex items-center gap-3 px-4 py-3 border-t border-[#F1F3F5] bg-[#F8FAFC]">
         <label className="flex items-center gap-2 cursor-pointer select-none flex-1 min-w-0" data-testid="save-to-bank-label">
           <input
             data-testid="save-to-bank-checkbox"
             type="checkbox"
             checked={saveToBank}
             onChange={(e) => setSaveToBank(e.target.checked)}
-            className="w-3.5 h-3.5 accent-[#0066CC]"
+            className="w-3.5 h-3.5 accent-[#0052CC]"
           />
-          <span className="text-[11px] text-[#5B6470] flex items-center gap-1 truncate">
+          <span className="text-[11px] text-[#475569] flex items-center gap-1 truncate">
             <Database size={11} className="shrink-0" />
             Save answer to Memory Bank for future applications
           </span>
@@ -126,7 +126,7 @@ export function NeedsHumanInputCard({
           data-testid={`human-input-submit-${workflowId}`}
           onClick={() => void submit()}
           disabled={submitting || answeredCount === 0}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0066CC] text-white text-xs font-semibold hover:bg-[#0052A3] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
+          className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0052CC] text-white text-xs font-semibold hover:bg-[#0747A6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors shrink-0"
         >
           <SendHorizonal size={12} />
           {submitting ? 'Submitting…' : 'Submit & Resume'}

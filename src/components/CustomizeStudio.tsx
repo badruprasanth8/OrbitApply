@@ -187,13 +187,13 @@ function DiscreteStepper({
   return (
     <div>
       <div className="flex items-center justify-between mb-1">
-        <span className="text-[12px] font-medium text-[#5B6470]">{label}</span>
-        <span className="font-mono text-[11px] text-[#0066CC] tabular-nums">{display}</span>
+        <span className="text-[12px] font-medium text-[#475569]">{label}</span>
+        <span className="font-mono text-[11px] text-[#0052CC] tabular-nums">{display}</span>
       </div>
       <div className="flex items-center gap-1.5">
         <button
           onClick={() => setVal(value - step)}
-          className="w-5 h-5 rounded bg-[#F1F3F5] flex items-center justify-center text-[#1F2937] hover:bg-[#E2E6EA] transition-colors shrink-0"
+          className="w-5 h-5 rounded bg-[#F1F3F5] flex items-center justify-center text-[#0F172A] hover:bg-[#E2E8F0] transition-colors shrink-0"
         >
           <Minus size={10} />
         </button>
@@ -202,14 +202,14 @@ function DiscreteStepper({
             <button
               key={i}
               onClick={() => setVal(min + i * step)}
-              className={`flex-1 rounded-sm transition-all ${i < activeTicks ? 'bg-[#0066CC] h-3' : 'bg-[#E2E6EA] h-1.5 hover:bg-[#D1D5DB]'}`}
+              className={`flex-1 rounded-sm transition-all ${i < activeTicks ? 'bg-[#0052CC] h-3' : 'bg-[#E2E8F0] h-1.5 hover:bg-[#D1D5DB]'}`}
               title={`${min + i * step}`}
             />
           ))}
         </div>
         <button
           onClick={() => setVal(value + step)}
-          className="w-5 h-5 rounded bg-[#F1F3F5] flex items-center justify-center text-[#1F2937] hover:bg-[#E2E6EA] transition-colors shrink-0"
+          className="w-5 h-5 rounded bg-[#F1F3F5] flex items-center justify-center text-[#0F172A] hover:bg-[#E2E8F0] transition-colors shrink-0"
         >
           <Plus size={10} />
         </button>
@@ -237,7 +237,7 @@ function Card({
       <button
         type="button"
         onClick={onToggle}
-        className={`w-full flex items-center justify-between gap-2 font-mono text-[11px] tracking-widest text-[#5B6470] ${!collapsible || open ? 'mb-3' : ''} ${collapsible ? 'hover:text-[#1F2937]' : 'cursor-default'}`}
+        className={`w-full flex items-center justify-between gap-2 font-mono text-[11px] tracking-widest text-[#475569] ${!collapsible || open ? 'mb-3' : ''} ${collapsible ? 'hover:text-[#0F172A]' : 'cursor-default'}`}
       >
         <span>{title}</span>
         {collapsible && <ChevronDown size={13} className={`transition-transform ${open ? 'rotate-180' : ''}`} />}
@@ -260,14 +260,14 @@ function SegRow<T extends string>({
 }) {
   return (
     <div>
-      {label && <span className="font-mono text-[11px] tracking-widest text-[#5B6470] block mb-1.5">{label}</span>}
+      {label && <span className="font-mono text-[11px] tracking-widest text-[#475569] block mb-1.5">{label}</span>}
       <div className="flex rounded-md bg-[#F1F3F5] p-0.5 gap-0.5 flex-wrap">
         {options.map((opt) => (
           <button
             key={opt.id}
             onClick={() => onChange(opt.id)}
             className={`flex-1 min-w-fit px-2 py-1.5 rounded-md text-[11px] whitespace-nowrap transition-all ${
-              value === opt.id ? 'bg-white text-[#1F2937] shadow-sm font-medium' : 'text-[#5B6470] hover:text-[#1F2937]'
+              value === opt.id ? 'bg-white text-[#0F172A] shadow-sm font-medium' : 'text-[#475569] hover:text-[#0F172A]'
             }`}
           >
             {opt.label}
@@ -333,13 +333,13 @@ export function CustomizeStudio({
             key={pane.id}
             onClick={() => setDesignPane(pane.id)}
             className={`relative px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-              designPane === pane.id ? 'text-white' : 'text-[#5B6470] hover:text-[#1F2937]'
+              designPane === pane.id ? 'text-white' : 'text-[#475569] hover:text-[#0F172A]'
             }`}
           >
             {designPane === pane.id && (
               <motion.span
                 layoutId="templatesDesignPane"
-                className="absolute inset-0 rounded-full bg-[#1F2937]"
+                className="absolute inset-0 rounded-full bg-[#0F172A]"
                 transition={{ type: 'spring', stiffness: 420, damping: 34 }}
               />
             )}
@@ -360,7 +360,7 @@ export function CustomizeStudio({
                 <button
                   onClick={() => onChange(clampDesignConfig({ ...p.config }))}
                   className={`pl-2.5 pr-5 py-1 rounded-full text-[11px] transition-all ${
-                    active ? 'bg-[#0066CC] text-white shadow-sm' : 'bg-[#EBF4FF] text-[#0066CC] hover:bg-[#D8EBFF]'
+                    active ? 'bg-[#0052CC] text-white shadow-sm' : 'bg-[#EBF4FF] text-[#0052CC] hover:bg-[#D8EBFF]'
                   }`}
                   title={`Apply saved style · ${new Date(p.createdAt).toLocaleDateString()}`}
                 >
@@ -368,7 +368,7 @@ export function CustomizeStudio({
                 </button>
                 <button
                   onClick={() => setPresets(deleteCustomPreset(p.id))}
-                  className="absolute right-1 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full text-[#0066CC]/70 hover:text-white hover:bg-[#0066CC] opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center text-[10px] leading-none"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full text-[#0052CC]/70 hover:text-white hover:bg-[#0052CC] opacity-0 group-hover:opacity-100 transition-all flex items-center justify-center text-[10px] leading-none"
                   title="Delete preset"
                 >
                   ×
@@ -387,14 +387,14 @@ export function CustomizeStudio({
                   if (e.key === 'Escape') { setNamingPreset(false); setPresetName(''); }
                 }}
                 placeholder={`My Style ${presets.length + 1}`}
-                className="w-28 px-2 py-1 rounded-full text-[11px] bg-white border border-[#0066CC]/30 text-[#1F2937] outline-none focus:border-[#0066CC]"
+                className="w-28 px-2 py-1 rounded-full text-[11px] bg-white border border-[#0052CC]/30 text-[#0F172A] outline-none focus:border-[#0052CC]"
               />
-              <button onClick={savePreset} className="px-2 py-1 rounded-full bg-[#0066CC] text-white text-[11px]">Save</button>
+              <button onClick={savePreset} className="px-2 py-1 rounded-full bg-[#0052CC] text-white text-[11px]">Save</button>
             </span>
           ) : (
             <button
               onClick={() => setNamingPreset(true)}
-              className="px-2.5 py-1 rounded-full bg-[#EBF4FF] text-[#0066CC] text-[11px] font-medium hover:bg-[#D8EBFF] transition-colors"
+              className="px-2.5 py-1 rounded-full bg-[#EBF4FF] text-[#0052CC] text-[11px] font-medium hover:bg-[#D8EBFF] transition-colors"
               title="Save the current template, fonts, colors & spacing as a reusable style"
             >
               + Save My Style
@@ -410,7 +410,7 @@ export function CustomizeStudio({
                 key={cat}
                 onClick={() => setCategory(cat)}
                 className={`px-2.5 py-1 rounded-full text-[11px] transition-all ${
-                  active ? 'bg-[#1F2937] text-white shadow-sm' : 'bg-[#F1F3F5] text-[#5B6470] hover:bg-[#E2E6EA]'
+                  active ? 'bg-[#0F172A] text-white shadow-sm' : 'bg-[#F1F3F5] text-[#475569] hover:bg-[#E2E8F0]'
                 }`}
               >
                 {cat}{cat === 'All' ? ` (${count})` : ''} {cat !== 'All' && <span className="opacity-60 tabular-nums">{count}</span>}
@@ -427,28 +427,28 @@ export function CustomizeStudio({
                 onClick={() => onChange(clampDesignConfig({ ...t.config }))}
                 className={`relative rounded-md border p-1.5 transition-all text-left ${
                   active
-                    ? 'border-[#0066CC] ring-2 ring-[#0066CC] bg-white'
-                    : 'border-[#E2E6EA] bg-[#F8F9FA] hover:border-[#0066CC]/40'
+                    ? 'border-[#0052CC] ring-2 ring-[#0052CC] bg-white'
+                    : 'border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#0052CC]/40'
                 }`}
                 title={t.tagline}
               >
                 <div className="relative aspect-[1/1.414]">
                   <TemplateWireframe template={t} />
                   {active && (
-                    <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#0066CC] text-white flex items-center justify-center shadow-sm">
+                    <span className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-[#0052CC] text-white flex items-center justify-center shadow-sm">
                       <Check size={11} />
                     </span>
                   )}
                   {t.badge && (
-                    <span className="absolute top-0.5 right-0.5 px-1 py-px rounded-full bg-[#0066CC] text-white text-[11px] leading-tight scale-[0.85] origin-top-right">
+                    <span className="absolute top-0.5 right-0.5 px-1 py-px rounded-full bg-[#0052CC] text-white text-[11px] leading-tight scale-[0.85] origin-top-right">
                       {t.badge}
                     </span>
                   )}
                 </div>
-                <div className={`text-[11px] font-medium mt-1 leading-tight ${active ? 'text-[#0066CC]' : 'text-[#1F2937]'}`}>
+                <div className={`text-[11px] font-medium mt-1 leading-tight ${active ? 'text-[#0052CC]' : 'text-[#0F172A]'}`}>
                   {t.name}
                 </div>
-                <div className="text-[11px] text-[#5B6470] leading-tight">{t.category}</div>
+                <div className="text-[11px] text-[#475569] leading-tight">{t.category}</div>
               </button>
             );
           })}
@@ -474,7 +474,7 @@ export function CustomizeStudio({
               window.setTimeout(() => document.getElementById(`customize-${group.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
             }}
             className={`px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors ${
-              openCustomizeGroup === group.id ? 'bg-[#1F2937] text-white' : 'text-[#5B6470] hover:text-[#1F2937]'
+              openCustomizeGroup === group.id ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:text-[#0F172A]'
             }`}
           >
             {group.label}
@@ -529,14 +529,14 @@ export function CustomizeStudio({
       {/* Typography */}
       <Card id="customize-typography" title="TYPOGRAPHY" open={openCustomizeGroup === 'typography'} onToggle={() => setOpenCustomizeGroup('typography')}>
         <div className="mb-3">
-          <span className="font-mono text-[11px] tracking-widest text-[#5B6470] block mb-1.5">BODY FONT</span>
+          <span className="font-mono text-[11px] tracking-widest text-[#475569] block mb-1.5">BODY FONT</span>
           <div className="grid grid-cols-4 gap-1.5">
             {BODY_FONTS.map((f) => (
               <button
                 key={f}
                 onClick={() => set({ fontFamily: f })}
                 className={`px-1.5 py-1.5 rounded-lg border text-[11px] leading-tight transition-colors ${
-                  d.fontFamily === f ? 'border-[#0066CC] bg-[#0066CC]/[0.06] text-[#0066CC] font-medium' : 'border-[#E2E6EA] text-[#5B6470] hover:bg-[#F1F3F5]'
+                  d.fontFamily === f ? 'border-[#0052CC] bg-[#0052CC]/[0.06] text-[#0052CC] font-medium' : 'border-[#E2E8F0] text-[#475569] hover:bg-[#F1F3F5]'
                 }`}
                 style={{ fontFamily: `'${f}', sans-serif` }}
               >
@@ -546,14 +546,14 @@ export function CustomizeStudio({
           </div>
         </div>
         <div className="mb-3.5">
-          <span className="font-mono text-[11px] tracking-widest text-[#5B6470] block mb-1.5">HEADING FONT</span>
+          <span className="font-mono text-[11px] tracking-widest text-[#475569] block mb-1.5">HEADING FONT</span>
           <div className="grid grid-cols-4 gap-1.5">
             {HEADING_FONTS.map((f) => (
               <button
                 key={f}
                 onClick={() => set({ headingFontFamily: f })}
                 className={`px-1.5 py-1.5 rounded-lg border text-[11px] leading-tight transition-colors ${
-                  (d.headingFontFamily ?? 'DM Sans') === f ? 'border-[#0066CC] bg-[#0066CC]/[0.06] text-[#0066CC] font-medium' : 'border-[#E2E6EA] text-[#5B6470] hover:bg-[#F1F3F5]'
+                  (d.headingFontFamily ?? 'DM Sans') === f ? 'border-[#0052CC] bg-[#0052CC]/[0.06] text-[#0052CC] font-medium' : 'border-[#E2E8F0] text-[#475569] hover:bg-[#F1F3F5]'
                 }`}
                 style={{ fontFamily: `'${f}', serif` }}
               >
@@ -572,7 +572,7 @@ export function CustomizeStudio({
       {/* Colors */}
       <Card id="customize-colors" title="COLORS" open={openCustomizeGroup === 'colors'} onToggle={() => setOpenCustomizeGroup('colors')}>
         <div className="flex items-center justify-between mb-1.5">
-          <span className="font-mono text-[11px] tracking-widest text-[#5B6470]">ACCENT COLOR</span>
+          <span className="font-mono text-[11px] tracking-widest text-[#475569]">ACCENT COLOR</span>
           <span
             className={`px-1.5 py-0.5 rounded font-mono text-[11px] tabular-nums ${
               ratio >= 4.5 ? 'bg-emerald-600/10 text-[#10B981] border border-[#10B981]/30' : 'bg-[#D97706]/10 text-[#D97706] border border-[#D97706]/30'
@@ -582,7 +582,7 @@ export function CustomizeStudio({
             WCAG AA {ratio >= 4.5 ? '✓' : '!'} {ratio.toFixed(1)}:1
           </span>
         </div>
-        <span className="font-mono text-[11px] tracking-widest text-[#5B6470] block mb-1.5">CURATED PALETTES</span>
+        <span className="font-mono text-[11px] tracking-widest text-[#475569] block mb-1.5">CURATED PALETTES</span>
         <div className="flex items-center gap-1.5 flex-wrap mb-3">
           {CURATED_ACCENT_SWATCHES.map((sw) => (
             <button
@@ -590,7 +590,7 @@ export function CustomizeStudio({
               onClick={() => set({ accentColor: sw.hex })}
               className={`w-8 h-8 rounded-lg transition-all flex items-end justify-center pb-0.5 ${
                 d.accentColor.toLowerCase() === sw.hex.toLowerCase()
-                  ? 'ring-2 ring-[#0066CC] ring-offset-2 ring-offset-white scale-110'
+                  ? 'ring-2 ring-[#0052CC] ring-offset-2 ring-offset-white scale-110'
                   : 'ring-1 ring-black/10 hover:scale-105'
               }`}
               style={{ background: sw.hex }}
@@ -600,7 +600,7 @@ export function CustomizeStudio({
             </button>
           ))}
         </div>
-        <span className="font-mono text-[11px] tracking-widest text-[#5B6470] block mb-1.5">STUDIO SWATCHES</span>
+        <span className="font-mono text-[11px] tracking-widest text-[#475569] block mb-1.5">STUDIO SWATCHES</span>
         <div className="flex items-center gap-1.5 flex-wrap mb-3.5">
           {STUDIO_ACCENT_SWATCHES.map((hex) => (
             <button
@@ -608,7 +608,7 @@ export function CustomizeStudio({
               onClick={() => set({ accentColor: hex })}
               className={`w-7 h-7 rounded-lg transition-all ${
                 d.accentColor.toLowerCase() === hex.toLowerCase()
-                  ? 'ring-2 ring-[#0066CC] ring-offset-2 ring-offset-white scale-110'
+                  ? 'ring-2 ring-[#0052CC] ring-offset-2 ring-offset-white scale-110'
                   : 'ring-1 ring-black/10 hover:scale-105'
               }`}
               style={{ background: hex }}
@@ -726,17 +726,17 @@ export function CustomizeStudio({
           <DiscreteStepper label="MARGINS X (L/R)" value={d.marginXMm} display={`${d.marginXMm}mm`} min={10} max={24} step={2} onChange={(v) => set({ marginXMm: v })} />
           <DiscreteStepper label="MARGINS Y (T/B)" value={d.marginYMm} display={`${d.marginYMm}mm`} min={10} max={24} step={2} onChange={(v) => set({ marginYMm: v })} />
         </div>
-        <span className="font-mono text-[11px] tracking-widest text-[#5B6470] block mb-1.5">SECTION ORDER & VISIBILITY</span>
+        <span className="font-mono text-[11px] tracking-widest text-[#475569] block mb-1.5">SECTION ORDER & VISIBILITY</span>
         <div className="space-y-1">
           {sectionOrder.map((key, idx) => {
             const isHidden = hidden.has(key);
             return (
-              <div key={key} className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border transition-colors ${isHidden ? 'border-[#E2E6EA] bg-[#F1F3F5] opacity-60' : 'border-[#E2E6EA] bg-white'}`}>
-                <ResumeIcon name={SECTION_LABELS[key].icon} variant="outline" size={12} className="text-[#5B6470]" />
-                <span className={`text-[11px] flex-1 ${isHidden ? 'text-[#5B6470] line-through' : 'text-[#1F2937]'}`}>{SECTION_LABELS[key].label}</span>
+              <div key={key} className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border transition-colors ${isHidden ? 'border-[#E2E8F0] bg-[#F1F3F5] opacity-60' : 'border-[#E2E8F0] bg-white'}`}>
+                <ResumeIcon name={SECTION_LABELS[key].icon} variant="outline" size={12} className="text-[#475569]" />
+                <span className={`text-[11px] flex-1 ${isHidden ? 'text-[#475569] line-through' : 'text-[#0F172A]'}`}>{SECTION_LABELS[key].label}</span>
                 <button
                   onClick={() => toggleHidden(key)}
-                  className={`p-0.5 transition-colors ${isHidden ? 'text-[#D97706]' : 'text-[#10B981]'} hover:text-[#0066CC]`}
+                  className={`p-0.5 transition-colors ${isHidden ? 'text-[#D97706]' : 'text-[#10B981]'} hover:text-[#0052CC]`}
                   title={isHidden ? 'Show section' : 'Hide section'}
                 >
                   {isHidden ? <EyeOff size={11} /> : <Eye size={11} />}
@@ -744,14 +744,14 @@ export function CustomizeStudio({
                 <button
                   onClick={() => moveSection(key, -1)}
                   disabled={idx === 0}
-                  className="p-0.5 text-[#5B6470] hover:text-[#0066CC] disabled:opacity-30 disabled:hover:text-[#5B6470]"
+                  className="p-0.5 text-[#475569] hover:text-[#0052CC] disabled:opacity-30 disabled:hover:text-[#475569]"
                 >
                   <ArrowUp size={11} />
                 </button>
                 <button
                   onClick={() => moveSection(key, 1)}
                   disabled={idx === sectionOrder.length - 1}
-                  className="p-0.5 text-[#5B6470] hover:text-[#0066CC] disabled:opacity-30 disabled:hover:text-[#5B6470]"
+                  className="p-0.5 text-[#475569] hover:text-[#0052CC] disabled:opacity-30 disabled:hover:text-[#475569]"
                 >
                   <ArrowDown size={11} />
                 </button>

@@ -111,30 +111,30 @@ export function CredentialVaultCard({ notify }: { notify?: (msg: string) => void
   return (
     <div data-testid="credential-vault-card" className="surface-card p-5 space-y-3">
       <div className="flex items-center gap-2.5">
-        <span className="w-8 h-8 rounded-lg bg-[#EBF4FF] text-[#0066CC] flex items-center justify-center shrink-0">
+        <span className="w-8 h-8 rounded-lg bg-[#EBF4FF] text-[#0052CC] flex items-center justify-center shrink-0">
           <Vault size={15} />
         </span>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold text-[#1F2937]">ATS Credential Vault</div>
-          <div className="text-[11px] text-[#5B6470]">AES-256-GCM encrypted at rest · auto-created portal accounts</div>
+          <div className="text-sm font-semibold text-[#0F172A]">ATS Credential Vault</div>
+          <div className="text-[11px] text-[#475569]">AES-256-GCM encrypted at rest · auto-created portal accounts</div>
         </div>
-        <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[#F1F3F5] text-[#5B6470]">{credentials.length}</span>
+        <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[#F1F3F5] text-[#475569]">{credentials.length}</span>
       </div>
 
       {loading ? (
-        <div className="text-xs text-[#5B6470] py-2">Loading vault…</div>
+        <div className="text-xs text-[#475569] py-2">Loading vault…</div>
       ) : credentials.length === 0 ? (
-        <div className="text-xs text-[#5B6470] py-2 leading-relaxed">
+        <div className="text-xs text-[#475569] py-2 leading-relaxed">
           Empty — credentials appear here automatically when workers create Workday/Taleo/iCIMS portal accounts during auto-apply.
         </div>
       ) : (
         <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
           {credentials.map((cred) => (
-            <div key={cred.id} data-testid={`vault-row-${cred.id}`} className="rounded-md border border-[#E2E6EA] bg-white px-3 py-2.5">
+            <div key={cred.id} data-testid={`vault-row-${cred.id}`} className="rounded-md border border-[#E2E8F0] bg-white px-3 py-2.5">
               <div className="flex items-center gap-2">
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-[#1F2937] truncate">{cred.company || cred.portalHost}</div>
-                  <div className="text-[10px] text-[#5B6470] truncate font-mono">{cred.portalHost} · {cred.username}</div>
+                  <div className="text-xs font-semibold text-[#0F172A] truncate">{cred.company || cred.portalHost}</div>
+                  <div className="text-[10px] text-[#475569] truncate font-mono">{cred.portalHost} · {cred.username}</div>
                 </div>
                 <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded-full uppercase tracking-wide shrink-0 ${
                   cred.status === 'active' ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#FFFBEB] text-[#B45309]'
@@ -143,13 +143,13 @@ export function CredentialVaultCard({ notify }: { notify?: (msg: string) => void
                 </span>
               </div>
               <div className="flex items-center gap-1.5 mt-2">
-                <code data-testid={`vault-password-${cred.id}`} className="flex-1 min-w-0 text-[11px] font-mono text-[#1F2937] bg-[#F8F9FA] rounded px-2 py-1 truncate">
+                <code data-testid={`vault-password-${cred.id}`} className="flex-1 min-w-0 text-[11px] font-mono text-[#0F172A] bg-[#F8FAFC] rounded px-2 py-1 truncate">
                   {revealed[cred.id] ?? '••••••••••••'}
                 </code>
                 <button
                   data-testid={`vault-reveal-${cred.id}`}
                   onClick={() => void reveal(cred)}
-                  className="w-7 h-7 rounded-md border border-[#E2E6EA] text-[#5B6470] flex items-center justify-center hover:text-[#0066CC] hover:border-[#0066CC]/40 transition-colors"
+                  className="w-7 h-7 rounded-md border border-[#E2E8F0] text-[#475569] flex items-center justify-center hover:text-[#0052CC] hover:border-[#0052CC]/40 transition-colors"
                   title={revealed[cred.id] ? 'Hide password' : 'Reveal (decrypt locally)'}
                 >
                   {revealed[cred.id] ? <EyeOff size={12} /> : <Eye size={12} />}
@@ -157,7 +157,7 @@ export function CredentialVaultCard({ notify }: { notify?: (msg: string) => void
                 <button
                   data-testid={`vault-copy-${cred.id}`}
                   onClick={() => void copy(cred)}
-                  className="w-7 h-7 rounded-md border border-[#E2E6EA] text-[#5B6470] flex items-center justify-center hover:text-[#0066CC] hover:border-[#0066CC]/40 transition-colors"
+                  className="w-7 h-7 rounded-md border border-[#E2E8F0] text-[#475569] flex items-center justify-center hover:text-[#0052CC] hover:border-[#0052CC]/40 transition-colors"
                   title="Copy password"
                 >
                   {copied === cred.id ? <Check size={12} className="text-[#10B981]" /> : <Copy size={12} />}
@@ -166,7 +166,7 @@ export function CredentialVaultCard({ notify }: { notify?: (msg: string) => void
                   data-testid={`vault-rotate-${cred.id}`}
                   onClick={() => void rotate(cred)}
                   disabled={rotating === cred.id}
-                  className="w-7 h-7 rounded-md border border-[#E2E6EA] text-[#5B6470] flex items-center justify-center hover:text-[#0066CC] hover:border-[#0066CC]/40 transition-colors disabled:opacity-40"
+                  className="w-7 h-7 rounded-md border border-[#E2E8F0] text-[#475569] flex items-center justify-center hover:text-[#0052CC] hover:border-[#0052CC]/40 transition-colors disabled:opacity-40"
                   title="Rotate — generate a fresh strong password"
                 >
                   <RefreshCcw size={12} className={rotating === cred.id ? 'animate-spin' : ''} />

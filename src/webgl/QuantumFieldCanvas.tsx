@@ -10,7 +10,7 @@ interface StagePalette {
 
 const STAGE_PALETTES: Record<ScannerStage, StagePalette> = {
   profile: { colorA: new THREE.Color('#8B5CF6'), colorB: new THREE.Color('#C4B5FD'), speed: 0.55 },
-  scanning: { colorA: new THREE.Color('#A78BFA'), colorB: new THREE.Color('#0066CC'), speed: 1.7 },
+  scanning: { colorA: new THREE.Color('#A78BFA'), colorB: new THREE.Color('#0052CC'), speed: 1.7 },
   results: { colorA: new THREE.Color('#6EE7B7'), colorB: new THREE.Color('#A78BFA'), speed: 0.8 },
   'auto-applying': { colorA: new THREE.Color('#6EE7B7'), colorB: new THREE.Color('#F0ABFC'), speed: 2.3 },
 };
@@ -275,7 +275,7 @@ export function QuantumFieldCanvas({ stage, intensity = 1 }: { stage: ScannerSta
         style={{
           background:
             'radial-gradient(ellipse 80% 60% at 30% 20%, rgba(99,102,241,0.14), transparent), ' +
-            'radial-gradient(ellipse 70% 50% at 75% 80%, rgba(34,211,238,0.1), transparent), #F8F9FA',
+            'radial-gradient(ellipse 70% 50% at 75% 80%, rgba(34,211,238,0.1), transparent), #F8FAFC',
         }}
       />
     );

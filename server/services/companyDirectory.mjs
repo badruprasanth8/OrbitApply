@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { buildCompanySeed } from '../data/companySeed.mjs';
+import { loadEmployerRegistry } from './employerRegistry.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.ORBIT_DATA_DIR
@@ -59,6 +60,15 @@ export function companyId(name, city) {
 export function seedCompanyDirectory() {
   const db = openDb();
   const rows = buildCompanySeed();
+  // Merge community employer registry (employers/*.json) — valid entries only,
+  // deduped against the built-in seed by (name, city).
+  const registry = loadEmployerRegistry();
+  const seedKeys = new Set(rows.map((r) => r.name.toLowerCase() + '|' + r.city.toLowerCase()));
+  for (const entry of registry.entries) {
+    const key = entry.name.toLowerCase() + '|' + entry.city.toLowerCase();
+    if (!seedKeys.has(key)) { rows.push(entry); seedKeys.add(key); }
+  }
+  if (registry.skipped.length) console.warn('[employer-registry] skipped invalid entries:', registry.skipped.map((x) => x.file).join(', '));
   // One-time migration: legacy truncated-base64 ids collided across distinct (name, city)
   // pairs (e.g. Schneider Electric Bengaluru vs Hyderabad). The table is purely seed-derived
   // with no user data, so legacy-scheme rows are regenerated under collision-free hash ids.

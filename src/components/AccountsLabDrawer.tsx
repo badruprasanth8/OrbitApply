@@ -60,7 +60,7 @@ export function AccountsLabDrawer({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 z-[70] bg-[#1F2937]/20 backdrop-blur-[1px]"
+            className="fixed inset-0 z-[70] bg-[#0F172A]/20 backdrop-blur-[1px]"
           />
         )}
       </AnimatePresence>
@@ -81,8 +81,8 @@ export function AccountsLabDrawer({
       >
         <div className="h-[52px] shrink-0 flex items-center gap-2 px-4">
           <div className="min-w-0">
-            <div className="font-display text-sm font-bold text-[#1F2937] leading-tight">Accounts &amp; AI Lab</div>
-            <div className="text-[11px] text-[#5B6470] leading-tight">Persistent sign-ins, automation engines and portal tests</div>
+            <div className="font-display text-sm font-bold text-[#0F172A] leading-tight">Accounts &amp; AI Lab</div>
+            <div className="text-[11px] text-[#475569] leading-tight">Persistent sign-ins, automation engines and portal tests</div>
           </div>
           <div className="flex-1" />
           <div className="flex rounded-full bg-[#F1F3F5] p-1 gap-1">
@@ -94,13 +94,13 @@ export function AccountsLabDrawer({
                 key={item.id}
                 onClick={() => setTab(item.id)}
                 className={`relative px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${
-                  tab === item.id ? 'text-white' : 'text-[#5B6470] hover:text-[#1F2937]'
+                  tab === item.id ? 'text-white' : 'text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
                 {tab === item.id && (
                   <motion.span
                     layoutId="accountsLabDrawerTab"
-                    className="absolute inset-0 rounded-full bg-[#1F2937]"
+                    className="absolute inset-0 rounded-full bg-[#0F172A]"
                     transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                   />
                 )}
@@ -113,7 +113,7 @@ export function AccountsLabDrawer({
           </div>
           <button
             onClick={onClose}
-            className="ml-2 w-8 h-8 rounded-full bg-[#F1F3F5] text-[#5B6470] hover:text-[#1F2937] flex items-center justify-center transition-colors"
+            className="ml-2 w-8 h-8 rounded-full bg-[#F1F3F5] text-[#475569] hover:text-[#0F172A] flex items-center justify-center transition-colors"
             title="Close"
           >
             <X size={15} />
@@ -130,20 +130,20 @@ export function AccountsLabDrawer({
                     key={a.id}
                     onClick={() => onSelectAccount(a.id)}
                     className={`relative shrink-0 flex items-center gap-2 px-3 py-2 rounded-full text-xs font-medium transition-colors ${
-                      selected ? 'text-white' : 'bg-[#F1F3F5] text-[#5B6470] hover:text-[#1F2937]'
+                      selected ? 'text-white' : 'bg-[#F1F3F5] text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
                     {selected && (
                       <motion.span
                         layoutId="drawerAccountPill"
-                        className="absolute inset-0 rounded-full bg-[#1F2937]"
+                        className="absolute inset-0 rounded-full bg-[#0F172A]"
                         transition={{ type: 'spring', stiffness: 420, damping: 34 }}
                       />
                     )}
                     <span className="relative z-10 flex items-center gap-2">
                       <ProviderIcon provider={a.provider} size={15} status={a.status === 'connected' ? 'connected' : a.status === 'syncing' ? 'syncing' : 'needs_auth'} />
                       {a.label}
-                      <span className={`w-1.5 h-1.5 rounded-full ${a.status === 'connected' ? 'bg-emerald-400' : a.status === 'syncing' ? 'bg-[#0066CC]' : 'bg-[#D97706]'}`} />
+                      <span className={`w-1.5 h-1.5 rounded-full ${a.status === 'connected' ? 'bg-emerald-400' : a.status === 'syncing' ? 'bg-[#0052CC]' : 'bg-[#D97706]'}`} />
                     </span>
                   </button>
                 );
@@ -166,7 +166,7 @@ export function AccountsLabDrawer({
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 bg-[#F8F9FA] space-y-4" style={{ display: tab === 'ai' ? 'block' : 'none' }}>
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 bg-[#F8FAFC] space-y-4" style={{ display: tab === 'ai' ? 'block' : 'none' }}>
           <ServiceTopologyPanel notify={notify} />
           <CredentialVaultCard notify={notify} />
           <FormIntelligencePanel

@@ -60,8 +60,8 @@ export function HumanInputBanner({ notify }: { notify?: (msg: string) => void })
           <AlertTriangle size={14} className="text-white" />
         </span>
         <div>
-          <div className="text-sm font-semibold text-[#1F2937]">Needs Human Input</div>
-          <div className="text-xs text-[#5B6470]">
+          <div className="text-sm font-semibold text-[#0F172A]">Needs Human Input</div>
+          <div className="text-xs text-[#475569]">
             {workflows.length} application{workflows.length > 1 ? 's' : ''} paused on questions the ONNX memory bank has never seen
           </div>
         </div>

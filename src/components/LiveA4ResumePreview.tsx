@@ -250,7 +250,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
               padding: '1pt 5pt',
               borderRadius: '8pt',
               background: onAccent ? 'rgba(255,255,255,0.16)' : tint,
-              color: onAccent ? ink : '#1F2937',
+              color: onAccent ? ink : '#0F172A',
               fontSize: pt(smallPt),
             }}
           >
@@ -345,7 +345,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
   // Sidebar tint vs solid banner per colorMode
   const sidebarBg = d.colorMode === 'soft-tint' ? tint : d.colorMode === 'accent' ? '#FFFFFF' : accent;
   const sidebarOnAccent = d.colorMode === 'banner';
-  const sidebarInk = sidebarOnAccent ? ink : '#1F2937';
+  const sidebarInk = sidebarOnAccent ? ink : '#0F172A';
   const sidebarBorder = d.colorMode !== 'banner' ? `border-right: 0.75pt solid ${hexAlpha(accent, 30)};` : '';
   const sidebarExtra: CSSProperties = d.colorMode !== 'banner' ? { borderRight: `0.75pt solid ${hexAlpha(accent, 30)}` } : {};
   void sidebarBorder;
@@ -388,7 +388,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
     );
     const main = <div style={{ flex: 1, padding: '24pt 18pt' }}>{order.filter(mainFilter).map((k) => renderSection(k))}</div>;
     return (
-      <div style={{ display: 'flex', flexDirection: d.sidebarSide === 'right' ? 'row-reverse' : 'row', minHeight: '1123px', fontFamily, color: '#1F2937' }}>
+      <div style={{ display: 'flex', flexDirection: d.sidebarSide === 'right' ? 'row-reverse' : 'row', minHeight: '1123px', fontFamily, color: '#0F172A' }}>
         {sidebar}
         {main}
       </div>
@@ -429,7 +429,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
           <div style={{ marginTop: '4pt' }}>{contactRow(true)}</div>
         </div>
       ) : d.colorMode === 'soft-tint' ? (
-        <div style={{ background: tint, borderBottom: `1.5pt solid ${accent}`, color: '#1F2937', padding: '18pt 22pt' }}>
+        <div style={{ background: tint, borderBottom: `1.5pt solid ${accent}`, color: '#0F172A', padding: '18pt 22pt' }}>
           {headerWithPhoto(false)}
           <div style={{ marginTop: '4pt' }}>{contactRow(false)}</div>
         </div>
@@ -448,7 +448,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
     );
     const rightCol = <div style={{ flex: 1 }}>{order.filter((k) => !['skills', 'certificates', 'languages'].includes(k)).map((k) => renderSection(k))}</div>;
     return (
-      <div style={{ fontFamily, color: '#1F2937' }}>
+      <div style={{ fontFamily, color: '#0F172A' }}>
         {band}
         <div style={{ display: 'flex', flexDirection: d.sidebarSide === 'right' ? 'row-reverse' : 'row', gap: '12pt', padding: '12pt 22pt' }}>
           {leftCol}
@@ -577,16 +577,16 @@ export function LiveA4ResumePreview({
     notify?.('Plain-text resume copied to clipboard');
   };
 
-  const fillColor = fill.status === 'overflow' ? 'text-[#D97706]' : fill.status === 'light' ? 'text-[#5B6470]' : 'text-[#10B981]';
+  const fillColor = fill.status === 'overflow' ? 'text-[#D97706]' : fill.status === 'light' ? 'text-[#475569]' : 'text-[#10B981]';
 
   return (
     <div className="rounded-[10px] bg-[#E9EDF1] overflow-hidden" style={{ boxShadow: 'inset 0 0 0 1px rgba(16,24,40,0.05)' }}>
       {/* Floating white toolbar */}
       <div className="m-3 mb-0 flex flex-wrap items-center gap-2 px-4 py-2.5 bg-white rounded-lg shadow-sm">
-        <span className="px-2 py-0.5 rounded-full bg-[#0066CC]/10 border border-[#0066CC]/25 text-[#0066CC] font-mono text-[11px] tracking-wide">
+        <span className="px-2 py-0.5 rounded-full bg-[#0052CC]/10 border border-[#0052CC]/25 text-[#0052CC] font-mono text-[11px] tracking-wide">
           {template.name}
         </span>
-        <span className="font-mono text-[11px] tracking-widest text-[#5B6470] tabular-nums">
+        <span className="font-mono text-[11px] tracking-widest text-[#475569] tabular-nums">
           A4 · 794×1123 · Zoom {Math.round(scale * 100)}%
         </span>
         <span className={`font-mono text-[11px] tabular-nums ${fillColor}`}>
@@ -602,13 +602,13 @@ export function LiveA4ResumePreview({
           </button>
         )}
         <div className="flex-1" />
-        <button onClick={printPdf} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#1F2937] text-[11px] text-white hover:bg-[#1F2937]/90 transition-colors shadow-sm">
+        <button onClick={printPdf} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-[11px] text-white hover:bg-[#0F172A]/90 transition-colors shadow-sm">
           <Printer size={11} /> Print / PDF
         </button>
-        <button onClick={downloadHtml} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#1F2937] hover:bg-[#E2E6EA] transition-colors">
+        <button onClick={downloadHtml} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#0F172A] hover:bg-[#E2E8F0] transition-colors">
           <FileDown size={11} /> HTML
         </button>
-        <button onClick={copyText} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#1F2937] hover:bg-[#E2E6EA] transition-colors">
+        <button onClick={copyText} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#0F172A] hover:bg-[#E2E8F0] transition-colors">
           <Copy size={11} /> Copy Text
         </button>
         {scanCtaState && (
@@ -620,14 +620,14 @@ export function LiveA4ResumePreview({
               scanCtaState === 'ready'
                 ? 'hover:brightness-105'
                 : scanCtaState === 'results'
-                  ? 'bg-[#1F2937] hover:bg-[#1F2937]/90'
+                  ? 'bg-[#0F172A] hover:bg-[#0F172A]/90'
                   : 'opacity-55 cursor-not-allowed'
             }`}
             style={
               scanCtaState === 'ready' || scanCtaState === 'disabled'
-                ? { background: 'linear-gradient(135deg,#0066CC,#0052A3)', boxShadow: '0 6px 18px -4px rgba(236,0,140,0.30)' }
+                ? { background: 'linear-gradient(135deg,#0052CC,#0747A6)', boxShadow: '0 6px 18px -4px rgba(236,0,140,0.30)' }
                 : scanCtaState === 'scanning'
-                  ? { background: '#1F2937' }
+                  ? { background: '#0F172A' }
                   : undefined
             }
           >
@@ -690,7 +690,7 @@ export function LiveA4ResumePreview({
           <button
             onClick={onUndo}
             disabled={!canUndo}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium text-[#1F2937] hover:bg-[#F1F3F5] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium text-[#0F172A] hover:bg-[#F1F3F5] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
             title="Undo (Ctrl+Z)"
           >
             <Undo2 size={11} /> Undo
@@ -698,7 +698,7 @@ export function LiveA4ResumePreview({
           <button
             onClick={onRedo}
             disabled={!canRedo}
-            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium text-[#1F2937] hover:bg-[#F1F3F5] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+            className="flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-medium text-[#0F172A] hover:bg-[#F1F3F5] disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
             title="Redo (Ctrl+Y)"
           >
             <Redo2 size={11} /> Redo
@@ -709,7 +709,7 @@ export function LiveA4ResumePreview({
               key={z}
               onClick={() => setZoomMode(z)}
               className={`px-2.5 py-1.5 rounded-full text-[11px] font-medium transition-colors ${
-                zoomMode === z ? 'bg-[#1F2937] text-white' : 'text-[#5B6470] hover:bg-[#F1F3F5]'
+                zoomMode === z ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F3F5]'
               }`}
             >
               {z === 'fit' ? 'Fit' : '100%'}

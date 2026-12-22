@@ -12,7 +12,7 @@ const PROVIDER_PRESETS: Record<AccountProvider, { label: string; url: string; co
 };
 
 const inputCls =
-  'w-full bg-[#F1F3F5] rounded-md px-3 py-2 text-sm text-[#1F2937] outline-none focus:bg-white focus:shadow-[0_0_0_2px_#0066CC] transition-all';
+  'w-full bg-[#F1F3F5] rounded-md px-3 py-2 text-sm text-[#0F172A] outline-none focus:bg-white focus:shadow-[0_0_0_2px_#0052CC] transition-all';
 
 export function AddAccountModal({
   onAdd,
@@ -69,7 +69,7 @@ export function AddAccountModal({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1F2937]/20 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/20 backdrop-blur-[1px]"
       onClick={onClose}
     >
       <motion.div
@@ -80,8 +80,8 @@ export function AddAccountModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-5">
-          <h2 className="font-display text-lg font-semibold text-[#1F2937]">Add Account</h2>
-          <button onClick={onClose} className="text-[#5B6470] hover:text-[#1F2937] transition-colors">
+          <h2 className="font-display text-lg font-semibold text-[#0F172A]">Add Account</h2>
+          <button onClick={onClose} className="text-[#475569] hover:text-[#0F172A] transition-colors">
             <X size={18} />
           </button>
         </div>
@@ -94,11 +94,11 @@ export function AddAccountModal({
                 key={p}
                 onClick={() => switchProvider(p)}
                 className={`flex items-center gap-2.5 px-3 py-2.5 rounded-md border text-left transition-all ${
-                  active ? 'border-[#0066CC] bg-[#EBF4FF]' : 'border-transparent bg-[#F1F3F5] hover:bg-[#E2E6EA]'
+                  active ? 'border-[#0052CC] bg-[#EBF4FF]' : 'border-transparent bg-[#F1F3F5] hover:bg-[#E2E8F0]'
                 }`}
               >
                 <ProviderIcon provider={p} size={18} />
-                <span className="text-xs font-medium text-[#1F2937]">
+                <span className="text-xs font-medium text-[#0F172A]">
                   {p === 'google' && 'Google / Gmail'}
                   {p === 'hotmail' && 'Hotmail / Outlook'}
                   {p === 'email' && 'Email (Webmail / IMAP)'}
@@ -111,25 +111,25 @@ export function AddAccountModal({
 
         <div className="space-y-3">
           <div>
-            <label className="block font-mono text-[11px] tracking-widest text-[#5B6470] mb-1">LABEL</label>
+            <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1">LABEL</label>
             <input className={inputCls} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="My Gmail" />
           </div>
           <div>
-            <label className="block font-mono text-[11px] tracking-widest text-[#5B6470] mb-1">EMAIL ADDRESS</label>
+            <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1">EMAIL ADDRESS</label>
             <input className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
           </div>
           <div>
-            <label className="block font-mono text-[11px] tracking-widest text-[#5B6470] mb-1">SIGN-IN URL</label>
+            <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1">SIGN-IN URL</label>
             <input className={inputCls} value={url} onChange={(e) => setUrl(e.target.value)} />
           </div>
           {provider === 'email' && (
             <div>
-              <label className="block font-mono text-[11px] tracking-widest text-[#5B6470] mb-1">IMAP HOST (OPTIONAL)</label>
+              <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1">IMAP HOST (OPTIONAL)</label>
               <input className={inputCls} value={imapHost} onChange={(e) => setImapHost(e.target.value)} placeholder="imap.example.com" />
             </div>
           )}
           <div>
-            <label className="block font-mono text-[11px] tracking-widest text-[#5B6470] mb-1">CLOUD REMOTE BROWSER STREAM URL (OPTIONAL)</label>
+            <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1">CLOUD REMOTE BROWSER STREAM URL (OPTIONAL)</label>
             <input
               className={inputCls}
               value={cloudStreamUrl}
@@ -142,13 +142,13 @@ export function AddAccountModal({
         <div className="flex gap-2 mt-6">
           <button
             onClick={submit}
-            className="flex-1 py-2.5 rounded-full bg-[#1F2937] hover:bg-[#1F2937]/90 text-white font-semibold text-sm transition-colors"
+            className="flex-1 py-2.5 rounded-full bg-[#0F172A] hover:bg-[#0F172A]/90 text-white font-semibold text-sm transition-colors"
           >
             Add Account
           </button>
           <button
             onClick={onClose}
-            className="px-5 py-2.5 rounded-full bg-[#F1F3F5] text-[#1F2937] text-sm hover:bg-[#E2E6EA] transition-colors"
+            className="px-5 py-2.5 rounded-full bg-[#F1F3F5] text-[#0F172A] text-sm hover:bg-[#E2E8F0] transition-colors"
           >
             Cancel
           </button>

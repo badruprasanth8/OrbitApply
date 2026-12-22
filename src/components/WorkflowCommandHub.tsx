@@ -133,7 +133,7 @@ const WORKFLOWS: WorkflowDef[] = [
   },
   {
     id: 'full-autopilot',
-    title: 'Full Autopilot (JD → Scan → Curate → Apply)',
+    title: 'Smart Apply (JD → Scan → Curate → Apply)',
     blurb: 'End-to-end: analyze JD, scan market, curate ATS resume, launch durable auto-apply with Email OTP guard, confirmed receipt',
     icon: <Rocket size={15} />,
     accent: 'amber',
@@ -151,7 +151,7 @@ function MatchRing({ before, after }: { before: number; after: number }) {
         <circle cx={36} cy={36} r={r} stroke={color} strokeWidth={6} fill="none" strokeLinecap="round" strokeDasharray={2 * Math.PI * r} strokeDashoffset={2 * Math.PI * r * (1 - after / 100)} className="transition-all duration-700" />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-mono text-[11px] text-[#5B6470] tabular-nums">{before}%→</span>
+        <span className="font-mono text-[11px] text-[#475569] tabular-nums">{before}%→</span>
         <span className="font-display text-lg font-bold tabular-nums" style={{ color }}>{after}%</span>
       </div>
     </div>
@@ -378,7 +378,7 @@ export function WorkflowCommandHub({
   };
 
   const portalColor = (p: string) =>
-    p === 'Workday' ? 'text-[#0284C7] border-sky-400/40 bg-sky-400/10' : p === 'Greenhouse' ? 'text-[#10B981] border-emerald-400/40 bg-emerald-400/10' : p === 'LinkedIn' ? 'text-blue-300 border-blue-400/40 bg-blue-400/10' : 'text-[#1F2937] border-[#E2E6EA] bg-[#F1F3F5]';
+    p === 'Workday' ? 'text-[#0284C7] border-sky-400/40 bg-sky-400/10' : p === 'Greenhouse' ? 'text-[#10B981] border-emerald-400/40 bg-emerald-400/10' : p === 'LinkedIn' ? 'text-blue-300 border-blue-400/40 bg-blue-400/10' : 'text-[#0F172A] border-[#E2E8F0] bg-[#F1F3F5]';
 
   return (
     <div className="space-y-4">
@@ -390,16 +390,16 @@ export function WorkflowCommandHub({
             <button
               key={wf.id}
               onClick={() => resetRun(wf.id)}
-              className={`flex flex-col items-center text-center rounded-md px-6 py-9 transition-colors duration-150 bg-[#F1F3F5] hover:bg-[#E5E8EC] ${
-                active ? 'shadow-[0_0_0_2px_#0066CC]' : ''
+              className={`flex flex-col items-center text-center rounded-md px-6 py-9 transition-colors duration-150 bg-[#F1F3F5] hover:bg-[#F1F5F9] ${
+                active ? 'shadow-[0_0_0_2px_#0052CC]' : ''
               }`}
             >
-              <span className="text-[#0066CC] mb-4">
+              <span className="text-[#0052CC] mb-4">
                 {cloneElement(wf.icon as ReactElement<{ size?: number; strokeWidth?: number }>, { size: 52, strokeWidth: 1.1 })}
               </span>
-              <div className="text-[15px] font-bold text-[#1F2937] leading-snug">{wf.title}</div>
-              <div className="text-xs text-[#5B6470] mt-1.5 leading-relaxed max-w-[300px]">{wf.blurb}</div>
-              <span className="mt-4 min-w-[150px] px-5 py-2 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-xs font-medium">
+              <div className="text-[15px] font-bold text-[#0F172A] leading-snug">{wf.title}</div>
+              <div className="text-xs text-[#475569] mt-1.5 leading-relaxed max-w-[300px]">{wf.blurb}</div>
+              <span className="mt-4 min-w-[150px] px-5 py-2 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-xs font-medium">
                 Open · {wf.steps.length} steps
               </span>
             </button>
@@ -418,13 +418,13 @@ export function WorkflowCommandHub({
             transition={{ type: 'spring', stiffness: 320, damping: 30 }}
             className="surface-card overflow-hidden"
           >
-            <div className="px-4 pt-3.5 pb-3 border-b border-[#E2E6EA] bg-[#F8F9FA]">
+            <div className="px-4 pt-3.5 pb-3 border-b border-[#E2E8F0] bg-[#F8FAFC]">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <span className="text-[#0066CC]">{def.icon}</span>
-                  <span className="font-display text-sm font-semibold text-[#1F2937]">{def.title}</span>
+                  <span className="text-[#0052CC]">{def.icon}</span>
+                  <span className="font-display text-sm font-semibold text-[#0F172A]">{def.title}</span>
                 </div>
-                <button onClick={() => setSelected(null)} className="text-[#5B6470] hover:text-[#1F2937] text-xs px-1.5">× close</button>
+                <button onClick={() => setSelected(null)} className="text-[#475569] hover:text-[#0F172A] text-xs px-1.5">× close</button>
               </div>
               {/* stepper rail */}
               <div className="flex items-start">
@@ -434,25 +434,25 @@ export function WorkflowCommandHub({
                     <div key={i} className="flex items-start flex-1 last:flex-none min-w-0">
                       <div className="flex flex-col items-center gap-1 shrink-0 w-full min-w-0">
                         <div className="flex items-center w-full">
-                          {i > 0 && <div className={`flex-1 h-px mr-1 ${i <= doneSteps ? 'bg-emerald-400/60' : 'bg-[#E2E6EA]'}`} />}
+                          {i > 0 && <div className={`flex-1 h-px mr-1 ${i <= doneSteps ? 'bg-emerald-400/60' : 'bg-[#E2E8F0]'}`} />}
                           <div
                             className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 border font-mono text-[11px] font-bold transition-all ${
                               st === 'done'
                                 ? 'border-emerald-400/50 bg-emerald-400/15 text-[#10B981]'
                                 : st === 'active'
-                                  ? 'border-violet-400/60 bg-[#EBF4FF] text-[#0066CC] shadow-[0_0_12px_rgba(34,211,238,0.3)]'
-                                  : 'border-[#E2E6EA] bg-white text-[#5B6470]'
+                                  ? 'border-violet-400/60 bg-[#EBF4FF] text-[#0052CC] shadow-[0_0_12px_rgba(34,211,238,0.3)]'
+                                  : 'border-[#E2E8F0] bg-white text-[#475569]'
                             }`}
                           >
                             {st === 'done' ? <Check size={12} /> : st === 'active' && stepState === 'running' ? <ProcessIcon state="active" size={13} /> : i + 1}
                           </div>
-                          {i < def.steps.length - 1 && <div className={`flex-1 h-px ml-1 ${i < doneSteps ? 'bg-emerald-400/60' : 'bg-[#E2E6EA]'}`} />}
+                          {i < def.steps.length - 1 && <div className={`flex-1 h-px ml-1 ${i < doneSteps ? 'bg-emerald-400/60' : 'bg-[#E2E8F0]'}`} />}
                         </div>
                         <div className="text-center px-1">
-                          <div className={`text-[11px] font-medium leading-tight ${st === 'active' ? 'text-[#0066CC]' : st === 'done' ? 'text-[#10B981]' : 'text-[#5B6470]'}`}>
+                          <div className={`text-[11px] font-medium leading-tight ${st === 'active' ? 'text-[#0052CC]' : st === 'done' ? 'text-[#10B981]' : 'text-[#475569]'}`}>
                             Step {i + 1}
                           </div>
-                          <div className="text-[11px] text-[#5B6470] leading-tight">{title}</div>
+                          <div className="text-[11px] text-[#475569] leading-tight">{title}</div>
                         </div>
                       </div>
                     </div>
@@ -472,11 +472,11 @@ export function WorkflowCommandHub({
                         key={s.id}
                         onClick={() => pickSample(s)}
                         className={`text-left rounded-md border p-2.5 transition-all ${
-                          activeSample === s.id ? 'border-violet-400/60 bg-[#0066CC]/10' : 'border-[#E2E6EA] bg-[#F8F9FA] hover:border-[#D1D5DB]'
+                          activeSample === s.id ? 'border-violet-400/60 bg-[#0052CC]/10' : 'border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#D1D5DB]'
                         }`}
                       >
                         <span className={`inline-block px-1.5 py-0.5 rounded border font-mono text-[11px] mb-1 ${portalColor(s.portal)}`}>{s.portal}</span>
-                        <div className="text-[11px] font-medium text-[#1F2937] leading-snug">{s.label}</div>
+                        <div className="text-[11px] font-medium text-[#0F172A] leading-snug">{s.label}</div>
                       </button>
                     ))}
                   </div>
@@ -485,14 +485,14 @@ export function WorkflowCommandHub({
                       value={jdUrl}
                       onChange={(e) => { setJdUrl(e.target.value); setActiveSample(null); }}
                       placeholder="Paste Job URL (Workday / Greenhouse / Lever / LinkedIn)…"
-                      className="flex-1 bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-xs text-[#1F2937] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0066CC]"
+                      className="flex-1 bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-xs text-[#0F172A] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0052CC]"
                     />
                   </div>
                   <textarea
                     value={jdText}
                     onChange={(e) => { setJdText(e.target.value); setActiveSample(null); }}
                     placeholder="…or paste the full Job Description text here"
-                    className="w-full h-28 bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-xs text-[#1F2937] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0066CC] resize-none font-mono"
+                    className="w-full h-28 bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-xs text-[#0F172A] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0052CC] resize-none font-mono"
                   />
                   <div className="flex items-center gap-2">
                     <button
@@ -506,13 +506,13 @@ export function WorkflowCommandHub({
                         }
                       }}
                       disabled={stepState === 'running'}
-                      className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-white text-xs font-bold hover:brightness-105 disabled:opacity-50 transition-all ${selected === 'full-autopilot' ? '' : 'bg-[#1F2937]'}`}
-                      style={selected === 'full-autopilot' ? { background: 'linear-gradient(135deg,#0066CC,#0052A3)', boxShadow: '0 6px 18px -4px rgba(236,0,140,0.30)' } : undefined}
+                      className={`flex items-center gap-1.5 px-4 py-2 rounded-full text-white text-xs font-bold hover:brightness-105 disabled:opacity-50 transition-all ${selected === 'full-autopilot' ? '' : 'bg-[#0F172A]'}`}
+                      style={selected === 'full-autopilot' ? { background: 'linear-gradient(135deg,#0052CC,#0747A6)', boxShadow: '0 6px 18px -4px rgba(236,0,140,0.30)' } : undefined}
                     >
                       {stepState === 'running' ? <ProcessIcon state="active" size={13} /> : <Radar size={13} />}
-                      {selected === 'full-autopilot' ? 'Run Full Autopilot: Steps 1 → 5' : 'Analyze Against Profile Graph'}
+                      {selected === 'full-autopilot' ? 'Run Smart Apply: Steps 1 → 5' : 'Analyze Against Profile Graph'}
                     </button>
-                    <span className="text-[11px] text-[#5B6470] flex items-center gap-1"><ClipboardPaste size={11} /> Offline-safe: sample JDs need zero network</span>
+                    <span className="text-[11px] text-[#475569] flex items-center gap-1"><ClipboardPaste size={11} /> Offline-safe: sample JDs need zero network</span>
                   </div>
                 </div>
               )}
@@ -522,14 +522,14 @@ export function WorkflowCommandHub({
                 <div className="rounded-md bg-[#F1F3F5] p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`px-2 py-0.5 rounded-full border font-mono text-[11px] ${portalColor(analysis.portalType)}`}>{analysis.portalType}</span>
-                    <span className="text-sm font-semibold text-[#1F2937]">{analysis.title}</span>
-                    <span className="text-xs text-[#5B6470]">@ {analysis.company}</span>
+                    <span className="text-sm font-semibold text-[#0F172A]">{analysis.title}</span>
+                    <span className="text-xs text-[#475569]">@ {analysis.company}</span>
                     {analysis.salaryLabel && <span className="font-mono text-[11px] text-[#10B981] tabular-nums">{analysis.salaryLabel}</span>}
-                    <span className="font-mono text-[11px] text-[#5B6470]">{analysis.seniority}</span>
-                    <span className={`px-1.5 py-0.5 rounded border font-mono text-[11px] ${analysis.portalDifficulty === 'Easy Apply' ? 'text-[#10B981] border-emerald-400/30 bg-emerald-400/10' : analysis.portalDifficulty === 'Multi-Step + Email OTP' ? 'text-[#D97706] border-amber-400/30 bg-[#D97706]/10' : 'text-[#1F2937] border-[#E2E6EA] bg-[#F1F3F5]'}`}>
+                    <span className="font-mono text-[11px] text-[#475569]">{analysis.seniority}</span>
+                    <span className={`px-1.5 py-0.5 rounded border font-mono text-[11px] ${analysis.portalDifficulty === 'Easy Apply' ? 'text-[#10B981] border-emerald-400/30 bg-emerald-400/10' : analysis.portalDifficulty === 'Multi-Step + Email OTP' ? 'text-[#D97706] border-amber-400/30 bg-[#D97706]/10' : 'text-[#0F172A] border-[#E2E8F0] bg-[#F1F3F5]'}`}>
                       {analysis.portalDifficulty}
                     </span>
-                    <span className="font-mono text-[11px] text-[#5B6470] tabular-nums ml-auto">Match before: {analysis.matchScoreBefore}%</span>
+                    <span className="font-mono text-[11px] text-[#475569] tabular-nums ml-auto">Match before: {analysis.matchScoreBefore}%</span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>
@@ -540,7 +540,7 @@ export function WorkflowCommandHub({
                             {m.skill}{m.evidence.length > 0 ? ' ✓' : ''}
                           </span>
                         ))}
-                        {analysis.matchedGraphSkills.length === 0 && <span className="text-[11px] text-[#5B6470] italic">No verified overlaps — consider whether this role fits your profile</span>}
+                        {analysis.matchedGraphSkills.length === 0 && <span className="text-[11px] text-[#475569] italic">No verified overlaps — consider whether this role fits your profile</span>}
                       </div>
                     </div>
                     <div>
@@ -554,14 +554,14 @@ export function WorkflowCommandHub({
                     </div>
                   </div>
                   <div>
-                    <button onClick={() => setExpandedStepInfo((v) => !v)} className="flex items-center gap-1 font-mono text-[11px] tracking-widest text-[#5B6470] hover:text-[#0066CC] transition-colors">
+                    <button onClick={() => setExpandedStepInfo((v) => !v)} className="flex items-center gap-1 font-mono text-[11px] tracking-widest text-[#475569] hover:text-[#0052CC] transition-colors">
                       ACTIONABLE INSIGHTS <RotatingChevron open={expandedStepInfo} size={11} />
                     </button>
                     {expandedStepInfo && (
                       <div className="mt-1.5 space-y-1">
                         {analysis.actionableInsights.map((ins, i) => (
-                          <div key={i} className="flex items-start gap-1.5 text-[11px] text-[#1F2937]">
-                            <span className="text-[#0066CC] mt-px shrink-0">▸</span> {ins}
+                          <div key={i} className="flex items-start gap-1.5 text-[11px] text-[#0F172A]">
+                            <span className="text-[#0052CC] mt-px shrink-0">▸</span> {ins}
                           </div>
                         ))}
                       </div>
@@ -569,7 +569,7 @@ export function WorkflowCommandHub({
                   </div>
                   {/* advance buttons */}
                   {selected === 'analyze-jd' && stepIdx === 1 && (
-                    <button onClick={() => { completeStep(); setStepIdx(2); }} className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#0066CC]/40 bg-[#0066CC]/10 text-xs text-[#0066CC] hover:bg-[#5B21B6]/20 transition-colors">
+                    <button onClick={() => { completeStep(); setStepIdx(2); }} className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#0052CC]/40 bg-[#0052CC]/10 text-xs text-[#0052CC] hover:bg-[#5B21B6]/20 transition-colors">
                       Review Complete <ArrowRight size={11} />
                     </button>
                   )}
@@ -577,7 +577,7 @@ export function WorkflowCommandHub({
                     <button
                       onClick={() => { setStepIdx(1); void runCurate().then((r) => { if (r) setStepIdx(2); }); }}
                       disabled={stepState === 'running'}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#1F2937] text-white text-xs font-bold hover:brightness-110 disabled:opacity-50 transition-all"
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0F172A] text-white text-xs font-bold hover:brightness-110 disabled:opacity-50 transition-all"
                     >
                       {stepState === 'running' ? <ProcessIcon state="active" size={13} /> : <CopyPlus size={13} />} Curate ATS Resume from Graph
                     </button>
@@ -588,14 +588,14 @@ export function WorkflowCommandHub({
               {/* scan step — market-scan workflow */}
               {selected === 'market-scan' && stepIdx === 0 && !scanSummary && (
                 <div className="space-y-2">
-                  <p className="text-xs text-[#5B6470]">
-                    Targets: <span className="text-[#1F2937]">{profile.targetRoles.slice(0, 3).join(' · ') || 'Software Engineer'}</span> — scanning Workday, Greenhouse, Lever, LinkedIn Index, Direct ATS + live APIs.
+                  <p className="text-xs text-[#475569]">
+                    Targets: <span className="text-[#0F172A]">{profile.targetRoles.slice(0, 3).join(' · ') || 'Software Engineer'}</span> — scanning Workday, Greenhouse, Lever, LinkedIn Index, Direct ATS + live APIs.
                   </p>
                   <button
                     onClick={() => { setStepIdx(1); void runMarketScan().then((r) => { if (r) { setStepIdx(3); setDoneSteps(4); } }); }}
                     disabled={stepState === 'running'}
                     className="flex items-center gap-1.5 px-4 py-2 rounded-full text-white text-xs font-bold hover:brightness-105 disabled:opacity-50 transition-all"
-                    style={{ background: 'linear-gradient(135deg,#0066CC,#0052A3)', boxShadow: '0 6px 18px -4px rgba(236,0,140,0.30)' }}
+                    style={{ background: 'linear-gradient(135deg,#0052CC,#0747A6)', boxShadow: '0 6px 18px -4px rgba(236,0,140,0.30)' }}
                   >
                     {stepState === 'running' ? <ProcessIcon state="active" size={13} /> : <ScanSearch size={13} />} Run Multi-Portal Scan
                   </button>
@@ -606,8 +606,8 @@ export function WorkflowCommandHub({
               {scanSummary && (
                 <div className="rounded-md bg-[#F1F3F5] p-3.5 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-[11px] tracking-widest text-[#5B6470]">SCAN RESULTS</span>
-                    <span className="font-mono text-[11px] text-[#1F2937] tabular-nums">{scanSummary.total} jobs</span>
+                    <span className="font-mono text-[11px] tracking-widest text-[#475569]">SCAN RESULTS</span>
+                    <span className="font-mono text-[11px] text-[#0F172A] tabular-nums">{scanSummary.total} jobs</span>
                     {scanSummary.portals.map((p) => (
                       <span key={p.name} className={`px-1.5 py-0.5 rounded border font-mono text-[11px] tabular-nums ${portalColor(p.name)}`}>
                         {p.name} · {p.count}
@@ -617,8 +617,8 @@ export function WorkflowCommandHub({
                   {scanSummary.topJobs.slice(0, 4).map((j) => (
                     <div key={j.id} className="flex items-center gap-2 text-[11px]">
                       <span className={`px-1.5 py-0.5 rounded border font-mono ${portalColor(j.source)}`}>{j.source}</span>
-                      <span className="text-[#1F2937] font-medium">{j.title}</span>
-                      <span className="text-[#5B6470]">@ {j.company}</span>
+                      <span className="text-[#0F172A] font-medium">{j.title}</span>
+                      <span className="text-[#475569]">@ {j.company}</span>
                     </div>
                   ))}
                 </div>
@@ -626,14 +626,14 @@ export function WorkflowCommandHub({
 
               {/* curated diff card */}
               {curated && (
-                <div className="rounded-md border border-violet-400/25 bg-[#0066CC]/5 p-3.5 space-y-3">
+                <div className="rounded-md border border-violet-400/25 bg-[#0052CC]/5 p-3.5 space-y-3">
                   <div className="flex items-center gap-4 flex-wrap">
                     <MatchRing before={curated.matchBefore} after={curated.matchAfter} />
                     <div>
-                      <div className="text-sm font-semibold text-[#1F2937]">
+                      <div className="text-sm font-semibold text-[#0F172A]">
                         ATS Match {curated.matchBefore}% → {curated.matchAfter}% <span className="text-[#10B981]">(+{curated.atsGainPct}%)</span>
                       </div>
-                      <div className="text-[11px] text-[#5B6470] mt-0.5">
+                      <div className="text-[11px] text-[#475569] mt-0.5">
                         {curated.matchedKeywordsUsed.length} verified keywords used · grounded strictly in your real profile data
                       </div>
                       {curated.unverifiedGaps.length > 0 && (
@@ -645,27 +645,27 @@ export function WorkflowCommandHub({
                   </div>
                   <div className="space-y-1.5">
                     {curated.changesLog.map((ch, i) => (
-                      <div key={i} className="rounded-lg border border-[#E2E6EA] bg-[#F8F6F2] p-2">
+                      <div key={i} className="rounded-lg border border-[#E2E8F0] bg-[#F8F6F2] p-2">
                         <div className="flex items-center gap-2 mb-0.5">
-                          <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] border border-[#0066CC]/30 font-mono text-[11px] text-[#0066CC]">{ch.section}</span>
-                          <span className="text-[11px] text-[#5B6470] flex-1">{ch.reason}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] border border-[#0052CC]/30 font-mono text-[11px] text-[#0052CC]">{ch.section}</span>
+                          <span className="text-[11px] text-[#475569] flex-1">{ch.reason}</span>
                         </div>
                         <div className="grid grid-cols-2 gap-2 text-[11px]">
-                          <div className="text-[#5B6470] line-clamp-2"><span className="font-mono text-[#BE123C]/80 mr-1">−</span>{ch.before.slice(0, 120)}</div>
+                          <div className="text-[#475569] line-clamp-2"><span className="font-mono text-[#BE123C]/80 mr-1">−</span>{ch.before.slice(0, 120)}</div>
                           <div className="text-[#10B981]/90 line-clamp-2"><span className="font-mono text-[#10B981] mr-1">+</span>{ch.after.slice(0, 120)}</div>
                         </div>
                       </div>
                     ))}
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    <button onClick={applyCurated} className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#1F2937] text-white text-xs font-bold hover:brightness-110 transition-all">
+                    <button onClick={applyCurated} className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0F172A] text-white text-xs font-bold hover:brightness-110 transition-all">
                       Apply Curated Resume to Active Profile
                     </button>
-                    <button onClick={saveAsNewTab} className="flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#0066CC]/40 bg-[#0066CC]/10 text-xs font-semibold text-[#0066CC] hover:bg-[#5B21B6]/20 transition-colors">
+                    <button onClick={saveAsNewTab} className="flex items-center gap-1.5 px-4 py-2 rounded-md border border-[#0052CC]/40 bg-[#0052CC]/10 text-xs font-semibold text-[#0052CC] hover:bg-[#5B21B6]/20 transition-colors">
                       Save as New Stacked Profile Tab
                     </button>
                     {selected === 'curate-resume' && stepIdx < 3 && (
-                      <button onClick={() => { completeStep(); setStepIdx(3); setDoneSteps(4); }} className="px-3 py-2 rounded-md border border-[#E2E6EA] text-xs text-[#1F2937] hover:bg-[#F1F3F5] transition-colors">
+                      <button onClick={() => { completeStep(); setStepIdx(3); setDoneSteps(4); }} className="px-3 py-2 rounded-md border border-[#E2E8F0] text-xs text-[#0F172A] hover:bg-[#F1F3F5] transition-colors">
                         Done — Finish Workflow
                       </button>
                     )}
@@ -676,10 +676,10 @@ export function WorkflowCommandHub({
               {/* autopilot log + result */}
               {selected === 'full-autopilot' && autopilotLog.length > 0 && (
                 <div className="rounded-md bg-[#F1F3F5] p-3.5 space-y-1.5">
-                  <div className="font-mono text-[11px] tracking-widest text-[#5B6470] mb-1">AUTOPILOT EXECUTION LOG</div>
+                  <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-1">AUTOPILOT EXECUTION LOG</div>
                   {autopilotLog.map((entry, i) => (
-                    <div key={i} className="flex items-start gap-2 text-[11px] text-[#1F2937]">
-                      <span className="w-4 h-4 rounded-full bg-[#EBF4FF] border border-[#0066CC]/40 flex items-center justify-center font-mono text-[11px] text-[#0066CC] shrink-0">{entry.step}</span>
+                    <div key={i} className="flex items-start gap-2 text-[11px] text-[#0F172A]">
+                      <span className="w-4 h-4 rounded-full bg-[#EBF4FF] border border-[#0052CC]/40 flex items-center justify-center font-mono text-[11px] text-[#0052CC] shrink-0">{entry.step}</span>
                       {entry.message}
                     </div>
                   ))}

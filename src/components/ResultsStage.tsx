@@ -218,36 +218,36 @@ export function ResultsStage({
     const rel = formatRelativeDate(job.postedAt);
     return (
       <div className="flex items-center gap-2 mt-1.5 flex-wrap">
-        <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[11px] font-mono text-[#5B6470]">{job.source}</span>
-        <span className={`px-1.5 py-0.5 rounded text-[11px] font-mono ${job.dataOrigin === 'live-api' ? 'bg-[#EEEDFE] text-[#0066CC]' : 'bg-[#F1F3F5] text-[#5B6470]'}`}>
+        <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[11px] font-mono text-[#475569]">{job.source}</span>
+        <span className={`px-1.5 py-0.5 rounded text-[11px] font-mono ${job.dataOrigin === 'live-api' ? 'bg-[#EEEDFE] text-[#0052CC]' : 'bg-[#F1F3F5] text-[#475569]'}`}>
           {job.dataOrigin === 'live-api' ? 'LIVE API' : 'MARKET INDEX'}
         </span>
-        <span className="text-[11px] font-mono text-[#5B6470] tabular-nums" title={rel.exact}>{rel.label}</span>
+        <span className="text-[11px] font-mono text-[#475569] tabular-nums" title={rel.exact}>{rel.label}</span>
       </div>
     );
   };
 
   const expandedDetails = (job: JobListing) => (
-    <div className="mt-3 pt-3 border-t border-[#E2E6EA] grid grid-cols-1 lg:grid-cols-2 gap-3">
+    <div className="mt-3 pt-3 border-t border-[#E2E8F0] grid grid-cols-1 lg:grid-cols-2 gap-3">
       <div>
-        <div className="font-mono text-[11px] tracking-widest text-[#5B6470] mb-1">DESCRIPTION</div>
-        <p className="text-xs text-[#5B6470] leading-relaxed max-h-40 overflow-y-auto">{job.description || 'No description available.'}</p>
+        <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-1">DESCRIPTION</div>
+        <p className="text-xs text-[#475569] leading-relaxed max-h-40 overflow-y-auto">{job.description || 'No description available.'}</p>
       </div>
       <div>
         <div className="flex items-center justify-between mb-1">
-          <span className="font-mono text-[11px] tracking-widest text-[#5B6470]">TAILORED COVER NOTE (EDITABLE)</span>
+          <span className="font-mono text-[11px] tracking-widest text-[#475569]">TAILORED COVER NOTE (EDITABLE)</span>
           <span className="flex items-center gap-2">
-            <span className="font-mono text-[11px] text-[#5B6470] tabular-nums">{(job.tailoredCoverNote ?? '').length} chars</span>
+            <span className="font-mono text-[11px] text-[#475569] tabular-nums">{(job.tailoredCoverNote ?? '').length} chars</span>
             <button
               onClick={() => { onUpdateJob({ ...job, tailoredCoverNote: generateTailoredCoverNote(profile, job) }); notify('Cover note regenerated'); }}
-              className="flex items-center gap-1 text-[11px] text-[#0066CC] hover:text-[#0066CC]"
+              className="flex items-center gap-1 text-[11px] text-[#0052CC] hover:text-[#0052CC]"
             >
               <RotateCw size={10} /> Regenerate
             </button>
           </span>
         </div>
         <textarea
-          className="w-full bg-[#F1F3F5] rounded-lg px-3 py-2 text-xs text-[#1F2937] outline-none focus:shadow-[0_0_0_2px_#0066CC] h-32 resize-none"
+          className="w-full bg-[#F1F3F5] rounded-lg px-3 py-2 text-xs text-[#0F172A] outline-none focus:shadow-[0_0_0_2px_#0052CC] h-32 resize-none"
           value={job.tailoredCoverNote ?? ''}
           placeholder="Cover note will be generated when applying…"
           onChange={(e) => onUpdateJob({ ...job, tailoredCoverNote: e.target.value })}
@@ -263,7 +263,7 @@ export function ResultsStage({
         {!applied && (
           <button
             onClick={(e) => { e.stopPropagation(); onApplyNow(job); }}
-            className="px-3 py-1.5 rounded-lg bg-[#0066CC] hover:bg-[#0066CC]/90 text-white text-xs font-semibold transition-colors"
+            className="px-3 py-1.5 rounded-lg bg-[#0052CC] hover:bg-[#0052CC]/90 text-white text-xs font-semibold transition-colors"
           >
             Apply Now
           </button>
@@ -271,21 +271,21 @@ export function ResultsStage({
         <div className="flex gap-1">
           <button
             onClick={(e) => { e.stopPropagation(); onUpdateJob({ ...job, status: job.status === 'saved' ? 'new' : 'saved' }); notify(job.status === 'saved' ? 'Removed from saved' : 'Job saved'); }}
-            className="p-1.5 rounded-lg bg-[#F1F3F5] text-[#5B6470] hover:text-[#0066CC] hover:bg-[#F1F3F5]"
+            className="p-1.5 rounded-lg bg-[#F1F3F5] text-[#475569] hover:text-[#0052CC] hover:bg-[#F1F3F5]"
             title="Save"
           >
             <Save size={12} />
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); onUpdateJob({ ...job, status: 'skipped' }); notify('Job skipped'); }}
-            className="p-1.5 rounded-lg bg-[#F1F3F5] text-[#5B6470] hover:text-[#D97706] hover:bg-[#F1F3F5]"
+            className="p-1.5 rounded-lg bg-[#F1F3F5] text-[#475569] hover:text-[#D97706] hover:bg-[#F1F3F5]"
             title="Skip"
           >
             <SkipForward size={12} />
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); window.open(job.url, '_blank', 'noopener'); }}
-            className="p-1.5 rounded-lg bg-[#F1F3F5] text-[#5B6470] hover:text-[#1F2937] hover:bg-[#F1F3F5]"
+            className="p-1.5 rounded-lg bg-[#F1F3F5] text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F3F5]"
             title="Open URL"
           >
             <ExternalLink size={12} />
@@ -293,7 +293,7 @@ export function ResultsStage({
           {isDesktop && (
             <button
               onClick={(e) => { e.stopPropagation(); onOpenInLinkedIn(job.url); }}
-              className="p-1.5 rounded-lg bg-[#F1F3F5] text-[#5B6470] hover:text-[#0284C7] hover:bg-[#F1F3F5]"
+              className="p-1.5 rounded-lg bg-[#F1F3F5] text-[#475569] hover:text-[#0284C7] hover:bg-[#F1F3F5]"
               title="Open in LinkedIn tab"
             >
               <Linkedin size={12} />
@@ -310,27 +310,27 @@ export function ResultsStage({
       <div className="surface-card p-4">
         <div className="grid grid-cols-5 gap-3 mb-3">
           {[
-            { label: 'TOTAL SCANNED', value: insights.totalScanned, color: 'text-[#1F2937]' },
-            { label: 'LIVE API JOBS', value: insights.liveApiCount, color: 'text-[#0066CC]' },
-            { label: 'AVG MATCH', value: `${insights.avgMatchScore}%`, color: 'text-[#0066CC]' },
+            { label: 'TOTAL SCANNED', value: insights.totalScanned, color: 'text-[#0F172A]' },
+            { label: 'LIVE API JOBS', value: insights.liveApiCount, color: 'text-[#0052CC]' },
+            { label: 'AVG MATCH', value: `${insights.avgMatchScore}%`, color: 'text-[#0052CC]' },
             { label: 'REMOTE', value: `${insights.remoteSharePct}%`, color: 'text-[#10B981]' },
             { label: 'MEDIAN SALARY', value: insights.medianSalary > 0 ? `$${Math.round(insights.medianSalary / 1000)}k` : '—', color: 'text-[#D97706]' },
           ].map((s) => (
             <div key={s.label} className="text-center">
               <div className={`font-display text-xl font-bold tabular-nums ${s.color}`}>{s.value}</div>
-              <div className="font-mono text-[11px] tracking-widest text-[#5B6470]">{s.label}</div>
+              <div className="font-mono text-[11px] tracking-widest text-[#475569]">{s.label}</div>
             </div>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-mono text-[11px] tracking-widest text-[#5B6470] mr-1">TOP MARKET SKILLS:</span>
+          <span className="font-mono text-[11px] tracking-widest text-[#475569] mr-1">TOP MARKET SKILLS:</span>
           {insights.topRequestedSkills.slice(0, 8).map((t) => (
             <button
               key={t.skill}
               onClick={() => setSkillFilter(skillFilter === t.skill ? null : t.skill)}
               className={`px-2 py-0.5 rounded-full border text-[11px] font-mono transition-colors ${
                 skillFilter === t.skill
-                  ? 'border-violet-400/60 bg-[#EBF4FF] text-[#0066CC]'
+                  ? 'border-violet-400/60 bg-[#EBF4FF] text-[#0052CC]'
                   : t.hasSkill || skillSet.has(t.skill)
                     ? 'border-emerald-400/30 bg-emerald-400/10 text-[#10B981]'
                     : 'border-amber-400/30 bg-[#D97706]/10 text-[#D97706]'
@@ -341,7 +341,7 @@ export function ResultsStage({
             </button>
           ))}
           {skillFilter && (
-            <button onClick={() => setSkillFilter(null)} className="text-[11px] text-[#5B6470] hover:text-[#1F2937] ml-1">clear</button>
+            <button onClick={() => setSkillFilter(null)} className="text-[11px] text-[#475569] hover:text-[#0F172A] ml-1">clear</button>
           )}
         </div>
       </div>
@@ -351,27 +351,27 @@ export function ResultsStage({
         {/* Row 1: search, sort, view, actions, primary CTA */}
         <div className="flex items-center gap-2">
           <div className="relative flex-1 min-w-[260px]">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#5B6470]" />
+            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#475569]" />
             <input
               ref={searchRef}
-              className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md pl-8 pr-14 py-2 text-xs text-[#1F2937] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0066CC]"
+              className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md pl-8 pr-14 py-2 text-xs text-[#0F172A] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0052CC]"
               placeholder="Search roles, companies, keywords…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
             <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {query && (
-                <button onClick={() => setQuery('')} className="text-[#5B6470] hover:text-[#1F2937]" title="Clear search">
+                <button onClick={() => setQuery('')} className="text-[#475569] hover:text-[#0F172A]" title="Clear search">
                   <X size={12} />
                 </button>
               )}
-              <kbd className="px-1.5 py-0.5 rounded border border-[#E2E6EA] bg-[#F1F3F5]/80 font-mono text-[11px] text-[#5B6470]">/</kbd>
+              <kbd className="px-1.5 py-0.5 rounded border border-[#E2E8F0] bg-[#F1F3F5]/80 font-mono text-[11px] text-[#475569]">/</kbd>
             </div>
           </div>
           <select
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-            className="bg-[#F1F3F5] rounded-lg px-2 py-2 text-xs text-[#1F2937] outline-none shrink-0"
+            className="bg-[#F1F3F5] rounded-lg px-2 py-2 text-xs text-[#0F172A] outline-none shrink-0"
           >
             <option value="match">Sort: Match</option>
             <option value="salary">Sort: Salary</option>
@@ -380,14 +380,14 @@ export function ResultsStage({
           <div className="flex rounded-full bg-[#F1F3F5] p-0.5 overflow-hidden shrink-0">
             <button
               onClick={() => setView('cards')}
-              className={`p-2 transition-colors ${view === 'cards' ? 'bg-[#EBF4FF] text-[#0066CC]' : 'text-[#5B6470] hover:bg-[#F1F3F5]'}`}
+              className={`p-2 transition-colors ${view === 'cards' ? 'bg-[#EBF4FF] text-[#0052CC]' : 'text-[#475569] hover:bg-[#F1F3F5]'}`}
               title="Cards view"
             >
               <LayoutGrid size={13} />
             </button>
             <button
               onClick={() => setView('table')}
-              className={`p-2 transition-colors ${view === 'table' ? 'bg-[#EBF4FF] text-[#0066CC]' : 'text-[#5B6470] hover:bg-[#F1F3F5]'}`}
+              className={`p-2 transition-colors ${view === 'table' ? 'bg-[#EBF4FF] text-[#0052CC]' : 'text-[#475569] hover:bg-[#F1F3F5]'}`}
               title="Table view"
             >
               <Rows3 size={13} />
@@ -395,16 +395,16 @@ export function ResultsStage({
           </div>
           <button
             onClick={() => { setRescanning(true); onRescan(); window.setTimeout(() => setRescanning(false), 1500); }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white text-xs text-[#1F2937] hover:bg-[#F1F3F5] transition-colors shrink-0"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white text-xs text-[#0F172A] hover:bg-[#F1F3F5] transition-colors shrink-0"
           >
             <RefreshCcw size={12} className={rescanning ? 'animate-spin' : ''} /> Rescan
           </button>
-          <button onClick={onEditResume} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white text-xs text-[#1F2937] hover:bg-[#F1F3F5] transition-colors shrink-0">
+          <button onClick={onEditResume} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white text-xs text-[#0F172A] hover:bg-[#F1F3F5] transition-colors shrink-0">
             <Pencil size={12} /> Edit Resume
           </button>
           <button
             onClick={onOpenAutoApply}
-            className="ml-auto flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1F2937] text-white text-xs font-semibold hover:bg-[#1F2937]/90 transition-colors shrink-0"
+            className="ml-auto flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#0F172A] text-white text-xs font-semibold hover:bg-[#0F172A]/90 transition-colors shrink-0"
           >
             <Zap size={13} /> Auto Apply ({eligibleCount})
           </button>
@@ -412,15 +412,15 @@ export function ResultsStage({
 
         {/* Row 2: saved searches */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-mono text-[11px] tracking-widest text-[#5B6470] mr-1">SAVED SEARCHES:</span>
+          <span className="font-mono text-[11px] tracking-widest text-[#475569] mr-1">SAVED SEARCHES:</span>
           {[...PRESET_SEARCHES, ...customSearches].map((s) => (
             <button
               key={s.id}
               onClick={() => applySavedSearch(s)}
               className={`px-3 py-1.5 rounded-full text-[11px] font-medium transition-all ${
                 activeSearchId === s.id
-                  ? 'bg-[#1F2937] text-white'
-                  : 'bg-[#F1F3F5] text-[#5B6470] hover:bg-[#EAE6DF] hover:text-[#1F2937]'
+                  ? 'bg-[#0F172A] text-white'
+                  : 'bg-[#F1F3F5] text-[#475569] hover:bg-[#EAE6DF] hover:text-[#0F172A]'
               }`}
               title={`Query: "${s.query}" · match ≥${s.minMatch}% · ${s.workMode}`}
             >
@@ -429,7 +429,7 @@ export function ResultsStage({
           ))}
           <button
             onClick={saveCurrentSearch}
-            className="px-3 py-1.5 rounded-full bg-[#EBF4FF] text-[#0066CC] text-[11px] font-semibold hover:bg-[#D8EBFF] transition-colors"
+            className="px-3 py-1.5 rounded-full bg-[#EBF4FF] text-[#0052CC] text-[11px] font-semibold hover:bg-[#D8EBFF] transition-colors"
           >
             + Save Search
           </button>
@@ -446,7 +446,7 @@ export function ResultsStage({
                   key={p}
                   onClick={() => { setPortalFilter(p === 'All' ? null : p); setActiveSearchId(null); }}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all ${
-                    active ? 'bg-[#1F2937] text-white' : 'bg-[#F1F3F5] text-[#5B6470] hover:text-[#1F2937]'
+                    active ? 'bg-[#0F172A] text-white' : 'bg-[#F1F3F5] text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
                   {p}
@@ -462,7 +462,7 @@ export function ResultsStage({
                 key={m}
                 onClick={() => { setWorkModeFilter(m); setActiveSearchId(null); }}
                 className={`px-3 py-1 rounded-full text-[11px] font-medium capitalize transition-all ${
-                  workModeFilter === m ? 'bg-white text-[#1F2937] shadow-[0_1px_3px_rgba(16,24,40,0.10)]' : 'text-[#5B6470] hover:text-[#1F2937]'
+                  workModeFilter === m ? 'bg-white text-[#0F172A] shadow-[0_1px_3px_rgba(16,24,40,0.10)]' : 'text-[#475569] hover:text-[#0F172A]'
                 }`}
               >
                 {m === 'any' ? 'Any' : m}
@@ -472,7 +472,7 @@ export function ResultsStage({
 
           {/* min match stepper pills */}
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-[11px] tracking-widest text-[#5B6470]">MATCH:</span>
+            <span className="font-mono text-[11px] tracking-widest text-[#475569]">MATCH:</span>
             <div className="flex rounded-full bg-[#F1F3F5] p-1">
               {[
                 { label: 'All', value: 0 },
@@ -484,7 +484,7 @@ export function ResultsStage({
                   key={opt.value}
                   onClick={() => { setMinMatch(opt.value); setActiveSearchId(null); }}
                   className={`px-2.5 py-1 rounded-full text-[11px] font-mono tabular-nums transition-all ${
-                    minMatch === opt.value ? 'bg-white text-[#0066CC] font-bold shadow-[0_1px_3px_rgba(16,24,40,0.10)]' : 'text-[#5B6470] hover:text-[#1F2937]'
+                    minMatch === opt.value ? 'bg-white text-[#0052CC] font-bold shadow-[0_1px_3px_rgba(16,24,40,0.10)]' : 'text-[#475569] hover:text-[#0F172A]'
                   }`}
                 >
                   {opt.label}
@@ -493,11 +493,11 @@ export function ResultsStage({
             </div>
           </div>
 
-          <span className="font-mono text-[11px] text-[#5B6470] tabular-nums">
+          <span className="font-mono text-[11px] text-[#475569] tabular-nums">
             Showing {filtered.length} of {jobs.filter((j) => j.status !== 'skipped').length} jobs
           </span>
           {anyFilterActive && (
-            <button onClick={clearFilters} className="text-[11px] text-[#0066CC] hover:text-[#5B21B6]">
+            <button onClick={clearFilters} className="text-[11px] text-[#0052CC] hover:text-[#5B21B6]">
               Clear filters
             </button>
           )}
@@ -511,22 +511,22 @@ export function ResultsStage({
           animate={{ opacity: 1, y: 0 }}
           className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2.5 rounded-full bg-white pl-5 pr-2 py-2 shadow-[0_8px_32px_-4px_rgba(16,24,40,0.22),0_2px_6px_rgba(16,24,40,0.08)]"
         >
-          <span className="font-mono text-xs text-[#1F2937] tabular-nums font-bold whitespace-nowrap">
+          <span className="font-mono text-xs text-[#0F172A] tabular-nums font-bold whitespace-nowrap">
             {selectedIds.size} Job{selectedIds.size === 1 ? '' : 's'} Selected
           </span>
           <span className="w-px h-5 bg-[#EAE6DF]" />
-          <button onClick={selectHighMatch} className="text-xs text-[#5B6470] hover:text-[#0066CC] whitespace-nowrap">Select ≥80%</button>
-          <button onClick={autoTailorSelected} className="px-3.5 py-2 rounded-full bg-[#EBF4FF] text-[#0066CC] text-xs font-semibold hover:bg-[#D8EBFF] transition-colors whitespace-nowrap">
+          <button onClick={selectHighMatch} className="text-xs text-[#475569] hover:text-[#0052CC] whitespace-nowrap">Select ≥80%</button>
+          <button onClick={autoTailorSelected} className="px-3.5 py-2 rounded-full bg-[#EBF4FF] text-[#0052CC] text-xs font-semibold hover:bg-[#D8EBFF] transition-colors whitespace-nowrap">
             Auto-Tailor All
           </button>
           <button
             onClick={addSelectedToQueue}
             className="px-4 py-2 rounded-full text-white text-xs font-bold transition-all hover:brightness-105 whitespace-nowrap"
-            style={{ background: 'linear-gradient(135deg,#0066CC,#0052A3)', boxShadow: '0 4px 14px -2px rgba(236,0,140,0.35)' }}
+            style={{ background: 'linear-gradient(135deg,#0052CC,#0747A6)', boxShadow: '0 4px 14px -2px rgba(236,0,140,0.35)' }}
           >
             Add to Auto-Apply Queue
           </button>
-          <button onClick={() => setSelectedIds(new Set())} className="p-1.5 rounded-full text-[#5B6470] hover:bg-[#F1F3F5] hover:text-[#1F2937]" title="Clear selection">
+          <button onClick={() => setSelectedIds(new Set())} className="p-1.5 rounded-full text-[#475569] hover:bg-[#F1F3F5] hover:text-[#0F172A]" title="Clear selection">
             <X size={13} />
           </button>
         </motion.div>
@@ -536,7 +536,7 @@ export function ResultsStage({
       {view === 'cards' && (
         <div className="space-y-2.5">
           {filtered.length === 0 && (
-            <div className="surface-card p-8 text-center text-sm text-[#5B6470]">
+            <div className="surface-card p-8 text-center text-sm text-[#475569]">
               No jobs match the current filters.
             </div>
           )}
@@ -566,12 +566,12 @@ export function ResultsStage({
                   <MatchRing score={job.matchScore} />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-display text-sm font-semibold text-[#1F2937]">{job.title}</span>
+                      <span className="font-display text-sm font-semibold text-[#0F172A]">{job.title}</span>
                       {applied && <span className="px-1.5 py-0.5 rounded bg-emerald-400/20 text-[#10B981] text-[11px] font-mono">APPLIED ✓</span>}
-                      {job.status === 'saved' && <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0066CC] text-[11px] font-mono">SAVED</span>}
-                      {job.status === 'queued' && <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0066CC] text-[11px] font-mono">QUEUED</span>}
+                      {job.status === 'saved' && <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0052CC] text-[11px] font-mono">SAVED</span>}
+                      {job.status === 'queued' && <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0052CC] text-[11px] font-mono">QUEUED</span>}
                     </div>
-                    <div className="text-xs text-[#5B6470] mt-0.5">
+                    <div className="text-xs text-[#475569] mt-0.5">
                       {job.company} · {job.location} {job.remote && <span className="text-[#10B981]">· Remote</span>} · <span className="text-[#D97706]/90 tabular-nums">{formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel)}</span>
                     </div>
                     {jobMetaRow(job)}
@@ -588,7 +588,7 @@ export function ResultsStage({
                     {actionButtons(job)}
                     <button
                       onClick={(e) => { e.stopPropagation(); toggleExpand(job); }}
-                      className="flex items-center justify-center gap-1 text-[11px] text-[#5B6470] hover:text-[#1F2937]"
+                      className="flex items-center justify-center gap-1 text-[11px] text-[#475569] hover:text-[#0F172A]"
                     >
                       <RotatingChevron open={expanded} size={11} />
                       details
@@ -608,7 +608,7 @@ export function ResultsStage({
           <div className="overflow-x-auto max-h-[560px] overflow-y-auto">
             <table className="w-full text-left min-w-[900px]">
               <thead className="sticky top-0 z-10 bg-[#FFFFFF]/95 backdrop-blur-xl">
-                <tr className="font-mono text-[11px] tracking-widest text-[#5B6470] border-b border-[#E2E6EA]">
+                <tr className="font-mono text-[11px] tracking-widest text-[#475569] border-b border-[#E2E8F0]">
                   <th className="py-2.5 pl-3 pr-2 w-8"></th>
                   <th className="py-2.5 px-2 w-16">MATCH</th>
                   <th className="py-2.5 px-2">ROLE & COMPANY</th>
@@ -622,39 +622,39 @@ export function ResultsStage({
               <tbody>
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="py-10 text-center text-sm text-[#5B6470]">No jobs match the current filters.</td>
+                    <td colSpan={8} className="py-10 text-center text-sm text-[#475569]">No jobs match the current filters.</td>
                   </tr>
                 )}
                 {filtered.map((job) => {
                   const expanded = expandedId === job.id;
                   const rel = formatRelativeDate(job.postedAt);
-                  const matchColor = job.matchScore >= 75 ? 'text-[#10B981]' : job.matchScore >= 55 ? 'text-[#0066CC]' : job.matchScore >= 40 ? 'text-[#D97706]' : 'text-[#5B6470]';
+                  const matchColor = job.matchScore >= 75 ? 'text-[#10B981]' : job.matchScore >= 55 ? 'text-[#0052CC]' : job.matchScore >= 40 ? 'text-[#D97706]' : 'text-[#475569]';
                   return [
                     <tr
                       key={job.id}
                       onClick={() => setInspectorJobId(job.id)}
-                      className={`border-b border-[#E2E6EA] cursor-pointer transition-colors ${expanded ? 'bg-[#0066CC]/5' : 'hover:bg-[#F8F9FA]'}`}
+                      className={`border-b border-[#E2E8F0] cursor-pointer transition-colors ${expanded ? 'bg-[#0052CC]/5' : 'hover:bg-[#F8FAFC]'}`}
                     >
                       <td className="py-2.5 pl-3 pr-2" onClick={(e) => e.stopPropagation()}>
                         <input type="checkbox" checked={selectedIds.has(job.id)} onChange={() => toggleSelect(job.id)} className="accent-violet-400" />
                       </td>
                       <td className={`py-2.5 px-2 font-mono text-xs font-bold tabular-nums ${matchColor}`}>{Math.round(job.matchScore)}%</td>
                       <td className="py-2.5 px-2 max-w-[280px]">
-                        <div className="text-xs font-medium text-[#1F2937] truncate">{job.title}</div>
-                        <div className="text-[11px] text-[#5B6470] truncate">{job.company} · {job.location}{job.remote ? ' · Remote' : ''}</div>
+                        <div className="text-xs font-medium text-[#0F172A] truncate">{job.title}</div>
+                        <div className="text-[11px] text-[#475569] truncate">{job.company} · {job.location}{job.remote ? ' · Remote' : ''}</div>
                       </td>
                       <td className="py-2.5 px-2 font-mono text-[11px] text-[#D97706]/90 tabular-nums whitespace-nowrap">
                         {formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel)}
                       </td>
                       <td className="py-2.5 px-2">
-                        <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[11px] font-mono text-[#5B6470] whitespace-nowrap">{job.source}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[11px] font-mono text-[#475569] whitespace-nowrap">{job.source}</span>
                       </td>
-                      <td className="py-2.5 px-2 font-mono text-[11px] text-[#5B6470] tabular-nums whitespace-nowrap" title={rel.exact}>{rel.label}</td>
+                      <td className="py-2.5 px-2 font-mono text-[11px] text-[#475569] tabular-nums whitespace-nowrap" title={rel.exact}>{rel.label}</td>
                       <td className="py-2.5 px-2">
                         {job.status === 'applied' && <span className="px-1.5 py-0.5 rounded bg-emerald-400/20 text-[#10B981] text-[11px] font-mono">APPLIED</span>}
-                        {job.status === 'saved' && <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0066CC] text-[11px] font-mono">SAVED</span>}
-                      {job.status === 'queued' && <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0066CC] text-[11px] font-mono">QUEUED</span>}
-                        {job.status === 'new' && <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[#5B6470] text-[11px] font-mono">NEW</span>}
+                        {job.status === 'saved' && <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0052CC] text-[11px] font-mono">SAVED</span>}
+                      {job.status === 'queued' && <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0052CC] text-[11px] font-mono">QUEUED</span>}
+                        {job.status === 'new' && <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[#475569] text-[11px] font-mono">NEW</span>}
                       </td>
                       <td className="py-2.5 px-2 pr-4" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
@@ -664,7 +664,7 @@ export function ResultsStage({
                       </td>
                     </tr>,
                     expanded && (
-                      <tr key={`${job.id}-details`} className="border-b border-[#E2E6EA] bg-white/90">
+                      <tr key={`${job.id}-details`} className="border-b border-[#E2E8F0] bg-white/90">
                         <td colSpan={8} className="px-6 py-3">
                           {expandedDetails(job)}
                         </td>

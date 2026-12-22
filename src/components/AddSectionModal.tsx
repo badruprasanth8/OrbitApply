@@ -69,7 +69,7 @@ export function AddSectionModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#1F2937]/20 backdrop-blur-[1px] p-4"
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0F172A]/20 backdrop-blur-[1px] p-4"
           onClick={onClose}
         >
           <motion.div
@@ -80,12 +80,12 @@ export function AddSectionModal({
             className="w-full max-w-lg rounded-lg bg-white shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E2E6EA]">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0]">
               <div>
-                <h3 className="font-display text-sm font-semibold text-[#1F2937]">Add Section</h3>
-                <p className="text-[11px] text-[#5B6470]">FlowCV-style extra resume blocks — click to add instantly</p>
+                <h3 className="font-display text-sm font-semibold text-[#0F172A]">Add Section</h3>
+                <p className="text-[11px] text-[#475569]">FlowCV-style extra resume blocks — click to add instantly</p>
               </div>
-              <button onClick={onClose} className="p-1.5 rounded-lg text-[#5B6470] hover:text-[#1F2937] hover:bg-[#F1F3F5] transition-colors">
+              <button onClick={onClose} className="p-1.5 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F3F5] transition-colors">
                 <X size={15} />
               </button>
             </div>
@@ -108,21 +108,21 @@ export function AddSectionModal({
                     className={`group text-left rounded-md border p-3.5 transition-all ${
                       exists
                         ? 'border-transparent bg-[#F1F3F5] opacity-40 cursor-not-allowed'
-                        : 'border-transparent bg-[#F1F3F5] hover:bg-[#EBF4FF] hover:shadow-[0_0_0_2px_#0066CC]'
+                        : 'border-transparent bg-[#F1F3F5] hover:bg-[#EBF4FF] hover:shadow-[0_0_0_2px_#0052CC]'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-2">
                       <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${exists ? 'bg-[#F1F3F5]' : 'bg-[#EBF4FF]'}`}>
-                        <ResumeIcon name={choice.icon} variant="filled" size={16} className={exists ? 'text-[#5B6470]' : 'text-[#0066CC]'} />
+                        <ResumeIcon name={choice.icon} variant="filled" size={16} className={exists ? 'text-[#475569]' : 'text-[#0052CC]'} />
                       </span>
                       {!exists && (
-                        <span className="w-5 h-5 rounded-full bg-[#EBF4FF] flex items-center justify-center text-[#0066CC] opacity-0 group-hover:opacity-100 transition-opacity">
+                        <span className="w-5 h-5 rounded-full bg-[#EBF4FF] flex items-center justify-center text-[#0052CC] opacity-0 group-hover:opacity-100 transition-opacity">
                           <Plus size={11} />
                         </span>
                       )}
                     </div>
-                    <div className="text-xs font-semibold text-[#1F2937]">{choice.title}</div>
-                    <div className="text-[11px] text-[#5B6470] mt-0.5 leading-snug">{exists ? 'Already added' : choice.blurb}</div>
+                    <div className="text-xs font-semibold text-[#0F172A]">{choice.title}</div>
+                    <div className="text-[11px] text-[#475569] mt-0.5 leading-snug">{exists ? 'Already added' : choice.blurb}</div>
                   </button>
                 );
               })}

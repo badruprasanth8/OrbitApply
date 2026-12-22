@@ -64,7 +64,7 @@ export function ApplicationsDrawer({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-50 flex justify-end bg-[#1F2937]/20 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex justify-end bg-[#0F172A]/20 backdrop-blur-[1px]"
           onClick={onClose}
         >
           <motion.div
@@ -76,39 +76,39 @@ export function ApplicationsDrawer({
             style={{ boxShadow: '-12px 0 40px rgba(16,24,40,0.12)' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[#E2E6EA]">
-              <h2 className="font-display text-lg font-semibold text-[#1F2937]">Applications</h2>
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#E2E8F0]">
+              <h2 className="font-display text-lg font-semibold text-[#0F172A]">Applications</h2>
               <div className="flex items-center gap-2">
-                <button onClick={exportJson} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E6EA] text-xs text-[#1F2937] hover:bg-[#F1F3F5]">
+                <button onClick={exportJson} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] text-xs text-[#0F172A] hover:bg-[#F1F3F5]">
                   <Download size={11} /> JSON
                 </button>
-                <button onClick={exportCsv} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E6EA] text-xs text-[#1F2937] hover:bg-[#F1F3F5]">
+                <button onClick={exportCsv} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] text-xs text-[#0F172A] hover:bg-[#F1F3F5]">
                   <Download size={11} /> CSV
                 </button>
-                <button onClick={onClose} className="p-1.5 text-[#5B6470] hover:text-[#1F2937]" title="Close (Esc)">
+                <button onClick={onClose} className="p-1.5 text-[#475569] hover:text-[#0F172A]" title="Close (Esc)">
                   <X size={18} />
                 </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 px-5 py-3 border-b border-[#E2E6EA]">
+            <div className="grid grid-cols-3 gap-2 px-5 py-3 border-b border-[#E2E8F0]">
               {[
-                { label: 'TOTAL APPLIED', value: applications.length, color: 'text-[#1F2937]' },
-                { label: 'AUTO-APPLIED', value: autoCount, color: 'text-[#0066CC]' },
+                { label: 'TOTAL APPLIED', value: applications.length, color: 'text-[#0F172A]' },
+                { label: 'AUTO-APPLIED', value: autoCount, color: 'text-[#0052CC]' },
                 { label: 'AVG MATCH', value: `${avgMatch}%`, color: 'text-[#10B981]' },
               ].map((s) => (
                 <div key={s.label} className="text-center py-1">
                   <div className={`font-display text-lg font-bold tabular-nums ${s.color}`}>{s.value}</div>
-                  <div className="font-mono text-[11px] tracking-widest text-[#5B6470]">{s.label}</div>
+                  <div className="font-mono text-[11px] tracking-widest text-[#475569]">{s.label}</div>
                 </div>
               ))}
             </div>
 
-            <div className="px-5 py-3 border-b border-[#E2E6EA]">
+            <div className="px-5 py-3 border-b border-[#E2E8F0]">
               <div className="relative">
-                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#5B6470]" />
+                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#475569]" />
                 <input
-                  className="w-full bg-[#F1F3F5] rounded-lg pl-8 pr-3 py-2 text-xs text-[#1F2937] outline-none focus:shadow-[0_0_0_2px_#0066CC]"
+                  className="w-full bg-[#F1F3F5] rounded-lg pl-8 pr-3 py-2 text-xs text-[#0F172A] outline-none focus:shadow-[0_0_0_2px_#0052CC]"
                   placeholder="Search applications…"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
@@ -119,8 +119,8 @@ export function ApplicationsDrawer({
             <div className="flex-1 overflow-y-auto px-5 py-3 space-y-2">
               {filtered.length === 0 && (
                 <div className="flex flex-col items-center gap-3 py-14 text-center">
-                  <Inbox size={28} className="text-[#5B6470]" strokeWidth={1.5} />
-                  <div className="text-sm text-[#5B6470]">
+                  <Inbox size={28} className="text-[#475569]" strokeWidth={1.5} />
+                  <div className="text-sm text-[#475569]">
                     {applications.length === 0 ? 'No applications yet — run a market scan and apply to see them here.' : 'No applications match your search.'}
                   </div>
                 </div>
@@ -132,29 +132,29 @@ export function ApplicationsDrawer({
                   <div key={app.id} className="rounded-md bg-[#F1F3F5] p-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-[#1F2937] truncate">{app.jobTitle}</div>
-                        <div className="text-xs text-[#5B6470]">{app.company} · {app.source}</div>
+                        <div className="text-sm font-medium text-[#0F172A] truncate">{app.jobTitle}</div>
+                        <div className="text-xs text-[#475569]">{app.company} · {app.source}</div>
                         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                           <span className="px-1.5 py-0.5 rounded bg-emerald-400/15 text-[#10B981] text-[11px] font-mono">{app.confirmationCode}</span>
-                          <span className={`px-1.5 py-0.5 rounded text-[11px] font-mono ${app.mode === 'auto' ? 'bg-[#EBF4FF] text-[#0066CC]' : 'bg-[#EBF4FF] text-[#0066CC]'}`}>
+                          <span className={`px-1.5 py-0.5 rounded text-[11px] font-mono ${app.mode === 'auto' ? 'bg-[#EBF4FF] text-[#0052CC]' : 'bg-[#EBF4FF] text-[#0052CC]'}`}>
                             {app.mode.toUpperCase()}
                           </span>
-                          <span className="text-[11px] font-mono text-[#5B6470] tabular-nums" title={rel.exact}>{rel.label}</span>
+                          <span className="text-[11px] font-mono text-[#475569] tabular-nums" title={rel.exact}>{rel.label}</span>
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
                         <span className="font-mono text-xs text-[#10B981] font-bold tabular-nums">{Math.round(app.matchScore)}%</span>
-                        <button onClick={() => setExpandedId(expanded ? null : app.id)} className="text-[#5B6470] hover:text-[#1F2937]">
+                        <button onClick={() => setExpandedId(expanded ? null : app.id)} className="text-[#475569] hover:text-[#0F172A]">
                           <RotatingChevron open={expanded} />
                         </button>
                       </div>
                     </div>
                     {expanded && (
-                      <div className="mt-2 pt-2 border-t border-[#E2E6EA]">
-                        <div className="font-mono text-[11px] tracking-widest text-[#5B6470] mb-1">TAILORED COVER NOTE</div>
-                        <p className="text-xs text-[#5B6470] leading-relaxed whitespace-pre-wrap">{app.tailoredCoverNote || '—'}</p>
+                      <div className="mt-2 pt-2 border-t border-[#E2E8F0]">
+                        <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-1">TAILORED COVER NOTE</div>
+                        <p className="text-xs text-[#475569] leading-relaxed whitespace-pre-wrap">{app.tailoredCoverNote || '—'}</p>
                         {app.applyUrl && (
-                          <a href={app.applyUrl} target="_blank" rel="noreferrer" className="inline-block mt-2 text-[11px] text-[#0066CC] hover:text-[#0066CC]">
+                          <a href={app.applyUrl} target="_blank" rel="noreferrer" className="inline-block mt-2 text-[11px] text-[#0052CC] hover:text-[#0052CC]">
                             Open original posting ↗
                           </a>
                         )}

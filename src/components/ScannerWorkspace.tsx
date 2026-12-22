@@ -33,6 +33,7 @@ import { GlobeLocationPicker } from './GlobeLocationPicker';
 import { CompanyDirectoryTable } from './CompanyDirectoryTable';
 import { clusterJobsByRole, preflightChecks, preflightReady } from '../lib/journey';
 import { OnboardingWizard } from './OnboardingWizard';
+import { OverviewCommandCenter } from './OverviewCommandCenter';
 import type { ScannerStageCompositionProps } from '../motion/ScannerStageComposition';
 
 function timeStamp(): string {
@@ -637,13 +638,13 @@ export function ScannerWorkspace({
 
   const subChrome = (crumb: string, onBack: () => void) => ({
     breadcrumb: (
-      <div className="text-xs text-[#5B6470] mb-3 select-none">{crumb}</div>
+      <div className="text-xs text-[#475569] mb-3 select-none">{crumb}</div>
     ),
     backButton: (
       <div className="flex justify-center py-8">
         <button
           onClick={onBack}
-          className="min-w-[170px] px-6 py-2.5 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-sm font-medium hover:bg-[#EBF4FF] transition-colors duration-150"
+          className="min-w-[170px] px-6 py-2.5 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-sm font-medium hover:bg-[#EBF4FF] transition-colors duration-150"
         >
           Back
         </button>
@@ -653,6 +654,8 @@ export function ScannerWorkspace({
 
   const connectedAccounts = accounts.filter((a) => a.status === 'connected').length;
   const queuedCount = jobs.filter((j) => j.status !== 'applied' && j.status !== 'skipped' && j.matchScore >= autoApplyConfig.minMatchScore).length;
+  void connectedAccounts;
+  void queuedCount;
 
   return (
     <div className="h-full overflow-y-auto px-6 py-5">
@@ -674,124 +677,42 @@ export function ScannerWorkspace({
       {mode === 'status' && !wizardOpen && profileEmpty && (
         <div className="h-full flex flex-col items-center justify-center max-w-[1100px] mx-auto" data-testid="empty-profile-gate">
           <div className="surface-card w-full max-w-[560px] px-8 py-10 flex flex-col items-center text-center">
-            <span className="w-14 h-14 rounded-full bg-[#EBF4FF] text-[#0066CC] flex items-center justify-center mb-4">
+            <span className="w-14 h-14 rounded-full bg-[#EBF4FF] text-[#0052CC] flex items-center justify-center mb-4">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6" /><path d="M22 11h-6" /></svg>
             </span>
-            <h2 className="text-xl font-bold text-[#1F2937]">Add a profile to continue</h2>
-            <p className="text-sm text-[#5B6470] mt-2 leading-relaxed max-w-[400px]">
+            <h2 className="text-xl font-bold text-[#0F172A]">Add a profile to continue</h2>
+            <p className="text-sm text-[#475569] mt-2 leading-relaxed max-w-[400px]">
               Upload an existing resume to extract your career graph automatically, or start fresh.
             </p>
             <button
               data-testid="lets-build-profile"
               onClick={() => setWizardOpen(true)}
-              className="mt-6 px-8 py-3 rounded-md bg-[#0066CC] text-white text-sm font-semibold hover:bg-[#0052A3] transition-colors duration-150"
+              className="mt-6 px-8 py-3 rounded-md bg-[#0052CC] text-white text-sm font-semibold hover:bg-[#0747A6] transition-colors duration-150"
             >
               Let's Build Your Profile
             </button>
-            <p className="mt-4 text-[11px] text-[#5B6470]">Market scanning and Autopilot unlock once your profile is ready</p>
+            <p className="mt-4 text-[11px] text-[#475569]">Market scanning and Autopilot unlock once your profile is ready</p>
           </div>
         </div>
       )}
 
       {mode === 'status' && !wizardOpen && !profileEmpty && (
-        <div className="h-full flex flex-col max-w-[1100px] mx-auto">
-          {/* Readiness banner */}
-          <div className="surface-card w-full px-6 py-5 flex items-center gap-4 mt-2">
-            <span className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${analysis.readyToScan ? 'bg-[#ECFDF5] text-[#10B981]' : 'bg-[#FFFBEB] text-[#F59E0B]'}`}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>
-            </span>
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-semibold text-[#1F2937]">
-                {analysis.readyToScan
-                  ? `Your profile is ATS-ready (${Math.round(analysis.atsScore)}%) — ${connectedAccounts} account${connectedAccounts === 1 ? '' : 's'} connected, engines ready`
-                  : `Profile incomplete — ATS score ${Math.round(analysis.atsScore)}%, finish the required details to scan`}
-              </div>
-              <div className="text-xs text-[#5B6470] mt-0.5">
-                WASM engine {wasmMode === 'wasm' ? 'active' : 'in JS fallback'} · {applications.length} application{applications.length === 1 ? '' : 's'} submitted
-              </div>
-            </div>
-            <button
-              onClick={() => {
-                onModeChange('market');
-                if (jobs.length === 0 && analysis.readyToScan) void runScan();
-              }}
-              disabled={!analysis.readyToScan}
-              className="px-6 py-2.5 rounded-md bg-[#0066CC] text-white text-sm font-semibold hover:bg-[#0052A3] disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150 shrink-0"
-            >
-              Scan Market
-            </button>
-          </div>
-
-          {/* 3-pillar command center */}
-          <div className="flex-1 flex flex-col items-center justify-center gap-12 py-8">
-            <div className="flex items-start justify-center gap-24">
-              {([
-                {
-                  label: 'Resume',
-                  count: Math.round(analysis.atsScore),
-                  suffix: '%',
-                  badgeTone: analysis.readyToScan ? 'bg-[#F59E0B]' : 'bg-[#EF4444]',
-                  icon: (
-                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /><path d="M16 13H8" /><path d="M16 17H8" /><path d="M10 9H8" /></svg>
-                  ),
-                  go: () => onModeChange('studio'),
-                },
-                {
-                  label: 'Matches',
-                  count: jobs.length,
-                  suffix: '',
-                  badgeTone: 'bg-[#F59E0B]',
-                  icon: (
-                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="6" /><circle cx="12" cy="12" r="2" /></svg>
-                  ),
-                  go: () => onModeChange('market'),
-                },
-                {
-                  label: 'Queue',
-                  count: queuedCount,
-                  suffix: '',
-                  badgeTone: queuedCount > 0 ? 'bg-[#EF4444]' : 'bg-[#F59E0B]',
-                  icon: (
-                    <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z" /></svg>
-                  ),
-                  go: () => onModeChange('autopilot'),
-                },
-              ]).map((pillar) => (
-                <button
-                  key={pillar.label}
-                  onClick={pillar.go}
-                  className="group flex flex-col items-center gap-4 transition-transform duration-150 hover:-translate-y-1"
-                >
-                  <span className="relative w-[140px] h-[140px] rounded-full bg-[#F1F3F5] flex items-center justify-center text-[#64748B] group-hover:bg-[#E5E8EC] transition-colors duration-150">
-                    {pillar.icon}
-                    <span className={`absolute top-0 right-0 min-w-[30px] h-[30px] px-2 whitespace-nowrap rounded-full ${pillar.badgeTone} text-white font-mono text-[13px] tabular-nums flex items-center justify-center shadow-sm`}>
-                      {pillar.count}{pillar.suffix}
-                    </span>
-                  </span>
-                  <span className="flex items-center gap-1.5 text-base font-medium text-[#1F2937]">
-                    {pillar.label}
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#0066CC" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
-                  </span>
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-col items-center gap-5">
-              <p className="text-sm text-[#5B6470]">
-                {jobs.length > 0
-                  ? `Your last market scan found ${jobs.length} matching roles — ${queuedCount} ready to queue`
-                  : analysis.readyToScan
-                    ? 'Your profile is ready — scan the market to fill your match pipeline'
-                    : 'Complete your profile to unlock market scanning and auto-apply'}
-              </p>
-              <button
-                onClick={() => onModeChange('autopilot')}
-                className="px-10 py-3.5 rounded-md bg-[#0066CC] text-white text-[15px] font-semibold hover:bg-[#0052A3] transition-colors duration-150"
-              >
-                Start Auto-Apply
-              </button>
-            </div>
-          </div>
-        </div>
+        <OverviewCommandCenter
+          profile={profile}
+          profileName={profile.fullName || 'there'}
+          applications={applications}
+          matchedJobCount={jobs.length}
+          highFitCount={jobs.filter((j) => j.matchScore >= 75 && j.status !== 'applied' && j.status !== 'skipped').length}
+          readinessPct={analysis.atsScore}
+          onFindRoles={() => {
+            onModeChange('market');
+            if (jobs.length === 0 && analysis.readyToScan) void runScan();
+          }}
+          onOpenApply={() => onModeChange('autopilot')}
+          onOpenProfiles={() => onModeChange('studio')}
+          onOpenActivity={() => onModeChange('analytics')}
+          notify={notify}
+        />
       )}
 
       {mode === 'autopilot' && (() => {
@@ -842,7 +763,7 @@ export function ScannerWorkspace({
                     </div>
                   );
                 })()}
-                <div className="font-mono text-[11px] text-[#5B6470] px-1 mt-3">
+                <div className="font-mono text-[11px] text-[#475569] px-1 mt-3">
                   {eligibleCount} jobs eligible at ≥{autoApplyConfig.minMatchScore}% match
                 </div>
               </div>
@@ -884,7 +805,7 @@ export function ScannerWorkspace({
             <button
               data-testid="studio-back-to-gallery"
               onClick={() => setStudioView('gallery')}
-              className="px-3 py-1.5 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-xs font-medium hover:bg-[#EBF4FF]"
+              className="px-3 py-1.5 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-xs font-medium hover:bg-[#EBF4FF]"
             >
               ← Template Gallery
             </button>
@@ -906,7 +827,7 @@ export function ScannerWorkspace({
           <div className="flex justify-center py-6">
             <button
               onClick={() => onModeChange('status')}
-              className="min-w-[170px] px-6 py-2.5 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-sm font-medium hover:bg-[#EBF4FF] transition-colors duration-150"
+              className="min-w-[170px] px-6 py-2.5 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-sm font-medium hover:bg-[#EBF4FF] transition-colors duration-150"
             >
               Back
             </button>
@@ -950,36 +871,36 @@ export function ScannerWorkspace({
 
       {mode === 'market' && (
         <div className="max-w-[1680px] mx-auto space-y-4 pb-8">
-          <div className="text-xs text-[#5B6470] select-none">
+          <div className="text-xs text-[#475569] select-none">
             Market › {marketTab === 'discover' ? 'Discover Jobs' : marketTab === 'queue' ? 'Auto-Apply Queue' : 'Applied Tracker'}
           </div>
           {scanning && (
             <div className="surface-card p-4">
               <div className="flex items-center justify-between gap-4 mb-2">
                 <div>
-                  <div className="font-display text-sm font-semibold text-[#1F2937]">Scanning live market</div>
-                  <div className="font-mono text-[11px] text-[#5B6470] mt-0.5">REMOTIVE · ARBEITNOW · JOBICY · LINKEDIN INDEX · DIRECT ATS</div>
+                  <div className="font-display text-sm font-semibold text-[#0F172A]">Scanning live market</div>
+                  <div className="font-mono text-[11px] text-[#475569] mt-0.5">REMOTIVE · ARBEITNOW · JOBICY · LINKEDIN INDEX · DIRECT ATS</div>
                 </div>
-                <span className="font-mono text-xs text-[#0066CC] tabular-nums">{Math.round(scanProgress)}%</span>
+                <span className="font-mono text-xs text-[#0052CC] tabular-nums">{Math.round(scanProgress)}%</span>
               </div>
               <div className="h-1.5 rounded-full bg-[#F1F3F5] overflow-hidden">
-                <div className="h-full bg-[#0066CC] transition-all duration-300" style={{ width: `${scanProgress}%` }} />
+                <div className="h-full bg-[#0052CC] transition-all duration-300" style={{ width: `${scanProgress}%` }} />
               </div>
             </div>
           )}
 
-          {/* Custom Custom .hbs Market Engine — always accessible in Market, scan or no scan */}
+          {/* Custom Import Jobs from ChatGPT / Gemini — always accessible in Market, scan or no scan */}
           {!scanning && (
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <button
                   data-testid="hbs-import-toggle"
                   onClick={() => setHbsOpen((v) => !v)}
-                  className="whitespace-nowrap px-3.5 py-1.5 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-xs font-medium hover:bg-[#EBF4FF]"
+                  className="whitespace-nowrap px-3.5 py-1.5 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-xs font-medium hover:bg-[#EBF4FF]"
                 >
-                  Custom .hbs Market Engine
+                  Import Jobs from ChatGPT / Gemini
                 </button>
-                <span className="text-[10px] font-mono text-[#5B6470]">paste a Google AI / Gemini / ChatGPT-generated job list — strict-validated before import</span>
+                <span className="text-[10px] font-mono text-[#475569]">paste a Google AI / Gemini / ChatGPT-generated job list — strict-validated before import</span>
               </div>
 
               {hbsOpen && (
@@ -1029,18 +950,18 @@ export function ScannerWorkspace({
                     <button
                       data-testid="mode-company-targeted"
                       onClick={() => setDiscoveryMode('company')}
-                      className={`text-left rounded-lg border p-4 transition-all ${discoveryMode === 'company' ? 'border-[#0066CC] bg-[#EBF4FF]/40 shadow-[0_0_0_1px_#0066CC]' : 'border-[#E2E6EA] bg-white hover:border-[#0066CC]/40'}`}
+                      className={`text-left rounded-lg border p-4 transition-all ${discoveryMode === 'company' ? 'border-[#0052CC] bg-[#EBF4FF]/40 shadow-[0_0_0_1px_#0052CC]' : 'border-[#E2E8F0] bg-white hover:border-[#0052CC]/40'}`}
                     >
-                      <div className="text-xs font-semibold text-[#1F2937]">Company-Targeted</div>
-                      <div className="text-[11px] text-[#5B6470] mt-0.5 leading-relaxed">Pick employers from the Top-companies directory � career pages get crawled for matching roles</div>
+                      <div className="text-xs font-semibold text-[#0F172A]">Company-Targeted</div>
+                      <div className="text-[11px] text-[#475569] mt-0.5 leading-relaxed">Pick employers from the Top-companies directory � career pages get crawled for matching roles</div>
                     </button>
                     <button
                       data-testid="mode-job-targeted"
                       onClick={() => setDiscoveryMode('job')}
-                      className={`text-left rounded-lg border p-4 transition-all ${discoveryMode === 'job' ? 'border-[#0066CC] bg-[#EBF4FF]/40 shadow-[0_0_0_1px_#0066CC]' : 'border-[#E2E6EA] bg-white hover:border-[#0066CC]/40'}`}
+                      className={`text-left rounded-lg border p-4 transition-all ${discoveryMode === 'job' ? 'border-[#0052CC] bg-[#EBF4FF]/40 shadow-[0_0_0_1px_#0052CC]' : 'border-[#E2E8F0] bg-white hover:border-[#0052CC]/40'}`}
                     >
-                      <div className="text-xs font-semibold text-[#1F2937]">Job-Targeted Intelligent</div>
-                      <div className="text-[11px] text-[#5B6470] mt-0.5 leading-relaxed">OrbitApply ranks all matching roles across any company inside your selected locations + work modes</div>
+                      <div className="text-xs font-semibold text-[#0F172A]">Job-Targeted Intelligent</div>
+                      <div className="text-[11px] text-[#475569] mt-0.5 leading-relaxed">OrbitApply ranks all matching roles across any company inside your selected locations + work modes</div>
                     </button>
                   </div>
 
@@ -1057,14 +978,14 @@ export function ScannerWorkspace({
 
           {!insights && !scanning && (
             <div className="surface-card max-w-xl mx-auto mt-16 p-8 text-center">
-              <div className="font-display text-xl font-bold text-[#1F2937] mb-2">No market scan yet</div>
-              <p className="text-sm text-[#5B6470] leading-relaxed mb-5">
+              <div className="font-display text-xl font-bold text-[#0F172A] mb-2">No market scan yet</div>
+              <p className="text-sm text-[#475569] leading-relaxed mb-5">
                 Scan live job sources with your current resume profile. Results stream into this workspace and stay available while you refine the studio.
               </p>
               <button
                 onClick={() => void runScan()}
                 disabled={!analysis.readyToScan}
-                className="px-5 py-2.5 rounded-lg bg-[#0066CC] text-white text-sm font-semibold hover:bg-[#0052A3] disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
+                className="px-5 py-2.5 rounded-lg bg-[#0052CC] text-white text-sm font-semibold hover:bg-[#0747A6] disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-150"
               >
                 Scan Market
               </button>
@@ -1091,13 +1012,13 @@ export function ScannerWorkspace({
                       onClick={() => setMarketTab(t.key)}
                       className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all ${
                         marketTab === t.key
-                          ? 'bg-white text-[#1F2937] font-semibold shadow-[0_1px_3px_rgba(16,24,40,0.10)]'
-                          : 'text-[#5B6470] hover:text-[#1F2937]'
+                          ? 'bg-white text-[#0F172A] font-semibold shadow-[0_1px_3px_rgba(16,24,40,0.10)]'
+                          : 'text-[#475569] hover:text-[#0F172A]'
                       }`}
                     >
                       {t.label}
                       {t.key === 'queue' && eligibleCount > 0 && (
-                        <span className="ml-1.5 font-mono text-[11px] tabular-nums text-[#0066CC]">{eligibleCount}</span>
+                        <span className="ml-1.5 font-mono text-[11px] tabular-nums text-[#0052CC]">{eligibleCount}</span>
                       )}
                       {t.key === 'tracker' && applications.length > 0 && (
                         <span className="ml-1.5 font-mono text-[11px] tabular-nums text-[#10B981]">{applications.length}</span>
@@ -1122,13 +1043,13 @@ export function ScannerWorkspace({
                   {jobs.length > 0 && (
                     <div className="space-y-3" data-testid="role-clusters">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-semibold text-[#1F2937]">Predicted Target Roles</span>
-                        <span className="text-[10px] font-mono text-[#5B6470]">clustered from {jobs.length} scanned roles · verified overlap vs honest gaps</span>
+                        <span className="text-xs font-semibold text-[#0F172A]">Predicted Target Roles</span>
+                        <span className="text-[10px] font-mono text-[#475569]">clustered from {jobs.length} scanned roles · verified overlap vs honest gaps</span>
                         <span className="flex-1" />
                         <button
                           data-testid="apply-in-auto-mode"
                           onClick={() => onModeChange('autopilot')}
-                          className="px-5 py-2 rounded-md bg-[#0066CC] text-white text-xs font-semibold hover:bg-[#0052A3] transition-colors"
+                          className="px-5 py-2 rounded-md bg-[#0052CC] text-white text-xs font-semibold hover:bg-[#0747A6] transition-colors"
                         >
                           Apply in Auto-Mode →
                         </button>
@@ -1136,12 +1057,12 @@ export function ScannerWorkspace({
 
                       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                         {clusterJobsByRole(jobs, profile.skills).slice(0, 6).map((cluster) => (
-                          <div key={cluster.title} className="rounded-md border border-[#E2E6EA] bg-white px-4 py-3.5" data-testid={`role-cluster-${cluster.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
+                          <div key={cluster.title} className="rounded-md border border-[#E2E8F0] bg-white px-4 py-3.5" data-testid={`role-cluster-${cluster.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
                             <div className="flex items-baseline gap-2">
-                              <span className="text-sm font-bold text-[#1F2937] flex-1 min-w-0 truncate">{cluster.title}</span>
-                              <span className="text-[11px] font-mono text-[#0066CC] font-semibold shrink-0">{cluster.jobs.length} match{cluster.jobs.length === 1 ? '' : 'es'}</span>
+                              <span className="text-sm font-bold text-[#0F172A] flex-1 min-w-0 truncate">{cluster.title}</span>
+                              <span className="text-[11px] font-mono text-[#0052CC] font-semibold shrink-0">{cluster.jobs.length} match{cluster.jobs.length === 1 ? '' : 'es'}</span>
                             </div>
-                            <div className="text-[10px] font-mono text-[#5B6470] mt-0.5">avg match {cluster.avgMatchScore}%</div>
+                            <div className="text-[10px] font-mono text-[#475569] mt-0.5">avg match {cluster.avgMatchScore}%</div>
                             <div className="mt-2 flex flex-wrap gap-1">
                               {cluster.verifiedOverlap.slice(0, 5).map((s) => (
                                 <span key={s} className="text-[9px] font-medium px-1.5 py-0.5 rounded-full bg-[#ECFDF5] text-[#047857]">{s} ✓</span>
@@ -1150,7 +1071,7 @@ export function ScannerWorkspace({
                                 <span key={s} className="text-[9px] font-medium px-1.5 py-0.5 rounded-full bg-[#FEF2F2] text-[#BE123C]">{s} gap</span>
                               ))}
                               {cluster.verifiedOverlap.length === 0 && cluster.honestGaps.length === 0 && (
-                                <span className="text-[10px] text-[#5B6470]">skill tags enrich as jobs are scored</span>
+                                <span className="text-[10px] text-[#475569]">skill tags enrich as jobs are scored</span>
                               )}
                             </div>
                           </div>
@@ -1178,7 +1099,7 @@ export function ScannerWorkspace({
               {marketTab === 'queue' && (
                 <div className="min-w-0">
                   {autoApplyPanel}
-                  <div className="font-mono text-[11px] text-[#5B6470] px-1 mt-3">
+                  <div className="font-mono text-[11px] text-[#475569] px-1 mt-3">
                     {eligibleCount} jobs eligible at ≥{autoApplyConfig.minMatchScore}% match
                   </div>
                 </div>
@@ -1197,7 +1118,7 @@ export function ScannerWorkspace({
               <div className="flex justify-center py-8">
                 <button
                   onClick={() => onModeChange('status')}
-                  className="min-w-[170px] px-6 py-2.5 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-sm font-medium hover:bg-[#EBF4FF] transition-colors duration-150"
+                  className="min-w-[170px] px-6 py-2.5 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-sm font-medium hover:bg-[#EBF4FF] transition-colors duration-150"
                 >
                   Back
                 </button>

@@ -1,0 +1,44 @@
+﻿Executive visual language + Overview command center + career-ops logic
+
+Design system:
+- Executive palette migration across 38 files: cobalt #0052CC, warm slate
+  canvas #F8FAFC, rail #F1F5F9, headings #0F172A, hairlines #E2E8F0
+- Global tabular-nums, tight display tracking, soft-tinted badge primitives
+  (emerald/blue/amber/rose) in index.css
+
+Shell architecture:
+- Rail relabeled to single unclipped words: Overview, Profiles, Jobs, Apply,
+  Activity, Settings
+- TopBar rebuilt: ProfileSwitcher dropdown (switch/new/manage, target role),
+  plain-English email status pill (Gmail Connected / Connect Email) replacing
+  developer "1/5 accounts · engines" jargon, Applications count now excludes
+  sandbox practice runs, Settings gear
+
+Overview command center (replaces circular pillar icons):
+- Governance bar: readiness score with clickable tips popover (plain-English,
+  strictly derived from actual profile gaps), Local-First privacy pill with
+  "What leaves your machine" popover, Find Matching Roles + Try Practice Run
+- 4-card KPI strip: Targeted Pipeline, Applications Sent, Active Interviews,
+  Estimated Time Saved
+- Guided 4-step checklist + Action Required table surfacing OTP waits and
+  7-day follow-up nudges with 1-click Draft Follow-Up Note modal
+
+Candidate-first logic (all unit-tested, 16/16):
+- Ghost-job protection: 45+ day postings or 3+ reposts badge as Possible
+  Ghost/Repost; firstSeenAt beats repost-refreshed postedAt
+- Low-fit flagging below 75% alignment with skip recommendation
+- 7-day follow-up nudges: quiet applications only, terminal statuses and
+  replied threads never nudge, longest-waiting first
+
+Open employer registry:
+- employers/ directory with PR-friendly one-file-per-company JSON entries,
+  validator rejecting aggregators and malformed rows, BOM-tolerant loader,
+  merged into company directory seed with dedupe; 6/6 tests
+- Plain-English renames: Import Jobs from ChatGPT/Gemini, Smart Apply
+
+Verified live: all Overview surfaces render, both popovers open with correct
+content, zero tsc errors.
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>

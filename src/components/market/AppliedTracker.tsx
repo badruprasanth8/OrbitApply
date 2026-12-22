@@ -122,13 +122,13 @@ export function AppliedTracker({
         return (
           <div key={stage.key} className="min-w-0">
             <div className="flex items-center justify-between px-1 mb-3">
-              <h3 className="font-display text-sm font-semibold text-[#1F2937]">{stage.label}</h3>
-              <span className="font-mono text-[11px] text-[#5B6470] tabular-nums">{stageCards.length}</span>
+              <h3 className="font-display text-sm font-semibold text-[#0F172A]">{stage.label}</h3>
+              <span className="font-mono text-[11px] text-[#475569] tabular-nums">{stageCards.length}</span>
             </div>
             <div className="space-y-2.5">
               {stageCards.length === 0 && (
                 <div className="rounded-md border border-dashed border-[#EAE6DF] bg-[#F1F3F5]/50 px-4 py-8 text-center">
-                  <span className="text-xs text-[#5B6470]">No applications yet</span>
+                  <span className="text-xs text-[#475569]">No applications yet</span>
                 </div>
               )}
               {stageCards.map((card, i) => {
@@ -143,13 +143,13 @@ export function AppliedTracker({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
-                        <div className="text-xs font-semibold text-[#1F2937] leading-snug">{card.title}</div>
-                        <div className="text-[11px] text-[#5B6470] mt-0.5 truncate">{card.company}</div>
+                        <div className="text-xs font-semibold text-[#0F172A] leading-snug">{card.title}</div>
+                        <div className="text-[11px] text-[#475569] mt-0.5 truncate">{card.company}</div>
                       </div>
                       {canAdvance && (
                         <button
                           onClick={() => advance(card)}
-                          className="p-1.5 rounded-full bg-[#EBF4FF] text-[#0066CC] hover:bg-[#D8EBFF] transition-colors shrink-0"
+                          className="p-1.5 rounded-full bg-[#EBF4FF] text-[#0052CC] hover:bg-[#D8EBFF] transition-colors shrink-0"
                           title={`Move to ${PIPELINE_STAGES[stageIndex(card.stage) + 1].label}`}
                         >
                           <ChevronRight size={12} />
@@ -157,10 +157,10 @@ export function AppliedTracker({
                       )}
                     </div>
                     <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
-                      <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[11px] font-mono text-[#5B6470]">{card.source}</span>
-                      <span className="font-mono text-[11px] font-bold tabular-nums text-[#0066CC]">{Math.round(card.matchScore)}%</span>
+                      <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[11px] font-mono text-[#475569]">{card.source}</span>
+                      <span className="font-mono text-[11px] font-bold tabular-nums text-[#0052CC]">{Math.round(card.matchScore)}%</span>
                     </div>
-                    <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[#5B6470]">
+                    <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[#475569]">
                       <Clock size={10} className="shrink-0" />
                       <span className="font-mono tabular-nums truncate">
                         {new Date(card.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
@@ -177,8 +177,8 @@ export function AppliedTracker({
                         data-testid={`prep-interview-${card.id}`}
                         onClick={() => openPrep(card)}
                         className={card.stage === 'interviewing'
-                          ? 'mt-2 flex items-center gap-1 px-2 py-1 rounded-md bg-[#0066CC] text-white text-[10px] font-semibold shadow-[0_1px_3px_rgba(0,102,204,0.35)] hover:bg-[#0052A3] transition-colors'
-                          : 'mt-2 flex items-center gap-1 px-2 py-1 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-[10px] font-medium hover:bg-[#EBF4FF] transition-colors'}
+                          ? 'mt-2 flex items-center gap-1 px-2 py-1 rounded-md bg-[#0052CC] text-white text-[10px] font-semibold shadow-[0_1px_3px_rgba(0,102,204,0.35)] hover:bg-[#0747A6] transition-colors'
+                          : 'mt-2 flex items-center gap-1 px-2 py-1 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-[10px] font-medium hover:bg-[#EBF4FF] transition-colors'}
                         title="Generate interview prep brief — honest gap defense + recruiter note"
                       >
                         <GraduationCap size={10} /> Prepare Interview

@@ -86,10 +86,10 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
     <div className="rounded-xl border border-[#E2E8F0] bg-white p-4" data-testid="service-topology-panel">
       <div className="flex items-center justify-between mb-3">
         <div>
-          <h3 className="text-sm font-bold text-[#1F2937]">Platform Services</h3>
-          <p className="text-[11px] text-[#5B6470]">Open-core 4-service topology — low-spec hosts run frontend + backend only</p>
+          <h3 className="text-sm font-bold text-[#0F172A]">Platform Services</h3>
+          <p className="text-[11px] text-[#475569]">Open-core 4-service topology — low-spec hosts run frontend + backend only</p>
         </div>
-        <button onClick={() => void refresh()} className="text-[11px] text-[#0066CC] hover:underline">Refresh</button>
+        <button onClick={() => void refresh()} className="text-[11px] text-[#0052CC] hover:underline">Refresh</button>
       </div>
 
       {lowSpec?.lowSpec && (
@@ -109,11 +109,11 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
           const online = svc.status === 'online';
           return (
             <div key={svc.id} className="flex items-center gap-2.5 rounded-lg border border-[#F1F3F5] px-3 py-2.5" data-testid={`service-card-${svc.id}`}>
-              <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${online ? 'bg-[#0066CC]/8 text-[#0066CC]' : 'bg-[#F1F3F5] text-[#98A2B3]'}`}>
+              <div className={`w-8 h-8 rounded-lg flex items-center justify-center ${online ? 'bg-[#0052CC]/8 text-[#0052CC]' : 'bg-[#F1F3F5] text-[#98A2B3]'}`}>
                 <Icon size={15} />
               </div>
               <div className="min-w-0 flex-1">
-                <div className="text-xs font-semibold text-[#1F2937] truncate">{svc.label}</div>
+                <div className="text-xs font-semibold text-[#0F172A] truncate">{svc.label}</div>
                 <div className="text-[10px] text-[#98A2B3] truncate">{svc.url ?? svc.detail ?? 'in-process'}</div>
               </div>
               <span className={`flex items-center gap-1 text-[10px] font-medium ${online ? 'text-emerald-600' : svc.status === 'disabled' ? 'text-[#98A2B3]' : 'text-[#B45309]'}`}>
@@ -127,8 +127,8 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
 
       <div className="border-t border-[#F1F3F5] pt-3">
         <div className="flex items-center gap-2 mb-2">
-          <h4 className="text-xs font-bold text-[#1F2937]">LLM Provider</h4>
-          {savingProvider && <Loader2 size={12} className="animate-spin text-[#0066CC]" />}
+          <h4 className="text-xs font-bold text-[#0F172A]">LLM Provider</h4>
+          {savingProvider && <Loader2 size={12} className="animate-spin text-[#0052CC]" />}
         </div>
         <div className="space-y-1.5">
           {providers.map((p) => {
@@ -140,14 +140,14 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
                 onClick={() => void switchProvider(p.id)}
                 disabled={savingProvider}
                 className={`w-full flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors ${
-                  active ? 'border-[#0066CC] bg-[#0066CC]/4' : 'border-[#F1F3F5] hover:border-[#E2E8F0]'
+                  active ? 'border-[#0052CC] bg-[#0052CC]/4' : 'border-[#F1F3F5] hover:border-[#E2E8F0]'
                 }`}
               >
-                <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${active ? 'border-[#0066CC] bg-[#0066CC]' : 'border-[#CBD5E1]'}`}>
+                <span className={`w-4 h-4 rounded-full border flex items-center justify-center ${active ? 'border-[#0052CC] bg-[#0052CC]' : 'border-[#CBD5E1]'}`}>
                   {active && <Check size={10} className="text-white" />}
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-xs font-medium text-[#1F2937]">{p.label}</span>
+                  <span className="block text-xs font-medium text-[#0F172A]">{p.label}</span>
                   <span className="block text-[10px] text-[#98A2B3]">{p.cost}{p.needsKey ? ' · API key required' : ''}</span>
                 </span>
               </button>

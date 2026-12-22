@@ -235,14 +235,14 @@ export function GlobeLocationPicker({
   return (
     <div data-testid="globe-location-picker" className="surface-card p-5 space-y-4">
       <div className="flex items-center gap-2.5">
-        <span className="w-8 h-8 rounded-lg bg-[#EBF4FF] text-[#0066CC] flex items-center justify-center shrink-0">
+        <span className="w-8 h-8 rounded-lg bg-[#EBF4FF] text-[#0052CC] flex items-center justify-center shrink-0">
           <MapPin size={15} />
         </span>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold text-[#1F2937]">Where would you like to apply?</div>
-          <div className="text-[11px] text-[#5B6470]">Click a pulsing hub beacon or chip — multi-select any combination</div>
+          <div className="text-sm font-semibold text-[#0F172A]">Where would you like to apply?</div>
+          <div className="text-[11px] text-[#475569]">Click a pulsing hub beacon or chip — multi-select any combination</div>
         </div>
-        <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[#EBF4FF] text-[#0066CC]" data-testid="globe-selection-count">
+        <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-[#EBF4FF] text-[#0052CC]" data-testid="globe-selection-count">
           {selectedLocations.length} selected
         </span>
       </div>
@@ -265,8 +265,8 @@ export function GlobeLocationPicker({
               className="absolute top-0 left-0 w-4 h-4 rounded-full transition-opacity duration-150 z-10"
               style={{ opacity: 0 }}
             >
-              <span className={`absolute inset-0 rounded-full ${hub.region === 'india' ? 'bg-[#10B981]' : 'bg-[#0066CC]'} ${selectedLocations.includes(hub.city) ? 'ring-2 ring-offset-1 ' + (hub.region === 'india' ? 'ring-[#10B981]' : 'ring-[#0066CC]') : ''}`} />
-              <span className={`absolute inset-0 rounded-full animate-ping ${hub.region === 'india' ? 'bg-[#10B981]/50' : 'bg-[#0066CC]/50'}`} />
+              <span className={`absolute inset-0 rounded-full ${hub.region === 'india' ? 'bg-[#10B981]' : 'bg-[#0052CC]'} ${selectedLocations.includes(hub.city) ? 'ring-2 ring-offset-1 ' + (hub.region === 'india' ? 'ring-[#10B981]' : 'ring-[#0052CC]') : ''}`} />
+              <span className={`absolute inset-0 rounded-full animate-ping ${hub.region === 'india' ? 'bg-[#10B981]/50' : 'bg-[#0052CC]/50'}`} />
             </button>
           ))}
           <canvas
@@ -305,12 +305,12 @@ export function GlobeLocationPicker({
                 active
                   ? hub.region === 'india'
                     ? 'bg-[#10B981] text-white border-[#10B981] shadow-sm'
-                    : 'bg-[#0066CC] text-white border-[#0066CC] shadow-sm'
-                  : 'bg-white text-[#5B6470] border-[#E2E6EA] hover:border-[#0066CC]/40 hover:text-[#0066CC]'
+                    : 'bg-[#0052CC] text-white border-[#0052CC] shadow-sm'
+                  : 'bg-white text-[#475569] border-[#E2E8F0] hover:border-[#0052CC]/40 hover:text-[#0052CC]'
               }`}
             >
               <span className={`inline-block w-1.5 h-1.5 rounded-full mr-1.5 ${
-                active ? 'bg-white' : hub.region === 'india' ? 'bg-[#10B981]' : 'bg-[#0066CC]'
+                active ? 'bg-white' : hub.region === 'india' ? 'bg-[#10B981]' : 'bg-[#0052CC]'
               }`} />
               {hub.city}
             </button>
@@ -319,7 +319,7 @@ export function GlobeLocationPicker({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-[11px] text-[#5B6470] font-medium mr-1">Remote:</span>
+        <span className="text-[11px] text-[#475569] font-medium mr-1">Remote:</span>
         {REMOTE_OPTIONS.map((opt) => {
           const active = selected.has(opt);
           return (
@@ -330,7 +330,7 @@ export function GlobeLocationPicker({
               className={`px-2.5 py-1 rounded-full text-[11px] font-medium transition-all border ${
                 active
                   ? 'bg-[#1E293B] text-white border-[#1E293B]'
-                  : 'bg-white text-[#5B6470] border-[#E2E6EA] hover:border-[#1E293B]/40 hover:text-[#1F2937]'
+                  : 'bg-white text-[#475569] border-[#E2E8F0] hover:border-[#1E293B]/40 hover:text-[#0F172A]'
               }`}
             >
               {opt}
@@ -340,7 +340,7 @@ export function GlobeLocationPicker({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#F1F3F5]">
-        <span className="text-[11px] text-[#5B6470] font-medium mr-1">Work mode:</span>
+        <span className="text-[11px] text-[#475569] font-medium mr-1">Work mode:</span>
         {WORK_MODES.map((mode) => {
           const active = workModes.includes(mode);
           return (
@@ -350,8 +350,8 @@ export function GlobeLocationPicker({
               onClick={() => toggleWorkMode(mode)}
               className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-all border ${
                 active
-                  ? 'bg-[#0066CC] text-white border-[#0066CC]'
-                  : 'bg-white text-[#5B6470] border-[#E2E6EA] hover:border-[#0066CC]/40 hover:text-[#0066CC]'
+                  ? 'bg-[#0052CC] text-white border-[#0052CC]'
+                  : 'bg-white text-[#475569] border-[#E2E8F0] hover:border-[#0052CC]/40 hover:text-[#0052CC]'
               }`}
             >
               {mode}

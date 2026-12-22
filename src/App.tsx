@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Orbit, FileCheck, Zap, X, Clapperboard, Home, FileText, Target, FlaskConical, Settings, BarChart3 } from 'lucide-react';
+import { Orbit, FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { AccountItem, ApplicationRecord, AutoApplyConfig, NamedProfile, ResumeProfile, ScannerStage, WorkspaceMode } from './types';
 import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB_COLORS, buildPresetProfiles } from './data/defaults';
@@ -24,12 +24,12 @@ interface Toast {
 let toastId = 0;
 
 const RAIL_ITEMS: Array<{ id: WorkspaceMode; label: string; icon: 'home' | 'file' | 'target' | 'zap' | 'chart' | 'flask' }> = [
-  { id: 'status', label: 'Status', icon: 'home' },
-  { id: 'studio', label: 'Resume Gallery', icon: 'file' },
-  { id: 'market', label: 'Market & .hbs', icon: 'target' },
-  { id: 'autopilot', label: 'Auto-Apply', icon: 'zap' },
-  { id: 'analytics', label: 'Analytics', icon: 'chart' },
-  { id: 'ailab', label: 'AI Lab', icon: 'flask' },
+  { id: 'status', label: 'Overview', icon: 'home' },
+  { id: 'studio', label: 'Profiles', icon: 'file' },
+  { id: 'market', label: 'Jobs', icon: 'target' },
+  { id: 'autopilot', label: 'Apply', icon: 'zap' },
+  { id: 'analytics', label: 'Activity', icon: 'chart' },
+  { id: 'ailab', label: 'Settings', icon: 'flask' },
 ];
 
 function RailIcon({ icon, size = 27 }: { icon: string; size?: number }) {
@@ -39,7 +39,7 @@ function RailIcon({ icon, size = 27 }: { icon: string; size?: number }) {
     case 'target': return <Target size={size} strokeWidth={1.9} />;
     case 'zap': return <Zap size={size} strokeWidth={1.9} />;
     case 'chart': return <BarChart3 size={size} strokeWidth={1.9} />;
-    default: return <FlaskConical size={size} strokeWidth={1.9} />;
+    default: return <Settings size={size} strokeWidth={1.9} />;
   }
 }
 
@@ -317,62 +317,78 @@ export default function App() {
   );
 
   const engineState = wasmReady ? getWasmEngineState() : null;
-  const connectedCount = accounts.filter((a) => a.status === 'connected').length;
+  void engineState;
   void activeAnalysis;
 
+  // Plain-English email status: the first connected mail-capable account.
+  const emailAccount = accounts.find((a) => a.status === 'connected' && ['google', 'hotmail', 'outlook', 'email'].includes(a.provider));
+  const emailConnected = Boolean(emailAccount);
+  const emailLabel = emailAccount?.provider === 'google' ? 'Gmail' : emailAccount?.provider === 'hotmail' ? 'Outlook' : 'Email';
+
+  // Real-applications count: practice runs (sandbox ATS, example.com, aggregators) never count.
+  const realApplicationCount = applications.filter((app) => {
+    const url = String(app.applyUrl ?? '');
+    return !(url.startsWith('/api/test-ats') || /\bexample\.(com|org|net)\b/.test(url) || /sandbox/i.test(String(app.jobTitle) + String(app.company)));
+  }).length;
+
   return (
-    <div className="h-screen w-screen overflow-hidden relative bg-[#F8F9FA] text-[#1F2937] font-sans">
+    <div className="h-screen w-screen overflow-hidden relative bg-[#F8FAFC] text-[#0F172A] font-sans">
 
       <div className="relative z-10 flex flex-col h-full">
-        {/* Slim 48px top bar — logo left, status/actions right */}
-        <header className="shrink-0 h-12 bg-[#E5E8EC] flex items-center gap-3 px-4 relative z-40">
+        {/* Slim 48px top bar — logo + profile switcher left, plain-English status right */}
+        <header className="shrink-0 h-12 bg-white border-b border-[#E2E8F0] flex items-center gap-3 px-4 relative z-40">
           <div className="flex items-center gap-2 pl-4 shrink-0">
-            <span className="w-7 h-7 rounded-lg bg-[#0066CC] text-white flex items-center justify-center shrink-0">
+            <span className="w-7 h-7 rounded-lg bg-[#0052CC] text-white flex items-center justify-center shrink-0">
               <Orbit size={15} />
             </span>
-            <span className="font-display text-sm font-bold tracking-tight text-[#1F2937] shrink-0">OrbitApply</span>
+            <span className="font-display text-sm font-bold tracking-tight text-[#0F172A] shrink-0">OrbitApply</span>
           </div>
+
+          <ProfileSwitcher
+            profiles={profiles}
+            activeProfileId={activeProfileId}
+            onSwitch={(id) => { setActiveProfileId(id); }}
+            onNew={() => { profileTabOps.onAddTab('blank'); setMode('studio'); }}
+            onManage={() => setMode('studio')}
+          />
 
           <div className="flex-1" />
 
           <div className="flex items-center justify-end gap-1.5 shrink-0">
             <button
               onClick={() => setAccountsDrawerOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#F1F3F5] font-mono text-[11px] tracking-wide text-[#1F2937] hover:bg-[#E2E6EA] transition-colors whitespace-nowrap"
-              title="Open Accounts & AI Lab"
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${connectedCount > 0 ? 'bg-emerald-500' : 'bg-[#D97706]'}`} />
-              {connectedCount}/{accounts.length} accounts · engines
-              <span className={`w-1.5 h-1.5 rounded-full ${engineState?.mode === 'wasm' ? 'bg-emerald-500' : 'bg-[#D97706]'}`} />
-            </button>
-            <button
-              onClick={() => setReelOpen((v) => !v)}
-              className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
-                reelOpen ? 'bg-[#0066CC] text-white' : 'text-[#5B6470] hover:bg-[#F1F3F5] hover:text-[#1F2937]'
+              data-testid="email-status-pill"
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap border ${
+                emailConnected
+                  ? 'bg-[#ECFDF5] text-[#065F46] border-emerald-200/60 hover:bg-emerald-50'
+                  : 'bg-white text-[#475569] border-[#E2E8F0] hover:bg-[#F8FAFC]'
               }`}
-              title="Toggle telemetry reel"
+              title={emailConnected ? `${emailLabel} connected — verification codes arrive here` : 'Connect your email so verification codes reach you'}
             >
-              <Clapperboard size={15} />
-            </button>
-            <button
-              onClick={() => setShowAddAccount(true)}
-              className="w-8 h-8 rounded-lg text-[#5B6470] hover:bg-[#F1F3F5] hover:text-[#1F2937] flex items-center justify-center transition-colors"
-              title="Settings — add account"
-            >
-              <Settings size={15} />
+              {emailConnected ? <><Check size={12} /> {emailLabel} Connected</> : 'Connect Email'}
             </button>
             <button
               onClick={() => setShowApplications(true)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#1F2937] hover:bg-[#F1F3F5] transition-colors whitespace-nowrap"
+              data-testid="applications-count"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap tabular-nums"
+              title="Real applications you have sent — practice runs are kept out of this count"
             >
-              <FileCheck size={13} /> Applications ({applications.length})
+              <FileCheck size={13} /> Applications ({realApplicationCount})
+            </button>
+            <button
+              onClick={() => setAccountsDrawerOpen(true)}
+              data-testid="settings-gear"
+              className="w-8 h-8 rounded-lg text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A] flex items-center justify-center transition-colors"
+              title="Settings — system diagnostics, platform config, sandbox test logs"
+            >
+              <Settings size={15} />
             </button>
           </div>
         </header>
 
         <div className="flex-1 min-h-0 flex">
           {/* Fixed left vertical icon rail — 88px, flush */}
-          <nav className="w-[88px] shrink-0 bg-[#E5E8EC] flex flex-col items-stretch pt-1" aria-label="Workspace pillars">
+          <nav className="w-[88px] shrink-0 bg-[#F1F5F9] flex flex-col items-stretch pt-1" aria-label="Workspace pillars">
             {RAIL_ITEMS.map((item, idx) => {
               const isLab = item.id === 'ailab';
               const locked = profileGateActive && (item.id === 'market' || item.id === 'autopilot');
@@ -395,10 +411,10 @@ export default function App() {
                   }}
                   className={`flex flex-col items-center justify-center gap-1.5 py-4 min-h-[78px] transition-colors duration-150 ${
                     locked
-                      ? 'text-[#1F2937]/30 cursor-not-allowed'
+                      ? 'text-[#0F172A]/30 cursor-not-allowed'
                       : active
-                        ? 'bg-white text-[#1F2937]'
-                        : 'text-[#1F2937]/70 hover:text-[#1F2937]'
+                        ? 'bg-white text-[#0F172A]'
+                        : 'text-[#0F172A]/70 hover:text-[#0F172A]'
                   }`}
                   title={locked ? `${item.label} — locked until your profile is ready` : `${item.label} (${idx + 1})`}
                 >
@@ -458,11 +474,11 @@ export default function App() {
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
               className="fixed top-[72px] right-6 z-[50] w-[min(780px,calc(100vw-48px))]"
             >
-              <Suspense fallback={<div className="surface-card p-4 text-xs text-[#5B6470]">Loading telemetry reel…</div>}>
+              <Suspense fallback={<div className="surface-card p-4 text-xs text-[#475569]">Loading telemetry reel…</div>}>
                 {telemetry ? (
                   <MotionBanner {...telemetry} />
                 ) : (
-                  <div className="surface-card p-4 text-xs text-[#5B6470]">Telemetry reel initializing…</div>
+                  <div className="surface-card p-4 text-xs text-[#475569]">Telemetry reel initializing…</div>
                 )}
               </Suspense>
             </motion.div>
@@ -484,16 +500,16 @@ export default function App() {
               className="pointer-events-auto relative overflow-hidden rounded-lg bg-white px-3 py-2.5 flex items-start gap-2.5"
               style={{ boxShadow: '0 1px 2px rgba(16,24,40,0.04), 0 8px 24px -4px rgba(16,24,40,0.05)' }}
             >
-              <Zap size={13} className="text-[#0066CC] mt-0.5 shrink-0" />
-              <span className="flex-1 text-xs text-[#1F2937] leading-snug">{t.message}</span>
+              <Zap size={13} className="text-[#0052CC] mt-0.5 shrink-0" />
+              <span className="flex-1 text-xs text-[#0F172A] leading-snug">{t.message}</span>
               <button
                 onClick={() => setToasts((ts) => ts.filter((x) => x.id !== t.id))}
-                className="text-[#5B6470] hover:text-[#1F2937] shrink-0 -mt-0.5"
+                className="text-[#475569] hover:text-[#0F172A] shrink-0 -mt-0.5"
               >
                 <X size={12} />
               </button>
               <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#F1F3F5]">
-                <div className="h-full bg-gradient-to-r from-[#0066CC] to-[#0066CC] toast-timer-bar" />
+                <div className="h-full bg-gradient-to-r from-[#0052CC] to-[#0052CC] toast-timer-bar" />
               </div>
             </motion.div>
           ))}
@@ -516,6 +532,76 @@ export default function App() {
         notify={notify}
       />
       <span className="hidden">{isDesktop ? 'desktop' : 'cloud'}</span>
+    </div>
+  );
+}
+
+/** Top-bar profile switcher — plain-English identity context for everything on screen. */
+function ProfileSwitcher({
+  profiles,
+  activeProfileId,
+  onSwitch,
+  onNew,
+  onManage,
+}: {
+  profiles: NamedProfile[];
+  activeProfileId: string;
+  onSwitch: (id: string) => void;
+  onNew: () => void;
+  onManage: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  const active = profiles.find((np) => np.id === activeProfileId) ?? profiles[0];
+  const targetRole = active?.profile?.targetRoles?.[0] || active?.profile?.experience?.[0]?.role || 'No target role yet';
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, [open]);
+
+  return (
+    <div className="relative ml-2" ref={ref}>
+      <button
+        data-testid="profile-switcher"
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] transition-colors max-w-[320px]"
+      >
+        <span className="w-5 h-5 rounded-full bg-[#0052CC]/10 text-[#0052CC] flex items-center justify-center shrink-0">
+          <UserRound size={12} />
+        </span>
+        <span className="text-xs font-medium text-[#0F172A] truncate">{active?.tabName ?? 'Select profile'}</span>
+        <span className="text-[11px] text-[#64748B] truncate hidden md:inline">— {targetRole}</span>
+        <ChevronDown size={13} className="text-[#64748B] shrink-0" />
+      </button>
+      {open && (
+        <div className="absolute left-0 top-full mt-1.5 w-72 rounded-lg border border-[#E2E8F0] bg-white shadow-lg z-50 py-1" data-testid="profile-switcher-menu">
+          <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">Profiles</div>
+          {profiles.map((np) => (
+            <button
+              key={np.id}
+              onClick={() => { onSwitch(np.id); setOpen(false); }}
+              className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-[#F8FAFC] transition-colors"
+            >
+              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: np.color || '#0052CC' }} />
+              <span className="flex-1 text-xs font-medium text-[#0F172A] truncate">{np.tabName}</span>
+              {np.id === activeProfileId && <Check size={13} className="text-[#0052CC] shrink-0" />}
+            </button>
+          ))}
+          <div className="border-t border-[#F1F5F9] mt-1 pt-1">
+            <button onClick={() => { onNew(); setOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[#0052CC] hover:bg-[#F8FAFC]">
+              <Plus size={13} /> New Profile
+            </button>
+            <button onClick={() => { onManage(); setOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[#475569] hover:bg-[#F8FAFC]">
+              <Settings size={13} /> Manage Profiles
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

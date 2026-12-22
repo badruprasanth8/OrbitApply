@@ -15,7 +15,7 @@ interface WebviewElement extends HTMLElement {
 const STATUS_META: Record<AccountItem['status'], { label: string; cls: string }> = {
   connected: { label: 'Connected', cls: 'bg-emerald-400/15 text-[#10B981] border-emerald-400/30' },
   needs_auth: { label: 'Needs Sign-In', cls: 'bg-[#D97706]/15 text-[#D97706] border-amber-400/30' },
-  syncing: { label: 'Syncing', cls: 'bg-[#EBF4FF] text-[#0066CC] border-[#0066CC]/30' },
+  syncing: { label: 'Syncing', cls: 'bg-[#EBF4FF] text-[#0052CC] border-[#0052CC]/30' },
 };
 
 export function AccountsWorkspace({
@@ -90,10 +90,10 @@ export function AccountsWorkspace({
   return (
     <div className="flex flex-col h-full" style={{ display: visible ? 'flex' : 'none' }}>
       {/* Browser toolbar */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-[#E2E6EA] bg-white backdrop-blur-xl">
-        <span className="flex items-center gap-2 px-2.5 py-1 rounded-lg border border-[#E2E6EA] bg-[#F8F6F2]">
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-[#E2E8F0] bg-white backdrop-blur-xl">
+        <span className="flex items-center gap-2 px-2.5 py-1 rounded-lg border border-[#E2E8F0] bg-[#F8F6F2]">
           <span className="w-2 h-2 rounded-full" style={{ background: account.accentColor }} />
-          <span className="text-xs font-medium text-[#1F2937]">{account.label}</span>
+          <span className="text-xs font-medium text-[#0F172A]">{account.label}</span>
         </span>
         <span className={`px-2 py-0.5 rounded-full border text-[11px] font-mono tracking-wide ${statusMeta.cls}`}>
           {statusMeta.label}
@@ -102,21 +102,21 @@ export function AccountsWorkspace({
         <div className="flex items-center gap-1 ml-3">
           {isDesktop && (
             <>
-              <button onClick={() => nav('back')} className="p-1.5 rounded-lg text-[#5B6470] hover:text-[#1F2937] hover:bg-[#F1F3F5]" title="Back">
+              <button onClick={() => nav('back')} className="p-1.5 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F3F5]" title="Back">
                 <ArrowLeft size={14} />
               </button>
-              <button onClick={() => nav('forward')} className="p-1.5 rounded-lg text-[#5B6470] hover:text-[#1F2937] hover:bg-[#F1F3F5]" title="Forward">
+              <button onClick={() => nav('forward')} className="p-1.5 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F3F5]" title="Forward">
                 <ArrowRight size={14} />
               </button>
-              <button onClick={() => nav('reload')} className="p-1.5 rounded-lg text-[#5B6470] hover:text-[#1F2937] hover:bg-[#F1F3F5]" title="Reload">
+              <button onClick={() => nav('reload')} className="p-1.5 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F3F5]" title="Reload">
                 <RotateCw size={14} />
               </button>
-              <button onClick={() => nav('home')} className="p-1.5 rounded-lg text-[#5B6470] hover:text-[#1F2937] hover:bg-[#F1F3F5]" title="Home">
+              <button onClick={() => nav('home')} className="p-1.5 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F3F5]" title="Home">
                 <Home size={14} />
               </button>
             </>
           )}
-          <button onClick={openExternal} className="p-1.5 rounded-lg text-[#5B6470] hover:text-[#1F2937] hover:bg-[#F1F3F5]" title="Open in external browser">
+          <button onClick={openExternal} className="p-1.5 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F3F5]" title="Open in external browser">
             <ExternalLink size={14} />
           </button>
         </div>
@@ -125,7 +125,7 @@ export function AccountsWorkspace({
 
         <button
           onClick={syncToScanner}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#EEEDFE] text-[#0066CC] text-xs font-semibold hover:bg-[#E4E0FC] transition-colors"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#EEEDFE] text-[#0052CC] text-xs font-semibold hover:bg-[#E4E0FC] transition-colors"
         >
           <RefreshCcw size={12} />
           Sync to Scanner Profile
@@ -133,7 +133,7 @@ export function AccountsWorkspace({
         {isDesktop && (
           <button
             onClick={() => void clearSession()}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E6EA] text-[#5B6470] text-xs hover:bg-[#F1F3F5] transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] text-[#475569] text-xs hover:bg-[#F1F3F5] transition-colors"
           >
             <Eraser size={12} />
             Clear Session
@@ -141,7 +141,7 @@ export function AccountsWorkspace({
         )}
         <button
           onClick={() => onDeleteAccount(account.id)}
-          className="p-1.5 rounded-lg text-[#5B6470] hover:text-[#BE123C] hover:bg-red-400/10 transition-colors"
+          className="p-1.5 rounded-lg text-[#475569] hover:text-[#BE123C] hover:bg-red-400/10 transition-colors"
           title="Delete account"
         >
           <Trash2 size={14} />
@@ -165,29 +165,29 @@ export function AccountsWorkspace({
             {/* Mode explainer */}
             <div className="surface-card p-5">
               <div className="flex items-center gap-3 mb-2">
-                <Cloud size={18} className="text-[#0066CC]" />
-                <h3 className="font-display text-base font-semibold text-[#1F2937]">Cloud Session Command Center</h3>
+                <Cloud size={18} className="text-[#0052CC]" />
+                <h3 className="font-display text-base font-semibold text-[#0F172A]">Cloud Session Command Center</h3>
               </div>
-              <p className="text-sm text-[#5B6470] leading-relaxed">
-                You are running in <span className="text-[#0066CC] font-medium">Cloud Web mode</span>. Sign-in sessions open in a
+              <p className="text-sm text-[#475569] leading-relaxed">
+                You are running in <span className="text-[#0052CC] font-medium">Cloud Web mode</span>. Sign-in sessions open in a
                 secure browser popup on this device. For fully persistent, isolated in-app sessions (Google, Hotmail, LinkedIn tabs
-                that stay signed in), run the <span className="text-[#1F2937] font-medium">OrbitApply Desktop app</span> — each account
+                that stay signed in), run the <span className="text-[#0F172A] font-medium">OrbitApply Desktop app</span> — each account
                 gets its own isolated Electron session partition.
               </p>
               <div className="flex flex-wrap items-center gap-2 mt-4">
                 <button
                   onClick={launchPopup}
-                  className="px-4 py-2.5 rounded-md bg-[#0066CC] hover:bg-[#0066CC]/90 text-white font-semibold text-sm transition-colors glow-cyan"
+                  className="px-4 py-2.5 rounded-md bg-[#0052CC] hover:bg-[#0052CC]/90 text-white font-semibold text-sm transition-colors glow-cyan"
                 >
                   Launch Live Sign-In Popup
                 </button>
                 <button
                   onClick={() => setShowStreamInput((v) => !v)}
-                  className="px-4 py-2.5 rounded-md border border-[#E2E6EA] text-[#1F2937] text-sm hover:bg-[#F1F3F5] transition-colors"
+                  className="px-4 py-2.5 rounded-md border border-[#E2E8F0] text-[#0F172A] text-sm hover:bg-[#F1F3F5] transition-colors"
                 >
                   {showStreamInput ? 'Hide Stream Config' : 'Cloud Remote Browser Stream'}
                 </button>
-                <span className="flex items-center gap-1.5 font-mono text-[11px] tracking-widest text-[#5B6470]">
+                <span className="flex items-center gap-1.5 font-mono text-[11px] tracking-widest text-[#475569]">
                   <MonitorSmartphone size={11} /> CLOUD MODE
                 </span>
               </div>
@@ -196,17 +196,17 @@ export function AccountsWorkspace({
             {/* Stream config + embed */}
             {showStreamInput && (
               <div className="surface-card p-5">
-                <label className="block font-mono text-[11px] tracking-widest text-[#5B6470] mb-1.5">
+                <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1.5">
                   REMOTE BROWSER STREAM URL (WebRTC / noVNC / Browserless)
                 </label>
                 <input
-                  className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-sm text-[#1F2937] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0066CC]"
+                  className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-sm text-[#0F172A] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0052CC]"
                   placeholder="https://your-self-hosted-browser-stream"
                   value={account.cloudStreamUrl ?? ''}
                   onChange={(e) => onUpdateAccount({ ...account, cloudStreamUrl: e.target.value || undefined })}
                 />
                 {showStreamUrlValid(account) && (
-                  <div className="mt-3 rounded-md overflow-hidden border border-[#E2E6EA] h-[420px]">
+                  <div className="mt-3 rounded-md overflow-hidden border border-[#E2E8F0] h-[420px]">
                     <iframe src={account.cloudStreamUrl} className="w-full h-full bg-white" title="Remote browser stream" />
                   </div>
                 )}
@@ -215,30 +215,30 @@ export function AccountsWorkspace({
 
             {/* Metadata editor */}
             <div className="surface-card p-5">
-              <h3 className="font-display text-sm font-semibold text-[#1F2937] mb-4">Account Metadata</h3>
+              <h3 className="font-display text-sm font-semibold text-[#0F172A] mb-4">Account Metadata</h3>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-mono text-[11px] tracking-widest text-[#5B6470] mb-1">EMAIL ADDRESS</label>
+                  <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1">EMAIL ADDRESS</label>
                   <input
-                    className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-sm text-[#1F2937] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0066CC]"
+                    className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-sm text-[#0F172A] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0052CC]"
                     value={account.email}
                     onChange={(e) => onUpdateAccount({ ...account, email: e.target.value })}
                     placeholder="you@example.com"
                   />
                 </div>
                 <div>
-                  <label className="block font-mono text-[11px] tracking-widest text-[#5B6470] mb-1">SIGN-IN URL</label>
+                  <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1">SIGN-IN URL</label>
                   <input
-                    className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-sm text-[#1F2937] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0066CC]"
+                    className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-sm text-[#0F172A] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0052CC]"
                     value={account.url}
                     onChange={(e) => onUpdateAccount({ ...account, url: e.target.value })}
                   />
                 </div>
                 {account.provider === 'email' && (
                   <div>
-                    <label className="block font-mono text-[11px] tracking-widest text-[#5B6470] mb-1">IMAP / SMTP HOST</label>
+                    <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1">IMAP / SMTP HOST</label>
                     <input
-                      className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-sm text-[#1F2937] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0066CC]"
+                      className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-sm text-[#0F172A] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0052CC]"
                       value={account.imapHost ?? ''}
                       onChange={(e) => onUpdateAccount({ ...account, imapHost: e.target.value || undefined })}
                       placeholder="imap.example.com"
@@ -246,9 +246,9 @@ export function AccountsWorkspace({
                   </div>
                 )}
                 <div className="col-span-2">
-                  <label className="block font-mono text-[11px] tracking-widest text-[#5B6470] mb-1">NOTES</label>
+                  <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1">NOTES</label>
                   <textarea
-                    className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-sm text-[#1F2937] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0066CC] h-16 resize-none"
+                    className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-sm text-[#0F172A] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0052CC] h-16 resize-none"
                     value={account.notes ?? ''}
                     onChange={(e) => onUpdateAccount({ ...account, notes: e.target.value || undefined })}
                     placeholder="Recovery emails, aliases, OTP notes…"
@@ -267,12 +267,12 @@ export function AccountsWorkspace({
                   className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors ${
                     account.status === 'connected'
                       ? 'border-emerald-400/40 bg-emerald-400/15 text-[#10B981]'
-                      : 'border-[#E2E6EA] text-[#1F2937] hover:bg-[#F1F3F5]'
+                      : 'border-[#E2E8F0] text-[#0F172A] hover:bg-[#F1F3F5]'
                   }`}
                 >
                   {account.status === 'connected' ? '✓ Marked Connected' : 'Quick Mark Connected'}
                 </button>
-                <span className="font-mono text-[11px] text-[#5B6470]">
+                <span className="font-mono text-[11px] text-[#475569]">
                   {account.lastSyncedAt ? `last synced ${new Date(account.lastSyncedAt).toLocaleString()}` : 'never synced'}
                 </span>
               </div>
