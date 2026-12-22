@@ -185,17 +185,26 @@ export async function executeLocalApplication({
     let browser = null;
     const startedAt = Date.now();
     try {
-      browser = await chromium.launch({
+      // Persistent per-portal browser identity — the single biggest CAPTCHA
+      // reducer. Cookies, localStorage, and any portal login the user completes
+      // in a headed session survive across runs, so repeat applications arrive
+      // as a returning trusted visitor instead of a fresh anonymous bot-shaped
+      // browser every time.
+      let host = 'default';
+      try { host = new URL(job?.url ?? '').hostname.replace(/^www\./, '').replace(/[^a-z0-9.-]/gi, '_'); } catch { /* keep default */ }
+      const profileDir = path.join(DATA_DIR, 'browser-profiles', host);
+      fs.mkdirSync(profileDir, { recursive: true });
+      const context = await chromium.launchPersistentContext(profileDir, {
         executablePath: exe,
         headless,
-        args: ['--disable-blink-features=AutomationControlled', '--no-first-run', '--disable-extensions'],
-      });
-      const context = await browser.newContext({
         viewport: { width: 1280, height: 900 },
         userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
         locale: 'en-US',
+        args: ['--disable-blink-features=AutomationControlled', '--no-first-run', '--disable-extensions'],
       });
-      const page = await context.newPage();
+      browser = context; // unified close path — persistent context owns the browser process
+      out.actions.push(`persistent-profile(${host})`);
+      const page = context.pages()[0] ?? await context.newPage();
       page.setDefaultTimeout(15000);
 
       await page.goto(job?.url ?? 'about:blank', { waitUntil: 'domcontentloaded', timeout: 45000 });

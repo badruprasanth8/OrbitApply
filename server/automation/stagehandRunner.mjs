@@ -100,6 +100,10 @@ export async function runStagehandStep({ job, profile, account, tailoredCoverNot
       tailoredResumePdfPath: tailoredResumePdfPath ?? null,
       emailOtpGuard,
       otpCode: otpCode ?? null,
+      // Manual clicks mean the user is sitting at the machine — give them a
+      // visible browser so any human-in-the-loop moment (captcha, OTP, unusual
+      // question) is theirs to complete. Queue automation stays headless.
+      headless: mode === 'manual' ? false : process.env.ORBIT_HEADED === '1' ? false : true,
     });
     if (localResult.mode !== 'playwright-local-error') {
       return {
