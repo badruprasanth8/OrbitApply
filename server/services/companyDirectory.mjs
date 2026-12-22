@@ -21,6 +21,7 @@ const DB_FILE = path.join(DATA_DIR, 'orbit-state.db');
 const require = createRequire(import.meta.url);
 
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
 function openDb() {
@@ -49,17 +50,30 @@ function openDb() {
 
 let seeded = false;
 
+/** Collision-free deterministic id � sha256 of the full (name, city) key. */
+export function companyId(name, city) {
+  return 'co-' + createHash('sha256').update(String(name) + '|' + String(city)).digest('hex').slice(0, 20);
+}
+
 /** Idempotent seed — upserts by (name, city) so reseeding never duplicates. Returns row count. */
 export function seedCompanyDirectory() {
   const db = openDb();
   const rows = buildCompanySeed();
+  // One-time migration: legacy truncated-base64 ids collided across distinct (name, city)
+  // pairs (e.g. Schneider Electric Bengaluru vs Hyderabad). The table is purely seed-derived
+  // with no user data, so legacy-scheme rows are regenerated under collision-free hash ids.
+  const probe = db.prepare('SELECT 1 AS ok FROM company_directory WHERE id = ?').get(companyId('Razorpay', 'Bengaluru'));
+  const existing = db.prepare('SELECT COUNT(*) AS n FROM company_directory').get().n;
+  if (existing > 0 && !probe) {
+    db.prepare('DELETE FROM company_directory').run();
+  }
   const now = new Date().toISOString();
   const upsert = db.prepare(`INSERT INTO company_directory (id, name, city, country, industry, size, atsPortal, careersUrl, seededAt)
     VALUES (@id, @name, @city, @country, @industry, @size, @atsPortal, @careersUrl, @seededAt)
     ON CONFLICT(id) DO NOTHING`);
   const tx = db.transaction((items) => {
     for (const r of items) {
-      const id = 'co-' + Buffer.from(`${r.name}|${r.city}`).toString('base64url').slice(0, 24);
+      const id = companyId(r.name, r.city);
       upsert.run({ id, ...r, seededAt: now });
     }
   });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { KeyRound, RefreshCw, RotateCcw, Loader2 } from 'lucide-react';
+import { KeyRound, RefreshCw, RotateCcw, Loader2, MailPlus } from 'lucide-react';
 
 export interface OtpStateInfo {
   status: 'WAITING_FOR_OTP' | 'OTP_INVALID';
@@ -36,7 +36,7 @@ function useCountdown(expiresAt?: number) {
 
 export function OtpActionCard({ workflowId, jobTitle, company, otpState, fallbackEmail, onAction }: Props) {
   const [digits, setDigits] = useState<string[]>(['', '', '', '', '', '']);
-  const [busy, setBusy] = useState<'verify' | 'resend' | 'restart' | null>(null);
+  const [busy, setBusy] = useState<'verify' | 'resend' | 'restart' | 'update-contact' | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const inputsRef = useRef<Array<HTMLInputElement | null>>([]);
   const { expired, label } = useCountdown(otpState?.expiresAt);
@@ -126,6 +126,22 @@ export function OtpActionCard({ workflowId, jobTitle, company, otpState, fallbac
     }
   };
 
+  const updateContact = async () => {
+    if (busy) return;
+    setBusy('update-contact');
+    setLocalError(null);
+    setDigits(['', '', '', '', '', '']);
+    try {
+      const res = await fetch(`/api/workflows/${workflowId}/update-contact`, { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) setLocalError(data.error ?? 'contact update failed');
+    } catch {
+      setLocalError('contact update failed');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const restart = async () => {
     if (busy) return;
     setBusy('restart');
@@ -207,6 +223,16 @@ export function OtpActionCard({ workflowId, jobTitle, company, otpState, fallbac
           {busy === 'resend' ? <Loader2 size={11} className="animate-spin" /> : <RefreshCw size={11} />}
           Resend OTP
           <span className="font-mono text-[10px] text-[#5B6470]">{resendCount}/3</span>
+        </button>
+        <button
+          data-testid="otp-update-contact"
+          onClick={() => void updateContact()}
+          disabled={busy !== null}
+          title="Rebind this run to your active profile's latest email & phone, then resend a fresh OTP to the new inbox"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#E2E6EA] text-[#0066CC] bg-white text-xs font-medium hover:bg-[#EBF4FF] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+        >
+          {busy === 'update-contact' ? <Loader2 size={11} className="animate-spin" /> : <MailPlus size={11} />}
+          Update Email &amp; Resend OTP
         </button>
         <button
           data-testid="otp-restart"

@@ -50,3 +50,28 @@ describe('parseUploadedResumeText — HR resume extraction (QA-22 regression)', 
     expect(all).toContain('Hire-to-Retire');
   });
 });
+
+// Multi-experience fixture - both roles separated by date headers (P1.1 regression)
+const HR_MULTI_RESUME = HR_RESUME + '\n12/2021 - 06/2023\nHR Admin / Operations Analyst\nEXL Service\n- Managed onboarding documentation and background verification for 300+ hires\n- Reconciled payroll inputs across 4 business units\nEducation\nMBA, HR & Finance 2019 - 2021\n';
+
+describe('parseUploadedResumeText - multi-experience extraction (P1.1)', () => {
+  const out = parseUploadedResumeText(HR_MULTI_RESUME, { ...EMPTY_PROFILE });
+
+  it('extracts both Teva and EXL as separate entries', () => {
+    const joined = out.experience.map((e) => (e.company + ' ' + e.role).toLowerCase()).join('|');
+    expect(joined).toContain('teva');
+    expect(joined).toContain('exl');
+    expect(out.experience.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps each role highlights attached to its own entry', () => {
+    const exl = out.experience.find((e) => (e.company + e.role).toLowerCase().includes('exl'));
+    expect(exl).toBeTruthy();
+    expect(exl!.highlights.join(' ')).toContain('onboarding');
+  });
+
+  it('rejects degree-duration lines from the education section as experience', () => {
+    const all = out.experience.map((e) => (e.company + ' ' + e.role).toLowerCase()).join(' ');
+    expect(all).not.toContain('mba');
+  });
+});

@@ -326,7 +326,7 @@ export default function App() {
       <div className="relative z-10 flex flex-col h-full">
         {/* Slim 48px top bar — logo left, status/actions right */}
         <header className="shrink-0 h-12 bg-[#E5E8EC] flex items-center gap-3 px-4 relative z-40">
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2 pl-4 shrink-0">
             <span className="w-7 h-7 rounded-lg bg-[#0066CC] text-white flex items-center justify-center shrink-0">
               <Orbit size={15} />
             </span>

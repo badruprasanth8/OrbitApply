@@ -296,6 +296,7 @@ async function mergeStoredHumanInputMemory(profile) {
       ? state.profiles.find((p) => p?.id === (state.activeProfileId ?? state.profiles[0]?.id))
       : null;
     const memory = {
+      ...(activeNamed?.profile?.humanInputMemory ?? {}),
       ...(activeNamed?.humanInputMemory ?? {}),
       ...(state?.profile?.humanInputMemory ?? {}),
       ...(profile?.humanInputMemory ?? {}),
@@ -304,6 +305,43 @@ async function mergeStoredHumanInputMemory(profile) {
   } catch {
     return profile;
   }
+}
+
+/** Read the freshest contact fields (email/phone) from the active workspace profile. */
+async function latestProfileContact() {
+  try {
+    const state = await loadWorkspaceState();
+    const raw = Array.isArray(state?.profiles)
+      ? state.profiles.find((p) => p?.id === (state.activeProfileId ?? state.profiles[0]?.id))
+      : (state?.profile ?? null);
+    // Named workspace profiles nest the resume payload under .profile — unwrap it.
+    const active = raw && typeof raw === 'object' && raw.profile && typeof raw.profile === 'object' ? raw.profile : raw;
+    if (!active || typeof active !== 'object') return null;
+    const contact = {};
+    for (const key of ['email', 'phone']) {
+      if (typeof active[key] === 'string' && active[key].trim()) contact[key] = active[key].trim();
+    }
+    if (typeof active.fullName === 'string' && active.fullName.trim()) contact.fullName = active.fullName.trim();
+    return Object.keys(contact).length > 0 ? contact : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Overlay freshest active-profile contact onto a profile object at execution time. */
+async function withLatestProfileContact(profile) {
+  const contact = await latestProfileContact();
+  if (!contact) return profile;
+  // Identity guard: only rebind when the passed profile is the active workspace
+  // profile (same person) or carries no contact of its own. Overlaying a different
+  // applicant's run with the active profile's email would be a cross-identity leak.
+  const passedName = String(profile?.fullName ?? '').trim().toLowerCase();
+  const activeName = String(contact.fullName ?? '').trim().toLowerCase();
+  const samePerson = passedName && activeName && passedName === activeName;
+  const anonymous = !passedName;
+  if (!samePerson && !anonymous) return profile;
+  const { fullName: _omit, ...contactOnly } = contact;
+  return { ...(profile ?? {}), ...contactOnly };
 }
 
 function sanitizeRehydrationOutput(context) {
@@ -402,6 +440,34 @@ export function listDurableWorkflows() {
 
 export function listAwaitingHumanInputWorkflows() {
   return listDurableWorkflows().filter((w) => w.status === 'awaiting_human_input');
+}
+
+export function isSandboxWorkflow(w) {
+  const url = String(w?.jobUrl ?? w?.jobSnapshot?.url ?? '');
+  // Legacy/invalid targets: aggregator search pages and social platforms are never valid
+  // direct-apply destinations � runs pointing at them are pre-DBOS test noise by construction.
+  const invalidTarget = /\b(linkedin\.com\/jobs\/search|x\.com|twitter\.com)\b/.test(url);
+  return url.startsWith('/api/test-ats') || url.startsWith('test-ats') || /\bexample\.(com|org|net)\b/.test(url) || invalidTarget || /sandbox/i.test(String(w?.jobSnapshot?.source ?? ''));
+}
+
+/** Archive (never delete) workflows by scope � journal rows remain auditable but leave the operational view. */
+export function archiveWorkflows(scope = 'finished') {
+  const workflows = loadWorkflows();
+  let archived = 0;
+  const now = new Date().toISOString();
+  const next = workflows.map((w) => {
+    if (w.archived) return w;
+    const isTest = isSandboxWorkflow(w);
+    const isFinished = w.status === 'completed' || w.status === 'failed';
+    const match = scope === 'all' || (scope === 'test' && isTest) || (scope === 'finished' && (isFinished || isTest));
+    if (match) {
+      archived += 1;
+      return { ...w, archived: true, archivedAt: now };
+    }
+    return w;
+  });
+  if (archived > 0) saveWorkflows(next);
+  return { archived, scope };
 }
 
 export function getDurableWorkflow(workflowId) {
@@ -624,6 +690,40 @@ export async function resendOtpAction(workflowId) {
 }
 
 /**
+ * UPDATE_CONTACT � user edited their profile email/phone mid-run: rebind the
+ * durable snapshot to the active profile's freshest contact, retarget the OTP
+ * challenge, and redeliver a fresh code to the new inbox.
+ */
+export async function updateContactAndResendOtpAction(workflowId) {
+  await initDbosEngine();
+  const workflow = normalizeLoadedWorkflowForResume(getDurableWorkflow(workflowId));
+  if (!workflow) return { error: 'workflow_not_found', workflow: null };
+  if (workflow.status !== 'awaiting_email_otp') {
+    return { error: 'workflow_not_awaiting_otp (status=' + workflow.status + ')', workflow: null };
+  }
+  const contact = await latestProfileContact();
+  if (!contact?.email) return { error: 'active_profile_has_no_email', workflow: null };
+  const previousEmail = workflow.otpChallenge?.targetEmail ?? workflow.profileSnapshot?.email ?? '';
+  workflow.profileSnapshot = { ...(workflow.profileSnapshot ?? {}), ...contact };
+  if (workflow.otpChallenge && typeof workflow.otpChallenge === 'object') {
+    workflow.otpChallenge = { ...workflow.otpChallenge, targetEmail: contact.email };
+  } else {
+    workflow.otpChallenge = { targetEmail: contact.email };
+  }
+  const delivery = redeliverOtp(workflow);
+  workflow.otpState = buildOtpState(workflow, { resendCount: 0 });
+  workflow.updatedAt = new Date().toISOString();
+  checkpointStep(workflow, 'contact_updated_otp_resent', {
+    previousEmail: maskEmail(previousEmail),
+    newEmail: maskEmail(contact.email),
+    delivered: delivery.delivered,
+    note: 'profile contact rebound at execution time � resend counter reset for the new inbox session',
+  });
+  upsertWorkflow(workflow);
+  return { error: null, workflow };
+}
+
+/**
  * RESTART_STEP — roll execution back to the form-fill checkpoint: close stale browser
  * state, re-run the fill step from the durably stored form analysis, and mint a fresh
  * OTP session from scratch.
@@ -642,6 +742,9 @@ export async function restartOtpStepAction(workflowId) {
   });
 
   // re-run the fill step with durable context (checkpoint #3 equivalent)
+  // Dynamic binding: pull the freshest email/phone from the active profile so
+  // mid-run profile edits take effect on restart.
+  workflow.profileSnapshot = { ...(workflow.profileSnapshot ?? {}), ...((await latestProfileContact()) ?? {}) };
   const shResult = await runStagehandStep({
     job: workflowJobSnapshot(workflow),
     profile: workflow.profileSnapshot,
@@ -685,6 +788,7 @@ export async function startDurableApplyWorkflow({
 }) {
   await initDbosEngine();
   profile = await mergeStoredHumanInputMemory(profile);
+  profile = await withLatestProfileContact(profile);
 
   const workflowId = providedWorkflowId ?? newWorkflowId();
   const workflow = baseWorkflowRecord({ workflowId, job, profile, account, mode });

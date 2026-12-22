@@ -1,0 +1,71 @@
+# OrbitApply v2 — 4-service open-core topology.
+# Low-spec laptops: run only `frontend` + `backend` (profiles: core).
+# Power users / managed cloud: all four services (profiles: full).
+#
+#   docker compose --profile core up      # minimal footprint
+#   docker compose --profile full up      # everything incl. local inference
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend.Dockerfile
+    profiles: ["core", "full"]
+    ports:
+      - "4177:4177"
+    volumes:
+      - orbitapply-data:/app/server/data
+      - ./orbitapply.config.toml:/app/orbitapply.config.toml:ro
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - AZURE_OPENAI_KEY=${AZURE_OPENAI_KEY:-}
+      - AZURE_OPENAI_RESOURCE=${AZURE_OPENAI_RESOURCE:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4177/api/system/resources').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend.Dockerfile
+    profiles: ["core", "full"]
+    ports:
+      - "5173:5173"
+    depends_on:
+      - backend
+
+  model-server:
+    build:
+      context: ./model-server
+    profiles: ["full"]
+    ports:
+      - "8000:8000"
+    volumes:
+      - orbitapply-models:/root/.cache/huggingface
+    environment:
+      - ORBITAPPLY_MODEL=Qwen/Qwen2.5-1.5B-Instruct
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status==200 else 1)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  job-runner:
+    build:
+      context: .
+      dockerfile: job-runner.Dockerfile
+    profiles: ["full"]
+    depends_on:
+      - backend
+    environment:
+      - ORBITAPPLY_BACKEND_URL=http://backend:4177
+      - ORBITAPPLY_MAX_WORKERS=auto
+    # Browser automation pool: per-ATS-domain mutexes, human typing delays.
+    # Scaled independently in managed cloud; in-process for open-core single-host.
+
+volumes:
+  orbitapply-data:
+  orbitapply-models:

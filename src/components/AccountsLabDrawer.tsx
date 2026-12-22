@@ -5,6 +5,7 @@ import type { AccountItem, ResumeProfile } from '../types';
 import { AccountsWorkspace } from './AccountsWorkspace';
 import { FormIntelligencePanel } from './FormIntelligencePanel';
 import { CredentialVaultCard } from './CredentialVaultCard';
+import { ServiceTopologyPanel } from './ServiceTopologyPanel';
 import { ProviderIcon } from './ProviderIcon';
 
 export function AccountsLabDrawer({
@@ -166,6 +167,7 @@ export function AccountsLabDrawer({
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-5 py-5 bg-[#F8F9FA] space-y-4" style={{ display: tab === 'ai' ? 'block' : 'none' }}>
+          <ServiceTopologyPanel notify={notify} />
           <CredentialVaultCard notify={notify} />
           <FormIntelligencePanel
             profile={profile}

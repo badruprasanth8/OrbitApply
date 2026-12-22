@@ -151,3 +151,48 @@ Unit coverage (`server/otp-state-machine.test.ts`, 8/8): submit invalid → OTP_
 
 ### Notes
 - One transient test failure observed when the suite ran concurrently against the live server DB; standalone rerun 174/174 green (recorded as QA-21 flake-watch).
+
+
+---
+
+# MILESTONE: Live-Run Polish + Directory Expansion (commit pending)
+
+**Date:** 2026-12-22 � **Branch state:** builds on c03ba46 � **Gates: tsc clean, vitest see final counts below**
+
+## Part 1 � Three live-run fidelity gaps fixed
+
+### P1.1 Multi-experience extraction + wizard editing � VERIFIED END-TO-END
+- `parseUploadedResumeText` now extracts **all** work experience entries; education-section degree durations guarded out.
+- **Proof:** `server/pdf-multiexp-e2e.test.ts` � real Shanmathi PDF bytes ? pdfjs-dist extraction ? parser yields **both Teva Pharmaceuticals (HR Specialist II) and EXL Service (HR Admin / Operations Analyst)**, email aram010522@gmail.com correct, no MBA false positive. Passing.
+- 3 additional unit tests in `src/lib/resumeParser.test.ts` (9/9 file green).
+- Wizard gained multi-role editing controls (+ Add Experience, delete) in `OnboardingWizard.tsx`.
+- Honest note: Shanmathi's *stored* profile still shows Teva only because extraction ran before the fix; re-uploading the same PDF now yields both automatically (verified). EXL facts remain in follow-up notes from the live run.
+
+### P1.2 Clean Auto-Apply queue � VERIFIED LIVE IN BROWSER
+- Panel now separates Live vs Sandbox/E2E runs by default. Sandbox classifier: `/api/test-ats/` URLs, RFC-2606 `example.com` fixtures, and invalid legacy targets (linkedin search pages, x.com � never valid direct-apply destinations).
+- **Browser proof:** "Active & Paused (4)" shows exactly the 4 real HR OTP runs (Weekday, 100ms, PhonePe, Bloomreach); "Sandbox hidden (N)" pill; toggle revealed 85 cards when on, back to 4 when off.
+- **Clear Finished / Test Runs** button ? `POST /api/workflows/clear` ? **623 stale test/finished workflows archived** in one action (archive, never delete � journal remains auditable).
+- Status filter pills: Active & Paused / Queued / Completed / Archived; non-OTP rows render as compact status rows.
+- Evidence: `_evidence-cleanqueue2.png`.
+
+### P1.3 Dynamic profile email binding � VERIFIED LIVE
+- Root cause of the live-run bug fixed in `stagehandRunner.mjs`: applicant profile email/phone now takes precedence over lane account email (was reversed).
+- `latestProfileContact()` in dbosEngine re-reads the active workspace profile at execution time (workflow start + OTP restart paths). Fixed nested-shape unwrapping � named profiles nest the payload under `.profile` (found live: first attempt returned `active_profile_has_no_email`).
+- **"Update Email & Resend OTP"** button on every OtpActionCard ? `POST /api/workflows/:id/update-contact`.
+- **Live proof:** Weekday workflow rebound from me@gmail.com ? **aram010522@gmail.com** with phone +91 8220421005, OTP redelivered, durable checkpoint `contact_updated_otp_resent` written: previousEmail me***@gmail.com ? newEmail aram0***@gmail.com.
+- Regression: `server/workflow-cleanup.test.ts` 7/7 (classification, archive scoping, end-to-end rebind in isolated ORBIT_DATA_DIR).
+
+## Part 3 � Company directory expansion � VERIFIED LIVE
+- Seed expanded **492 ? 1020 real companies** (287 Bengaluru): +210 Indian startups/unicorns (spacetech, agritech, cleantech, EV, gaming, wealthtech, HR SaaS), +95 GCCs (banking, pharma, medtech, industrial, automotive, semiconductor, aerospace, retail, insurance), Indian banks/PSUs/BPM/consulting, +110 global remote leaders (HR SaaS, security, martech, devtools). Wave files: `companySeedExpansion.mjs`, `companySeedWave3.mjs`; includes Bloomreach, Cloudflare, 100ms, Teva, EXL, Weekday.
+- **Collision fix:** legacy truncated-base64 ids silently dropped 4 distinct companies (Schneider Electric Bengaluru vs Hyderabad etc.) � replaced with sha256 hash ids + one-time regenerative migration (seed-derived table, no user data). Reseed idempotent: 1020 both runs.
+- **Browser proof:** table header "1020 companies", PhonePe search ? exactly 1 row (Bengaluru, Fintech, greenhouse, 57% affinity), CTA renamed **"Target Selected Companies (N)"** per spec.
+
+## Test 10 re-verification sweep (1440�900 agent-browser)
+| Check | Result |
+|---|---|
+| Globe canvas + picker render pre-scan | PASS |
+| Mode switcher (2 cards) | PASS |
+| Company directory: 1020 rows, search, affinity, renamed CTA | PASS |
+| Activity tab: 534 events, search present | PASS |
+| Console errors | **0** (info-level framework logs only) |
+| Auto-Apply panel: 4 live OTP cards, sandbox hidden, clear button, update-email buttons on all cards | PASS |

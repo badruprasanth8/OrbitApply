@@ -162,7 +162,7 @@ export function CompanyDirectoryTable({
           className="flex items-center gap-1.5 px-4 py-2 rounded-md bg-[#0066CC] text-white text-xs font-semibold hover:bg-[#0052A3] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
           {queueing ? <RotateCw size={12} className="animate-spin" /> : <ListPlus size={12} />}
-          Queue Selected Companies ({selected.size})
+          Target Selected Companies ({selected.size})
         </button>
       </div>
 

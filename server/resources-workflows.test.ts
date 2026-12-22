@@ -99,7 +99,9 @@ describe('system + durable workflow api', () => {
     expect(applyBody.workflow.status).toBe('awaiting_email_otp');
     expect(applyBody.workflow.workflowId).toMatch(/^dbos-wf-/);
     expect(applyBody.workflow.otpChallenge.demoCode).toMatch(/^\d{6}$/);
-    expect(applyBody.workflow.otpChallenge.targetEmail).toBe('maya@gmail.com');
+    // P1.3 contract: the applicant's profile email wins over the lane account email —
+    // OTPs must reach the candidate's own inbox, not the automation lane identity.
+    expect(applyBody.workflow.otpChallenge.targetEmail).toBe('maya@example.com');
     expect(applyBody.workflow.steps.map((s: { name: string }) => s.name)).toEqual([
       'wasm_tailor_note',
       'stagehand_fill_form',
@@ -156,5 +158,5 @@ describe('system + durable workflow api', () => {
     const inlineBody = await inlineRes.json();
     expect(inlineBody.workflow.status).toBe('completed');
     expect(inlineBody.application).toBeTruthy();
-  });
+  }, 20000);
 });

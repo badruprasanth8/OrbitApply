@@ -1,4 +1,5 @@
 import { Play, Pause, Square, RefreshCcw, Cpu, MailCheck } from 'lucide-react';
+import { useState } from 'react';
 import { ProcessIcon } from './ProcessIcon';
 import { OtpActionCard } from './OtpActionCard';
 import type {
@@ -53,6 +54,7 @@ export function AutoApplyPanel({
   submitted,
   lanes,
   awaitingWorkflows,
+  allWorkflows,
   systemResources,
   onConfigChange,
   onStart,
@@ -69,6 +71,7 @@ export function AutoApplyPanel({
   submitted: ApplicationRecord[];
   lanes: WorkerLaneState[];
   awaitingWorkflows: DurableWorkflowRecord[];
+  allWorkflows?: DurableWorkflowRecord[];
   systemResources: SystemResources | null;
   onConfigChange: (c: AutoApplyConfig) => void;
   onStart: () => void;
@@ -82,6 +85,39 @@ export function AutoApplyPanel({
   ) => Promise<{ ok: boolean; rejected?: boolean; reason?: string; error?: string }>;
 }) {
 
+  const [runFilter, setRunFilter] = useState<'active' | 'queued' | 'completed' | 'archived'>('active');
+  const [showSandbox, setShowSandbox] = useState(false);
+  const [clearing, setClearing] = useState(false);
+
+  const isSandboxWf = (wf: DurableWorkflowRecord) => {
+    const url = String((wf as { jobUrl?: string }).jobUrl ?? '');
+    const invalidTarget = /\b(linkedin\.com\/jobs\/search|x\.com|twitter\.com)\b/.test(url);
+    return url.startsWith('/api/test-ats') || /\bexample\.(com|org|net)\b/.test(url) || invalidTarget || /sandbox/i.test(wf.jobTitle + wf.company);
+  };
+  const workflowPool = (allWorkflows && allWorkflows.length > 0 ? allWorkflows : awaitingWorkflows);
+  const liveWorkflows = workflowPool.filter((wf) => showSandbox || !isSandboxWf(wf));
+  const activeWfs = liveWorkflows.filter((wf) => !(wf as { archived?: boolean }).archived && wf.status !== 'completed' && wf.status !== 'failed');
+  const completedWfs = liveWorkflows.filter((wf) => !(wf as { archived?: boolean }).archived && (wf.status === 'completed' || wf.status === 'failed'));
+  const archivedWfs = liveWorkflows.filter((wf) => Boolean((wf as { archived?: boolean }).archived));
+  const queuedWfs = liveWorkflows.filter((wf) => !(wf as { archived?: boolean }).archived && ((wf.status as string) === 'queued' || (wf.status as string) === 'deferred' || (wf as { scheduler?: string }).scheduler === 'deferred_daily_cap'));
+  const visibleWfs = runFilter === 'active' ? activeWfs : runFilter === 'queued' ? queuedWfs : runFilter === 'completed' ? completedWfs : archivedWfs;
+  const sandboxCount = workflowPool.filter((wf) => isSandboxWf(wf) && !(wf as { archived?: boolean }).archived).length;
+
+  const clearFinished = async () => {
+    setClearing(true);
+    try {
+      const res = await fetch('/api/workflows/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'finished' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      window.dispatchEvent(new CustomEvent('orbit:workflows-cleared', { detail: data }));
+    } finally {
+      setClearing(false);
+    }
+  };
+
   const queue = eligibleJobs
     .filter((j) => j.matchScore >= config.minMatchScore && (!config.remoteOnly || j.remote))
     .slice(0, config.maxApplications);
@@ -89,6 +125,44 @@ export function AutoApplyPanel({
   const rec = systemResources?.recommendation;
   const maxSafe = rec?.maxSafe ?? 8;
   const ramPct = systemResources ? Math.round((systemResources.ram.usedGb / systemResources.ram.totalGb) * 100) : 0;
+
+  const renderFilterBar = () => workflowPool.length === 0 ? null : (
+    <div className="surface-card px-4 py-3 flex items-center gap-2 flex-wrap" data-testid="run-filter-bar">
+      {([
+        { id: 'active' as const, label: `Active & Paused (${activeWfs.length})` },
+        { id: 'queued' as const, label: `Queued (${queuedWfs.length})` },
+        { id: 'completed' as const, label: `Completed (${completedWfs.length})` },
+        { id: 'archived' as const, label: `Archived (${archivedWfs.length})` },
+      ]).map((pill) => (
+        <button
+          key={pill.id}
+          data-testid={`run-filter-${pill.id}`}
+          onClick={() => setRunFilter(pill.id)}
+          className={`px-3 py-1.5 rounded-full text-[11px] font-medium transition-colors ${runFilter === pill.id ? 'bg-[#0066CC] text-white' : 'bg-white border border-[#E2E6EA] text-[#5B6470] hover:border-[#0066CC]/50'}`}
+        >
+          {pill.label}
+        </button>
+      ))}
+      <span className="w-px h-4 bg-[#E2E6EA]" />
+      <button
+        data-testid="run-filter-sandbox-toggle"
+        onClick={() => setShowSandbox((v) => !v)}
+        className={`px-3 py-1.5 rounded-full text-[11px] font-medium transition-colors ${showSandbox ? 'bg-[#F59E0B] text-white' : 'bg-white border border-[#E2E6EA] text-[#5B6470] hover:border-[#F59E0B]/50'}`}
+        title="Sandbox / E2E test runs are hidden by default so the live panel stays clean"
+      >
+        {showSandbox ? 'Sandbox visible' : `Sandbox hidden (${sandboxCount})`}
+      </button>
+      <span className="flex-1" />
+      <button
+        data-testid="clear-finished-runs"
+        onClick={() => void clearFinished()}
+        disabled={clearing}
+        className="px-3 py-1.5 rounded-md border border-[#E2E6EA] text-[11px] font-medium text-[#5B6470] hover:text-[#BE123C] hover:border-[#BE123C]/40 transition-colors disabled:opacity-40"
+      >
+        {clearing ? 'Archiving...' : 'Clear Finished / Test Runs'}
+      </button>
+    </div>
+  );
 
   return (
     <div className="space-y-4">
@@ -240,18 +314,30 @@ export function AutoApplyPanel({
       </div>
 
       {/* Interactive OTP action cards — submit / resend / restart state machine */}
-      {awaitingWorkflows.length > 0 && (
+      {/* Run filter bar rendered below the launch controls */}
+      {renderFilterBar && renderFilterBar()}
+
+      {visibleWfs.length > 0 && (
         <div className="space-y-3">
-          {awaitingWorkflows.map((wf) => (
-            <OtpActionCard
-              key={wf.workflowId}
-              workflowId={wf.workflowId}
-              jobTitle={wf.jobTitle}
-              company={wf.company}
-              otpState={wf.otpState ?? null}
-              fallbackEmail={wf.otpChallenge?.targetEmail}
-              onAction={onOtpAction}
-            />
+          {visibleWfs.map((wf) => (
+            wf.status === 'awaiting_email_otp' ? (
+              <OtpActionCard
+                key={wf.workflowId}
+                workflowId={wf.workflowId}
+                jobTitle={wf.jobTitle}
+                company={wf.company}
+                otpState={wf.otpState ?? null}
+                fallbackEmail={wf.otpChallenge?.targetEmail}
+                onAction={onOtpAction}
+              />
+            ) : (
+              <div key={wf.workflowId} className="rounded-lg border border-[#E2E6EA] bg-white px-4 py-3 flex items-center gap-3" data-testid={`wf-row-${wf.workflowId}`}>
+                <span className={`w-2 h-2 rounded-full shrink-0 ${wf.status === 'completed' ? 'bg-[#10B981]' : wf.status === 'failed' ? 'bg-[#EF4444]' : wf.status === 'running' ? 'bg-[#0066CC] animate-pulse' : 'bg-[#F59E0B]'}`} />
+                <span className="text-xs font-semibold text-[#1F2937]">{wf.company}</span>
+                <span className="text-[11px] text-[#5B6470] truncate flex-1">{wf.jobTitle}</span>
+                <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[10px] font-mono text-[#5B6470]">{wf.status}</span>
+              </div>
+            )
           ))}
         </div>
       )}

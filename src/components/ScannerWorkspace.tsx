@@ -93,6 +93,7 @@ export function ScannerWorkspace({
   const [systemResources, setSystemResources] = useState<SystemResources | null>(null);
   const [lanes, setLanes] = useState<WorkerLaneState[]>([]);
   const [awaitingWorkflows, setAwaitingWorkflows] = useState<DurableWorkflowRecord[]>([]);
+  const [allWorkflows, setAllWorkflows] = useState<DurableWorkflowRecord[]>([]);
   const [runState, setRunState] = useState<AutoApplyRunState>({
     running: false,
     paused: false,
@@ -141,6 +142,7 @@ export function ScannerWorkspace({
       // before their first step, so anything the server dropped is genuinely gone
       const awaiting = res.workflows.filter((w) => w.status === 'awaiting_email_otp');
       setAwaitingWorkflows(awaiting);
+      setAllWorkflows(res.workflows);
     };
     void rehydrate();
     const t = window.setInterval(() => void rehydrate(), 5000);
@@ -621,6 +623,7 @@ export function ScannerWorkspace({
       submitted={sessionSubmitted}
       lanes={lanes}
       awaitingWorkflows={awaitingWorkflows}
+          allWorkflows={allWorkflows}
       systemResources={systemResources}
       onConfigChange={onConfigChange}
       onStart={() => void startAutoApply()}
@@ -965,16 +968,16 @@ export function ScannerWorkspace({
             </div>
           )}
 
-          {/* Custom .hbs BYO-AI Market Engine — always accessible in Market, scan or no scan */}
+          {/* Custom Custom .hbs Market Engine — always accessible in Market, scan or no scan */}
           {!scanning && (
             <div className="space-y-3">
               <div className="flex items-center gap-2">
                 <button
                   data-testid="hbs-import-toggle"
                   onClick={() => setHbsOpen((v) => !v)}
-                  className="px-3 py-2 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-xs font-medium hover:bg-[#EBF4FF]"
+                  className="whitespace-nowrap px-3.5 py-1.5 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-xs font-medium hover:bg-[#EBF4FF]"
                 >
-                  .hbs BYO-AI Market Engine
+                  Custom .hbs Market Engine
                 </button>
                 <span className="text-[10px] font-mono text-[#5B6470]">paste a Google AI / Gemini / ChatGPT-generated job list — strict-validated before import</span>
               </div>

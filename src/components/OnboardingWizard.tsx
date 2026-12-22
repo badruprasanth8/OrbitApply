@@ -8,6 +8,7 @@ import { extractEmbeddedPhoto } from '../lib/photoExtract';
 import { extractResumeText } from '../lib/pdfText';
 import { PhotoUploader } from './PhotoUploader';
 import { profileCompletion, requiredMissing, isProfileReady } from '../lib/onboarding';
+import { polishBullets } from '../lib/bulletPolisher';
 import { DEFAULT_RESUME_DESIGN, clampDesignConfig, RESUME_TEMPLATES } from '../lib/resumeDesign';
 import { TemplateGallery } from './TemplateGallery';
 import { A4PageDocument } from './LiveA4ResumePreview';
@@ -277,25 +278,40 @@ export function OnboardingWizard({
             </Section>
 
             <Section title="Experience" open={openSection === 'experience'} onToggle={() => setOpenSection(openSection === 'experience' ? '' : 'experience')} needsReview={slotMissing('experience')}>
-              {draft.experience.length === 0 && (
-                <button
-                  onClick={() => patch({ experience: [{ id: `exp-${Date.now()}`, role: '', company: '', duration: '', highlights: [] }] })}
-                  className="text-xs font-medium text-[#0066CC] border border-[#0066CC] rounded-md px-3 py-1.5 bg-white hover:bg-[#EBF4FF]"
-                >
-                  + Add experience entry
-                </button>
-              )}
-              {draft.experience.map((exp: ExperienceItem) => (
-                <div key={exp.id} className="grid grid-cols-2 gap-3 border-t border-[#E2E6EA] pt-3 first:border-0 first:pt-0">
+
+              {draft.experience.map((exp: ExperienceItem, expIdx: number) => (
+                <div key={exp.id} className="grid grid-cols-2 gap-3 border-t border-[#E2E6EA] pt-3 first:border-0 first:pt-0" data-testid={`wizard-exp-entry-${expIdx}`}>
+                  <div className="col-span-2 flex items-center gap-2 -mb-1">
+                    <span className="text-[10px] font-mono font-semibold tracking-wider text-[#5B6470] uppercase">Role {expIdx + 1}</span>
+                    <span className="flex-1" />
+                    <button
+                      data-testid={`wizard-exp-delete-${expIdx}`}
+                      onClick={() => patch({ experience: draft.experience.filter((x) => x.id !== exp.id) })}
+                      className="text-[10px] font-medium text-[#BE123C] hover:bg-[#FEF2F2] rounded px-1.5 py-0.5"
+                    >
+                      Delete
+                    </button>
+                  </div>
                   <Field label="Role" value={exp.role} missing={!exp.role.trim()} onChange={(v) => patch({ experience: draft.experience.map((x) => (x.id === exp.id ? { ...x, role: v } : x)) })} />
                   <Field label="Company" value={exp.company} missing={!exp.company.trim()} onChange={(v) => patch({ experience: draft.experience.map((x) => (x.id === exp.id ? { ...x, company: v } : x)) })} />
                   <Field label="Duration" value={exp.duration} onChange={(v) => patch({ experience: draft.experience.map((x) => (x.id === exp.id ? { ...x, duration: v } : x)) })} placeholder="2021 — Present" />
                   <div className="col-span-2">
                     <Field label="Highlights — one per line" value={exp.highlights.join('\n')} textarea
                       onChange={(v) => patch({ experience: draft.experience.map((x) => (x.id === exp.id ? { ...x, highlights: v.split('\n').filter((h) => h.trim()) } : x)) })} />
+                    <BulletPolisherControls
+                      highlights={exp.highlights}
+                      onApply={(next) => patch({ experience: draft.experience.map((x) => (x.id === exp.id ? { ...x, highlights: next } : x)) })}
+                    />
                   </div>
                 </div>
               ))}
+              <button
+                data-testid="wizard-add-experience"
+                onClick={() => patch({ experience: [...draft.experience, { id: `exp-${Date.now()}`, role: '', company: '', duration: '', highlights: [] }] })}
+                className="text-xs font-medium text-[#0066CC] border border-[#0066CC] rounded-md px-3 py-1.5 bg-white hover:bg-[#EBF4FF]"
+              >
+                + Add experience entry
+              </button>
             </Section>
 
             <Section title="Education" open={openSection === 'education'} onToggle={() => setOpenSection(openSection === 'education' ? '' : 'education')} needsReview={slotMissing('education')}>
@@ -345,6 +361,63 @@ export function OnboardingWizard({
           )}
         </AnimatePresence>
       </div>
+    </div>
+  );
+}
+
+/* ---------- Zero-hallucination bullet polisher with Original/Enhanced diff toggle ---------- */
+function BulletPolisherControls({ highlights, onApply }: { highlights: string[]; onApply: (next: string[]) => void }) {
+  const [showDiff, setShowDiff] = useState(false);
+  const results = useMemo(() => polishBullets(highlights.filter((h) => h.trim())), [highlights]);
+  const changed = results.filter((r) => r.changed);
+  if (!highlights.some((h) => h.trim())) return null;
+  return (
+    <div className="mt-1.5" data-testid="bullet-polisher">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          data-testid="bullet-polish-toggle"
+          onClick={() => setShowDiff((v) => !v)}
+          className="text-[10px] font-medium text-[#0066CC] hover:bg-[#EBF4FF] rounded px-1.5 py-0.5 border border-[#0066CC]/30"
+        >
+          {showDiff ? 'Hide diff' : `Polish bullets${changed.length ? ` (${changed.length} improvements)` : ''}`}
+        </button>
+        {changed.some((r) => r.metricPlaceholderAdded) && (
+          <span className="text-[9px] text-[#B45309]">Zero-hallucination: missing numbers become [Add metric] placeholders — never invented</span>
+        )}
+      </div>
+      {showDiff && (
+        <div className="mt-2 rounded-md border border-[#E2E6EA] overflow-hidden">
+          <div className="grid grid-cols-2 text-[9px] font-mono uppercase tracking-wider text-[#5B6470] bg-[#F8F9FA] border-b border-[#E2E6EA]">
+            <span className="px-2 py-1">Original</span>
+            <span className="px-2 py-1 border-l border-[#E2E6EA]">Enhanced</span>
+          </div>
+          {results.map((r, i) => (
+            <div key={i} className={`grid grid-cols-2 text-[11px] leading-relaxed ${r.changed ? '' : 'opacity-50'}`} data-testid={`bullet-diff-row-${i}`}>
+              <span className="px-2 py-1.5 text-[#5B6470] border-b border-[#F1F3F5]">{r.original}</span>
+              <span className={`px-2 py-1.5 border-l border-b border-[#F1F3F5] ${r.changed ? 'text-[#1F2937] bg-[#F0F9FF]/40' : 'text-[#5B6470]'}`}>
+                {r.enhanced}
+                {r.metricPlaceholderAdded && <em className="block text-[9px] text-[#B45309] not-italic">metric placeholder added</em>}
+              </span>
+            </div>
+          ))}
+          {changed.length > 0 && (
+            <div className="flex justify-end gap-2 px-2 py-1.5 bg-[#F8F9FA]">
+              <button
+                type="button"
+                data-testid="bullet-polish-apply"
+                onClick={() => {
+                  onApply(results.map((r) => r.enhanced));
+                  setShowDiff(false);
+                }}
+                className="text-[10px] font-semibold text-white bg-[#0066CC] hover:bg-[#0052A3] rounded px-2.5 py-1"
+              >
+                Apply enhanced bullets
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -20,6 +20,64 @@ const KNOWN_SKILLS = [
   'compensation', 'benefits administration', 'hr compliance', 'chatbot', 'process documentation',
 ];
 
+
+/** Date-range anchored multi-role extraction � parses "07/2023 � Present / Bengaluru / HR Specialist II / Teva" blocks. */
+const DATE_RANGE_RE = /^(?:(\d{1,2}\/)?\d{4})\s*[\u2013\u2014-]\s*((\d{1,2}\/)?\d{4}|present|current)\s*$/i;
+const SECTION_RE = /^(education|core competencies|competencies|skills|certifications|projects|summary|references|languages|interests)/i;
+const BULLET_RE = /^[-*\u2022\u25AA\u25CF\u25E6\u2043]/;
+
+export function extractExperienceEntries(lines: string[]): Array<{ id: string; role: string; company: string; duration: string; highlights: string[] }> {
+  const entries = [];
+  let current: { duration: string; header: string[]; highlights: string[]; role?: string } | null = null;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (DATE_RANGE_RE.test(line.trim()) && line.trim().length < 40) {
+      if (current && (current.role || current.highlights.length)) entries.push(current);
+      current = { duration: line.trim(), header: [] as string[], highlights: [] as string[], role: '' };
+      continue;
+    }
+    if (!current) continue;
+    if (SECTION_RE.test(line.trim()) && line.trim().length < 40) {
+      if (current.role || current.highlights.length) entries.push(current);
+      current = null;
+      continue;
+    }
+    if (BULLET_RE.test(line.trim())) {
+      current.highlights.push(line.replace(BULLET_RE, "").trim());
+      continue;
+    }
+    // continuation of a wrapped bullet
+    if (current.highlights.length > 0 && line.trim().length > 0 && current.header.length >= 2) {
+      current.highlights[current.highlights.length - 1] += " " + line.trim();
+      continue;
+    }
+    // header lines (location?, role, company) before first bullet � max 3 short lines
+    if (current.highlights.length === 0 && line.trim().length > 0 && line.trim().length < 70) {
+      current.header.push(line.trim());
+    }
+  }
+  if (current && (current.role || current.highlights.length || current.header.length)) entries.push(current);
+
+  return entries
+    .filter((e) => e.header.length > 0 || e.highlights.length > 0)
+    .map((e, idx) => {
+      // header shape: [location?,] role, company � heuristic: last line is usually company when 3+, first may be location
+      let role = "", company = "";
+      const nonLoc = e.header.filter((h) => !/^(bengaluru|bangalore|mumbai|hyderabad|delhi|pune|chennai|india|remote|new york|london|singapore|dubai|berlin|,\s*)+$/i.test(h.replace(/[\s,]+/g, " ")));
+      if (nonLoc.length >= 2) { role = nonLoc[0]; company = nonLoc.slice(1).join(" "); }
+      else if (nonLoc.length === 1) { role = nonLoc[0]; }
+      return {
+        id: "exp-extracted-" + idx,
+        role,
+        company,
+        duration: e.duration,
+        highlights: e.highlights.filter((h) => h.length > 10).slice(0, 14),
+      };
+    })
+    .filter((e) => e.role || e.highlights.length >= 2)
+    .filter((e) => !/college|university|school|institute|academy|MBA|B\.Com|B\.Tech|B\.Sc|M\.Sc|PhD/i.test(e.role + " " + e.company) || e.highlights.length >= 2);
+}
+
 export function parseUploadedResumeText(text: string, current: ResumeProfile): ResumeProfile {
   // PDF glyph extraction often inserts spaces around @ and dots in emails � normalize first
   text = text.replace(/([\w.%+-])\s+@/g, '$1@').replace(/@\s+([\w.-])/g, '@$1');
@@ -73,18 +131,25 @@ export function parseUploadedResumeText(text: string, current: ResumeProfile): R
   }
   out.skills = [...foundSkills];
 
-  // Experience bullets: lines starting with -, *, • or numbered
-  const bullets = lines.filter((l) => /^[-*\u2022\u25AA\u25CF\u25E6\u2043]|\d+[.)]\s/.test(l) && l.length > 25);
-  if (bullets.length > 0 && out.experience.length === 0) {
-    out.experience = [
-      {
-        id: 'exp-imported',
-        role: out.headline || 'Imported Experience',
-        company: '',
-        duration: '',
-        highlights: bullets.slice(0, 12).map((b) => b.replace(/^[-*\u2022\u25AA\u25CF\u25E6\u2043\d.)\s]+/, '').trim()),
-      },
-    ];
+  // Experience: date-range anchored multi-role extraction, bullet-blob fallback
+  if (out.experience.length === 0) {
+    const entries = extractExperienceEntries(lines);
+    if (entries.length > 0) {
+      out.experience = entries;
+    } else {
+      const bullets = lines.filter((l) => /^[-*\u2022\u25AA\u25CF\u25E6\u2043]|\d+[.)]\s/.test(l) && l.length > 25);
+      if (bullets.length > 0) {
+        out.experience = [
+          {
+            id: 'exp-imported',
+            role: out.headline || 'Imported Experience',
+            company: '',
+            duration: '',
+            highlights: bullets.slice(0, 12).map((b) => b.replace(/^[-*\u2022\u25AA\u25CF\u25E6\u2043\d.)\s]+/, '').trim()),
+          },
+        ];
+      }
+    }
   }
 
   // Summary: first long paragraph after contact lines

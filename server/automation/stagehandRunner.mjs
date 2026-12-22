@@ -66,7 +66,7 @@ export async function runStagehandStep({ job, profile, account, tailoredCoverNot
       formAnalysis: formAnalysis ?? null,
       fill: {
         fullName: profile?.fullName ?? '',
-        email: account?.email || profile?.email || '',
+        email: profile?.email || account?.email || '',
         coverNoteChars: (tailoredCoverNote ?? '').length,
       },
     };
@@ -99,7 +99,7 @@ export async function runStagehandStep({ job, profile, account, tailoredCoverNot
           formAnalysis: formAnalysis ?? null,
           fill: {
             fullName: profile?.fullName ?? '',
-            email: account?.email || profile?.email || '',
+            email: profile?.email || account?.email || '',
             coverNoteChars: (tailoredCoverNote ?? '').length,
             typingPacing: humanTypingPlan(`${profile?.fullName ?? ''}${tailoredCoverNote ?? ''}`),
           },
@@ -108,7 +108,7 @@ export async function runStagehandStep({ job, profile, account, tailoredCoverNot
             emailOtpGuard && gateHit
               ? {
                   provider: job?.source ?? 'Direct ATS',
-                  targetEmail: account?.email || profile?.email || 'connected-inbox',
+                  targetEmail: profile?.email || account?.email || 'connected-inbox',
                   hint: '6-digit verification code required before ATS final submit',
                   demoCode: randomOtp(),
                 }
@@ -149,7 +149,7 @@ function deterministicPlan({ job, profile, account, tailoredCoverNote, emailOtpG
     formAnalysis: formAnalysis ?? null,
     fill: {
       fullName: profile?.fullName ?? '',
-      email: account?.email || profile?.email || '',
+      email: profile?.email || account?.email || '',
       coverNoteChars: (tailoredCoverNote ?? '').length,
       typingPacing: typing,
       humanInputAnswers: humanInputAnswers ?? [],
@@ -160,7 +160,7 @@ function deterministicPlan({ job, profile, account, tailoredCoverNote, emailOtpG
     otpChallenge: triggerOtp
       ? {
           provider: job?.source ?? 'Direct ATS',
-          targetEmail: account?.email || profile?.email || 'connected-inbox',
+          targetEmail: profile?.email || account?.email || 'connected-inbox',
           hint: '6-digit verification code required before ATS final submit',
           demoCode: randomOtp(),
         }

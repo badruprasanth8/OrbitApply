@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getSystemResources } from './system/resources.mjs';
+import { loadPlatformConfig, updatePlatformConfig, evaluateLowSpec } from './config/platformConfig.mjs';
+import { describeProviders } from './ai/llmClient.mjs';
 import { getStagehandCapabilities } from './automation/stagehandRunner.mjs';
 import {
   initDbosEngine,
@@ -530,6 +532,7 @@ export function createApp() {
     const engine = getStagehandEngineStatus();
     res.json({
       ...getSystemResources(),
+      lowSpec: evaluateLowSpec(getSystemResources()),
       dbos,
       stagehand: getStagehandCapabilities(),
       stagehandStatus: {
@@ -560,6 +563,71 @@ export function createApp() {
       formAi: getFormAiStatus(),
       stagehandStatus: getStagehandEngineStatus(),
       stagehand: getStagehandCapabilities(),
+    });
+  });
+
+  // ---- OrbitApply v2: platform config + 4-service topology ----
+  app.get('/api/config/platform', (req, res) => {
+    const loaded = loadPlatformConfig();
+    const { config } = loaded;
+    const redacted = JSON.parse(JSON.stringify(config));
+    for (const key of Object.keys(redacted.llm ?? {})) {
+      if (redacted.llm[key] && typeof redacted.llm[key] === 'object' && redacted.llm[key].api_key) {
+        redacted.llm[key].api_key = redacted.llm[key].api_key.startsWith('${') ? redacted.llm[key].api_key : '***configured***';
+      }
+    }
+    res.json({ ok: true, config: redacted, missingEnv: loaded.missingEnv, source: loaded.source, providers: describeProviders() });
+  });
+
+  app.put('/api/config/platform', express.json(), (req, res) => {
+    try {
+      const patch = req.body?.patch;
+      if (!patch || typeof patch !== 'object') return res.status(400).json({ ok: false, error: 'patch object required' });
+      const clean = JSON.parse(JSON.stringify(patch));
+      for (const key of Object.keys(clean.llm ?? {})) {
+        if (clean.llm[key] && typeof clean.llm[key] === 'object' && clean.llm[key].api_key === '***configured***') {
+          delete clean.llm[key].api_key;
+        }
+      }
+      const loaded = updatePlatformConfig(clean);
+      res.json({ ok: true, source: loaded.source, missingEnv: loaded.missingEnv });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
+  app.get('/api/services/status', async (req, res) => {
+    const { config } = loadPlatformConfig();
+    const probe = async (url, timeoutMs = 2500) => {
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const r = await fetch(url, { signal: controller.signal });
+        clearTimeout(t);
+        return { ok: r.ok, status: r.status };
+      } catch (err) {
+        clearTimeout(t);
+        return { ok: false, status: 0, error: String(err?.message ?? err).slice(0, 120) };
+      }
+    };
+    const modelServerUrl = config.services.model_server_url;
+    const [modelServer, frontend] = await Promise.all([
+      probe(modelServerUrl.replace(/\/$/, '') + '/health'),
+      probe(config.services.frontend_url),
+    ]);
+    const resources = getSystemResources();
+    const lowSpec = evaluateLowSpec(resources);
+    res.json({
+      ok: true,
+      services: [
+        { id: 'frontend', label: 'Frontend (React + WASM)', url: config.services.frontend_url, port: 5173, status: frontend.ok ? 'online' : 'offline', detail: frontend.error ?? null },
+        { id: 'backend', label: 'Backend (API + KG + DBOS)', url: config.services.backend_url, port: 4177, status: 'online', detail: 'self' },
+        { id: 'model-server', label: 'Model Server (Qwen2.5 FastAPI)', url: modelServerUrl, port: 8000, status: modelServer.ok ? 'online' : 'offline', optional: true, detail: modelServer.error ?? null },
+        { id: 'job-runner', label: 'Job Runner (Browser Workers)', url: null, port: null, status: config.services.job_runner_enabled ? 'online' : 'disabled', detail: 'in-process worker pool' },
+      ],
+      lowSpec,
+      automation: config.automation,
+      edition: config.platform.edition,
     });
   });
 
@@ -700,6 +768,22 @@ export function createApp() {
   app.get('/api/workflows', workflowRoute('list durable workflows', async (req, res) => {
     await initDbosEngine();
     res.json({ workflows: listDurableWorkflows(), dbos: getDbosStatus() });
+  }));
+
+  app.post('/api/workflows/:workflowId/update-contact', workflowRoute('rebind profile contact + resend OTP', async (req, res) => {
+    await initDbosEngine();
+    const { updateContactAndResendOtpAction } = await import('./workflows/dbosEngine.mjs');
+    const result = await updateContactAndResendOtpAction(req.params.workflowId);
+    if (result.error) return res.status(409).json({ ok: false, error: result.error });
+    res.json({ ok: true, workflow: result.workflow });
+  }));
+
+  app.post('/api/workflows/clear', workflowRoute('archive finished/test workflows', async (req, res) => {
+    await initDbosEngine();
+    const scope = req.body?.scope === 'all' ? 'all' : req.body?.scope === 'test' ? 'test' : 'finished';
+    const { archiveWorkflows } = await import('./workflows/dbosEngine.mjs');
+    const result = archiveWorkflows(scope);
+    res.json({ ok: true, ...result });
   }));
 
   app.get('/api/workflows/awaiting-input', workflowRoute('list workflows awaiting human input', async (req, res) => {

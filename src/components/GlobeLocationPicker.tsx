@@ -30,7 +30,7 @@ function markerWorld(latDeg: number, lonDeg: number): [number, number, number] {
   return [-cl * Math.cos(lon), Math.sin(lat), cl * Math.sin(lon)];
 }
 
-function projectToScreen(
+export function projectToScreen(
   latDeg: number,
   lonDeg: number,
   phi: number,
@@ -44,11 +44,22 @@ function projectToScreen(
   const vx = L[0][0] * m[0] + L[1][0] * m[1] + L[2][0] * m[2];
   const vy = L[0][1] * m[0] + L[1][1] * m[1] + L[2][1] * m[2];
   const vz = L[0][2] * m[0] + L[1][2] * m[1] + L[2][2] * m[2];
-  // orthographic sphere radius 0.8 in normalized units; y flipped for DOM
+  // Orthographic projection onto the canvas center; y flipped for DOM.
   const half = size / 2;
-  const x = half + (vx / 0.8) * half;
-  const y = half - (vy / 0.8) * half;
-  return { x, y, visible: vz > 0.05 };
+  const cx = half;
+  const cy = half;
+  const x = cx + (vx / 0.8) * half;
+  const y = cy - (vy / 0.8) * half;
+  // Strict spherical occlusion (spec): beacons must NEVER float outside the sphere.
+  //  1. z-test: hide everything rotated onto the back hemisphere (with a small
+  //     margin so edge-on dots do not smear across the silhouette).
+  //  2. radius-test: the projected point must satisfy hypot(x-cx, y-cy) <= R,
+  //     where R is the sphere radius measured in canvas px (0.85 * half � the
+  //     sphere fills the canvas with uniform padding at every size).
+  const R = half * 0.85;
+  const insideDisc = Math.hypot(x - cx, y - cy) <= R;
+  const visible = vz > 0.12 && insideDisc;
+  return { x, y, visible };
 }
 
 export function GlobeLocationPicker({
@@ -264,6 +275,18 @@ export function GlobeLocationPicker({
             width={canvasSize * 2}
             height={canvasSize * 2}
             style={{ width: canvasSize, height: canvasSize, cursor: 'grab', borderRadius: '50%' }}
+          />
+          {/* crisp single hairline ring � replaces the harsh shaded double border */}
+          <div
+            data-testid="globe-hairline-ring"
+            className="absolute pointer-events-none rounded-full"
+            style={{
+              width: canvasSize * 0.85,
+              height: canvasSize * 0.85,
+              top: canvasSize * 0.075,
+              left: canvasSize * 0.075,
+              border: '1px solid #E2E8F0',
+            }}
           />
           </div>
         )}
