@@ -9,7 +9,7 @@ import { initWasmEngine, getWasmEngineState, analyzeResume } from './wasm/engine
 import { ScannerWorkspace } from './components/ScannerWorkspace';
 import { AddAccountModal } from './components/AddAccountModal';
 import { ApplicationsDrawer } from './components/ApplicationsDrawer';
-import { AccountsLabDrawer } from './components/AccountsLabDrawer';
+import { SettingsPage } from './components/SettingsPage';
 import type { ScannerStageCompositionProps } from './motion/ScannerStageComposition';
 
 const MotionBanner = lazy(() =>
@@ -63,7 +63,6 @@ export default function App() {
   const [activeAccountId, setActiveAccountId] = useState(DEFAULT_ACCOUNTS[0]?.id ?? '');
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [showApplications, setShowApplications] = useState(false);
-  const [accountsDrawerOpen, setAccountsDrawerOpen] = useState(false);
   const [reelOpen, setReelOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -153,7 +152,7 @@ export default function App() {
       else if (e.key === '3' && !gateRef.current) setMode('market');
       else if (e.key === '4' && !gateRef.current) setMode('autopilot');
       else if (e.key === '5') setMode('analytics');
-      else if (e.key === '6') setAccountsDrawerOpen(true);
+      else if (e.key === '6') setMode('ailab');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -278,7 +277,7 @@ export default function App() {
 
   const openAccountInDrawer = useCallback((id: string) => {
     setActiveAccountId(id);
-    setAccountsDrawerOpen(true);
+    setMode('ailab');
   }, []);
 
   const openInLinkedIn = useCallback(
@@ -356,7 +355,7 @@ export default function App() {
 
           <div className="flex items-center justify-end gap-1.5 shrink-0">
             <button
-              onClick={() => setAccountsDrawerOpen(true)}
+              onClick={() => setMode('ailab')}
               data-testid="email-status-pill"
               className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap border ${
                 emailConnected
@@ -376,7 +375,7 @@ export default function App() {
               <FileCheck size={13} /> Applications ({realApplicationCount})
             </button>
             <button
-              onClick={() => setAccountsDrawerOpen(true)}
+              onClick={() => setMode('ailab')}
               data-testid="settings-gear"
               className="w-8 h-8 rounded-lg text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A] flex items-center justify-center transition-colors"
               title="Settings — system diagnostics, platform config, sandbox test logs"
@@ -388,21 +387,16 @@ export default function App() {
 
         <div className="flex-1 min-h-0 flex">
           {/* Fixed left vertical icon rail — 88px, flush */}
-          <nav className="w-[88px] shrink-0 bg-[#F1F5F9] flex flex-col items-stretch pt-1" aria-label="Workspace pillars">
+          <nav className="w-[104px] shrink-0 bg-[#F1F5F9] flex flex-col items-stretch pt-1" aria-label="Workspace pillars">
             {RAIL_ITEMS.map((item, idx) => {
-              const isLab = item.id === 'ailab';
-              const locked = profileGateActive && (item.id === 'market' || item.id === 'autopilot');
-              const active = isLab ? accountsDrawerOpen : mode === item.id;
+                            const locked = profileGateActive && (item.id === 'market' || item.id === 'autopilot');
+              const active = mode === item.id;
               return (
                 <button
                   key={item.id}
                   data-testid={`rail-${item.id}`}
                   data-locked={locked || undefined}
                   onClick={() => {
-                    if (isLab) {
-                      setAccountsDrawerOpen(true);
-                      return;
-                    }
                     if (locked) {
                       guardMode(item.id);
                       return;
@@ -430,7 +424,7 @@ export default function App() {
                       </span>
                     )}
                   </span>
-                  <span className="text-[10px] leading-tight text-center text-inherit px-1 w-full max-w-[84px] break-words">{item.label}</span>
+                  <span className="text-[10px] leading-tight text-center text-inherit px-1 w-full max-w-[96px] break-words">{item.label}</span>
                 </button>
               );
             })}
@@ -457,6 +451,18 @@ export default function App() {
               activeProfileId={activeProfileId}
               tabOps={profileTabOps}
               onTelemetryChange={setTelemetry}
+            />
+            <SettingsPage
+              visible={mode === 'ailab'}
+              accounts={accounts}
+              activeAccountId={activeAccountId}
+              onSelectAccount={setActiveAccountId}
+              onUpdateAccount={updateAccount}
+              onDeleteAccount={deleteAccount}
+              onSyncToProfile={syncToProfile}
+              profile={profile}
+              onUseTempEmailInProfile={(email) => setActiveProfileData({ ...profile, email, approved: false })}
+              notify={notify}
             />
           </main>
         </div>
@@ -518,19 +524,6 @@ export default function App() {
 
       {showAddAccount && <AddAccountModal onAdd={addAccount} onClose={() => setShowAddAccount(false)} />}
       <ApplicationsDrawer applications={applications} open={showApplications} onClose={() => setShowApplications(false)} />
-      <AccountsLabDrawer
-        open={accountsDrawerOpen}
-        onClose={() => setAccountsDrawerOpen(false)}
-        accounts={accounts}
-        activeAccountId={activeAccountId}
-        onSelectAccount={setActiveAccountId}
-        onUpdateAccount={updateAccount}
-        onDeleteAccount={deleteAccount}
-        onSyncToProfile={syncToProfile}
-        profile={profile}
-        onUseTempEmailInProfile={(email) => setActiveProfileData({ ...profile, email, approved: false })}
-        notify={notify}
-      />
       <span className="hidden">{isDesktop ? 'desktop' : 'cloud'}</span>
     </div>
   );

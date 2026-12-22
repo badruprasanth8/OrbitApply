@@ -287,7 +287,7 @@ Nice to have: redis, aws`;
     expect(application.confirmationCode).toMatch(/^ORB-[0-9A-Z]{4}$/);
     const state = await (await fetch(`${base}/api/state`)).json();
     expect(state.applications.some((a: { id: string }) => a.id === application.id)).toBe(true);
-  });
+  }, 20000);
 });
 
 describe('TC-13 — graphology DirectedGraph engine, centrality & O(1) query helpers', () => {

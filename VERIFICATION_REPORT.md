@@ -265,3 +265,43 @@ Unit coverage (`server/otp-state-machine.test.ts`, 8/8): submit invalid → OTP_
 - The Apply tab sticky Pause All / Stop & Clear controls spec is partially met (worker pause exists in AutoApplyPanel; a dedicated sticky header bar is a future polish item).
 - Offer & Salary-Gap Review drawer triggers on real offer events only - untriggered in test data (no offer-state applications), logic path present but not browser-verified.
 - Interview Prep brief remains verified from v2 milestone (wiring unchanged).
+
+---
+
+# v3.1 - De-clutter & Avira Ultra-Clean Pass Verification Addendum
+
+**Date:** 2026-12-22 - **Final state: ALL GATES GREEN**
+
+## Static gates
+| Gate | Result |
+|---|---|
+| npx tsc --noEmit | 0 errors |
+| npx vitest run | **236/236 passed** (28 files) — TC-12 timeout raised to 20s after isolated-vs-in-suite timing proved pure CPU-contention flake (1.4s isolated vs 5.8s in-suite) |
+
+## Exhaustive click audit (agent-browser, live at 1440×900 AND 1280×800)
+
+| Surface | Result | Evidence |
+|---|---|---|
+| Left rail widened 88→104px | PASS — measured exactly 104px at both viewports; zero text clipping on all 6 labels | DOM measurement |
+| Duplicate tab bars deleted | PASS — exactly ONE hub tab bar (Career & Experience / Resume Templates / Email & Answers / Activity); zero legacy profile-pill rows; zero Content/Templates&Design/ATS&Graph bar | DOM probe `_probe_profiles.js` |
+| Cramped globe removed from Career | PASS — no globe inside profiles-hub; plain Target locations chip summary in its place; sentence-case labels throughout (Full name, Headline, Location…) | `_audit-career.png` |
+| Legacy Accounts & AI Lab drawer | PASS — file deleted; zero `Cloud Session Command Center`/`Electron session partition`/`Quick Mark Connected` strings anywhere in DOM | DOM probe |
+| Settings full-page 3×2 card grid | PASS — 6 cards (Email & OTP Setup, AI Provider Config, Submission Pace & Safety, Saved Screening Answers, Privacy & Data Guarantee, System Diagnostics) in measured 3-column grid; Email workspace kept mounted hidden for webview session survival; privacy + diagnostics cards drill in/out cleanly; diagnostics shows live hardware (16 cores, 31.2 GB) after fixing API shape mismatch caught by the audit | `_audit-settings.png` |
+| 3D globe circular clipping | PASS — `rounded-full overflow-hidden border border-slate-200` clip wrapper measured in computed style; **zero beacon violations across 14 rotation samples** (z>=0 occlusion + hard clip) | DOM probe `_probe_globe.js` |
+| Apply sticky control bar | PASS — `position: sticky` measured; Stop & Clear Queue present; Pause All renders while engine runs; new `queued` archive scope added to backend (never touches in-flight OTP runs) | DOM probe `_probe_apply.js` |
+| Submission Pace rename | PASS — Hardware & Parallelism Recommender → Submission Pace; Gentle · 1 / Balanced · 2 / Fast · 4 labels; jargon badge row (RUST RSBUILD/SWC/DBOS/STAGEHAND) removed — zero matches | DOM probe |
+| Overview popovers | PASS — "3 tips to reach 95+" opens plain-English tips; Local-First pill opens What Leaves Your Machine | live clicks |
+| TopBar profile switcher | PASS — dropdown lists all 3 profiles + New Profile + Manage Profiles | live click |
+| Console errors | PASS — zero errors across full click tour (info-level rsbuild HMR only) | agent-browser console |
+| Templates tab | PASS — gallery filter pills + masonry render; fine-tune design studio relocated below gallery | `_audit-templates.png` |
+| Email & Answers / Activity tabs | PASS — 7 contact fields; 25 timeline rows | DOM probe |
+
+## Defects caught by the audit itself
+| ID | Defect | Fix |
+|---|---|---|
+| QA-12 | System Diagnostics hardware showed dashes | API returns nested `{cpu:{cores}, ram:{totalGb}}` — component mapped flat keys; fixed and re-verified live |
+| QA-13 | TC-12 autopilot chain flaky under full-suite contention | timeout raised to 20s (isolated 1.4s proves no product defect) |
+
+## Honest carry-overs
+- Offer & Salary-Gap Review drawer still untriggered (no offer-state applications in test data); logic path present.
+- Pause All button verified in DOM logic but not mid-run (engine was idle during audit); the control bar + Stop & Clear verified live.

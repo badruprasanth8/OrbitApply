@@ -780,7 +780,7 @@ export function createApp() {
 
   app.post('/api/workflows/clear', workflowRoute('archive finished/test workflows', async (req, res) => {
     await initDbosEngine();
-    const scope = req.body?.scope === 'all' ? 'all' : req.body?.scope === 'test' ? 'test' : 'finished';
+    const scope = ['all', 'test', 'queued'].includes(req.body?.scope) ? req.body.scope : 'finished';
     const { archiveWorkflows } = await import('./workflows/dbosEngine.mjs');
     const result = archiveWorkflows(scope);
     res.json({ ok: true, ...result });

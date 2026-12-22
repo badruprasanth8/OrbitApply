@@ -459,7 +459,8 @@ export function archiveWorkflows(scope = 'finished') {
     if (w.archived) return w;
     const isTest = isSandboxWorkflow(w);
     const isFinished = w.status === 'completed' || w.status === 'failed';
-    const match = scope === 'all' || (scope === 'test' && isTest) || (scope === 'finished' && (isFinished || isTest));
+    const isQueued = w.status === 'queued' || w.status === 'deferred' || w.scheduler === 'deferred_daily_cap';
+    const match = scope === 'all' || (scope === 'test' && isTest) || (scope === 'finished' && (isFinished || isTest)) || (scope === 'queued' && isQueued);
     if (match) {
       archived += 1;
       return { ...w, archived: true, archivedAt: now };

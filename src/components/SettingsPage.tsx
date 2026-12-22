@@ -1,0 +1,238 @@
+import { useEffect, useState } from 'react';
+import { Mail, Sparkles, Gauge, FileCheck, ShieldCheck, Activity, ChevronLeft, Check } from 'lucide-react';
+import type { AccountItem, ResumeProfile } from '../types';
+import { AccountsWorkspace } from './AccountsWorkspace';
+import { FormIntelligencePanel } from './FormIntelligencePanel';
+import { CredentialVaultCard } from './CredentialVaultCard';
+import { ServiceTopologyPanel } from './ServiceTopologyPanel';
+import { ProviderIcon } from './ProviderIcon';
+
+type SectionId = 'email' | 'ai' | 'pace' | 'answers' | 'privacy' | 'diagnostics';
+
+interface SectionMeta {
+  id: SectionId;
+  icon: typeof Mail;
+  title: string;
+  summary: string;
+  testid: string;
+}
+
+const SECTIONS: SectionMeta[] = [
+  { id: 'email', icon: Mail, title: 'Email & OTP Setup', summary: 'Connect Gmail or Outlook so verification codes reach you automatically.', testid: 'settings-card-email' },
+  { id: 'ai', icon: Sparkles, title: 'AI Provider Config', summary: 'Choose where AI runs — local model, cloud API, or free paste-back.', testid: 'settings-card-ai' },
+  { id: 'pace', icon: Gauge, title: 'Submission Pace & Safety', summary: 'How fast applications go out, and the encrypted credential vault.', testid: 'settings-card-pace' },
+  { id: 'answers', icon: FileCheck, title: 'Saved Screening Answers', summary: 'Answers reused across application forms — never guessed.', testid: 'settings-card-answers' },
+  { id: 'privacy', icon: ShieldCheck, title: 'Privacy & Data Guarantee', summary: 'What leaves your machine, and what never does.', testid: 'settings-card-privacy' },
+  { id: 'diagnostics', icon: Activity, title: 'System Diagnostics', summary: 'Hardware, services, and technical details for power users.', testid: 'settings-card-diagnostics' },
+];
+
+/**
+ * Settings — full-page Avira-style 3×2 card grid. Replaces the legacy
+ * slide-over drawer. IMPORTANT: this page is never unmounted while hidden
+ * because Electron webview partitions inside AccountsWorkspace must survive.
+ */
+export function SettingsPage({
+  visible,
+  accounts,
+  activeAccountId,
+  onSelectAccount,
+  onUpdateAccount,
+  onDeleteAccount,
+  onSyncToProfile,
+  profile,
+  onUseTempEmailInProfile,
+  notify,
+}: {
+  visible: boolean;
+  accounts: AccountItem[];
+  activeAccountId: string;
+  onSelectAccount: (id: string) => void;
+  onUpdateAccount: (a: AccountItem) => void;
+  onDeleteAccount: (id: string) => void;
+  onSyncToProfile: (patch: Partial<ResumeProfile>) => void;
+  profile: ResumeProfile;
+  onUseTempEmailInProfile: (email: string) => void;
+  notify: (msg: string) => void;
+}) {
+  const [section, setSection] = useState<SectionId | null>(null);
+  const active = accounts.find((a) => a.id === activeAccountId) ?? accounts[0];
+
+  useEffect(() => {
+    if (!visible) setSection(null);
+  }, [visible]);
+
+  const meta = SECTIONS.find((s) => s.id === section);
+
+  return (
+    <div
+      className="absolute inset-0 overflow-y-auto bg-[#F8FAFC]"
+      style={{ display: visible ? 'block' : 'none' }}
+      data-testid="settings-page"
+      aria-hidden={!visible}
+    >
+      <div className="max-w-[1100px] mx-auto px-8 py-8">
+        {!section && (
+          <>
+            <h1 className="text-xl font-bold text-[#0F172A] tracking-tight">Settings</h1>
+            <p className="text-sm text-[#64748B] mt-1 mb-6">Everyday setup lives here — nothing technical unless you ask for it.</p>
+            <div className="grid grid-cols-3 gap-4" data-testid="settings-grid">
+              {SECTIONS.map((s) => {
+                const Icon = s.icon;
+                return (
+                  <button
+                    key={s.id}
+                    data-testid={s.testid}
+                    onClick={() => setSection(s.id)}
+                    className="surface-card p-5 text-left hover:border-[#0052CC]/40 hover:shadow-[0_2px_8px_rgba(15,23,42,0.06)] transition-all group"
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-[#EFF6FF] text-[#0052CC] flex items-center justify-center mb-3 group-hover:bg-[#0052CC] group-hover:text-white transition-colors">
+                      <Icon size={17} />
+                    </div>
+                    <div className="text-sm font-semibold text-[#0F172A] mb-1">{s.title}</div>
+                    <div className="text-xs text-[#64748B] leading-relaxed">{s.summary}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {section && meta && (
+          <div data-testid={`settings-section-${section}`}>
+            <button
+              data-testid="settings-back"
+              onClick={() => setSection(null)}
+              className="flex items-center gap-1.5 text-xs font-medium text-[#0052CC] hover:text-[#0747A6] mb-4"
+            >
+              <ChevronLeft size={14} /> All settings
+            </button>
+            <h2 className="text-lg font-bold text-[#0F172A] tracking-tight mb-4">{meta.title}</h2>
+          </div>
+        )}
+
+        {/* Email — kept mounted even when its section is not selected so webview sessions survive */}
+        <div style={{ display: section === 'email' ? 'block' : 'none' }}>
+          <div className="flex items-center gap-2 mb-3 overflow-x-auto">
+            {accounts.map((a) => {
+              const selected = a.id === active?.id;
+              return (
+                <button
+                  key={a.id}
+                  onClick={() => onSelectAccount(a.id)}
+                  className={`shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border transition-colors ${
+                    selected ? 'border-[#0052CC] bg-[#EFF6FF] text-[#0052CC]' : 'border-[#E2E8F0] bg-white text-[#334155] hover:bg-[#F8FAFC]'
+                  }`}
+                >
+                  <ProviderIcon provider={a.provider} size={15} status={a.status === 'connected' ? 'connected' : a.status === 'syncing' ? 'syncing' : 'needs_auth'} />
+                  {a.label}
+                  <span className={`w-1.5 h-1.5 rounded-full ${a.status === 'connected' ? 'bg-emerald-500' : a.status === 'syncing' ? 'bg-[#0052CC]' : 'bg-[#D97706]'}`} />
+                </button>
+              );
+            })}
+          </div>
+          <div className="surface-card overflow-hidden" style={{ height: 'calc(100vh - 260px)', minHeight: 420 }}>
+            {accounts.map((a) => (
+              <div key={a.id} className="absolute inset-0" style={{ position: 'relative', height: '100%', display: a.id === active?.id ? 'block' : 'none' }}>
+                <AccountsWorkspace
+                  account={a}
+                  visible={visible && section === 'email' && a.id === active?.id}
+                  onUpdateAccount={onUpdateAccount}
+                  onDeleteAccount={onDeleteAccount}
+                  onSyncToProfile={onSyncToProfile}
+                  notify={notify}
+                />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {section === 'ai' && (
+          <div className="space-y-4 max-w-[860px]">
+            <ServiceTopologyPanel notify={notify} />
+          </div>
+        )}
+
+        {section === 'pace' && (
+          <div className="space-y-4 max-w-[860px]">
+            <div className="surface-card p-5">
+              <h3 className="text-sm font-bold text-[#0F172A] mb-1">Submission pace</h3>
+              <p className="text-xs text-[#64748B] leading-relaxed mb-3">
+                Choose how many applications go out at once in the Apply tab — Gentle (1 at a time), Balanced (2), or Fast (4).
+                OrbitApply never hits the same employer portal twice at the same time, whatever you pick.
+              </p>
+              <div className="flex items-center gap-2 text-xs text-[#334155]">
+                <Check size={13} className="text-emerald-600" /> The pace selector sits at the top of the Apply tab, next to Pause All.
+              </div>
+            </div>
+            <CredentialVaultCard notify={notify} />
+          </div>
+        )}
+
+        {section === 'answers' && (
+          <div className="max-w-[860px]">
+            <FormIntelligencePanel
+              profile={profile}
+              onUseTempEmailInProfile={onUseTempEmailInProfile}
+              notify={notify}
+            />
+          </div>
+        )}
+
+        {section === 'privacy' && (
+          <div className="surface-card p-6 max-w-[720px]" data-testid="settings-privacy-detail">
+            <h3 className="text-sm font-bold text-[#0F172A] mb-3">What leaves your machine</h3>
+            <ul className="space-y-2.5 text-[13px] text-[#334155] leading-relaxed">
+              <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Your resume and profile stay on this device — in a local database you can delete any time.</li>
+              <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Applications go only to the employers you approve, containing only what you reviewed.</li>
+              <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> AI enhancement never invents facts — missing numbers become placeholders you fill in.</li>
+              <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Portal passwords are encrypted on-device (AES-256) and never leave it in readable form.</li>
+              <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> No analytics, tracking, or telemetry is sent to OrbitApply or anyone else.</li>
+            </ul>
+          </div>
+        )}
+
+        {section === 'diagnostics' && <DiagnosticsDetail />}
+      </div>
+    </div>
+  );
+}
+
+function DiagnosticsDetail() {
+  const [resources, setResources] = useState<{ cpu?: { cores?: number; model?: string }; ram?: { totalGb?: number; freeGb?: number }; platform?: string } | null>(null);
+  const [services, setServices] = useState<Array<{ id: string; status: string; detail?: string }>>([]);
+
+  useEffect(() => {
+    fetch('/api/system/resources').then((r) => r.json()).then(setResources).catch(() => setResources(null));
+    fetch('/api/services/status').then((r) => r.json()).then((d) => setServices(d.services ?? [])).catch(() => setServices([]));
+  }, []);
+
+  return (
+    <div className="space-y-4 max-w-[860px]" data-testid="settings-diagnostics-detail">
+      <div className="surface-card p-5">
+        <h3 className="text-sm font-bold text-[#0F172A] mb-3">Hardware</h3>
+        {resources ? (
+          <div className="grid grid-cols-3 gap-3 text-[13px] text-[#334155] tabular-nums">
+            <div>CPU cores: <strong>{resources.cpu?.cores ?? '—'}</strong></div>
+            <div>Total RAM: <strong>{resources.ram?.totalGb ?? '—'} GB</strong></div>
+            <div>Free RAM: <strong>{resources.ram?.freeGb ?? '—'} GB</strong></div>
+          </div>
+        ) : (
+          <p className="text-xs text-[#64748B]">Hardware information unavailable.</p>
+        )}
+      </div>
+      <div className="surface-card p-5">
+        <h3 className="text-sm font-bold text-[#0F172A] mb-3">Services</h3>
+        <div className="space-y-1.5">
+          {services.length === 0 && <p className="text-xs text-[#64748B]">Service status unavailable.</p>}
+          {services.map((svc) => (
+            <div key={svc.id} className="flex items-center gap-2 text-[13px] text-[#334155]">
+              <span className={`w-1.5 h-1.5 rounded-full ${svc.status === 'online' ? 'bg-emerald-500' : 'bg-[#D97706]'}`} />
+              <span className="font-medium">{svc.id}</span>
+              <span className="text-xs text-[#64748B]">{svc.status}{svc.detail ? ` — ${svc.detail}` : ''}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

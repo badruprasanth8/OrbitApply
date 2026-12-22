@@ -164,14 +164,57 @@ export function AutoApplyPanel({
     </div>
   );
 
+  const stopAndClearQueue = async () => {
+    onStop();
+    try {
+      const res = await fetch('/api/workflows/clear', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scope: 'queued' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      window.dispatchEvent(new CustomEvent('orbit:workflows-cleared', { detail: data }));
+    } catch { /* stop already happened locally — archival is best-effort */ }
+  };
+
+  const workersActive = runState.running || runState.paused || queuedWfs.length > 0 || activeWfs.length > 0;
+
   return (
     <div className="space-y-4">
+      {workersActive && (
+        <div
+          data-testid="apply-control-bar"
+          className="sticky top-0 z-20 surface-card px-4 py-2.5 flex items-center gap-2 border-l-2 border-l-[#0052CC]"
+        >
+          <span className="text-xs font-medium text-[#0F172A]">
+            {runState.running ? (runState.paused ? 'Paused' : 'Applying…') : `${activeWfs.length + queuedWfs.length} runs in progress`}
+          </span>
+          <span className="flex-1" />
+          {runState.running && (
+            <button
+              data-testid="pause-all-btn"
+              onClick={() => (runState.paused ? onResume() : onPause())}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#E2E8F0] bg-white text-xs font-medium text-[#334155] hover:bg-[#F8FAFC] transition-colors"
+            >
+              {runState.paused ? <Play size={12} className="text-emerald-600" /> : <Pause size={12} className="text-[#D97706]" />}
+              {runState.paused ? 'Resume All' : 'Pause All'}
+            </button>
+          )}
+          <button
+            data-testid="stop-clear-queue-btn"
+            onClick={() => void stopAndClearQueue()}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#BE123C]/30 bg-white text-xs font-medium text-[#BE123C] hover:bg-[#FEF2F2] transition-colors"
+          >
+            <Square size={11} /> Stop &amp; Clear Queue
+          </button>
+        </div>
+      )}
       {/* Hardware & parallelism recommender */}
       <div className="surface-card p-5">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
             <Cpu size={15} className="text-[#0052CC]" />
-            <h3 className="font-display text-sm font-semibold text-[#0F172A]">Hardware & Parallelism Recommender</h3>
+            <h3 className="font-display text-sm font-semibold text-[#0F172A]">Submission Pace</h3>
           </div>
           <div className="flex items-center gap-2">
             {rec && (
@@ -223,35 +266,12 @@ export function AutoApplyPanel({
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5 mb-3">
-              <span className="px-2 py-0.5 rounded border border-orange-400/30 bg-orange-400/10 text-[#C2410C] font-mono text-[11px] tracking-wider">
-                RUST RSBUILD · {systemResources.buildpack.bundler}
-              </span>
-              <span className="px-2 py-0.5 rounded border border-orange-400/30 bg-orange-400/10 text-[#C2410C] font-mono text-[11px] tracking-wider">
-                SWC · LIGHTNINGCSS
-              </span>
-              <span className={`px-2 py-0.5 rounded border font-mono text-[11px] tracking-wider ${
-                systemResources.dbos.mode === 'dbos-postgres'
-                  ? 'border-emerald-400/30 bg-emerald-400/10 text-[#10B981]'
-                  : 'border-[#0052CC]/30 bg-[#0052CC]/10 text-[#0052CC]'
-              }`}>
-                DBOS {systemResources.sdks.dbos} · {systemResources.dbos.mode === 'dbos-postgres' ? 'POSTGRES DURABLE' : 'LOCAL CHECKPOINT'}
-              </span>
-              <span className={`px-2 py-0.5 rounded border font-mono text-[11px] tracking-wider ${
-                systemResources.stagehand.liveBrowserReady
-                  ? 'border-emerald-400/30 bg-emerald-400/10 text-[#10B981]'
-                  : 'border-[#E2E8F0] bg-[#F8F6F2] text-[#475569]'
-              }`}>
-                STAGEHAND {systemResources.sdks.stagehand} · {systemResources.stagehand.liveBrowserReady ? `LIVE ${systemResources.stagehand.envMode}` : 'DETERMINISTIC'}
-              </span>
-            </div>
-
             <p className="font-mono text-[11px] leading-relaxed text-[#475569] mb-4">{rec?.rationale}</p>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
               <div>
                 <div className="flex justify-between mb-1.5">
-                  <label className="font-mono text-[11px] tracking-widest text-[#475569]">PARALLEL WORKERS</label>
+                  <label className="font-mono text-[11px] tracking-widest text-[#475569]">Applications at once</label>
                   <span className="font-mono text-[11px] text-[#0052CC] tabular-nums">{config.parallelJobs} / max safe {maxSafe}</span>
                 </div>
                 <div className="flex rounded-full bg-[#F1F3F5] p-1 w-fit">
@@ -263,9 +283,7 @@ export function AutoApplyPanel({
                       className={`px-4 py-1.5 rounded-full font-mono text-xs tabular-nums transition-all disabled:opacity-40 ${
                         config.parallelJobs === n ? 'bg-white text-[#0052CC] font-bold shadow-[0_1px_3px_rgba(16,24,40,0.10)]' : 'text-[#475569] hover:text-[#0F172A]'
                       }`}
-                    >
-                      {n}
-                    </button>
+                    >{n === 1 ? 'Gentle · 1' : n === 2 ? 'Balanced · 2' : 'Fast · 4'}</button>
                   ))}
                   <button
                     onClick={() => onConfigChange({ ...config, parallelJobs: rec?.recommended ?? 4 })}

@@ -251,7 +251,7 @@ export function GlobeLocationPicker({
         {webglError ? (
           <div className="text-xs text-[#B45309] bg-[#FFFBEB] rounded-md px-4 py-3">Globe unavailable ({webglError}) — use the hub chips below.</div>
         ) : (
-          <div className="relative" style={{ width: canvasSize, height: canvasSize }}>
+          <div data-testid="globe-clip-wrapper" className="relative rounded-full overflow-hidden border border-slate-200" style={{ width: canvasSize, height: canvasSize }}>
           {HIRING_HUBS.map((hub) => (
             <button
               key={hub.city}
@@ -275,18 +275,6 @@ export function GlobeLocationPicker({
             width={canvasSize * 2}
             height={canvasSize * 2}
             style={{ width: canvasSize, height: canvasSize, cursor: 'grab', borderRadius: '50%' }}
-          />
-          {/* crisp single hairline ring � replaces the harsh shaded double border */}
-          <div
-            data-testid="globe-hairline-ring"
-            className="absolute pointer-events-none rounded-full"
-            style={{
-              width: canvasSize * 0.85,
-              height: canvasSize * 0.85,
-              top: canvasSize * 0.075,
-              left: canvasSize * 0.075,
-              border: '1px solid #E2E8F0',
-            }}
           />
           </div>
         )}

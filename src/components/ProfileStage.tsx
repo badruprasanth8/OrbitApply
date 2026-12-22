@@ -1,18 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { GlobeLocationPicker } from './GlobeLocationPicker';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Upload, Sparkles, RefreshCcw, RotateCcw, Plus, X, Trash2, Check, Cpu, Copy, Pencil,
+  Upload, Sparkles, RefreshCcw, RotateCcw, Plus, X, Trash2, Check,
   GripVertical, Eye, EyeOff, ChevronDown,
 } from 'lucide-react';
-import type { AccountItem, ExperienceItem, ExtraResumeSection, NamedProfile, ResumeAnalysis, ResumeDesignConfig, ResumeProfile, ResumeSectionKey } from '../types';
+import type { AccountItem, ExperienceItem, ExtraResumeSection, ResumeAnalysis, ResumeDesignConfig, ResumeProfile, ResumeSectionKey } from '../types';
 import { DEMO_PROFILE, EMPTY_PROFILE, SKILL_SUGGESTIONS } from '../data/defaults';
 import { parseUploadedResumeText } from '../lib/resumeParser';
-import { analyzeResume } from '../wasm/engine';
 import { DEFAULT_RESUME_DESIGN, clampDesignConfig, enhanceBulletWithAi, createHistoryStack } from '../lib/resumeDesign';
 import { PhotoUploader } from './PhotoUploader';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
-import { CustomizeStudio } from './CustomizeStudio';
 import { AddSectionModal } from './AddSectionModal';
 import { KnowledgeGraphPanel } from './KnowledgeGraphPanel';
 import { buildProfileKnowledgeGraph } from '../lib/knowledgeGraph';
@@ -26,157 +23,8 @@ export interface ProfileTabOps {
   onAddCustomTab?: (tabName: string, profile: ResumeProfile) => void;
 }
 
-const ADD_MENU = [
-  { id: 'blank', label: 'Blank Profile' },
-  { id: 'clone', label: 'Clone Current Tab' },
-  { id: 'preset:np-fullstack', label: 'Preset · Full-Stack & Cloud AI' },
-  { id: 'preset:np-frontend', label: 'Preset · Frontend Motion Architect' },
-  { id: 'preset:np-backend', label: 'Preset · Staff Backend & Systems' },
-];
 
 const softShadow = '0 1px 2px rgba(16,24,40,0.04), 0 8px 24px -4px rgba(16,24,40,0.05)';
-
-function StackedProfileTabs({
-  profiles,
-  activeProfileId,
-  ops,
-}: {
-  profiles: NamedProfile[];
-  activeProfileId: string;
-  ops: ProfileTabOps;
-}) {
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [draftName, setDraftName] = useState('');
-  const [menuOpen, setMenuOpen] = useState(false);
-
-  const commitRename = (id: string) => {
-    if (draftName.trim()) ops.onRenameTab(id, draftName.trim());
-    setRenamingId(null);
-  };
-
-  return (
-    <div className="relative z-30 flex items-center justify-between gap-2">
-      <div className="flex items-center gap-1.5 overflow-x-auto flex-1 min-w-0 py-1">
-        {profiles.map((np) => {
-          const active = np.id === activeProfileId;
-          const score = analyzeResume(np.profile).overallScore;
-          const scoreColor = score >= 70 ? 'text-[#10B981]' : score >= 45 ? 'text-[#D97706]' : active ? 'text-white/75' : 'text-[#475569]';
-          return (
-            <div
-              key={np.id}
-              className={`group relative flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-full cursor-pointer transition-colors shrink-0 ${
-                active ? 'text-white' : 'bg-[#F1F3F5] text-[#475569] hover:text-[#0F172A]'
-              }`}
-              onClick={() => ops.onSwitchTab(np.id)}
-            >
-              {active && (
-                <motion.span
-                  layoutId="profileStackActivePill"
-                  className="absolute inset-0 rounded-full bg-[#0F172A]"
-                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                />
-              )}
-              <span className="relative z-10 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: np.color }} />
-                {renamingId === np.id ? (
-                  <input
-                    autoFocus
-                    className="w-24 bg-white text-[#0F172A] rounded-full px-2 py-0.5 text-xs outline-none shadow-[0_0_0_2px_#0052CC]"
-                    value={draftName}
-                    onChange={(e) => setDraftName(e.target.value)}
-                    onBlur={() => commitRename(np.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') commitRename(np.id);
-                      if (e.key === 'Escape') setRenamingId(null);
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                  />
-                ) : (
-                  <span
-                    className={`text-xs font-medium whitespace-nowrap ${active ? 'text-white' : ''}`}
-                    onDoubleClick={(e) => {
-                      e.stopPropagation();
-                      setRenamingId(np.id);
-                      setDraftName(np.tabName);
-                    }}
-                    title="Double-click to rename"
-                  >
-                    {np.tabName}
-                  </span>
-                )}
-                <span className={`font-mono text-[11px] tabular-nums ${scoreColor}`}>{score}</span>
-                {np.profile.approved && <Check size={10} className={active ? 'text-emerald-300' : 'text-[#10B981]'} />}
-                <span className={`items-center gap-0.5 ${active ? 'flex' : 'hidden group-hover:flex'}`}>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setRenamingId(np.id);
-                      setDraftName(np.tabName);
-                    }}
-                    className={`p-0.5 ${active ? 'text-white/65 hover:text-white' : 'text-[#475569] hover:text-[#0052CC]'}`}
-                    title="Rename"
-                  >
-                    <Pencil size={9} />
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      ops.onDuplicateTab(np.id);
-                    }}
-                    className={`p-0.5 ${active ? 'text-white/65 hover:text-white' : 'text-[#475569] hover:text-[#0052CC]'}`}
-                    title="Duplicate"
-                  >
-                    <Copy size={9} />
-                  </button>
-                  {profiles.length > 1 && (
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        ops.onDeleteTab(np.id);
-                      }}
-                      className={`p-0.5 ${active ? 'text-white/65 hover:text-white' : 'text-[#475569] hover:text-[#BE123C]'}`}
-                      title="Delete"
-                    >
-                      <X size={9} />
-                    </button>
-                  )}
-                </span>
-              </span>
-            </div>
-          );
-        })}
-      </div>
-      <div className="relative shrink-0">
-        <button
-          onClick={() => setMenuOpen((v) => !v)}
-          className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#EBF4FF] text-[#0052CC] text-xs font-semibold hover:bg-[#D8EBFF] transition-colors"
-          title="Add profile — blank, preset, or clone"
-        >
-          <Plus size={13} /> Add Profile
-        </button>
-        {menuOpen && (
-          <>
-            <button aria-label="Close profile menu" className="fixed inset-0 z-40 cursor-default" onClick={() => setMenuOpen(false)} />
-            <div className="absolute right-0 top-full mt-2 z-50 w-64 rounded-lg bg-white overflow-hidden" style={{ boxShadow: softShadow }}>
-              {ADD_MENU.map((item) => (
-                <button
-                  key={item.id}
-                  onClick={() => {
-                    setMenuOpen(false);
-                    ops.onAddTab(item.id);
-                  }}
-                  className="w-full text-left px-3 py-2 text-xs text-[#0F172A] hover:bg-[#EBF4FF] hover:text-[#0052CC] transition-colors"
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
 
 const inputCls =
   'w-full bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-sm text-[#0F172A] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0052CC] placeholder:text-[#9AA3AF]';
@@ -337,9 +185,7 @@ export function ProfileStage({
   hasMarketResults,
   onViewMarket,
   notify,
-  profiles,
   activeProfileId,
-  tabOps,
 }: {
   profile: ResumeProfile;
   analysis: ResumeAnalysis;
@@ -350,12 +196,9 @@ export function ProfileStage({
   hasMarketResults?: boolean;
   onViewMarket?: () => void;
   notify: (msg: string) => void;
-  profiles: NamedProfile[];
   activeProfileId: string;
-  tabOps: ProfileTabOps;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [studioTab, setStudioTab] = useState<'content' | 'design' | 'atsGraph'>('content');
   const [actionsOpen, setActionsOpen] = useState(false);
   const [addSectionOpen, setAddSectionOpen] = useState(false);
   const [openSection, setOpenSection] = useState('personal');
@@ -501,31 +344,31 @@ export function ProfileStage({
       />
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className={labelCls}>FULL NAME</label>
+          <label className={labelCls}>Full name</label>
           <input className={inputCls} value={profile.fullName} onChange={(e) => set({ fullName: e.target.value })} placeholder="Jane Doe" />
         </div>
         <div>
-          <label className={labelCls}>HEADLINE</label>
+          <label className={labelCls}>Headline</label>
           <input className={inputCls} value={profile.headline} onChange={(e) => set({ headline: e.target.value })} placeholder="Senior Software Engineer" />
         </div>
         <div>
-          <label className={labelCls}>EMAIL</label>
+          <label className={labelCls}>Email</label>
           <input className={inputCls} value={profile.email} onChange={(e) => set({ email: e.target.value })} placeholder="you@example.com" />
         </div>
         <div>
-          <label className={labelCls}>LOCATION</label>
+          <label className={labelCls}>Location</label>
           <input className={inputCls} value={profile.location} onChange={(e) => set({ location: e.target.value })} placeholder="Remote / City" />
         </div>
         <div>
-          <label className={labelCls}>YEARS EXPERIENCE</label>
+          <label className={labelCls}>Years of experience</label>
           <input className={inputCls} type="number" min={0} value={profile.yearsExperience || ''} onChange={(e) => set({ yearsExperience: Number(e.target.value) || 0 })} />
         </div>
         <div>
-          <label className={labelCls}>MIN SALARY (USD)</label>
+          <label className={labelCls}>Minimum salary (USD)</label>
           <input className={inputCls} type="number" min={0} step={5000} value={profile.minSalary || ''} onChange={(e) => set({ minSalary: Number(e.target.value) || 0 })} />
         </div>
         <div>
-          <label className={labelCls}>WORK MODE</label>
+          <label className={labelCls}>Work mode</label>
           <div className="flex rounded-md bg-[#F1F3F5] p-0.5 gap-0.5">
             {(['remote', 'hybrid', 'onsite', 'any'] as const).map((m) => (
               <button
@@ -542,11 +385,18 @@ export function ProfileStage({
         </div>
       </div>
 
-      <GlobeLocationPicker
-        selectedLocations={profile.preferredLocations ?? []}
-        workModes={profile.workModes ?? (profile.workMode ? [profile.workMode] : [])}
-        onChange={(patch) => set(patch)}
-      />
+      <div>
+        <label className={labelCls}>Target locations</label>
+        <div className="flex flex-wrap gap-1.5 items-center rounded-md border border-[#E2E8F0] bg-white px-3 py-2.5">
+          {(profile.preferredLocations ?? []).length === 0 ? (
+            <span className="text-xs text-[#64748B]">None yet — pick them on the globe in Jobs.</span>
+          ) : (
+            (profile.preferredLocations ?? []).map((loc) => (
+              <span key={loc} className="badge badge-blue">{loc}</span>
+            ))
+          )}
+        </div>
+      </div>
 
       <div className="flex flex-wrap gap-1.5">
         {!profile.linkedInUrl && (
@@ -574,25 +424,25 @@ export function ProfileStage({
         <div className="grid grid-cols-2 gap-3">
           {!!profile.linkedInUrl && (
             <div>
-              <label className={labelCls}>LINKEDIN URL</label>
+              <label className={labelCls}>LinkedIn URL</label>
               <input className={inputCls} value={profile.linkedInUrl} onChange={(e) => set({ linkedInUrl: e.target.value })} placeholder="https://linkedin.com/in/…" />
             </div>
           )}
           {!!profile.phone && (
             <div>
-              <label className={labelCls}>PHONE</label>
+              <label className={labelCls}>Phone</label>
               <input className={inputCls} value={profile.phone} onChange={(e) => set({ phone: e.target.value })} />
             </div>
           )}
           {!!profile.portfolioUrl && (
             <div>
-              <label className={labelCls}>PORTFOLIO</label>
+              <label className={labelCls}>Portfolio</label>
               <input className={inputCls} value={profile.portfolioUrl} onChange={(e) => set({ portfolioUrl: e.target.value })} />
             </div>
           )}
           {!!profile.githubUrl && (
             <div>
-              <label className={labelCls}>GITHUB</label>
+              <label className={labelCls}>GitHub</label>
               <input className={inputCls} value={profile.githubUrl} onChange={(e) => set({ githubUrl: e.target.value })} />
             </div>
           )}
@@ -600,7 +450,7 @@ export function ProfileStage({
       )}
 
       <div>
-        <label className={labelCls}>TARGET ROLES</label>
+        <label className={labelCls}>Target roles</label>
         <ChipEditor chips={profile.targetRoles} onChange={(targetRoles) => set({ targetRoles })} placeholder="e.g. Senior Software Engineer" />
       </div>
     </div>
@@ -783,7 +633,6 @@ export function ProfileStage({
     <div className="flex items-start gap-5 max-w-[1720px] mx-auto pb-8">
       {/* Left editor column — 44% */}
       <div className="w-[44%] min-w-[430px] shrink-0 space-y-3">
-        <StackedProfileTabs profiles={profiles} activeProfileId={activeProfileId} ops={tabOps} />
 
         <div className="flex flex-wrap items-center gap-2">
           <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium ${analysis.readyToScan ? 'bg-[#ECFDF5] text-[#10B981]' : 'bg-[#FFFBEB] text-[#D97706]'}`}>
@@ -833,36 +682,7 @@ export function ProfileStage({
           </div>
         </div>
 
-        <div className="text-xs text-[#475569] select-none px-0.5">
-          Resume › {studioTab === 'content' ? 'Content' : studioTab === 'design' ? 'Templates & Design' : 'ATS & Graph'}
-        </div>
-
-        <div className="flex rounded-full bg-[#F1F3F5] p-1 gap-1 w-fit">
-          {([
-            { id: 'content' as const, label: 'Content' },
-            { id: 'design' as const, label: 'Templates & Design' },
-            { id: 'atsGraph' as const, label: 'ATS & Graph' },
-          ]).map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setStudioTab(tab.id)}
-              className={`relative px-4 py-1.5 rounded-full text-xs font-semibold transition-colors ${
-                studioTab === tab.id ? 'text-white' : 'text-[#475569] hover:text-[#0F172A]'
-              }`}
-            >
-              {studioTab === tab.id && (
-                <motion.span
-                  layoutId="resumeStudioSubtab"
-                  className="absolute inset-0 rounded-full bg-[#0F172A]"
-                  transition={{ type: 'spring', stiffness: 420, damping: 34 }}
-                />
-              )}
-              <span className="relative z-10">{tab.label}</span>
-            </button>
-          ))}
-        </div>
-
-        {studioTab === 'content' && (
+        {(
           <div className="space-y-2.5">
             <AccordionCard
               title="Personal Details"
@@ -936,23 +756,11 @@ export function ProfileStage({
           </div>
         )}
 
-        {studioTab === 'design' && (
-          <CustomizeStudio design={design} onChange={setDesign} />
-        )}
-
-        {studioTab === 'atsGraph' && (
+        {(
           <div className="space-y-3">
             <div className="bg-white rounded-lg p-4" style={{ boxShadow: softShadow }}>
               <div className="flex items-center justify-between mb-4">
-                <h3 className="font-display text-sm font-semibold text-[#0F172A]">WASM ATS diagnostics</h3>
-                <span
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded-full font-mono text-[11px] tracking-wide ${
-                    analysis.engine === 'wasm' ? 'bg-[#ECFDF5] text-[#10B981]' : 'bg-[#FFFBEB] text-[#D97706]'
-                  }`}
-                >
-                  <Cpu size={11} />
-                  {analysis.engine === 'wasm' ? 'WASM ACTIVE' : 'JS FALLBACK'} · {analysis.computeTimeUs} μs
-                </span>
+                <h3 className="font-display text-sm font-semibold text-[#0F172A]">Resume strength check</h3>
               </div>
               <div className="flex items-center gap-5 mb-4">
                 <div className="relative w-20 h-20">
@@ -971,15 +779,15 @@ export function ProfileStage({
                   </div>
                 </div>
                 <div className="flex-1 space-y-2.5">
-                  <ScoreBar label="ATS PARSE" value={analysis.atsScore} color="#0052CC" />
-                  <ScoreBar label="IMPACT" value={analysis.impactScore} color="#0052CC" />
-                  <ScoreBar label="KEYWORDS" value={analysis.keywordScore} color="#10B981" />
-                  <ScoreBar label="STRUCTURE" value={analysis.structureScore} color="#D97706" />
+                  <ScoreBar label="ATS parse" value={analysis.atsScore} color="#0052CC" />
+                  <ScoreBar label="Impact" value={analysis.impactScore} color="#0052CC" />
+                  <ScoreBar label="Keywords" value={analysis.keywordScore} color="#10B981" />
+                  <ScoreBar label="Structure" value={analysis.structureScore} color="#D97706" />
                 </div>
               </div>
               {analysis.strengths.length > 0 && (
                 <div className="mb-3">
-                  <div className="font-mono text-[11px] tracking-widest text-[#10B981] mb-1.5">STRENGTHS</div>
+                  <div className="font-mono text-[11px] tracking-widest text-[#10B981] mb-1.5">Strengths</div>
                   {analysis.strengths.map((s, i) => (
                     <div key={i} className="flex items-start gap-1.5 text-xs text-[#0F172A] mb-1">
                       <Check size={12} className="text-[#10B981] mt-0.5 shrink-0" /> {s}
@@ -989,7 +797,7 @@ export function ProfileStage({
               )}
               {analysis.improvements.length > 0 && (
                 <div className="mb-3">
-                  <div className="font-mono text-[11px] tracking-widest text-[#D97706] mb-1.5">ACTIONABLE IMPROVEMENTS</div>
+                  <div className="font-mono text-[11px] tracking-widest text-[#D97706] mb-1.5">Actionable improvements</div>
                   {analysis.improvements.map((s, i) => (
                     <div key={i} className="flex items-start gap-1.5 text-xs text-[#475569] mb-1">
                       <span className="text-[#D97706] mt-0.5 shrink-0">▸</span> {s}
