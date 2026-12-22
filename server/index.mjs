@@ -11,6 +11,9 @@ import {
   listDurableWorkflows,
   startDurableApplyWorkflow,
   resumeWorkflowWithEmailOtp,
+  submitOtpCodeAction,
+  resendOtpAction,
+  restartOtpStepAction,
   resumeWorkflowWithHumanInput,
   listAwaitingHumanInputWorkflows,
   createDeferredWorkflow,
@@ -907,6 +910,43 @@ export function createApp() {
       return res.status(status).json({ ok: false, error: result.error, workflow: result.workflow });
     }
     res.json({ ok: true, workflow: result.workflow, application: result.application });
+  }));
+
+  // Interactive OTP state machine: SUBMIT_CODE / RESEND_OTP / RESTART_STEP
+  app.post('/api/workflows/:workflowId/otp-action', workflowRoute('interactive otp action', async (req, res) => {
+    const { type, code } = req.body || {};
+    const workflowId = req.params.workflowId;
+    if (type === 'SUBMIT_CODE') {
+      const result = await submitOtpCodeAction(workflowId, {
+        code,
+        persistApplication: (args) => persistApplication({ ...args, profile: { fullName: 'workflow-resume' } }),
+      });
+      if (result.error) {
+        const status = result.error === 'workflow_not_found' ? 404 : 400;
+        return res.status(status).json({ ok: false, error: result.error, workflow: result.workflow });
+      }
+      if (result.rejected) {
+        return res.json({ ok: false, rejected: true, reason: result.reason, workflow: result.workflow });
+      }
+      return res.json({ ok: true, workflow: result.workflow, application: result.application });
+    }
+    if (type === 'RESEND_OTP') {
+      const result = await resendOtpAction(workflowId);
+      if (result.error) {
+        const status = result.error === 'workflow_not_found' ? 404 : 400;
+        return res.status(status).json({ ok: false, error: result.error, workflow: result.workflow });
+      }
+      return res.json({ ok: true, workflow: result.workflow, resendCount: result.resendCount });
+    }
+    if (type === 'RESTART_STEP') {
+      const result = await restartOtpStepAction(workflowId);
+      if (result.error) {
+        const status = result.error === 'workflow_not_found' ? 404 : 400;
+        return res.status(status).json({ ok: false, error: result.error, workflow: result.workflow });
+      }
+      return res.json({ ok: true, workflow: result.workflow });
+    }
+    return res.status(400).json({ ok: false, error: 'unknown action type — expected SUBMIT_CODE | RESEND_OTP | RESTART_STEP' });
   }));
 
   return app;

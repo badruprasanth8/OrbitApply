@@ -52,6 +52,13 @@ export default function App() {
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
   const [autoApplyConfig, setAutoApplyConfig] = useState<AutoApplyConfig>(DEFAULT_AUTO_APPLY_CONFIG);
   const [scannerStage, setScannerStage] = useState<ScannerStage>('profile');
+  const [otpAwaitingCount, setOtpAwaitingCount] = useState(0);
+
+  useEffect(() => {
+    const handler = (e: Event) => setOtpAwaitingCount((e as CustomEvent<{ count: number }>).detail?.count ?? 0);
+    window.addEventListener('orbit:otp-awaiting', handler);
+    return () => window.removeEventListener('orbit:otp-awaiting', handler);
+  }, []);
   const [mode, setMode] = useState<WorkspaceMode>('status');
   const [activeAccountId, setActiveAccountId] = useState(DEFAULT_ACCOUNTS[0]?.id ?? '');
   const [showAddAccount, setShowAddAccount] = useState(false);
@@ -395,7 +402,18 @@ export default function App() {
                   }`}
                   title={locked ? `${item.label} — locked until your profile is ready` : `${item.label} (${idx + 1})`}
                 >
-                  <RailIcon icon={item.icon} />
+                  <span className="relative">
+                    <RailIcon icon={item.icon} />
+                    {item.id === 'autopilot' && otpAwaitingCount > 0 && (
+                      <span
+                        data-testid="rail-otp-badge"
+                        className="absolute -top-1.5 -right-2.5 min-w-[16px] h-4 px-0.5 rounded-full bg-[#F59E0B] text-white text-[9px] font-bold font-mono flex items-center justify-center animate-pulse"
+                        title={`${otpAwaitingCount} workflow${otpAwaitingCount === 1 ? '' : 's'} waiting for OTP input`}
+                      >
+                        {otpAwaitingCount}
+                      </span>
+                    )}
+                  </span>
                   <span className="text-[10px] leading-tight text-center text-inherit px-1 w-full max-w-[84px] break-words">{item.label}</span>
                 </button>
               );

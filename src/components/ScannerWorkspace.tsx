@@ -15,7 +15,7 @@ import type {
   ResumeTemplateId,
 } from '../types';
 import { analyzeResume, generateTailoredCoverNote, getWasmEngineState, scoreJobsWithWasm } from '../wasm/engine';
-import { scanJobs, submitApplication, fetchSystemResources, startDurableWorkflow, verifyWorkflowEmailOtp } from '../lib/api';
+import { scanJobs, submitApplication, fetchSystemResources, startDurableWorkflow, sendOtpAction, fetchDurableWorkflows } from '../lib/api';
 import { ProfileStage, type ProfileTabOps } from './ProfileStage';
 import { WorkflowCommandHub } from './WorkflowCommandHub';
 import { ResultsStage } from './ResultsStage';
@@ -121,6 +121,31 @@ export function ScannerWorkspace({
   useEffect(() => {
     void refreshResources();
   }, [refreshResources]);
+
+  // broadcast OTP-awaiting count so the left rail can show a floating amber badge
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('orbit:otp-awaiting', { detail: { count: awaitingWorkflows.length } }));
+  }, [awaitingWorkflows.length]);
+
+  // rehydrate durably paused OTP workflows on load + poll while any are waiting,
+  // so the interactive cards survive reloads and stay in sync with the server
+  useEffect(() => {
+    let cancelled = false;
+    const rehydrate = async () => {
+      const res = await fetchDurableWorkflows();
+      if (cancelled || !res?.workflows) return;
+      // server journal is the source of truth — workflows checkpoint server-side
+      // before their first step, so anything the server dropped is genuinely gone
+      const awaiting = res.workflows.filter((w) => w.status === 'awaiting_email_otp');
+      setAwaitingWorkflows(awaiting);
+    };
+    void rehydrate();
+    const t = window.setInterval(() => void rehydrate(), 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(t);
+    };
+  }, []);
 
   const log = useCallback((message: string, tone: 'info' | 'success' | 'error' = 'info') => {
     setRunState((rs) => ({ ...rs, log: [...rs.log.slice(-200), { time: timeStamp(), message, tone }] }));
@@ -301,29 +326,45 @@ export function ScannerWorkspace({
     setLanes((ls) => ls.map((l) => (l.laneId === laneId ? { ...l, ...patch } : l)));
   }, []);
 
-  const handleVerifyOtp = useCallback(
-    async (workflowId: string, otpCode: string) => {
-      try {
-        const res = await verifyWorkflowEmailOtp(workflowId, otpCode);
-        if (res.application) {
+  // Interactive OTP state machine — SUBMIT_CODE / RESEND_OTP / RESTART_STEP
+  const handleOtpAction = useCallback(
+    async (
+      workflowId: string,
+      action: { type: 'SUBMIT_CODE'; code: string } | { type: 'RESEND_OTP' } | { type: 'RESTART_STEP' }
+    ): Promise<{ ok: boolean; rejected?: boolean; reason?: string; error?: string }> => {
+      const res = await sendOtpAction(workflowId, action);
+      if (res.workflow) {
+        // keep the awaiting list in sync with the server's durable state machine
+        setAwaitingWorkflows((aws) => {
+          const stillWaiting = res.workflow.status === 'awaiting_email_otp';
+          if (!stillWaiting) return aws.filter((w) => w.workflowId !== workflowId);
+          const exists = aws.some((w) => w.workflowId === workflowId);
+          return exists ? aws.map((w) => (w.workflowId === workflowId ? res.workflow : w)) : [...aws, res.workflow];
+        });
+      }
+      if (action.type === 'SUBMIT_CODE') {
+        if (res.ok && res.application) {
           onApplicationSubmitted(res.application);
           setSessionSubmitted((ss) => [...ss, res.application!]);
-          setJobs((js) =>
-            js.map((j) => (j.id === res.workflow.jobId ? { ...j, status: 'applied' as const } : j))
-          );
-          log(`  ✓ OTP VERIFIED — ${res.application.confirmationCode} · ${res.workflow.company} (dbos resumed)`, 'success');
+          setJobs((js) => js.map((j) => (j.id === res.workflow.jobId ? { ...j, status: 'applied' as const } : j)));
+          log(`  ✓ OTP VERIFIED — ${res.application.confirmationCode} · ${res.workflow.company} (interactive submit)`, 'success');
           notify(`Email verified — application to ${res.workflow.company} submitted`);
+          const resolver = otpResolversRef.current.get(workflowId);
+          if (resolver) {
+            otpResolversRef.current.delete(workflowId);
+            resolver();
+          }
+        } else if (res.rejected) {
+          log(`  ✗ OTP REJECTED — ${res.reason} · awaiting retry/resend`, 'error');
         }
-        setAwaitingWorkflows((aws) => aws.filter((w) => w.workflowId !== workflowId));
-        const resolver = otpResolversRef.current.get(workflowId);
-        if (resolver) {
-          otpResolversRef.current.delete(workflowId);
-          resolver();
-        }
-      } catch (err) {
-        log(`  ✗ OTP verification failed: ${err instanceof Error ? err.message : 'error'}`, 'error');
-        notify(`OTP verification failed — ${err instanceof Error ? err.message : 'unknown error'}`);
+      } else if (action.type === 'RESEND_OTP' && res.ok) {
+        log(`  ↻ OTP resent (${res.resendCount}/3) — fresh 3-minute window`, 'info');
+        notify(`Fresh verification code sent — attempt ${res.resendCount}/3`);
+      } else if (action.type === 'RESTART_STEP' && res.ok) {
+        log(`  ⟲ workflow rolled back to fill checkpoint — fresh OTP session started`, 'info');
+        notify('Application restarted — filling the form again from the durable checkpoint');
       }
+      return { ok: res.ok, rejected: res.rejected, reason: res.reason, error: res.error };
     },
     [onApplicationSubmitted, log, notify]
   );
@@ -584,8 +625,7 @@ export function ScannerWorkspace({
       onResume={resumeRun}
       onStop={stopRun}
       onRefreshResources={() => void refreshResources()}
-      onVerifyOtp={(wfId, code) => void handleVerifyOtp(wfId, code)}
-      onOpenEmailAccount={onOpenEmailAccount}
+      onOtpAction={handleOtpAction}
     />
   );
 

@@ -44,3 +44,24 @@
 - `data/.vault-key` probe credential (`probe.example.com`) exists in local dev vault from early testing — harmless local-only test row.
 - Q&A memory bank currently has 0 entries — populated only when users answer novel screening questions during real auto-apply runs.
 - The MV3 extension is a skeleton: field-mapping endpoint is live, but the extension itself is unpackaged dev-stage code.
+
+---
+
+## Addendum — Interactive OTP State Machine (Feature Add-on, Test 8)
+
+**Static gates re-run: tsc 0 errors · 138/138 tests (15 files) · incl. 8 new OTP state-machine tests**
+
+### Test 8 — Interactive OTP Submit, Invalid Retry, Resend & Restart: PASS
+Verified end-to-end in agent-browser against a live sandbox workflow (Vercel / Workday-family, temp inbox `tmp-mxyadvrd-frd58zlc`):
+
+1. **8.1 Pause & render** — workflow durably paused at `WAITING_FOR_OTP`; OtpActionCard rendered in Auto-Apply with amber header, portal pill, live MM:SS countdown, 6 segmented digit boxes, masked email line; amber badge on the Auto-Apply rail item via `orbit:otp-awaiting` event bridge. Rehydration verified: paused workflows reload into the UI from the server journal (sole source of truth) across browser restarts.
+2. **8.2 Invalid code** — typed `000000` via real keystrokes (auto-submit on 6th digit fired) → server rejected with the portal's exact error text (`no verification code was sent to this email — click Send Code first`), state flipped to `OTP_INVALID`, worker remained durably paused, rose banner rendered in the card. Confirmed invalid submissions do NOT reset the expiry window.
+3. **8.3 Resend OTP** — click → `resendCount` incremented to exactly 1, `expiresAt` reset by exactly 180000ms, `pausedAt` bumped (stale emails ignored by scoped polling), `invalidReason` cleared, fresh OTP email delivered to the inbox. UI counter showed `Resend OTP 1/3` with live countdown restarting from ~03:00.
+4. **8.4 Restart Process** — click → `restart_rollback_to_fill` checkpoint written, `stagehand_fill_form` step replayed, fresh OTP session minted (`resendCount` reset to 0, new code delivered to inbox), worker landed cleanly back at `WAITING_FOR_OTP`.
+5. **8.5 Valid code** — read the freshest OTP (`634724`) from the temp inbox exactly as a real user would, typed it into the digit boxes → workflow advanced through `email_otp_received → rehydrate_workflow_context → stagehand_otp_submit → finalize_submission` to `status: completed`. ApplicationRecord persisted: Vercel, confirmation `ORB-06WJ`, status `submitted`. OTP card and rail badge cleared from the UI.
+
+Unit coverage (`server/otp-state-machine.test.ts`, 8/8): submit invalid → OTP_INVALID with exact reason; expiry window preserved across invalid attempts; resend increments + resets window + redelivers; resend cap enforced at 3/3 with restart guidance; restart replays fill checkpoint and mints fresh session; **stale codes die after resend** (old code rejected after rotation); valid code completes + persists application; masked-email shape for short local-parts.
+
+### QA catches this round
+- **QA-14**: paused workflows never rehydrated into the client after a browser reload — fatal for a durable OTP state machine. Fixed: ScannerWorkspace polls `/api/workflows` every 5s with the server journal as sole source of truth (stale local entries no longer persist).
+- **QA-15** (test-harness note, not app code): digit-box entry appears broken under corrupted HMR state — real keystrokes, execCommand, and fill all no-op. After a clean frontend restart the identical interactions work perfectly. Reinforces QA-10 lesson: always verify input/UX bugs on a fresh dev-server session before touching component code.

@@ -253,6 +253,15 @@ export interface DurableWorkflowRecord {
     hint: string;
     demoCode: string;
   } | null;
+  otpState?: {
+    status: 'WAITING_FOR_OTP' | 'OTP_INVALID';
+    companyName: string;
+    portalFamily: string;
+    maskedEmail: string;
+    expiresAt: number;
+    resendCount: number;
+    invalidReason: string | null;
+  } | null;
   tailoredCoverNote?: string;
   applicationId?: string;
   createdAt: string;

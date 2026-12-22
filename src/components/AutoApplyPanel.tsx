@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Play, Pause, Square, RefreshCcw, Cpu, MailCheck, ExternalLink, KeyRound } from 'lucide-react';
+import { Play, Pause, Square, RefreshCcw, Cpu, MailCheck } from 'lucide-react';
 import { ProcessIcon } from './ProcessIcon';
+import { OtpActionCard } from './OtpActionCard';
 import type {
   AccountItem,
   ApplicationRecord,
@@ -60,8 +60,7 @@ export function AutoApplyPanel({
   onResume,
   onStop,
   onRefreshResources,
-  onVerifyOtp,
-  onOpenEmailAccount,
+  onOtpAction,
 }: {
   config: AutoApplyConfig;
   accounts: AccountItem[];
@@ -77,10 +76,11 @@ export function AutoApplyPanel({
   onResume: () => void;
   onStop: () => void;
   onRefreshResources: () => void;
-  onVerifyOtp: (workflowId: string, otpCode: string) => void;
-  onOpenEmailAccount: () => void;
+  onOtpAction: (
+    workflowId: string,
+    action: { type: 'SUBMIT_CODE'; code: string } | { type: 'RESEND_OTP' } | { type: 'RESTART_STEP' }
+  ) => Promise<{ ok: boolean; rejected?: boolean; reason?: string; error?: string }>;
 }) {
-  const [otpDrafts, setOtpDrafts] = useState<Record<string, string>>({});
 
   const queue = eligibleJobs
     .filter((j) => j.matchScore >= config.minMatchScore && (!config.remoteOnly || j.remote))
@@ -239,55 +239,19 @@ export function AutoApplyPanel({
         )}
       </div>
 
-      {/* OTP resolution bars */}
+      {/* Interactive OTP action cards — submit / resend / restart state machine */}
       {awaitingWorkflows.length > 0 && (
-        <div className="space-y-2">
+        <div className="space-y-3">
           {awaitingWorkflows.map((wf) => (
-            <div key={wf.workflowId} className="rounded-lg bg-[#FFFBEB] p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_24px_-4px_rgba(16,24,40,0.05)]">
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="w-10 h-10 rounded-full bg-white flex items-center justify-center shrink-0">
-                  <KeyRound size={17} className="text-[#D97706]" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm text-[#D97706] font-semibold">
-                    Verification paused — {wf.jobTitle} @ {wf.company}
-                  </div>
-                  <div className="font-mono text-[11px] text-[#D97706]/80 mt-0.5">
-                    code sent to {wf.otpChallenge?.targetEmail} · durable checkpoint {wf.workflowId}
-                  </div>
-                  <div className="text-[11px] text-[#D97706]/70 mt-0.5">{wf.otpChallenge?.hint}</div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <input
-                    className="w-32 bg-white rounded-md px-3 py-2.5 text-sm text-[#D97706] outline-none font-mono tracking-[0.35em] text-center transition-all duration-150 focus:shadow-[0_0_0_2px_#D97706] border-0"
-                    placeholder="······"
-                    maxLength={6}
-                    value={otpDrafts[wf.workflowId] ?? ''}
-                    onChange={(e) => setOtpDrafts((d) => ({ ...d, [wf.workflowId]: e.target.value.replace(/\D/g, '') }))}
-                  />
-                  <button
-                    onClick={() => {
-                      if (wf.otpChallenge?.demoCode) {
-                        setOtpDrafts((d) => ({ ...d, [wf.workflowId]: wf.otpChallenge!.demoCode }));
-                      }
-                      onOpenEmailAccount();
-                    }}
-                    className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-full bg-[#1F2937] text-white text-xs font-semibold hover:bg-[#1F2937]/90 transition-colors"
-                  >
-                    <ExternalLink size={11} /> Fetch OTP from Connected Inbox
-                  </button>
-                  <button
-                    onClick={() => {
-                      const code = otpDrafts[wf.workflowId] ?? '';
-                      if (code.length >= 4) onVerifyOtp(wf.workflowId, code);
-                    }}
-                    className="px-4 py-2.5 rounded-full bg-[#D97706] text-white text-xs font-bold hover:bg-[#92400E] transition-colors"
-                  >
-                    Verify & Resume
-                  </button>
-                </div>
-              </div>
-            </div>
+            <OtpActionCard
+              key={wf.workflowId}
+              workflowId={wf.workflowId}
+              jobTitle={wf.jobTitle}
+              company={wf.company}
+              otpState={wf.otpState ?? null}
+              fallbackEmail={wf.otpChallenge?.targetEmail}
+              onAction={onOtpAction}
+            />
           ))}
         </div>
       )}

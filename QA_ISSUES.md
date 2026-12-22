@@ -41,37 +41,48 @@
 - **Verification:** `npm test -- --run` 83/83 PASS; `npx tsc --noEmit` 0 errors; live repro on port 4177 with `wf-qa03-live-repro` missing snapshots returned HTTP 200 `{ok:true}`, completed with `workflow_context_repaired`, and `/api/health` remained 200. Temp debris count: 0.
 - **Status:** FIXED âœ…
 
-## QA-05 (P1 visual, FIXED) — Chrome divergence: white top bar broke the unified gray shell
-**Evidence:** cmp-status.png vs .design-ref/avira-1.png — reference top bar is the same cool gray as the left rail, forming one continuous chrome shell around the white content canvas. Ours rendered a white bordered top bar, making the app feel web-like rather than utility-grade.
-**Fix:** `src/App.tsx` header switched to `bg-[#E5E8EC]`, border removed. Verified in cmp-status2.png — chrome now continuous exactly as in all three references.
+## QA-05 (P1 visual, FIXED) ï¿½ Chrome divergence: white top bar broke the unified gray shell
+**Evidence:** cmp-status.png vs .design-ref/avira-1.png ï¿½ reference top bar is the same cool gray as the left rail, forming one continuous chrome shell around the white content canvas. Ours rendered a white bordered top bar, making the app feel web-like rather than utility-grade.
+**Fix:** `src/App.tsx` header switched to `bg-[#E5E8EC]`, border removed. Verified in cmp-status2.png ï¿½ chrome now continuous exactly as in all three references.
 
-## QA-06 (P1 visual, FIXED) — Feature tiles 2-column and dense vs reference 3-column airy grid
-**Evidence:** cmp-autopilot.png vs .design-ref/avira-2.png — reference uses a 3-column grid of tall flat tiles with generous vertical padding; ours was 2 columns with tighter padding, feeling dense.
-**Fix:** `WorkflowCommandHub.tsx` grid now `lg:grid-cols-3` with `py-9` tiles and `gap-6`. Verified in cmp-auto2.png — matches reference proportions.
+## QA-06 (P1 visual, FIXED) ï¿½ Feature tiles 2-column and dense vs reference 3-column airy grid
+**Evidence:** cmp-autopilot.png vs .design-ref/avira-2.png ï¿½ reference uses a 3-column grid of tall flat tiles with generous vertical padding; ours was 2 columns with tighter padding, feeling dense.
+**Fix:** `WorkflowCommandHub.tsx` grid now `lg:grid-cols-3` with `py-9` tiles and `gap-6`. Verified in cmp-auto2.png ï¿½ matches reference proportions.
 
-## Feature Add-on: Empty-Profile Gate & Guided Onboarding Wizard — Test 6 PASS
-**Test 6 [Zero-Profile Onboarding & Goal Flow] — verified end-to-end via agent-browser:**
+## Feature Add-on: Empty-Profile Gate & Guided Onboarding Wizard ï¿½ Test 6 PASS
+**Test 6 [Zero-Profile Onboarding & Goal Flow] ï¿½ verified end-to-end via agent-browser:**
 1. Seeded blank-profile state via PUT /api/state ? reload ? `"Add a profile to continue"` gate rendered on Status; rail `Market` + `Autopilot` locked (dimmed, `data-locked`, click guard + toast, keys 3/4 suppressed). PASS
 2. `Let's Build Your Profile` ? wizard opened with dotted SVG progress ring at `0%`, dropzone, "Or start from scratch" link. PASS
-3. Uploaded fixture `.txt` resume ? extraction populated form + knowledge-graph-backed slots; ring jumped `0% ? 80%`, right column rendered live 794×1123 A4 preview with emerald `Extracted fields 8/10 matched` badge. PASS
+3. Uploaded fixture `.txt` resume ? extraction populated form + knowledge-graph-backed slots; ring jumped `0% ? 80%`, right column rendered live 794ï¿½1123 A4 preview with emerald `Extracted fields 8/10 matched` badge. PASS
 4. Amber-highlighted missing field (Location) edited manually ? ring incremented `80% ? 90%` live; preview DOM contained `Ada Lovelace` + `New York, NY`. PASS
 5. `Next ?` (enabled only when required fields complete) ? profile saved ? 3 goal cards rendered (`build-resume`, `tailor-jd`, `apply-jobs`) in Avira 3-column flat-tile style. PASS
 6. Clicked `apply-jobs` card ? routed to Market view identical to rail item #3 destination; rail active state matched; locks released after valid profile. PASS
 7. Fresh-load console audit: **0 errors** (an earlier `<App>` error trace was confirmed as a stale HMR hot-update artifact from mid-edit reloads, absent on clean browser session). PASS
 8. Original user state restored from backup after QA (HTTP 200).
 
-**Unit coverage added:** `src/lib/onboarding.test.ts` — 6 tests (gate logic, slot completion 0?100%, 3-skill minimum, required-missing rules). Suite now 89/89 passing.
+**Unit coverage added:** `src/lib/onboarding.test.ts` ï¿½ 6 tests (gate logic, slot completion 0?100%, 3-skill minimum, required-missing rules). Suite now 89/89 passing.
 
-## QA-09 — vault assertion false negative (fixed)
-The sandbox vault round-trip assertion rejected generated passwords containing '@', but generateAtsPassword's ATS-compliant symbol set legitimately includes '@'. Passwords are random — the failure was flaky by design. Fixed assertion to verify password !== username instead. Caught by vitest run-suite in loop iteration 1.
+## QA-09 ï¿½ vault assertion false negative (fixed)
+The sandbox vault round-trip assertion rejected generated passwords containing '@', but generateAtsPassword's ATS-compliant symbol set legitimately includes '@'. Passwords are random ï¿½ the failure was flaky by design. Fixed assertion to verify password !== username instead. Caught by vitest run-suite in loop iteration 1.
 
 
-## QA-11 — .hbs-imported jobs invisible without scan (fixed)
+## QA-11 ï¿½ .hbs-imported jobs invisible without scan (fixed)
 The entire market workspace was gated behind scan insights, so valid .hbs imports produced zero visible feedback. Extracted deriveInsights() shared by scan and import paths; imports now unlock the workspace with real computed stats.
 
-## QA-12 — .hbs engine hidden until first scan (fixed)
+## QA-12 ï¿½ .hbs engine hidden until first scan (fixed)
 The engine toggle only rendered inside the jobs.length > 0 cluster header. Promoted to always-visible in the Market view per spec (Market > Custom .hbs Engine).
 
-## QA-13 — two-word rail labels clipped (fixed)
+## QA-13 ï¿½ two-word rail labels clipped (fixed)
 'Resume Gallery'/'Market & .hbs' overflowed the 88px rail. Constrained to max-w-[84px] text-[10px]; measured all label right edges at 86px, inside the rail.
 
+
+## QA-14 â€” Paused OTP workflows never rehydrated into client (FIXED)
+**Symptom:** after browser reload, durably-paused workflows were invisible; stale local entries persisted forever.
+**Root cause:** client merged server journal into local state but never removed entries the server no longer reported.
+**Fix:** server journal is now the sole source of truth; ScannerWorkspace polls `fetchDurableWorkflows()` every 5s.
+**Verification:** Test 8.1 â€” seeded paused workflow appeared with card + rail badge in a fresh browser session.
+
+## QA-15 â€” Digit-box entry "broken" under corrupted HMR state (harness note)
+**Symptom:** real keystrokes, execCommand insertText, and agent-browser fill all failed to update controlled digit inputs.
+**Root cause:** stale hot-update module graph (same family as QA-10), NOT component logic.
+**Resolution:** clean frontend restart; identical interactions then worked perfectly. Lesson reinforced: verify input bugs on fresh dev-server sessions before touching component code.

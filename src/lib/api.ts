@@ -187,6 +187,30 @@ export async function verifyWorkflowEmailOtp(
   return json;
 }
 
+export interface OtpActionResponse {
+  ok: boolean;
+  rejected?: boolean;
+  reason?: string;
+  error?: string;
+  resendCount?: number;
+  workflow: DurableWorkflowRecord;
+  application?: ApplicationRecord | null;
+}
+
+export async function sendOtpAction(
+  workflowId: string,
+  action: { type: 'SUBMIT_CODE'; code: string } | { type: 'RESEND_OTP' } | { type: 'RESTART_STEP' }
+): Promise<OtpActionResponse> {
+  const res = await fetch(`/api/workflows/${encodeURIComponent(workflowId)}/otp-action`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(action),
+  });
+  const json = (await res.json()) as OtpActionResponse;
+  if (!res.ok) return { ok: false, error: json.error ?? `API ${res.status}`, workflow: json.workflow };
+  return json;
+}
+
 // ---------- Phase 4: AI form intelligence, temp email, ATS test lab ----------
 
 export interface AiStatusResponse {

@@ -12,6 +12,7 @@ import { upsertWorkflowStep, persistApplicationSnapshot, loadWorkspaceState } fr
 import { persistTailoredResumePdf, rehydrateWorkflowContext } from './recovery.mjs';
 import { storeHumanInputAnswers } from './humanInput.mjs';
 import { setAwaitingHumanInputCount } from '../automation/engineStatus.mjs';
+import { submitPortal, sendPortalOtp } from '../test-ats/portals.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -484,6 +485,190 @@ async function finalizeWorkflowApplication(workflow, persistApplication) {
   return application;
 }
 
+// ---------- Interactive OTP state machine ----------
+// States: WAITING_FOR_OTP -> (SUBMIT_CODE valid) -> completed
+//         WAITING_FOR_OTP -> (SUBMIT_CODE invalid) -> OTP_INVALID -> WAITING_FOR_OTP
+//         WAITING_FOR_OTP|OTP_INVALID -> (RESEND_OTP, max 3) -> WAITING_FOR_OTP (fresh timer)
+//         WAITING_FOR_OTP|OTP_INVALID -> (RESTART_STEP) -> rollback to fill checkpoint -> WAITING_FOR_OTP
+
+const OTP_TTL_MS = 180_000;
+const OTP_MAX_RESENDS = 3;
+
+export function maskEmail(email) {
+  const e = String(email ?? '');
+  const at = e.indexOf('@');
+  if (at < 0) return e ? e.slice(0, 1) + '***' : '';
+  return e.slice(0, Math.min(5, Math.max(1, at))) + '***' + e.slice(at);
+}
+
+function sandboxPortalKeyForWorkflow(workflow) {
+  const url = workflow?.jobSnapshot?.url ?? workflow?.jobUrl ?? '';
+  const m = String(url).match(/\/api\/test-ats\/([a-z]+)/);
+  return m ? m[1] : null;
+}
+
+function buildOtpState(workflow, { status = 'WAITING_FOR_OTP', invalidReason = null, resendCount = 0 } = {}) {
+  const now = Date.now();
+  return {
+    status,
+    companyName: workflow.company ?? workflow.jobSnapshot?.company ?? '',
+    portalFamily: workflow.jobSource ?? workflow.otpChallenge?.provider ?? 'Direct ATS',
+    maskedEmail: maskEmail(workflow.otpChallenge?.targetEmail ?? workflow.accountSnapshot?.email ?? workflow.profileSnapshot?.email ?? ''),
+    expiresAt: now + OTP_TTL_MS,
+    pausedAt: now,
+    resendCount,
+    invalidReason,
+  };
+}
+
+/**
+ * Verify an OTP code against the strongest available source of truth:
+ *  - sandbox test-ats portals: the real portal OTP store (exact error text returned)
+ *  - demo mode: the challenge's demoCode
+ * Returns { ok, error } — error is the portal's exact rejection message.
+ */
+function verifyOtpCode(workflow, code) {
+  const portal = sandboxPortalKeyForWorkflow(workflow);
+  const email = workflow.otpChallenge?.targetEmail ?? workflow.accountSnapshot?.email ?? workflow.profileSnapshot?.email ?? '';
+  if (portal) {
+    const result = submitPortal(portal, { email, otpCode: code, verifyOnly: true });
+    if (result.ok) return { ok: true, portal };
+    return { ok: false, error: result.error ?? 'incorrect verification code', portal };
+  }
+  const expected = workflow.otpChallenge?.demoCode;
+  if (expected) {
+    return String(code).trim() === String(expected)
+      ? { ok: true, portal: null }
+      : { ok: false, error: 'incorrect verification code', portal: null };
+  }
+  // No verifiable source — accept structurally valid codes (live browser path inspects banners).
+  return { ok: true, portal: null };
+}
+
+/** Regenerate + redeliver the OTP through the strongest available channel. */
+function redeliverOtp(workflow) {
+  const portal = sandboxPortalKeyForWorkflow(workflow);
+  const email = workflow.otpChallenge?.targetEmail ?? workflow.accountSnapshot?.email ?? workflow.profileSnapshot?.email ?? '';
+  if (portal && email) {
+    const r = sendPortalOtp(portal, email);
+    return { delivered: Boolean(r.ok), portal };
+  }
+  // demo path: rotate the demo code so expired codes genuinely stop working
+  const fresh = String(Math.floor(100000 + Math.random() * 900000));
+  workflow.otpChallenge = { ...(workflow.otpChallenge ?? {}), demoCode: fresh };
+  return { delivered: true, portal: null };
+}
+
+/**
+ * SUBMIT_CODE — verify and either complete the workflow or bounce back to OTP_INVALID.
+ */
+export async function submitOtpCodeAction(workflowId, { code, persistApplication }) {
+  await initDbosEngine();
+  const workflow = normalizeLoadedWorkflowForResume(getDurableWorkflow(workflowId));
+  if (!workflow) return { error: 'workflow_not_found', workflow: null, application: null };
+  if (workflow.status !== 'awaiting_email_otp' && !(workflow.status === 'awaiting_recovery' && workflow.otpChallenge)) {
+    return { error: 'workflow_not_awaiting_otp (status=' + workflow.status + ')', workflow, application: null };
+  }
+  if (!code || String(code).trim().length < 4) {
+    return { error: 'invalid_otp — code must be at least 4 characters', workflow, application: null };
+  }
+
+  const check = verifyOtpCode(workflow, String(code).trim());
+  if (!check.ok) {
+    // keep workflow durably paused — user may retry, resend, or restart
+    const prior = workflow.otpState;
+    workflow.otpState = buildOtpState(workflow, {
+      status: 'OTP_INVALID',
+      invalidReason: check.error,
+      resendCount: prior?.resendCount ?? 0,
+    });
+    // invalid submissions do NOT reset the expiry window — the original code is still ticking
+    if (prior?.expiresAt) workflow.otpState.expiresAt = prior.expiresAt;
+    if (prior?.pausedAt) workflow.otpState.pausedAt = prior.pausedAt;
+    workflow.updatedAt = new Date().toISOString();
+    checkpointStep(workflow, 'otp_rejected', { reason: check.error });
+    upsertWorkflow(workflow);
+    return { error: null, rejected: true, reason: check.error, workflow, application: null };
+  }
+
+  // accepted — run the standard resume pipeline
+  return resumeWorkflowWithEmailOtp(workflowId, { otpCode: String(code).trim(), persistApplication });
+}
+
+/**
+ * RESEND_OTP — max 3 resends, resets the expiry window and invalidates older emails.
+ */
+export async function resendOtpAction(workflowId) {
+  await initDbosEngine();
+  const workflow = normalizeLoadedWorkflowForResume(getDurableWorkflow(workflowId));
+  if (!workflow) return { error: 'workflow_not_found', workflow: null };
+  if (workflow.status !== 'awaiting_email_otp') {
+    return { error: 'workflow_not_awaiting_otp (status=' + workflow.status + ')', workflow: null };
+  }
+  const count = workflow.otpState?.resendCount ?? 0;
+  if (count >= OTP_MAX_RESENDS) {
+    return { error: 'resend_limit_reached (3/3) — use Restart Process for a fresh OTP session', workflow };
+  }
+  const delivery = redeliverOtp(workflow);
+  workflow.otpState = buildOtpState(workflow, { resendCount: count + 1 });
+  workflow.updatedAt = new Date().toISOString();
+  checkpointStep(workflow, 'otp_resent', {
+    resendCount: count + 1,
+    maxResends: OTP_MAX_RESENDS,
+    delivered: delivery.delivered,
+    portal: delivery.portal ?? 'demo',
+    note: 'pausedAt reset — OTP emails predating this checkpoint are ignored by scoped polling',
+  });
+  upsertWorkflow(workflow);
+  return { error: null, workflow, resendCount: count + 1 };
+}
+
+/**
+ * RESTART_STEP — roll execution back to the form-fill checkpoint: close stale browser
+ * state, re-run the fill step from the durably stored form analysis, and mint a fresh
+ * OTP session from scratch.
+ */
+export async function restartOtpStepAction(workflowId) {
+  await initDbosEngine();
+  const workflow = normalizeLoadedWorkflowForResume(getDurableWorkflow(workflowId));
+  if (!workflow) return { error: 'workflow_not_found', workflow: null };
+  if (workflow.status !== 'awaiting_email_otp' && workflow.status !== 'awaiting_recovery') {
+    return { error: 'workflow_not_restartable (status=' + workflow.status + ')', workflow: null };
+  }
+
+  checkpointStep(workflow, 'restart_rollback_to_fill', {
+    fromStatus: workflow.status,
+    note: 'stale browser page discarded — rolling back to checkpoint #3 (navigate + upload + fill)',
+  });
+
+  // re-run the fill step with durable context (checkpoint #3 equivalent)
+  const shResult = await runStagehandStep({
+    job: workflowJobSnapshot(workflow),
+    profile: workflow.profileSnapshot,
+    account: workflow.accountSnapshot,
+    tailoredCoverNote: workflow.tailoredCoverNote,
+    mode: workflow.mode,
+    emailOtpGuard: workflow.emailOtpGuard,
+    formAnalysis: workflow.formAnalysis,
+    tailoredResumePdfPath: workflow.tailoredResumePdfPath,
+  });
+  checkpointStep(workflow, 'stagehand_fill_form', {
+    mode: shResult.mode,
+    actions: shResult.actions,
+    needsEmailVerification: shResult.needsEmailVerification,
+    restarted: true,
+  });
+
+  // fresh OTP session: rotate/redeliver the code so the expired session is dead
+  redeliverOtp(workflow);
+  workflow.status = 'awaiting_email_otp';
+  workflow.otpState = buildOtpState(workflow, { resendCount: 0 });
+  workflow.updatedAt = new Date().toISOString();
+  checkpointStep(workflow, 'otp_session_restarted', { note: 'fresh WAITING_FOR_OTP — resend counter reset to 0/3' });
+  upsertWorkflow(workflow);
+  return { error: null, workflow };
+}
+
 export async function startDurableApplyWorkflow({
   job,
   profile,
@@ -563,6 +748,7 @@ export async function startDurableApplyWorkflow({
   if (shResult.needsEmailVerification && shResult.otpChallenge) {
     workflow.status = 'awaiting_email_otp';
     workflow.otpChallenge = shResult.otpChallenge;
+    workflow.otpState = buildOtpState(workflow);
     workflow.tailoredCoverNote = tailoredCoverNote ?? '';
     workflow.updatedAt = new Date().toISOString();
     upsertWorkflow(workflow);
