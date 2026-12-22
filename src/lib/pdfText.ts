@@ -1,0 +1,107 @@
+// pdfText.ts — real text extraction for uploaded .pdf/.docx resumes.
+// The wizard previously did file.text() on binary PDFs, scraping raw object
+// fragments ("PDF-.", "%����") instead of content. This module uses pdfjs-dist
+// for PDFs and a ZIP/XML scan for DOCX.
+
+import * as pdfjs from 'pdfjs-dist';
+
+let workerConfigured = false;
+function ensureWorker() {
+  if (workerConfigured) return;
+  workerConfigured = true;
+  try {
+    // rspack/vite asset-module pattern — resolves to a served URL at build time
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+      'pdfjs-dist/build/pdf.worker.min.mjs',
+      import.meta.url
+    ).toString();
+  } catch {
+    // pdfjs falls back to a main-thread fake worker — extraction still works
+  }
+}
+
+/** Extract position-aware plain text from a PDF file (lines reconstructed from glyph coordinates). */
+export async function extractPdfText(file: File): Promise<string> {
+  ensureWorker();
+  const data = await file.arrayBuffer();
+  const doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
+  const lines: string[] = [];
+  try {
+    for (let p = 1; p <= doc.numPages; p++) {
+      const page = await doc.getPage(p);
+      const content = await page.getTextContent();
+      let lastY: number | null = null;
+      let line = '';
+      for (const item of content.items) {
+        if (!('str' in item)) continue;
+        const y = Math.round((item as { transform: number[] }).transform[5] ?? 0);
+        const str = (item as { str: string }).str;
+        if (lastY !== null && Math.abs(y - lastY) > 2) {
+          if (line.trim()) lines.push(line.trimEnd());
+          line = '';
+        } else if (line && str && !line.endsWith(' ') && !str.startsWith(' ') && (item as { hasEOL?: boolean }).hasEOL !== true) {
+          // same visual line — ensure tokens don't jam together
+          if (!/[\s\-–—(/]$/.test(line) && !/^\s/.test(str)) line += ' ';
+        }
+        line += str;
+        lastY = y;
+      }
+      if (line.trim()) lines.push(line.trimEnd());
+      lines.push(''); // page break
+    }
+  } finally {
+    void doc.destroy();
+  }
+  return lines.join('\n');
+}
+
+/** Extract plain text from a DOCX file by scanning word/document.xml inside the ZIP container. */
+export async function extractDocxText(file: File): Promise<string> {
+  const buf = new Uint8Array(await file.arrayBuffer());
+  const view = new DataView(buf.buffer);
+  // scan ZIP local file headers for word/document.xml
+  let pos = 0;
+  while (pos + 30 < buf.length) {
+    if (view.getUint32(pos, true) !== 0x04034b50) break;
+    const method = view.getUint16(pos + 8, true);
+    const compSize = view.getUint32(pos + 18, true);
+    const nameLen = view.getUint16(pos + 26, true);
+    const extraLen = view.getUint16(pos + 28, true);
+    const name = new TextDecoder().decode(buf.slice(pos + 30, pos + 30 + nameLen));
+    const dataStart = pos + 30 + nameLen + extraLen;
+    if (name === 'word/document.xml') {
+      let xmlBytes: Uint8Array;
+      const compressed = buf.slice(dataStart, dataStart + compSize);
+      if (method === 8) {
+        const ds = new DecompressionStream('deflate-raw');
+        const stream = new Blob([compressed]).stream().pipeThrough(ds);
+        xmlBytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      } else {
+        xmlBytes = compressed;
+      }
+      const xml = new TextDecoder().decode(xmlBytes);
+      // paragraphs → newlines, runs → concatenated text; strip all other tags
+      return xml
+        .replace(/<w:p[ >]/g, '\n<w:p ')
+        .replace(/<w:tab\/>/g, '\t')
+        .replace(/<w:br\/>/g, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
+    pos = dataStart + compSize;
+  }
+  throw new Error('word/document.xml not found in docx');
+}
+
+/** Type-aware extraction entry point for resume uploads. */
+export async function extractResumeText(file: File): Promise<string> {
+  if (/\.pdf$/i.test(file.name)) return extractPdfText(file);
+  if (/\.docx$/i.test(file.name)) return extractDocxText(file);
+  return file.text();
+}

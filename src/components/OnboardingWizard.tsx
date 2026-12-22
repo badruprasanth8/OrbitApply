@@ -5,6 +5,7 @@ import type { ResumeProfile, ResumeTemplateId, ExperienceItem } from '../types';
 import { EMPTY_PROFILE } from '../data/defaults';
 import { parseUploadedResumeText } from '../lib/resumeParser';
 import { extractEmbeddedPhoto } from '../lib/photoExtract';
+import { extractResumeText } from '../lib/pdfText';
 import { PhotoUploader } from './PhotoUploader';
 import { profileCompletion, requiredMissing, isProfileReady } from '../lib/onboarding';
 import { DEFAULT_RESUME_DESIGN, clampDesignConfig, RESUME_TEMPLATES } from '../lib/resumeDesign';
@@ -111,7 +112,7 @@ export function OnboardingWizard({
     }
     setExtracting(true);
     try {
-      const text = await file.text();
+      const text = await extractResumeText(file);
       const parsed = parseUploadedResumeText(text, draft);
       const embeddedPhoto = await extractEmbeddedPhoto(file);
       if (embeddedPhoto && !parsed.photoUrl) {
