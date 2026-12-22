@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { font-family: 'Segoe UI', Inter, system-ui, sans-serif; }
+  body { width: 300px; margin: 0; padding: 16px; background: #F8FAFC; color: #0F172A; }
+  h1 { font-size: 14px; font-weight: 600; margin: 0 0 4px; letter-spacing: -0.01em; }
+  .sub { font-size: 11px; color: #64748B; margin-bottom: 14px; }
+  .card { background: #fff; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px; margin-bottom: 10px; }
+  .row { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot.on { background: #10B981; }
+  .dot.off { background: #F59E0B; }
+  input { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #E2E8F0; border-radius: 8px; font-size: 15px; letter-spacing: 0.2em; text-align: center; text-transform: uppercase; margin: 8px 0; }
+  button { width: 100%; padding: 8px; border: none; border-radius: 8px; background: #0052CC; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; }
+  button:hover { background: #0747A6; }
+  button.ghost { background: transparent; color: #64748B; font-weight: 500; margin-top: 6px; }
+  .err { color: #991B1B; font-size: 11px; margin-top: 8px; }
+  .hint { font-size: 11px; color: #64748B; line-height: 1.5; margin-top: 8px; }
+  .profile-name { font-weight: 600; }
+</style>
+</head>
+<body>
+  <h1>OrbitApply Copilot</h1>
+  <div class="sub">Fills applications in your browser. You click submit.</div>
+
+  <div class="card" id="statusCard" style="display:none">
+    <div class="row"><span class="dot on" id="statusDot"></span><span id="statusText">Connected</span></div>
+    <div class="hint" id="profileHint"></div>
+    <button class="ghost" id="unpairBtn">Disconnect this browser</button>
+  </div>
+
+  <div class="card" id="pairCard" style="display:none">
+    <div class="row"><span class="dot off"></span><span>Not paired yet</span></div>
+    <div class="hint">Open OrbitApply &rarr; <b>Settings &rarr; Browser Copilot</b> and enter the 6-character pairing code:</div>
+    <input id="codeInput" maxlength="6" placeholder="XXXXXX" autocomplete="off">
+    <button id="pairBtn">Pair with dashboard</button>
+    <div class="err" id="pairError"></div>
+  </div>
+
+  <div class="card" id="offlineCard" style="display:none">
+    <div class="row"><span class="dot off" style="background:#EF4444"></span><span>Dashboard offline</span></div>
+    <div class="hint">Start OrbitApply locally, then reopen this popup.</div>
+  </div>
+
+<script src="popup.js"></script>
+</body>
+</html>

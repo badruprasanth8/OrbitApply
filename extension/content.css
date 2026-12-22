@@ -1,0 +1,71 @@
+#orbit-copilot-fab {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 2147483646;
+  font-family: 'Segoe UI', Inter, system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+#orbit-copilot-fab .orbit-fab-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #0052CC;
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 10px 16px;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.22);
+  transition: background 0.15s ease;
+  user-select: none;
+}
+
+#orbit-copilot-fab .orbit-fab-main:hover {
+  background: #0747A6;
+}
+
+#orbit-copilot-fab .orbit-fab-logo {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#orbit-copilot-fab .orbit-fab-label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+#orbit-copilot-fab .orbit-fab-status {
+  background: #ffffff;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 11px;
+  color: #334155;
+  max-width: 280px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+  line-height: 1.5;
+}
+
+#orbit-copilot-fab.orbit-fab-done .orbit-fab-main {
+  background: #065F46;
+}
+
+/* filled-field flash — a calm cobalt glow that settles, so the user sees
+   exactly what the copilot wrote before they review */
+.orbit-copilot-filled {
+  outline: 2px solid rgba(0, 82, 204, 0.55) !important;
+  outline-offset: 1px;
+  transition: outline-color 1.6s ease;
+}

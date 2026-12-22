@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Mail, Sparkles, Gauge, FileCheck, ShieldCheck, Activity, ChevronLeft, Check } from 'lucide-react';
+import { Mail, Sparkles, Gauge, FileCheck, ShieldCheck, Activity, ChevronLeft, Check, Puzzle, RefreshCw, Trash2 } from 'lucide-react';
 import type { AccountItem, ResumeProfile } from '../types';
 import { AccountsWorkspace } from './AccountsWorkspace';
 import { FormIntelligencePanel } from './FormIntelligencePanel';
@@ -7,7 +7,7 @@ import { CredentialVaultCard } from './CredentialVaultCard';
 import { ServiceTopologyPanel } from './ServiceTopologyPanel';
 import { ProviderIcon } from './ProviderIcon';
 
-type SectionId = 'email' | 'ai' | 'pace' | 'answers' | 'privacy' | 'diagnostics';
+type SectionId = 'email' | 'ai' | 'pace' | 'answers' | 'privacy' | 'diagnostics' | 'copilot';
 
 interface SectionMeta {
   id: SectionId;
@@ -22,6 +22,7 @@ const SECTIONS: SectionMeta[] = [
   { id: 'ai', icon: Sparkles, title: 'AI Provider Config', summary: 'Choose where AI runs — local model, cloud API, or free paste-back.', testid: 'settings-card-ai' },
   { id: 'pace', icon: Gauge, title: 'Submission Pace & Safety', summary: 'How fast applications go out, and the encrypted credential vault.', testid: 'settings-card-pace' },
   { id: 'answers', icon: FileCheck, title: 'Saved Screening Answers', summary: 'Answers reused across application forms — never guessed.', testid: 'settings-card-answers' },
+  { id: 'copilot', icon: Puzzle, title: 'Browser Copilot', summary: 'Pair the Chrome extension — fill applications inside your own browser.', testid: 'settings-card-copilot' },
   { id: 'privacy', icon: ShieldCheck, title: 'Privacy & Data Guarantee', summary: 'What leaves your machine, and what never does.', testid: 'settings-card-privacy' },
   { id: 'diagnostics', icon: Activity, title: 'System Diagnostics', summary: 'Hardware, services, and technical details for power users.', testid: 'settings-card-diagnostics' },
 ];
@@ -191,7 +192,110 @@ export function SettingsPage({
           </div>
         )}
 
+        {section === 'copilot' && <CopilotDetail notify={notify} />}
+
         {section === 'diagnostics' && <DiagnosticsDetail />}
+      </div>
+    </div>
+  );
+}
+
+
+function CopilotDetail({ notify }: { notify: (msg: string) => void }) {
+  const [pairing, setPairing] = useState<{ code: string; expiresAt: number } | null>(null);
+  const [devices, setDevices] = useState<Array<{ name: string; pairedAt: string; lastSeenAt: string | null; tokenSuffix: string }>>([]);
+
+  const refresh = async () => {
+    try {
+      const [codeRes, devRes] = await Promise.all([
+        fetch('/api/extension/pairing-code').then((r) => r.json()),
+        fetch('/api/extension/devices').then((r) => r.json()),
+      ]);
+      if (codeRes?.ok) setPairing({ code: codeRes.code, expiresAt: codeRes.expiresAt });
+      if (devRes?.ok) setDevices(devRes.devices ?? []);
+    } catch { /* backend starting */ }
+  };
+
+  useEffect(() => {
+    refresh();
+    const t = setInterval(refresh, 5000);
+    return () => clearInterval(t);
+  }, []);
+
+  const rotate = async () => {
+    await fetch('/api/extension/pairing-code/rotate', { method: 'POST' });
+    refresh();
+    notify('Fresh pairing code generated');
+  };
+
+  const revoke = async (suffix: string) => {
+    await fetch('/api/extension/devices/revoke', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tokenSuffix: suffix }),
+    });
+    refresh();
+    notify('Device disconnected');
+  };
+
+  return (
+    <div className="space-y-4 max-w-[860px]" data-testid="settings-copilot-detail">
+      <div className="surface-card p-6">
+        <h3 className="text-sm font-bold text-[#0F172A] mb-2">Pair the browser extension</h3>
+        <p className="text-[13px] text-[#334155] leading-relaxed mb-4">
+          The OrbitApply Copilot extension fills application forms inside your own Chrome — using your real browser sessions,
+          so portals see you, not an automation framework. You always review and click submit yourself.
+        </p>
+        <ol className="text-[13px] text-[#334155] leading-relaxed space-y-1.5 mb-5 list-decimal list-inside">
+          <li>In Chrome, open <span className="font-mono text-xs bg-[#F1F5F9] px-1.5 py-0.5 rounded">chrome://extensions</span> and enable Developer mode</li>
+          <li>Click <b>Load unpacked</b> and choose the <span className="font-mono text-xs bg-[#F1F5F9] px-1.5 py-0.5 rounded">extension/</span> folder inside OrbitApply</li>
+          <li>Click the OrbitApply icon in the toolbar and enter this code:</li>
+        </ol>
+        <div className="flex items-center gap-3">
+          <div className="font-mono text-2xl font-bold tracking-[0.35em] text-[#0052CC] bg-[#EFF6FF] border border-[#0052CC]/20 rounded-xl px-5 py-3" data-testid="pairing-code">
+            {pairing?.code ?? '······'}
+          </div>
+          <button
+            onClick={rotate}
+            className="flex items-center gap-1.5 text-xs font-medium text-[#334155] border border-[#E2E8F0] rounded-lg px-3 py-2 hover:bg-[#F8FAFC]"
+          >
+            <RefreshCw size={13} /> New code
+          </button>
+        </div>
+        <p className="text-[11px] text-[#64748B] mt-2">Single-use, expires in 10 minutes. Generating a new code never disconnects already-paired browsers.</p>
+      </div>
+
+      <div className="surface-card p-6">
+        <h3 className="text-sm font-bold text-[#0F172A] mb-3">Paired browsers</h3>
+        {devices.length === 0 && <p className="text-[13px] text-[#64748B]">No browsers paired yet — once paired, they appear here.</p>}
+        <div className="space-y-2">
+          {devices.map((d) => (
+            <div key={d.tokenSuffix} className="flex items-center justify-between border border-[#E2E8F0] rounded-lg px-3 py-2.5">
+              <div className="flex items-center gap-2.5">
+                <span className={'w-2 h-2 rounded-full ' + (d.lastSeenAt && Date.now() - new Date(d.lastSeenAt).getTime() < 60000 ? 'bg-emerald-500' : 'bg-[#CBD5E1]')} />
+                <div>
+                  <div className="text-[13px] font-medium text-[#0F172A]">{d.name}</div>
+                  <div className="text-[11px] text-[#64748B]">
+                    paired {new Date(d.pairedAt).toLocaleDateString()}
+                    {d.lastSeenAt ? ' · last seen ' + new Date(d.lastSeenAt).toLocaleTimeString() : ' · not seen yet'}
+                  </div>
+                </div>
+              </div>
+              <button onClick={() => revoke(d.tokenSuffix)} className="text-[#64748B] hover:text-[#991B1B] transition-colors" title="Disconnect">
+                <Trash2 size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="surface-card p-6">
+        <h3 className="text-sm font-bold text-[#0F172A] mb-2">How filling works</h3>
+        <ul className="space-y-2 text-[13px] text-[#334155] leading-relaxed">
+          <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Open any supported application page (Lever, Greenhouse, Workday, Ashby, SmartRecruiters, Workable) — a blue Fill with OrbitApply button appears.</li>
+          <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> One click fills every empty field with your verified profile and attaches your tailored resume — filled fields glow cobalt so you can review exactly what was written.</li>
+          <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> You read it, fix anything, and click submit yourself. Every fill is logged in your local audit trail.</li>
+        </ul>
       </div>
     </div>
   );

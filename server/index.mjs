@@ -33,6 +33,7 @@ import {
   runE2eSuite,
 } from './test-ats/portals.mjs';
 import { getStagehandEngineStatus, setStagehandState, incrementRuns, incrementOtpVerified } from './automation/engineStatus.mjs';
+import { mountExtensionBridge } from './extension/bridge.mjs';
 import {
   getApplyConfig,
   saveApplyConfig,
@@ -371,6 +372,17 @@ export function createApp() {
       uptimeSec: Math.round(process.uptime()),
       store: await getStoreKind(),
     });
+  });
+
+  // Browser copilot extension bridge — authenticated device pairing.
+  mountExtensionBridge(app, {
+    getActiveProfile: () => {
+      const state = loadState();
+      const activeTab = Array.isArray(state.profiles)
+        ? state.profiles.find((t) => t?.id === state.activeProfileId) ?? state.profiles[0]
+        : null;
+      return activeTab?.profile && typeof activeTab.profile === 'object' ? activeTab.profile : state.profile ?? null;
+    },
   });
 
   app.get('/api/state', (req, res) => {
