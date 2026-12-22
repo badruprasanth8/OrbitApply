@@ -199,6 +199,27 @@ export function ScannerWorkspace({
     void runScan();
   }, [profile, onProfileChange, onModeChange, runScan]);
 
+  // Derive honest market insights from any scored job set — used both after live scans
+  // and after .hbs BYO-AI imports so imported roles unlock the workspace with real stats.
+  const deriveInsights = useCallback((scored: JobListing[], sourcesScanned: MarketInsights['sourcesScanned']): MarketInsights => {
+    const total = scored.length;
+    const liveCount = scored.filter((j) => j.dataOrigin === 'live-api').length;
+    const avgMatch = total > 0 ? Math.round(scored.reduce((n, j) => n + j.matchScore, 0) / total) : 0;
+    const remoteShare = total > 0 ? Math.round((scored.filter((j) => j.remote).length / total) * 100) : 0;
+    const salaries = scored.map((j) => j.salaryMin ?? 0).filter((s) => s > 0).sort((a, b) => a - b);
+    const median = salaries.length > 0 ? salaries[Math.floor(salaries.length / 2)] : 0;
+    const skillCounts = new Map<string, number>();
+    for (const j of scored) {
+      for (const s of j.requiredSkills) skillCounts.set(s, (skillCounts.get(s) ?? 0) + 1);
+    }
+    const userSkills = new Set(profile.skills.map((s) => s.toLowerCase()));
+    const topRequestedSkills = [...skillCounts.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([skill, count]) => ({ skill, count, hasSkill: userSkills.has(skill) }));
+    return { totalScanned: total, liveApiCount: liveCount, avgMatchScore: avgMatch, remoteSharePct: remoteShare, medianSalary: median, topRequestedSkills, sourcesScanned };
+  }, [profile]);
+
   const updateJob = useCallback((updated: JobListing) => {
     setJobs((js) => js.map((j) => (j.id === updated.id ? updated : j)));
   }, []);
@@ -901,6 +922,54 @@ export function ScannerWorkspace({
             </div>
           )}
 
+          {/* Custom .hbs BYO-AI Market Engine — always accessible in Market, scan or no scan */}
+          {!scanning && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <button
+                  data-testid="hbs-import-toggle"
+                  onClick={() => setHbsOpen((v) => !v)}
+                  className="px-3 py-2 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-xs font-medium hover:bg-[#EBF4FF]"
+                >
+                  .hbs BYO-AI Market Engine
+                </button>
+                <span className="text-[10px] font-mono text-[#5B6470]">paste a Google AI / Gemini / ChatGPT-generated job list — strict-validated before import</span>
+              </div>
+
+              {hbsOpen && (
+                <HbsMarketEngine
+                  profile={profile}
+                  notify={notify}
+                  onClose={() => setHbsOpen(false)}
+                  onImport={(validated) => {
+                    const rawJobs = validated.map((j, i) => ({
+                      id: `hbs-${Date.now().toString(36)}-${i}`,
+                      title: j.title,
+                      company: j.company,
+                      location: j.location,
+                      remote: /remote/i.test(j.location),
+                      salaryLabel: '',
+                      source: 'Direct ATS' as const,
+                      dataOrigin: 'market-index' as const,
+                      url: j.applyUrl,
+                      postedAt: new Date().toISOString(),
+                      description: j.description,
+                      requiredSkills: j.requiredSkills,
+                    }));
+                    const { jobs: scored } = scoreJobsWithWasm(profile, rawJobs);
+                    const existing = new Set(jobs.map((x) => x.url));
+                    const fresh = scored.filter((s) => !existing.has(s.url));
+                    const merged = [...fresh, ...jobs];
+                    setJobs(merged);
+                    setInsights(deriveInsights(merged, [{ name: '.hbs BYO-AI Import', count: fresh.length, status: 'live' }]));
+                    onStageChange('results');
+                    setHbsOpen(false);
+                  }}
+                />
+              )}
+            </div>
+          )}
+
           {!insights && !scanning && (
             <div className="surface-card max-w-xl mx-auto mt-16 p-8 text-center">
               <div className="font-display text-xl font-bold text-[#1F2937] mb-2">No market scan yet</div>
@@ -978,45 +1047,8 @@ export function ScannerWorkspace({
                         >
                           Apply in Auto-Mode →
                         </button>
-                        <button
-                          data-testid="hbs-import-toggle"
-                          onClick={() => setHbsOpen((v) => !v)}
-                          className="px-3 py-2 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-xs font-medium hover:bg-[#EBF4FF]"
-                        >
-                          .hbs BYO-AI Import
-                        </button>
                       </div>
 
-                      {hbsOpen && (
-                        <HbsMarketEngine
-                          profile={profile}
-                          notify={notify}
-                          onClose={() => setHbsOpen(false)}
-                          onImport={(validated) => {
-                            const rawJobs = validated.map((j, i) => ({
-                              id: `hbs-${Date.now().toString(36)}-${i}`,
-                              title: j.title,
-                              company: j.company,
-                              location: j.location,
-                              remote: /remote/i.test(j.location),
-                              salaryLabel: '',
-                              source: 'Direct ATS' as const,
-                              dataOrigin: 'market-index' as const,
-                              url: j.applyUrl,
-                              postedAt: new Date().toISOString(),
-                              description: j.description,
-                              requiredSkills: j.requiredSkills,
-                            }));
-                            const { jobs: scored } = scoreJobsWithWasm(profile, rawJobs);
-                            setJobs((js) => {
-                              const existing = new Set(js.map((x) => x.url));
-                              const fresh = scored.filter((s) => !existing.has(s.url));
-                              return [...fresh, ...js];
-                            });
-                            setHbsOpen(false);
-                          }}
-                        />
-                      )}
                       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                         {clusterJobsByRole(jobs, profile.skills).slice(0, 6).map((cluster) => (
                           <div key={cluster.title} className="rounded-md border border-[#E2E6EA] bg-white px-4 py-3.5" data-testid={`role-cluster-${cluster.title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>

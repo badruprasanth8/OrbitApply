@@ -94,6 +94,7 @@ export function detectPortalFamilyFromHost(host) {
   if (h.includes('greenhouse.io')) return 'greenhouse';
   if (h.includes('lever.co')) return 'lever';
   if (h.includes('icims.com')) return 'icims';
+  if (h.includes('servicenow.com')) return 'servicenow';
   return 'other';
 }
 

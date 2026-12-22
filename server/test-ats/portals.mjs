@@ -427,7 +427,7 @@ const ACCOUNT_PORTALS = { workday: 'myworkdayjobs.com', taleo: 'taleo.net', serv
         const vaultRow = await getCredentialForHost(host);
         caseAssertions.push({
           check: 'encrypted credential vault round-trips a strong password for ' + host,
-          pass: Boolean(vaultRow && vaultRow.password && vaultRow.password.length >= 16 && !vaultRow.password.includes('@')),
+          pass: Boolean(vaultRow && vaultRow.password && vaultRow.password.length >= 16 && vaultRow.password !== tempEmailUsed),
         });
         caseAssertions.push({
           check: 'aes-256-gcm encrypt/decrypt round-trip integrity',

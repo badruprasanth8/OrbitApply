@@ -61,3 +61,17 @@
 8. Original user state restored from backup after QA (HTTP 200).
 
 **Unit coverage added:** `src/lib/onboarding.test.ts` — 6 tests (gate logic, slot completion 0?100%, 3-skill minimum, required-missing rules). Suite now 89/89 passing.
+
+## QA-09 — vault assertion false negative (fixed)
+The sandbox vault round-trip assertion rejected generated passwords containing '@', but generateAtsPassword's ATS-compliant symbol set legitimately includes '@'. Passwords are random — the failure was flaky by design. Fixed assertion to verify password !== username instead. Caught by vitest run-suite in loop iteration 1.
+
+
+## QA-11 — .hbs-imported jobs invisible without scan (fixed)
+The entire market workspace was gated behind scan insights, so valid .hbs imports produced zero visible feedback. Extracted deriveInsights() shared by scan and import paths; imports now unlock the workspace with real computed stats.
+
+## QA-12 — .hbs engine hidden until first scan (fixed)
+The engine toggle only rendered inside the jobs.length > 0 cluster header. Promoted to always-visible in the Market view per spec (Market > Custom .hbs Engine).
+
+## QA-13 — two-word rail labels clipped (fixed)
+'Resume Gallery'/'Market & .hbs' overflowed the 88px rail. Constrained to max-w-[84px] text-[10px]; measured all label right edges at 86px, inside the rail.
+

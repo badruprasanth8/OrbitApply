@@ -396,7 +396,7 @@ export default function App() {
                   title={locked ? `${item.label} — locked until your profile is ready` : `${item.label} (${idx + 1})`}
                 >
                   <RailIcon icon={item.icon} />
-                  <span className="text-[11px] leading-tight text-center text-inherit px-0.5">{item.label}</span>
+                  <span className="text-[10px] leading-tight text-center text-inherit px-1 w-full max-w-[84px] break-words">{item.label}</span>
                 </button>
               );
             })}
