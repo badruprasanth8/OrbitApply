@@ -7,6 +7,7 @@ import {
 import type { JobListing, MarketInsights, ResumeProfile } from '../types';
 import { generateTailoredCoverNote } from '../wasm/engine';
 import { formatRelativeDate, formatSalaryRange } from '../lib/format';
+import { analyzeJobSignals } from '../lib/jobSignals';
 import { RotatingChevron } from './ProcessIcon';
 import { JobInspectorDrawer } from './market/JobInspectorDrawer';
 import {
@@ -22,6 +23,31 @@ const PRESET_SEARCHES: SavedSearch[] = [
   { id: 'preset-principal', label: 'Principal Frontend · Bengaluru / Global', query: 'principal frontend', minMatch: 75, workMode: 'any', portal: null },
   { id: 'preset-ai', label: 'AI Systems Engineer', query: 'ai systems', minMatch: 0, workMode: 'any', portal: null },
 ];
+
+/** Candidate-first quality signals — ghost-job protection + low-fit honesty. */
+function JobSignalBadges({ job }: { job: JobListing }) {
+  const signals = analyzeJobSignals({
+    postedAt: (job as { postedAt?: string }).postedAt ?? null,
+    firstSeenAt: (job as { firstSeenAt?: string }).firstSeenAt ?? null,
+    repostCount: (job as { repostCount?: number }).repostCount ?? 0,
+    alignmentPct: job.matchScore,
+  });
+  if (signals.badges.length === 0) return null;
+  return (
+    <>
+      {signals.badges.map((b) => (
+        <span
+          key={b.label}
+          data-testid={b.kind === 'amber' ? 'ghost-badge' : 'lowfit-badge'}
+          title={b.kind === 'amber' ? signals.ghostReasons.join(' · ') : 'Alignment below 75% — you can still apply, but your time is probably better spent on stronger matches'}
+          className={b.kind === 'amber' ? 'badge badge-amber' : 'badge badge-rose'}
+        >
+          {b.label}
+        </span>
+      ))}
+    </>
+  );
+}
 
 function MatchRing({ score, size = 48 }: { score: number; size?: number }) {
   const color = score >= 75 ? '#34d399' : score >= 55 ? '#22d3ee' : score >= 40 ? '#fbbf24' : '#64748b';
@@ -305,7 +331,8 @@ export function ResultsStage({
   };
 
   return (
-    <div className="space-y-4">
+    <div className={inspectorJob ? 'flex gap-4 items-start' : 'space-y-4'} data-testid="jobs-master-detail">
+      <div className={inspectorJob ? 'flex-1 min-w-0 space-y-4' : 'contents'}>
       {/* Market intelligence strip */}
       <div className="surface-card p-4">
         <div className="grid grid-cols-5 gap-3 mb-3">
@@ -570,6 +597,7 @@ export function ResultsStage({
                       {applied && <span className="px-1.5 py-0.5 rounded bg-emerald-400/20 text-[#10B981] text-[11px] font-mono">APPLIED ✓</span>}
                       {job.status === 'saved' && <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0052CC] text-[11px] font-mono">SAVED</span>}
                       {job.status === 'queued' && <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0052CC] text-[11px] font-mono">QUEUED</span>}
+                      <JobSignalBadges job={job} />
                     </div>
                     <div className="text-xs text-[#475569] mt-0.5">
                       {job.company} · {job.location} {job.remote && <span className="text-[#10B981]">· Remote</span>} · <span className="text-[#D97706]/90 tabular-nums">{formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel)}</span>
@@ -678,7 +706,11 @@ export function ResultsStage({
         </div>
       )}
 
-      {/* Job inspector slide-over */}
+      </div>
+
+      {/* Executive dossier — persistent right pane (master-detail) */}
+      {inspectorJob && (
+        <div className="w-[420px] shrink-0 sticky top-4 max-h-[calc(100vh-120px)] overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white shadow-sm" data-testid="job-dossier-pane">
       <JobInspectorDrawer
         job={inspectorJob}
         profile={profile}
@@ -691,6 +723,8 @@ export function ResultsStage({
         }}
         notify={notify}
       />
+        </div>
+      )}
     </div>
   );
 }

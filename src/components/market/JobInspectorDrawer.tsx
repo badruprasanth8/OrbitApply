@@ -64,19 +64,12 @@ export function JobInspectorDrawer({
     <AnimatePresence>
       {job && (
         <>
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-40 bg-[#0F172A]/20 backdrop-blur-[2px]"
-            onClick={onClose}
-          />
           <motion.aside
             initial={{ x: 440, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 440, opacity: 0 }}
             transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-            className="fixed right-0 top-0 bottom-0 z-50 w-[420px] max-w-[94vw] bg-white rounded-l-2xl shadow-[0_24px_64px_-16px_rgba(16,24,40,0.25)] flex flex-col overflow-hidden"
+            className="relative h-full w-full bg-white flex flex-col overflow-hidden"
           >
             {/* header */}
             <div className="px-5 pt-5 pb-4 border-b border-[#EAE6DF]">

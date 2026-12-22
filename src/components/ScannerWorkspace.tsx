@@ -34,6 +34,8 @@ import { CompanyDirectoryTable } from './CompanyDirectoryTable';
 import { clusterJobsByRole, preflightChecks, preflightReady } from '../lib/journey';
 import { OnboardingWizard } from './OnboardingWizard';
 import { OverviewCommandCenter } from './OverviewCommandCenter';
+import { ContactAnswersCard } from './ContactAnswersCard';
+import { ProfileActivityTab } from './ProfileActivityTab';
 import type { ScannerStageCompositionProps } from '../motion/ScannerStageComposition';
 
 function timeStamp(): string {
@@ -106,7 +108,7 @@ export function ScannerWorkspace({
   const [marketTab, setMarketTab] = useState<MarketSubTab>('discover');
   const [discoveryMode, setDiscoveryMode] = useState<'company' | 'job'>('job');
   const [wizardOpen, setWizardOpen] = useState(false);
-  const [studioView, setStudioView] = useState<'gallery' | 'editor'>('gallery');
+  const [profilesHubTab, setProfilesHubTab] = useState<'career' | 'templates' | 'contact' | 'activity'>('career');
   const [gallerySelection, setGallerySelection] = useState<ResumeTemplateId | null>(null);
   const [hbsOpen, setHbsOpen] = useState(false);
   const profileEmpty = isProfileEmpty(profile);
@@ -774,66 +776,80 @@ export function ScannerWorkspace({
         );
       })()}
 
-      {mode === 'studio' && studioView === 'gallery' && (() => {
-        const chrome = subChrome('Resume Gallery › Template Library', () => onModeChange('status'));
+      {mode === 'studio' && (() => {
         const currentTemplateId = RESUME_TEMPLATES.find((t) => JSON.stringify(clampDesignConfig(t.config)) === JSON.stringify(clampDesignConfig(profile.design ?? DEFAULT_RESUME_DESIGN)))?.id ?? null;
+        const hubTabs: Array<{ id: typeof profilesHubTab; label: string }> = [
+          { id: 'career', label: 'Career & Experience' },
+          { id: 'templates', label: 'Resume Templates' },
+          { id: 'contact', label: 'Email & Answers' },
+          { id: 'activity', label: 'Activity' },
+        ];
         return (
-          <div className="h-full flex flex-col max-w-[1400px] mx-auto pb-4">
-            {chrome.breadcrumb}
-            <TemplateGallery
-              profile={profile}
-              selectedId={gallerySelection ?? currentTemplateId}
-              onSelect={(id) => setGallerySelection(id)}
-              onConfirm={() => {
-                const tpl = RESUME_TEMPLATES.find((t) => t.id === gallerySelection);
-                if (tpl) {
-                  onProfileChange({ ...profile, design: clampDesignConfig(tpl.config) });
-                  notify(`Applied ${tpl.name} — opening the studio editor`);
-                }
-                setStudioView('editor');
-              }}
-              confirmLabel="Open in Studio Editor →"
-            />
-            {chrome.backButton}
+          <div className="h-full flex flex-col max-w-[1400px] mx-auto pb-4" data-testid="profiles-hub">
+            <div className="flex items-center gap-1 mb-4 border-b border-[#E2E8F0]" data-testid="profiles-hub-tabs">
+              {hubTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  data-testid={`profiles-tab-${tab.id}`}
+                  onClick={() => setProfilesHubTab(tab.id)}
+                  className={`px-4 py-2.5 text-[13px] font-medium border-b-2 -mb-px transition-colors ${profilesHubTab === tab.id ? 'border-[#0052CC] text-[#0052CC]' : 'border-transparent text-[#64748B] hover:text-[#0F172A]'}`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+              <div className="flex-1" />
+              <button
+                onClick={() => onModeChange('status')}
+                className="px-3 py-1.5 rounded-md border border-[#E2E8F0] text-xs font-medium text-[#334155] hover:bg-[#F1F5F9] mb-1"
+              >
+                Back to Overview
+              </button>
+            </div>
+
+            {profilesHubTab === 'career' && (
+              <ProfileStage
+                profile={profile}
+                analysis={analysis}
+                accounts={accounts}
+                onChangeProfile={onProfileChange}
+                onApprove={approveAndScan}
+                scanning={scanning}
+                hasMarketResults={jobs.length > 0}
+                onViewMarket={() => onModeChange('market')}
+                notify={notify}
+                profiles={profiles}
+                activeProfileId={activeProfileId}
+                tabOps={tabOps}
+              />
+            )}
+
+            {profilesHubTab === 'templates' && (
+              <TemplateGallery
+                profile={profile}
+                selectedId={gallerySelection ?? currentTemplateId}
+                onSelect={(id) => setGallerySelection(id)}
+                onConfirm={() => {
+                  const tpl = RESUME_TEMPLATES.find((t) => t.id === gallerySelection);
+                  if (tpl) {
+                    onProfileChange({ ...profile, design: clampDesignConfig(tpl.config) });
+                    notify(`Applied ${tpl.name} — see the live preview in Career & Experience`);
+                  }
+                  setProfilesHubTab('career');
+                }}
+                confirmLabel="Use This Template →"
+              />
+            )}
+
+            {profilesHubTab === 'contact' && (
+              <ContactAnswersCard profile={profile} onChangeProfile={onProfileChange} notify={notify} />
+            )}
+
+            {profilesHubTab === 'activity' && (
+              <ProfileActivityTab />
+            )}
           </div>
         );
       })()}
-
-      {mode === 'studio' && studioView === 'editor' && (
-        <>
-          <div className="flex items-center gap-2 max-w-[1400px] mx-auto mb-1">
-            <button
-              data-testid="studio-back-to-gallery"
-              onClick={() => setStudioView('gallery')}
-              className="px-3 py-1.5 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-xs font-medium hover:bg-[#EBF4FF]"
-            >
-              ← Template Gallery
-            </button>
-          </div>
-          <ProfileStage
-            profile={profile}
-            analysis={analysis}
-            accounts={accounts}
-            onChangeProfile={onProfileChange}
-            onApprove={approveAndScan}
-            scanning={scanning}
-            hasMarketResults={jobs.length > 0}
-            onViewMarket={() => onModeChange('market')}
-            notify={notify}
-            profiles={profiles}
-            activeProfileId={activeProfileId}
-            tabOps={tabOps}
-          />
-          <div className="flex justify-center py-6">
-            <button
-              onClick={() => onModeChange('status')}
-              className="min-w-[170px] px-6 py-2.5 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-sm font-medium hover:bg-[#EBF4FF] transition-colors duration-150"
-            >
-              Back
-            </button>
-          </div>
-        </>
-      )}
 
       {mode === 'workflows' && (
         <div className="max-w-[780px] mx-auto py-5">
