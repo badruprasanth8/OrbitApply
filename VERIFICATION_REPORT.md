@@ -196,3 +196,41 @@ Unit coverage (`server/otp-state-machine.test.ts`, 8/8): submit invalid → OTP_
 | Activity tab: 534 events, search present | PASS |
 | Console errors | **0** (info-level framework logs only) |
 | Auto-Apply panel: 4 live OTP cards, sandbox hidden, clear button, update-email buttons on all cards | PASS |
+
+---
+
+## v2 milestone update — 4-service open-core architecture (commit b28d4da + final)
+
+**Date:** 2026-12-22 (second pass) · **Static gates: tsc 0 errors · vitest 214/214 across 26 files** · **Console errors: 0 (fresh sweep after reload)**
+
+### Self-healing loop results (6 verification tests)
+
+| Test | Result | Evidence |
+|---|---|---|
+| 1. Visual UI bugfix audit | PASS | Globe: 12 beacons, up to 8 visible facing camera, **0 occlusion violations across 8s rotation sampling** (16 samples, strict `hypot <= R` test); rail flush at x=0 w=88; `OrbitApply` wordmark full at x=68; `Custom .hbs Market Engine` pill present and unclipped. `_v2-test1-globe.png` |
+| 2. 4-service topology + config.toml | PASS | `/api/services/status` live: **frontend online · backend online · model-server online · job-runner online**. AI Lab panel renders all 4 cards + 5 providers. Provider switch `byo_hbs_paste → openai` persisted to `orbitapply.config.toml` via PUT, `${ENV_VAR}` placeholders survive writes (verified raw file), secrets redacted in GET. Low-spec banner correctly absent on 32GB host |
+| 3. Multi-role extraction + diff polisher | PASS | Multi-role editing (add/delete) shipped previous pass; zero-hallucination bullet polisher: 7/7 unit tests incl. `preservesFacts` invariant across corpus (no invented numbers ever), `[Add metric]` placeholders for quantifiable work lacking numbers, Original-vs-Enhanced side-by-side diff toggle in Step 2 wizard (browser-mounted, `data-testid="bullet-polisher"`) |
+| 4. Top-1000 company table | PASS | Company-Targeted mode -> PhonePe search → exactly 1 row, 57% affinity, renamed CTA `Target Selected Companies (N)` live |
+| 5. Clean auto-apply queue | PASS | Pills live: `Active & Paused (4) · Queued (0) · Completed (0) · Archived (0)` — exactly the 4 real HR OTP runs (Bloomreach, PhonePe, Weekday, 100ms), zero sandbox noise; sandbox toggle + `Clear Finished / Test Runs` present (623 stale runs cleared earlier) |
+| 6. GitLens activity tab | PASS (carried) | Fully browser-verified previous milestone: vertical timeline nodes, search narrowing, status filters, expandable PDF snapshot drawer, server pagination; `activityTimeline` unit tests green in suite. No regression-affecting changes since |
+
+### Architecture deliverables
+
+- **`orbitapply.config.toml`** — single source of truth: 4-service URLs, `[llm]` active provider + 5 provider blocks, automation guardrails (typing 45-120ms, per-domain mutex), hardware low-spec floors. `${ENV_VAR}` interpolation; missing vars reported via `missingEnv`. 6/6 unit tests.
+- **Unified LLM client** (`server/ai/llmClient.mjs`) — one OpenAI-compatible `chatCompletion()` across `local_model_server` / `azure_openai` / `openai` / `anthropic` (messages-schema adapter both directions) / `byo_hbs_paste` (never hits network). Never throws — callers fall back to deterministic extractors.
+- **model-server** (FastAPI) — verified LIVE: `GET /health` 200 (`status: cold`), `GET /v1/models` 200, `POST /v1/chat/completions` returns structured 503 `model_unavailable` when torch absent — graceful degradation contract exactly as designed for low-spec hosts.
+- **job-runner** (`workerPool.mjs`) — hardware-aware worker caps (auto = f(cores, free RAM), bounded 1-4), **low-spec hosts hard-capped at 2 even when user requests 4** (unit-tested), per-ATS-domain mutex registry (subdomain-insensitive for workday/greenhouse/lever/smartrecruiters — double-booking refused, release verified), typing delay range from config. 6/6 unit tests.
+- **docker-compose.yml** + 4 Dockerfiles — `core` profile (frontend+backend) vs `full` profile (all 4 services) with healthchecks and named volumes.
+- **Low-spec amber guardrail** — shared `LowSpecBanner` mounted in Step 1 wizard AND AI Lab service panel; `/api/system/resources` now embeds `lowSpec` evaluation.
+
+### Defects found and fixed during this loop
+
+1. `writeSection`/`scalars` dead-code reference in config serializer — 500 on PUT /api/config/platform. Fixed; round-trip verified end-to-end from browser click to TOML on disk.
+2. SWC/rsbuild console noise: initial esbuild-vs-SWC discrepancy investigated; restructured polisher props to a named type; fresh console sweep after dev-server restart is **completely clean** (earlier entries were stale console history — verified via console.clear + reload).
+3. Test-suite lock collisions (`EPERM dbos-workflows.json.lock`) confirmed as live-server-vs-suite contention, not product defects — suite is 214/214 when run standalone (documented practice: stop the dev backend before running vitest).
+
+### Honest carry-over items
+
+- model-server inference itself is unverified end-to-end (torch/transformers not installed on this host — by design the service degrades gracefully and `byo_hbs_paste` remains the zero-cost default).
+- Docker images not yet built locally (no Docker daemon verified on host); compose file + Dockerfiles are statically correct but unbuilt.
+- Low-spec banner verified absent-correctly on this 32GB host; the positive amber state is unit-tested at the evaluation layer but not screenshot-verified (requires a low-spec machine or floor override).

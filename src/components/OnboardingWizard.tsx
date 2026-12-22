@@ -7,6 +7,7 @@ import { parseUploadedResumeText } from '../lib/resumeParser';
 import { extractEmbeddedPhoto } from '../lib/photoExtract';
 import { extractResumeText } from '../lib/pdfText';
 import { PhotoUploader } from './PhotoUploader';
+import { LowSpecBanner } from './LowSpecBanner';
 import { profileCompletion, requiredMissing, isProfileReady } from '../lib/onboarding';
 import { polishBullets } from '../lib/bulletPolisher';
 import { DEFAULT_RESUME_DESIGN, clampDesignConfig, RESUME_TEMPLATES } from '../lib/resumeDesign';
@@ -194,6 +195,7 @@ export function OnboardingWizard({
 
         {step === 1 && (
           <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+            <LowSpecBanner testId="low-spec-banner-step1" />
             <div
               data-testid="onboarding-dropzone"
               onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
@@ -366,7 +368,9 @@ export function OnboardingWizard({
 }
 
 /* ---------- Zero-hallucination bullet polisher with Original/Enhanced diff toggle ---------- */
-function BulletPolisherControls({ highlights, onApply }: { highlights: string[]; onApply: (next: string[]) => void }) {
+type BulletPolisherControlsProps = { highlights: string[]; onApply: (next: string[]) => void };
+function BulletPolisherControls(props: BulletPolisherControlsProps) {
+  const { highlights, onApply } = props;
   const [showDiff, setShowDiff] = useState(false);
   const results = useMemo(() => polishBullets(highlights.filter((h) => h.trim())), [highlights]);
   const changed = results.filter((r) => r.changed);
