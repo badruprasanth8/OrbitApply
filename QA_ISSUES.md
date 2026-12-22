@@ -97,8 +97,13 @@ The engine toggle only rendered inside the jobs.length > 0 cluster header. Promo
 **Root cause:** clampDesignConfig enforced a legacy minimum of 1pt for headingOffsetPt.
 **Fix:** floor lowered to 0; TC-03 expectation updated. Unit test now locks the 9.5/24pt editorial scale across all 24 templates.
 
-## QA-18..20 (Milestone 3 — memory bank + vault + prep)
-- QA-18: raw MiniLM cosine 0.67 for spec rephrase pair — fixed with stopword normalization before embedding (0.858-0.89 after)
-- QA-19: TC-14 exact-slot inventory broken by memory-bank fixture fields — test now asserts human-input gate routing for unmapped required questions
-- QA-20: Prepare Interview button was not highlighted in Interviewing column — solid cobalt style added per spec
+## QA-18..20 (Milestone 3 ï¿½ memory bank + vault + prep)
+- QA-18: raw MiniLM cosine 0.67 for spec rephrase pair ï¿½ fixed with stopword normalization before embedding (0.858-0.89 after)
+- QA-19: TC-14 exact-slot inventory broken by memory-bank fixture fields ï¿½ test now asserts human-input gate routing for unmapped required questions
+- QA-20: Prepare Interview button was not highlighted in Interviewing column ï¿½ solid cobalt style added per spec
 
+### QA-21 ï¿½ cobe light-mode sizing + transient test flake (Test 10)
+- **cobe sizing defect (fixed):** assigning state.width/height per frame in onRender corrupted the projection uniform ï¿½ sphere rendered as a cropped quarter-disc. Fix: official pattern (devicePixelRatio 2 constant, width/height = css*2 in config only, no per-frame overrides).
+- **cobe light-mode recipe:** dark:0 + overbright baseColor [1.02,1.02,1.04] + mapBrightness 2.2 produces white ocean with slate continents. dark:1.1 inverts to black-ocean globe. preserveDrawingBuffer is false ï¿½ post-hoc canvas pixel reads return transparent black even when visibly painted; verify via screenshots only.
+- **Transient flake:** one test failed when vitest ran concurrently with the live backend sharing the SQLite file; standalone rerun 174/174 green. Watch item ï¿½ if it recurs, isolate the DB-touching test.
+- **PowerShell lesson reinforced:** agent-browser eval mangles any non-trivial quoting. Working pattern: write JS to a .cjs file, base64-encode, pass with eval -b. Unicode chars in here-strings get corrupted by Set-Content ï¿½ keep scripts ASCII.

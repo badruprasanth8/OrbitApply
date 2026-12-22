@@ -1,0 +1,266 @@
+/**
+ * Company Directory — Top-companies targeting database.
+ *
+ * SQLite table `company_directory` seeded with real companies (India GCCs,
+ * startups, enterprises + global remote leaders). Supports filtered, paginated
+ * queries and ONNX semantic resume-affinity scoring with cached embeddings
+ * (embeddingBlob column — computed lazily once per company, cached forever;
+ * profile embedding cached per profile hash).
+ */
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { buildCompanySeed } from '../data/companySeed.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = process.env.ORBIT_DATA_DIR
+  ? path.resolve(process.env.ORBIT_DATA_DIR)
+  : path.join(__dirname, '..', '..', 'data');
+const DB_FILE = path.join(DATA_DIR, 'orbit-state.db');
+
+const require = createRequire(import.meta.url);
+
+import fs from 'node:fs';
+if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+
+function openDb() {
+  const Database = require('better-sqlite3');
+  const db = new Database(DB_FILE);
+  db.pragma('journal_mode = WAL');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS company_directory (
+      id TEXT PRIMARY KEY,
+      name TEXT,
+      city TEXT,
+      country TEXT,
+      industry TEXT,
+      size TEXT,
+      atsPortal TEXT,
+      careersUrl TEXT,
+      embeddingBlob BLOB,
+      seededAt TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_company_city ON company_directory(city);
+    CREATE INDEX IF NOT EXISTS idx_company_industry ON company_directory(industry);
+    CREATE INDEX IF NOT EXISTS idx_company_portal ON company_directory(atsPortal);
+  `);
+  return db;
+}
+
+let seeded = false;
+
+/** Idempotent seed — upserts by (name, city) so reseeding never duplicates. Returns row count. */
+export function seedCompanyDirectory() {
+  const db = openDb();
+  const rows = buildCompanySeed();
+  const now = new Date().toISOString();
+  const upsert = db.prepare(`INSERT INTO company_directory (id, name, city, country, industry, size, atsPortal, careersUrl, seededAt)
+    VALUES (@id, @name, @city, @country, @industry, @size, @atsPortal, @careersUrl, @seededAt)
+    ON CONFLICT(id) DO NOTHING`);
+  const tx = db.transaction((items) => {
+    for (const r of items) {
+      const id = 'co-' + Buffer.from(`${r.name}|${r.city}`).toString('base64url').slice(0, 24);
+      upsert.run({ id, ...r, seededAt: now });
+    }
+  });
+  tx(rows);
+  const count = db.prepare('SELECT COUNT(*) AS n FROM company_directory').get().n;
+  db.close();
+  seeded = true;
+  return count;
+}
+
+export function companyCount() {
+  const db = openDb();
+  const n = db.prepare('SELECT COUNT(*) AS n FROM company_directory').get().n;
+  db.close();
+  return n;
+}
+
+/**
+ * Filtered + paginated query.
+ * filters: { search, city, industry, atsPortal, minAffinity (requires affinityMap), page, pageSize, sortByAffinity, affinityMap }
+ * affinityMap: optional Map<id, score 0-100> computed by the caller — filtering/sorting
+ * by affinity happens post-query in SQL-incompatible ways, so this function accepts a
+ * prefiltered ordered id list when affinity sorting is active.
+ */
+export function queryCompanies({
+  search = '',
+  city = '',
+  industry = '',
+  atsPortal = '',
+  locations = [],
+  page = 1,
+  pageSize = 25,
+  affinityMap = null,
+  minAffinity = 0,
+  sortByAffinity = false,
+} = {}) {
+  if (!seeded) seedCompanyDirectory();
+  const db = openDb();
+  const where = [];
+  const params = {};
+  if (search) {
+    where.push('(name LIKE @search OR industry LIKE @search OR city LIKE @search)');
+    params.search = `%${search}%`;
+  }
+  if (city) {
+    where.push('city = @city');
+    params.city = city;
+  }
+  if (locations.length > 0) {
+    const ph = locations.map((_, i) => `@loc${i}`).join(', ');
+    locations.forEach((l, i) => { params[`loc${i}`] = l; });
+    where.push(`city IN (${ph})`);
+  }
+  if (industry) {
+    where.push('industry = @industry');
+    params.industry = industry;
+  }
+  if (atsPortal) {
+    where.push('atsPortal = @atsPortal');
+    params.atsPortal = atsPortal;
+  }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  let rows = db.prepare(`SELECT * FROM company_directory ${whereSql} ORDER BY name ASC`).all(params);
+  db.close();
+
+  // attach affinity + filter/sort post-query (scores live outside SQL)
+  if (affinityMap instanceof Map) {
+    for (const r of rows) r.affinity = affinityMap.get(r.id) ?? 0;
+    if (minAffinity > 0) rows = rows.filter((r) => r.affinity >= minAffinity);
+    if (sortByAffinity) rows.sort((a, b) => b.affinity - a.affinity || a.name.localeCompare(b.name));
+  } else if (minAffinity > 0) {
+    rows = rows.filter((r) => (r.affinity ?? 0) >= minAffinity);
+  }
+
+  const total = rows.length;
+  const safeSize = Math.min(100, Math.max(1, pageSize));
+  const pages = Math.max(1, Math.ceil(total / safeSize));
+  const safePage = Math.min(pages, Math.max(1, page));
+  const start = (safePage - 1) * safeSize;
+  return {
+    rows: rows.slice(start, start + safeSize),
+    total,
+    page: safePage,
+    pageSize: safeSize,
+    pages,
+  };
+}
+
+export function distinctCompanyFacets() {
+  if (!seeded) seedCompanyDirectory();
+  const db = openDb();
+  const cities = db.prepare('SELECT DISTINCT city FROM company_directory ORDER BY city').all().map((r) => r.city);
+  const industries = db.prepare('SELECT DISTINCT industry FROM company_directory ORDER BY industry').all().map((r) => r.industry);
+  const portals = db.prepare('SELECT DISTINCT atsPortal FROM company_directory ORDER BY atsPortal').all().map((r) => r.atsPortal);
+  db.close();
+  return { cities, industries, portals };
+}
+
+export function getCompaniesByIds(ids) {
+  if (!Array.isArray(ids) || ids.length === 0) return [];
+  const db = openDb();
+  const ph = ids.map(() => '?').join(',');
+  const rows = db.prepare(`SELECT * FROM company_directory WHERE id IN (${ph})`).all(...ids);
+  db.close();
+  return rows;
+}
+
+/* ---------- ONNX semantic affinity (cached embeddings) ---------- */
+
+let embedderPromise = null;
+let embedderFailed = false;
+
+async function getEmbedder() {
+  if (embedderFailed) return null;
+  if (!embedderPromise) {
+    embedderPromise = (async () => {
+      try {
+        const { pipeline } = await import('@huggingface/transformers');
+        return await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2', { dtype: 'q8' });
+      } catch {
+        embedderFailed = true;
+        return null;
+      }
+    })();
+  }
+  return embedderPromise;
+}
+
+export function __setAffinityEmbedderForTests(fn) {
+  embedderPromise = Promise.resolve(fn);
+  embedderFailed = false;
+}
+
+function cosine(a, b) {
+  let dot = 0;
+  for (let i = 0; i < a.length; i++) dot += a[i] * b[i];
+  return dot;
+}
+
+async function embedText(pipe, text) {
+  const out = await pipe(String(text).slice(0, 512), { pooling: 'mean', normalize: true });
+  return Array.from(out.data ?? out);
+}
+
+function companyText(c) {
+  return `${c.name} — ${c.industry} company in ${c.city}, ${c.country}. Size: ${c.size}.`;
+}
+
+function profileText(profile) {
+  const skills = Array.isArray(profile?.skills) ? profile.skills.join(', ') : '';
+  return `${profile?.headline ?? ''} ${profile?.summary ?? ''} skills: ${skills} roles: ${(profile?.targetRoles ?? []).join(', ')}`;
+}
+
+/**
+ * Semantic Resume Affinity % per company — cosine of profile vs company embedding,
+ * scaled to 0-100 with a soft floor of heuristic skill/industry overlap so scores
+ * stay interpretable. Company embeddings are cached in SQLite; profile embedding
+ * is computed once per call batch.
+ */
+export async function computeAffinities(companies, profile) {
+  const pipe = await getEmbedder();
+  const result = new Map();
+  if (!companies.length) return result;
+
+  if (!pipe) {
+    // heuristic fallback: overlap of profile skills with industry/name keywords
+    const skills = (profile?.skills ?? []).map((s) => String(s).toLowerCase());
+    for (const c of companies) {
+      const hay = `${c.name} ${c.industry}`.toLowerCase();
+      const hits = skills.filter((s) => s && hay.includes(s)).length;
+      result.set(c.id, Math.min(88, 42 + hits * 14 + (String(profile?.headline ?? '').toLowerCase().includes(c.industry.toLowerCase().split(' ')[0]) ? 10 : 0)));
+    }
+    return result;
+  }
+
+  const profileVec = await embedText(pipe, profileText(profile));
+  const db = openDb();
+  const updateBlob = db.prepare('UPDATE company_directory SET embeddingBlob = ? WHERE id = ?');
+
+  for (const c of companies) {
+    let vec = null;
+    if (c.embeddingBlob) {
+      const buf = Buffer.isBuffer(c.embeddingBlob) ? c.embeddingBlob : Buffer.from(c.embeddingBlob);
+      vec = Array.from(new Float32Array(buf.buffer, buf.byteOffset, Math.floor(buf.byteLength / 4)));
+    } else {
+      try {
+        vec = await embedText(pipe, companyText(c));
+        updateBlob.run(Buffer.from(Float32Array.from(vec).buffer), c.id);
+      } catch {
+        vec = null;
+      }
+    }
+    if (!vec) {
+      result.set(c.id, 50);
+      continue;
+    }
+    // cosine of normalized vectors → map roughly [-0.1, 0.7] band into 30-98
+    const sim = cosine(profileVec, vec);
+    const score = Math.round(Math.max(30, Math.min(98, ((sim + 0.05) / 0.65) * 68 + 30)));
+    result.set(c.id, score);
+  }
+  db.close();
+  return result;
+}

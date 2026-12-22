@@ -1,8 +1,9 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { CheckCircle2, Clock, XCircle, Users, TrendingUp, Gauge, Filter } from 'lucide-react';
 import type { ApplicationRecord, JobListing, ResumeProfile, WorkerLaneState } from '../types';
 import { computeFunnelMetrics, readStageOverrides } from '../lib/journey';
 import { AppliedTracker } from './market/AppliedTracker';
+import { ProfileActivityTab } from './ProfileActivityTab';
 
 function KpiCard({ label, value, sub, icon, tone = 'cobalt' }: { label: string; value: string | number; sub: string; icon: React.ReactNode; tone?: 'cobalt' | 'emerald' | 'amber' | 'rose' }) {
   const tones = {
@@ -66,8 +67,36 @@ export function AnalyticsDashboard({
 
   const activeLanes = lanes.filter((l) => l.status !== 'idle');
 
+  const [dashTab, setDashTab] = useState<'pipeline' | 'activity'>('pipeline');
+
   return (
     <div className="max-w-[1200px] mx-auto space-y-5 pb-6" data-testid="analytics-dashboard">
+      {/* dashboard tab strip */}
+      <div className="flex rounded-full bg-[#F1F3F5] p-1 w-fit" data-testid="analytics-tabs">
+        {([{ key: 'pipeline', label: 'Pipeline & Workers' }, { key: 'activity', label: 'Activity' }] as const).map((t) => (
+          <button
+            key={t.key}
+            data-testid={`analytics-tab-${t.key}`}
+            onClick={() => setDashTab(t.key)}
+            className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all ${dashTab === t.key ? 'bg-white text-[#1F2937] font-semibold shadow-[0_1px_3px_rgba(16,24,40,0.10)]' : 'text-[#5B6470] hover:text-[#1F2937]'}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {dashTab === 'activity' && (
+        <div className="surface-card px-4 py-4">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="text-sm font-semibold text-[#1F2937]">Profile Activity</span>
+            <span className="text-[10px] font-mono text-[#5B6470]">GitLens-style immutable application timeline</span>
+          </div>
+          <ProfileActivityTab />
+        </div>
+      )}
+
+      {dashTab === 'pipeline' && (<>
+
       {/* KPI row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
@@ -130,6 +159,7 @@ export function AnalyticsDashboard({
         </div>
         <AppliedTracker applications={applications} jobs={jobs} activeProfileName="Active Profile" notify={notify} profile={profile} />
       </div>
+      </>)}
     </div>
   );
 }

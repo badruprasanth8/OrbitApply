@@ -790,6 +790,90 @@ export function createApp() {
     }
   });
 
+  // ---- Company directory (Top-companies targeting) ----
+  app.get('/api/companies/facets', async (req, res) => {
+    try {
+      const { distinctCompanyFacets, companyCount, seedCompanyDirectory } = await import('./services/companyDirectory.mjs');
+      seedCompanyDirectory();
+      res.json({ ok: true, ...distinctCompanyFacets(), count: companyCount() });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'facets failed' });
+    }
+  });
+
+  app.get('/api/companies', async (req, res) => {
+    try {
+      const { queryCompanies, computeAffinities, seedCompanyDirectory } = await import('./services/companyDirectory.mjs');
+      seedCompanyDirectory();
+      const search = String(req.query.search ?? '');
+      const city = String(req.query.city ?? '');
+      const industry = String(req.query.industry ?? '');
+      const atsPortal = String(req.query.atsPortal ?? '');
+      const locations = String(req.query.locations ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+      const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
+      const pageSize = Math.min(100, Math.max(1, parseInt(String(req.query.pageSize ?? '25'), 10) || 25));
+      const minAffinity = Math.max(0, parseInt(String(req.query.minAffinity ?? '0'), 10) || 0);
+      const sortByAffinity = req.query.sortByAffinity !== 'false';
+
+      // semantic affinity scored server-side against the ACTIVE profile � embeddings
+      // cached in SQLite so only the first scan pays the embedding cost
+      const state = loadState();
+      const activeProfile = Array.isArray(state.profiles)
+        ? (state.profiles.find((pr) => pr?.id === (state.activeProfileId ?? state.profiles[0]?.id)) ?? state.profile)
+        : state.profile;
+      const all = queryCompanies({ search, city, industry, atsPortal, locations, page: 1, pageSize: 1000 });
+      const affinityMap = await computeAffinities(all.rows, activeProfile ?? {});
+      const result = queryCompanies({ search, city, industry, atsPortal, locations, page, pageSize, affinityMap, minAffinity, sortByAffinity });
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'companies query failed' });
+    }
+  });
+
+  app.post('/api/companies/queue', async (req, res) => {
+    try {
+      const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+      if (ids.length === 0) return res.status(400).json({ ok: false, error: 'ids array required' });
+      const { getCompaniesByIds } = await import('./services/companyDirectory.mjs');
+      const companies = getCompaniesByIds(ids);
+      const queuedAt = new Date().toISOString();
+      const queue = companies.map((co) => ({
+        id: 'cq-' + co.id,
+        companyId: co.id,
+        company: co.name,
+        city: co.city,
+        careersUrl: co.careersUrl,
+        atsPortal: co.atsPortal,
+        status: 'queued',
+        queuedAt,
+        targetMode: 'company',
+      }));
+      res.json({ ok: true, queued: queue.length, companies: queue });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'queue failed' });
+    }
+  });
+
+  // ---- Profile activity timeline (GitLens-style) ----
+  app.get('/api/activity', async (req, res) => {
+    try {
+      const { queryActivity } = await import('./services/activityTimeline.mjs');
+      res.json({ ok: true, ...queryActivity({
+        search: String(req.query.search ?? ''),
+        status: String(req.query.status ?? ''),
+        portal: String(req.query.portal ?? ''),
+        location: String(req.query.location ?? ''),
+        mode: String(req.query.mode ?? ''),
+        dateFrom: String(req.query.dateFrom ?? ''),
+        dateTo: String(req.query.dateTo ?? ''),
+        page: Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1),
+        pageSize: Math.min(100, Math.max(1, parseInt(String(req.query.pageSize ?? '25'), 10) || 25)),
+      }) });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'activity query failed' });
+    }
+  });
+
   // ---- ONNX screening Q&A memory bank (Gap-Closer 2) ----
   app.post('/api/qa-memory/lookup', async (req, res) => {
     try {

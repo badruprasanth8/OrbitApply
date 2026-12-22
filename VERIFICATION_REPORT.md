@@ -124,3 +124,30 @@ Unit coverage (`server/otp-state-machine.test.ts`, 8/8): submit invalid → OTP_
 | QA-18 | Spec rephrase pair scored 0.67 < 0.84 with raw embeddings | MiniLM is sensitive to question filler words ("what is your current�") | Stopword normalization before embedding on both save+lookup sides; verified 0.858�0.89 live |
 | QA-19 | TC-14 exact-slot failures after fixture extension | New required notice-period fields intentionally have no canonical slot | TC-14 now asserts they route to the human-input gate � stronger, more honest contract |
 | QA-20 | Interviewing highlight missing | Spec requires prep button highlighted in Interviewing column; only outline style existed | Solid cobalt style when `card.stage === 'interviewing'` � verified live (1 highlighted button) |
+
+---
+
+## Test 10 � 3D Globe Targeting, Company Directory & GitLens Activity Tab (2026-12-22)
+
+**Status: PASS** � 174/174 unit tests, tsc clean, zero console errors.
+
+### 10.1 Interactive 3D Globe Location Workflow
+- cobe dot-matrix globe renders in Market Discover (Step 4 anchor, pre-scan accessible): white ocean, slate dot-matrix continents, per the official cobe light-mode recipe. Evidence: _evidence-globe6.png.
+- Sizing defect found and fixed during verification: per-frame width/height state overrides corrupted the projection uniform (sphere rendered as a cropped quarter-disc); normalized to the official devicePixelRatio-2 constant pattern.
+- HTML beacon overlay: 12 hiring hubs projected per-frame through cobe's exact rotation math (extracted from minified internals) � cobalt for global hubs, emerald for Indian hubs, pulsing, natively clickable, hidden when rotated behind the sphere. Verified: SF/NY beacons sit exactly on their geography.
+- Interactions verified live: Bengaluru chip select (3 to 4 selected, emerald fill), beacon click toggle (count 4 to 3), Remote work-mode cobalt select, persistence across full browser reload (Bengaluru + count survived).
+
+### 10.2 Dual-Mode Discovery + Company Directory
+- 2-card mode switcher (Company-Targeted / Job-Targeted Intelligent) renders pre-scan; both modes switchable.
+- company_directory SQLite: 492 real companies seeded (182 Bengaluru, 44 cities, 170 industries, portals custom/greenhouse/lever/taleo/workday).
+- Live table verification: 25 rows/page, Bengaluru filter to 182 companies page 1 of 8 (exact server counts), search Razorpay to exactly 1 row (Bengaluru, Fintech, greenhouse, 56% affinity), ONNX semantic affinity badges on every row (62-65% range observed), batch checkbox selection to "Queue Selected Companies (1)" CTA, page-next to page 2 with different rows (Licious), queue CTA end-to-end to server-persisted queued application with notification.
+- 10/10 directory unit tests (filtering, pagination math, facets, affinity ordering).
+
+### 10.3 GitLens-style Activity Timeline
+- Analytics to Activity tab: vertical branch line with color-coded circular nodes, 496 events over 20 pages. Evidence: _evidence-activity.png.
+- Expandable drawer verified: company, portal, target mode, account, confirmation ORB-0HK0, immutable PDF snapshot reference, E2E note.
+- Search narrows 496 to 52 events by confirmation code (all lifecycle events sharing the code). Status filter options: All/Applied/Interviewing/Paused/Failed. Portal, location, mode, date-range filters wired to /api/activity query params.
+- 9/9 activity timeline unit tests.
+
+### Notes
+- One transient test failure observed when the suite ran concurrently against the live server DB; standalone rerun 174/174 green (recorded as QA-21 flake-watch).

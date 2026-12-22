@@ -29,6 +29,8 @@ import { AnalyticsDashboard } from './AnalyticsDashboard';
 import { TemplateGallery } from './TemplateGallery';
 import { PreFlightGate } from './PreFlightGate';
 import { HbsMarketEngine } from './HbsMarketEngine';
+import { GlobeLocationPicker } from './GlobeLocationPicker';
+import { CompanyDirectoryTable } from './CompanyDirectoryTable';
 import { clusterJobsByRole, preflightChecks, preflightReady } from '../lib/journey';
 import { OnboardingWizard } from './OnboardingWizard';
 import type { ScannerStageCompositionProps } from '../motion/ScannerStageComposition';
@@ -100,6 +102,7 @@ export function ScannerWorkspace({
   });
   const [sessionSubmitted, setSessionSubmitted] = useState<ApplicationRecord[]>([]);
   const [marketTab, setMarketTab] = useState<MarketSubTab>('discover');
+  const [discoveryMode, setDiscoveryMode] = useState<'company' | 'job'>('job');
   const [wizardOpen, setWizardOpen] = useState(false);
   const [studioView, setStudioView] = useState<'gallery' | 'editor'>('gallery');
   const [gallerySelection, setGallerySelection] = useState<ResumeTemplateId | null>(null);
@@ -1009,6 +1012,45 @@ export function ScannerWorkspace({
               )}
             </div>
           )}
+
+          {/* Target & Market Setup � always visible pre-scan (globe targeting + dual-mode discovery) */}
+                  {/* Step 4 target setup: 3D globe location workflow + dual-mode discovery */}
+                  <GlobeLocationPicker
+                    selectedLocations={profile.preferredLocations ?? []}
+                    workModes={profile.workModes ?? (profile.workMode ? [profile.workMode] : [])}
+                    onChange={(patch) => onProfileChange({ ...profile, ...patch })}
+                  />
+
+                  {/* dual-mode discovery switcher */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="discovery-mode-switcher">
+                    <button
+                      data-testid="mode-company-targeted"
+                      onClick={() => setDiscoveryMode('company')}
+                      className={`text-left rounded-lg border p-4 transition-all ${discoveryMode === 'company' ? 'border-[#0066CC] bg-[#EBF4FF]/40 shadow-[0_0_0_1px_#0066CC]' : 'border-[#E2E6EA] bg-white hover:border-[#0066CC]/40'}`}
+                    >
+                      <div className="text-xs font-semibold text-[#1F2937]">Company-Targeted</div>
+                      <div className="text-[11px] text-[#5B6470] mt-0.5 leading-relaxed">Pick employers from the Top-companies directory � career pages get crawled for matching roles</div>
+                    </button>
+                    <button
+                      data-testid="mode-job-targeted"
+                      onClick={() => setDiscoveryMode('job')}
+                      className={`text-left rounded-lg border p-4 transition-all ${discoveryMode === 'job' ? 'border-[#0066CC] bg-[#EBF4FF]/40 shadow-[0_0_0_1px_#0066CC]' : 'border-[#E2E6EA] bg-white hover:border-[#0066CC]/40'}`}
+                    >
+                      <div className="text-xs font-semibold text-[#1F2937]">Job-Targeted Intelligent</div>
+                      <div className="text-[11px] text-[#5B6470] mt-0.5 leading-relaxed">OrbitApply ranks all matching roles across any company inside your selected locations + work modes</div>
+                    </button>
+                  </div>
+
+                  {discoveryMode === 'company' && (
+                    <CompanyDirectoryTable
+                      focusLocations={profile.preferredLocations ?? []}
+                      notify={notify}
+                      onQueued={() => notify?.('Company queue staged � scanners will crawl their career pages for matching roles')}
+                    />
+                  )}
+
+
+
 
           {!insights && !scanning && (
             <div className="surface-card max-w-xl mx-auto mt-16 p-8 text-center">

@@ -103,6 +103,8 @@ export interface ResumeProfile {
   targetRoles: string[];
   preferredLocations: string[];
   workMode: 'remote' | 'hybrid' | 'onsite' | 'any';
+  /** multi-select work-mode combinations from the globe location workflow */
+  workModes?: string[];
   minSalary: number;
   yearsExperience: number;
   summary: string;

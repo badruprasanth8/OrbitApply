@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { GlobeLocationPicker } from './GlobeLocationPicker';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Upload, Sparkles, RefreshCcw, RotateCcw, Plus, X, Trash2, Check, Cpu, Copy, Pencil,
@@ -540,6 +541,12 @@ export function ProfileStage({
           </div>
         </div>
       </div>
+
+      <GlobeLocationPicker
+        selectedLocations={profile.preferredLocations ?? []}
+        workModes={profile.workModes ?? (profile.workMode ? [profile.workMode] : [])}
+        onChange={(patch) => set(patch)}
+      />
 
       <div className="flex flex-wrap gap-1.5">
         {!profile.linkedInUrl && (
