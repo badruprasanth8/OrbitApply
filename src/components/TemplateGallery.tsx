@@ -1,0 +1,212 @@
+import { useMemo, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X, Check, ZoomIn } from 'lucide-react';
+import type { ResumeProfile, ResumeTemplateCategory, ResumeTemplateId } from '../types';
+import { RESUME_TEMPLATES, estimateA4PageFillPct, clampDesignConfig } from '../lib/resumeDesign';
+import { analyzeResume } from '../wasm/engine';
+import { A4PageDocument } from './LiveA4ResumePreview';
+
+const CATEGORIES: Array<'All' | ResumeTemplateCategory> = ['All', 'Simple', 'Modern', 'Technical', 'Executive', 'Creative', 'International'];
+
+const LETTER = (i: number) => String.fromCharCode(65 + i);
+
+/** Per-template readability: WASM ATS base adjusted down when the layout overflows one A4 page. */
+export function templateReadability(profile: ResumeProfile, designId: string): number {
+  const tpl = RESUME_TEMPLATES.find((t) => t.id === designId);
+  if (!tpl) return 0;
+  const base = analyzeResume(profile).atsScore;
+  const fit = estimateA4PageFillPct(profile, tpl.config);
+  const penalty = fit.status === 'overflow' ? Math.min(14, Math.round((fit.fillPct - 100) / 4)) : fit.status === 'light' ? 2 : 0;
+  return Math.max(5, Math.min(99, Math.round(base - penalty)));
+}
+
+export function TemplateGallery({
+  profile,
+  selectedId,
+  onSelect,
+  onConfirm,
+  confirmLabel,
+}: {
+  profile: ResumeProfile;
+  selectedId: ResumeTemplateId | null;
+  onSelect: (id: ResumeTemplateId) => void;
+  onConfirm?: () => void;
+  confirmLabel?: string;
+}) {
+  const [category, setCategory] = useState<'All' | ResumeTemplateCategory>('All');
+  const [zoomId, setZoomId] = useState<ResumeTemplateId | null>(null);
+
+  const templates = useMemo(
+    () => RESUME_TEMPLATES.filter((t) => category === 'All' || t.category === category),
+    [category]
+  );
+  const scores = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const t of RESUME_TEMPLATES) map.set(t.id, templateReadability(profile, t.id));
+    return map;
+  }, [profile]);
+
+  const zoomTemplate = zoomId ? RESUME_TEMPLATES.find((t) => t.id === zoomId) : null;
+
+  return (
+    <div className="h-full flex flex-col" data-testid="template-gallery">
+      {/* Filter pills */}
+      <div className="flex items-center gap-2 flex-wrap mb-4">
+        {CATEGORIES.map((c) => (
+          <button
+            key={c}
+            data-testid={`gallery-filter-${c.toLowerCase()}`}
+            onClick={() => setCategory(c)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-colors ${
+              category === c ? 'bg-[#0066CC] text-white' : 'bg-white border border-[#E2E6EA] text-[#5B6470] hover:border-[#0066CC]/50'
+            }`}
+          >
+            {c}
+            {c !== 'All' && <span className="ml-1 opacity-60">{RESUME_TEMPLATES.filter((t) => t.category === c).length}</span>}
+          </button>
+        ))}
+        <span className="flex-1" />
+        {onConfirm && (
+          <button
+            data-testid="gallery-confirm"
+            onClick={onConfirm}
+            disabled={!selectedId}
+            className="px-6 py-2.5 rounded-md bg-[#0066CC] text-white text-sm font-semibold hover:bg-[#0052A3] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          >
+            {confirmLabel ?? 'Next: Predict Target Roles →'}
+          </button>
+        )}
+      </div>
+
+      {/* Pinterest-style masonry grid */}
+      <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+        <div className="columns-2 md:columns-3 xl:columns-4 gap-4 [column-fill:balance]">
+          {templates.map((t, idx) => {
+            const score = scores.get(t.id) ?? 0;
+            const selected = selectedId === t.id;
+            const letter = LETTER(RESUME_TEMPLATES.indexOf(t));
+            void idx;
+            return (
+              <motion.div
+                key={t.id}
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: Math.min(idx * 0.02, 0.3) }}
+                className="break-inside-avoid mb-4"
+              >
+                <div
+                  data-testid={`gallery-card-${t.id}`}
+                  data-selected={selected || undefined}
+                  onClick={() => onSelect(t.id)}
+                  className={`group relative cursor-pointer rounded-md bg-white border overflow-hidden transition-all duration-150 ${
+                    selected
+                      ? 'border-transparent shadow-[0_0_0_2.5px_#0066CC]'
+                      : 'border-[#E2E6EA] hover:border-[#0066CC]/50 hover:shadow-md'
+                  }`}
+                >
+                  {/* scaled live preview */}
+                  <div className="relative bg-[#F1F3F5] p-2.5">
+                    <div className="mx-auto" style={{ width: 206, height: 291 }}>
+                      <div style={{ transform: 'scale(0.26)', transformOrigin: 'top left', width: 794, height: 1123 }} className="bg-white shadow-sm pointer-events-none select-none">
+                        <A4PageDocument profile={profile} design={clampDesignConfig(t.config)} />
+                      </div>
+                    </div>
+                    {/* zoom button */}
+                    <button
+                      data-testid={`gallery-zoom-${t.id}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setZoomId(t.id);
+                      }}
+                      className="absolute top-3.5 right-3.5 w-7 h-7 rounded-md bg-white/95 border border-[#E2E6EA] text-[#5B6470] opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center hover:text-[#0066CC]"
+                      title="Inspect full size"
+                    >
+                      <ZoomIn size={13} />
+                    </button>
+                    {/* selected check */}
+                    {selected && (
+                      <span className="absolute top-3.5 left-3.5 w-6 h-6 rounded-full bg-[#0066CC] text-white flex items-center justify-center">
+                        <Check size={13} strokeWidth={2.6} />
+                      </span>
+                    )}
+                  </div>
+                  {/* card meta */}
+                  <div className="px-3 py-2.5 flex items-center gap-2">
+                    <span className={`w-5.5 h-5.5 min-w-[22px] h-[22px] rounded text-[10px] font-bold flex items-center justify-center ${selected ? 'bg-[#0066CC] text-white' : 'bg-[#F1F3F5] text-[#5B6470]'}`}>
+                      {letter}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-semibold text-[#1F2937] truncate">Resume {letter} — {t.name}</div>
+                      <div className="text-[10px] text-[#5B6470] truncate">{t.category} · {t.tagline}</div>
+                    </div>
+                    <span
+                      className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
+                        score >= 70 ? 'bg-[#ECFDF5] text-[#047857]' : score >= 45 ? 'bg-[#FFFBEB] text-[#B45309]' : 'bg-[#FEF2F2] text-[#BE123C]'
+                      }`}
+                      title="WASM ATS readability score for this layout"
+                    >
+                      {score}%
+                    </span>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Zoom inspection modal */}
+      <AnimatePresence>
+        {zoomTemplate && (
+          <>
+            <motion.button
+              aria-label="Close preview"
+              className="fixed inset-0 z-[60] bg-[#1F2937]/40 cursor-default"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setZoomId(null)}
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+              className="fixed z-[61] inset-x-0 top-[4vh] mx-auto w-[min(680px,calc(100vw-48px))] max-h-[92vh] overflow-y-auto rounded-lg bg-white shadow-2xl"
+              data-testid="gallery-zoom-modal"
+            >
+              <div className="sticky top-0 z-10 flex items-center gap-2 px-4 py-3 bg-white border-b border-[#E2E6EA]">
+                <span className="w-6 h-6 rounded bg-[#0066CC] text-white text-[11px] font-bold flex items-center justify-center">
+                  {LETTER(RESUME_TEMPLATES.indexOf(zoomTemplate))}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-bold text-[#1F2937]">{zoomTemplate.name}</div>
+                  <div className="text-[11px] text-[#5B6470]">{zoomTemplate.category} · ATS readability {scores.get(zoomTemplate.id)}%</div>
+                </div>
+                <button
+                  onClick={() => {
+                    onSelect(zoomTemplate.id);
+                    setZoomId(null);
+                  }}
+                  className="px-4 py-1.5 rounded-md bg-[#0066CC] text-white text-xs font-semibold hover:bg-[#0052A3]"
+                >
+                  Select this template
+                </button>
+                <button onClick={() => setZoomId(null)} className="w-8 h-8 rounded-md text-[#5B6470] hover:bg-[#F1F3F5] flex items-center justify-center">
+                  <X size={15} />
+                </button>
+              </div>
+              <div className="p-4 bg-[#F1F3F5]">
+                <div className="mx-auto bg-white shadow-md" style={{ width: 556, height: 786 }}>
+                  <div style={{ transform: 'scale(0.7)', transformOrigin: 'top left', width: 794, height: 1123 }}>
+                    <A4PageDocument profile={profile} design={clampDesignConfig(zoomTemplate.config)} />
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

@@ -1,0 +1,92 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { createApp } from './index.mjs';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+let server: Server;
+let base: string;
+
+beforeAll(async () => {
+  const app = createApp();
+  await new Promise<void>((resolve) => {
+    server = app.listen(0, () => resolve());
+  });
+  const { port } = server.address() as AddressInfo;
+  base = `http://127.0.0.1:${port}`;
+});
+
+afterAll(async () => {
+  await new Promise((resolve) => server.close(resolve));
+});
+
+describe('orbit-apply api', () => {
+  it('GET /api/health returns ok', async () => {
+    const res = await fetch(`${base}/api/health`);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(body.service).toBe('orbit-apply-api');
+    expect(typeof body.uptimeSec).toBe('number');
+  });
+
+  it('GET + PUT /api/state round-trips workspace state', async () => {
+    const initial = await (await fetch(`${base}/api/state`)).json();
+    expect(Array.isArray(initial.accounts)).toBe(true);
+    expect(initial.autoApplyConfig).toBeTruthy();
+
+    const accounts = [
+      {
+        id: 'acc-1',
+        provider: 'google',
+        label: 'Personal Gmail',
+        email: 'me@gmail.com',
+        url: 'https://mail.google.com',
+        status: 'connected',
+        accentColor: '#4285f4',
+        partition: 'persist:orbit_acc-1',
+        unreadCount: 3,
+      },
+    ];
+    const put = await fetch(`${base}/api/state`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accounts }),
+    });
+    expect(put.status).toBe(200);
+
+    const after = await (await fetch(`${base}/api/state`)).json();
+    expect(after.accounts).toHaveLength(1);
+    expect(after.accounts[0].email).toBe('me@gmail.com');
+  });
+
+  it('POST /api/applications/apply validates and persists an application', async () => {
+    const badRes = await fetch(`${base}/api/applications/apply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    expect(badRes.status).toBe(400);
+
+    const res = await fetch(`${base}/api/applications/apply`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        job: { id: 'j-1', title: 'Senior Software Engineer', company: 'Acme', url: 'https://example.com', matchScore: 88, source: 'Remotive' },
+        profile: { fullName: 'Ada Lovelace' },
+        accountId: 'acc-1',
+        accountLabel: 'Personal Gmail',
+        mode: 'auto',
+        tailoredCoverNote: 'Excited to apply!',
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.ok).toBe(true);
+    expect(body.application.confirmationCode).toMatch(/^ORB-[0-9A-Z]{4}$/);
+    expect(body.application.status).toBe('submitted');
+    expect(body.application.jobTitle).toBe('Senior Software Engineer');
+
+    const state = await (await fetch(`${base}/api/state`)).json();
+    expect(state.applications.some((a: { jobId: string }) => a.jobId === 'j-1')).toBe(true);
+  });
+});

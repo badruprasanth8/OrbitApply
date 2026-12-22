@@ -1,0 +1,144 @@
+import { describe, it, expect } from 'vitest';
+import { clusterJobsByRole, validateHbsImport, preflightChecks, preflightReady, computeFunnelMetrics, classifyApplication } from './journey';
+import type { AccountItem, ApplicationRecord, JobListing } from '../types';
+import { EMPTY_PROFILE } from '../data/defaults';
+
+function job(partial: Partial<JobListing>): JobListing {
+  return {
+    id: partial.id ?? Math.random().toString(36).slice(2),
+    title: 'Engineer', company: 'Acme', location: 'Remote', remote: true, salaryLabel: '',
+    source: 'Remotive', dataOrigin: 'live-api', url: '', postedAt: '', description: '',
+    requiredSkills: [], matchScore: 50, matchedSkills: [], status: 'new',
+    ...partial,
+  } as JobListing;
+}
+
+describe('clusterJobsByRole', () => {
+  it('groups jobs into predicted role clusters sorted by size', () => {
+    const jobs = [
+      job({ title: 'Senior Full-Stack Engineer' }),
+      job({ title: 'Full Stack Developer, AI platform' }),
+      job({ title: 'Frontend Engineer (React)' }),
+      job({ title: 'DevOps Engineer' }),
+    ];
+    const clusters = clusterJobsByRole(jobs, ['typescript']);
+    expect(clusters.length).toBeGreaterThanOrEqual(3);
+    expect(clusters[0].jobs.length).toBeGreaterThanOrEqual(1);
+    const fs = clusters.find((c) => c.title === 'Full-Stack Engineer');
+    const aiFs = clusters.find((c) => c.title === 'Senior Full-Stack AI Engineer');
+    expect(fs).toBeTruthy();
+    expect(fs!.jobs.length).toBe(1);
+    expect(aiFs).toBeTruthy();
+    expect(aiFs!.jobs.length).toBe(1);
+  });
+
+  it('splits verified overlap from honest gaps without fabricating skills', () => {
+    const jobs = [job({ title: 'Frontend Engineer', requiredSkills: ['react', 'kubernetes', 'typescript'], matchedSkills: ['react', 'typescript'] })];
+    const [c] = clusterJobsByRole(jobs, ['react', 'typescript']);
+    expect(c.verifiedOverlap).toContain('react');
+    expect(c.honestGaps).toContain('kubernetes');
+    expect(c.verifiedOverlap).not.toContain('kubernetes');
+  });
+
+  it('falls back to General Software Engineer for unmatched titles', () => {
+    const [c] = clusterJobsByRole([job({ title: 'Wizard of Things' })], []);
+    expect(c.title).toBe('General Software Engineer');
+  });
+});
+
+describe('validateHbsImport', () => {
+  it('rejects empty input', () => {
+    expect(validateHbsImport('').valid).toBe(false);
+    expect(validateHbsImport('   ').valid).toBe(false);
+  });
+
+  it('rejects garbage text', () => {
+    expect(validateHbsImport('hello world this is not jobs').valid).toBe(false);
+  });
+
+  it('parses JSON arrays with title fields', () => {
+    const r = validateHbsImport(JSON.stringify([{ title: 'Senior Dev', company: 'Acme', location: 'Remote' }]));
+    expect(r.valid).toBe(true);
+    expect(r.jobs[0].title).toBe('Senior Dev');
+  });
+
+  it('rejects invalid JSON arrays', () => {
+    expect(validateHbsImport('[{broken').valid).toBe(false);
+  });
+
+  it('parses bullet-list "Title — Company (Location)" format', () => {
+    const r = validateHbsImport('- Senior Frontend Engineer — Brightline (Remote)\n- Cloud Architect — Nimbus (Berlin)');
+    expect(r.valid).toBe(true);
+    expect(r.jobs).toHaveLength(2);
+    expect(r.jobs[1].company).toBe('Nimbus');
+  });
+
+  it('parses pipe-separated format', () => {
+    const r = validateHbsImport('Staff Engineer | Acme Corp | New York');
+    expect(r.valid).toBe(true);
+    expect(r.jobs[0].location).toBe('New York');
+  });
+});
+
+describe('preflightChecks', () => {
+  const connectedGoogle: AccountItem = { id: 'a1', provider: 'google', label: 'Gmail', email: 'x@gmail.com', url: '', status: 'connected' } as AccountItem;
+
+  it('fails when no connected email session exists', () => {
+    const checks = preflightChecks([], { ...EMPTY_PROFILE, phone: '+1 555 010 2233', location: 'NYC' });
+    expect(checks.find((c) => c.key === 'email-session')?.ok).toBe(false);
+    expect(preflightReady(checks)).toBe(false);
+  });
+
+  it('fails when phone lacks country code', () => {
+    const checks = preflightChecks([connectedGoogle], { ...EMPTY_PROFILE, phone: '5550102233', location: 'NYC' });
+    expect(checks.find((c) => c.key === 'phone')?.ok).toBe(false);
+  });
+
+  it('passes with connected email + valid phone + location', () => {
+    const checks = preflightChecks([connectedGoogle], { ...EMPTY_PROFILE, phone: '+91 98220 11223', location: 'Pune, IN' });
+    expect(preflightReady(checks)).toBe(true);
+  });
+
+  it('disconnected email account does not count', () => {
+    const checks = preflightChecks([{ ...connectedGoogle, status: 'needs_auth' as const }], { ...EMPTY_PROFILE, phone: '+1 555 010 2233', location: 'NYC' });
+    expect(checks.find((c) => c.key === 'email-session')?.ok).toBe(false);
+  });
+});
+
+describe('computeFunnelMetrics', () => {
+  const app = (partial: Partial<ApplicationRecord>): ApplicationRecord => ({
+    id: 'x', jobId: 'j', jobTitle: 'Dev', company: 'A', source: 'Remotive', applyUrl: '', matchScore: 80,
+    accountId: 'a', accountLabel: 'Gmail', mode: 'auto', status: 'submitted', appliedAt: new Date().toISOString(),
+    confirmationCode: 'C1', tailoredCoverNote: '', ...partial,
+  });
+
+  it('computes ratios and status breakdown', () => {
+    const apps = [app({ id: '1' }), app({ id: '2' }), app({ id: '3', status: 'failed' })];
+    const m = computeFunnelMetrics(100, 20, apps, {}, 70, 86);
+    expect(m.scanToMatchRatio).toBe(20);
+    expect(m.matchToApplyRatio).toBe(10);
+    expect(m.byStatus.applied).toBe(2);
+    expect(m.byStatus.failed).toBe(1);
+    expect(m.avgAtsLift).toBe(16);
+    expect(m.dailyVelocity).toBe(3);
+  });
+
+  it('honors kanban stage overrides for interviewing', () => {
+    const apps = [app({ id: '1' })];
+    const m = computeFunnelMetrics(10, 5, apps, { '1': 'interviewing' });
+    expect(m.byStatus.interviewing).toBe(1);
+    expect(m.interviewRatio).toBe(100);
+  });
+
+  it('handles zero-scan edge case without NaN', () => {
+    const m = computeFunnelMetrics(0, 0, []);
+    expect(m.scanToMatchRatio).toBe(0);
+    expect(m.matchToApplyRatio).toBe(0);
+  });
+
+  it('classifyApplication prefers failed status, then overrides', () => {
+    expect(classifyApplication(app({ status: 'failed' }), {})).toBe('failed');
+    expect(classifyApplication(app({ status: 'queued' }), {})).toBe('awaiting');
+    expect(classifyApplication(app({}), { x: 'interviewing' })).toBe('interviewing');
+  });
+});

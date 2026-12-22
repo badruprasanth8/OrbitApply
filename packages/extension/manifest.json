@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "OrbitApply Companion",
+  "version": "0.1.0",
+  "description": "Fill job applications with your local OrbitApply engine — all processing stays on your machine via localhost.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "http://localhost:4177/*",
+    "https://www.linkedin.com/*",
+    "https://wellfound.com/*",
+    "https://instahyre.com/*",
+    "https://*.myworkdayjobs.com/*",
+    "https://boards.greenhouse.io/*",
+    "https://jobs.lever.co/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "action": {
+    "default_popup": "src/popup.html",
+    "default_title": "Fill with OrbitApply"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.linkedin.com/jobs/*",
+        "https://wellfound.com/*",
+        "https://instahyre.com/*",
+        "https://*.myworkdayjobs.com/*",
+        "https://boards.greenhouse.io/*",
+        "https://jobs.lever.co/*"
+      ],
+      "js": ["src/content.js"]
+    }
+  ]
+}

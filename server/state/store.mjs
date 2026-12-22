@@ -1,0 +1,387 @@
+/**
+ * OrbitApply persistence layer.
+ *
+ * Async storage interface with two backends:
+ *   - SQLite (better-sqlite3) — preferred, typed tables + blob-compatible workspace state
+ *   - JSON file fallback — used automatically if better-sqlite3 fails to load,
+ *     so the app never breaks on platforms without native build tools.
+ *
+ * Schema (SQLite):
+ *   workspace(key TEXT PRIMARY KEY, value TEXT)               — whole-blob JSON state (HTTP contract compat)
+ *   applications(id TEXT PK, jobId, jobTitle, company, source, matchScore INTEGER,
+ *                accountId, status, appliedAt, confirmationCode, tailoredCoverNote, payload TEXT)
+ *   snapshots(applicationId TEXT PK, pdfPath TEXT, coverLetter TEXT, confirmationCode TEXT, createdAt TEXT)
+ *   workflow_steps(workflowId TEXT, stepName TEXT, status TEXT, output TEXT, updatedAt TEXT,
+ *                  PRIMARY KEY(workflowId, stepName))
+ *
+ * Both backends expose the same function surface. All exported functions are async;
+ * the SQLite core is synchronous under the hood (better-sqlite3 is sync), so calls
+ * resolve immediately — safe to call fire-and-forget from workflow callbacks.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = process.env.ORBIT_DATA_DIR
+  ? path.resolve(process.env.ORBIT_DATA_DIR)
+  : path.join(__dirname, '..', '..', 'data');
+const STATE_FILE = path.join(DATA_DIR, 'workspace-state.json');
+const MIGRATED_BACKUP = `${STATE_FILE}.migrated-backup`;
+const DB_FILE = path.join(DATA_DIR, 'orbit-state.db');
+const SNAPSHOT_DIR = path.join(DATA_DIR, 'snapshots');
+const WORKSPACE_KEY = 'workspace';
+
+function ensureDirs() {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+  if (!fs.existsSync(SNAPSHOT_DIR)) fs.mkdirSync(SNAPSHOT_DIR, { recursive: true });
+}
+
+// ---------------------------------------------------------------------------
+// Backend: SQLite
+// ---------------------------------------------------------------------------
+function createSqliteBackend(Database) {
+  ensureDirs();
+  const db = new Database(DB_FILE);
+  db.pragma('journal_mode = WAL');
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS workspace (
+      key TEXT PRIMARY KEY,
+      value TEXT
+    );
+    CREATE TABLE IF NOT EXISTS applications (
+      id TEXT PRIMARY KEY,
+      jobId TEXT,
+      jobTitle TEXT,
+      company TEXT,
+      source TEXT,
+      matchScore INTEGER,
+      accountId TEXT,
+      status TEXT,
+      appliedAt TEXT,
+      confirmationCode TEXT,
+      tailoredCoverNote TEXT,
+      payload TEXT
+    );
+    CREATE TABLE IF NOT EXISTS snapshots (
+      applicationId TEXT PRIMARY KEY,
+      pdfPath TEXT,
+      coverLetter TEXT,
+      confirmationCode TEXT,
+      createdAt TEXT
+    );
+    CREATE TABLE IF NOT EXISTS workflow_steps (
+      workflowId TEXT,
+      stepName TEXT,
+      status TEXT,
+      output TEXT,
+      updatedAt TEXT,
+      PRIMARY KEY (workflowId, stepName)
+    );
+  `);
+
+  const stmts = {
+    getWorkspace: db.prepare('SELECT value FROM workspace WHERE key = ?'),
+    putWorkspace: db.prepare('INSERT INTO workspace (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'),
+    upsertApp: db.prepare(`INSERT INTO applications
+      (id, jobId, jobTitle, company, source, matchScore, accountId, status, appliedAt, confirmationCode, tailoredCoverNote, payload)
+      VALUES (@id, @jobId, @jobTitle, @company, @source, @matchScore, @accountId, @status, @appliedAt, @confirmationCode, @tailoredCoverNote, @payload)
+      ON CONFLICT(id) DO UPDATE SET
+        status = excluded.status,
+        confirmationCode = excluded.confirmationCode,
+        tailoredCoverNote = excluded.tailoredCoverNote,
+        payload = excluded.payload`),
+    listApps: db.prepare('SELECT payload FROM applications ORDER BY appliedAt ASC'),
+    getApp: db.prepare('SELECT payload FROM applications WHERE id = ?'),
+    upsertSnapshot: db.prepare(`INSERT INTO snapshots (applicationId, pdfPath, coverLetter, confirmationCode, createdAt)
+      VALUES (@applicationId, @pdfPath, @coverLetter, @confirmationCode, @createdAt)
+      ON CONFLICT(applicationId) DO UPDATE SET
+        pdfPath = excluded.pdfPath,
+        coverLetter = excluded.coverLetter,
+        confirmationCode = excluded.confirmationCode,
+        createdAt = excluded.createdAt`),
+    getSnapshot: db.prepare('SELECT * FROM snapshots WHERE applicationId = ?'),
+    upsertStep: db.prepare(`INSERT INTO workflow_steps (workflowId, stepName, status, output, updatedAt)
+      VALUES (@workflowId, @stepName, @status, @output, @updatedAt)
+      ON CONFLICT(workflowId, stepName) DO UPDATE SET status = excluded.status, output = excluded.output, updatedAt = excluded.updatedAt`),
+    listSteps: db.prepare('SELECT * FROM workflow_steps WHERE workflowId = ? ORDER BY updatedAt ASC'),
+  };
+
+  function appRowPayload(app) {
+    return {
+      id: String(app.id),
+      jobId: app.jobId ?? null,
+      jobTitle: app.jobTitle ?? null,
+      company: app.company ?? null,
+      source: app.source ?? null,
+      matchScore: typeof app.matchScore === 'number' ? Math.round(app.matchScore) : null,
+      accountId: app.accountId ?? null,
+      status: app.status ?? null,
+      appliedAt: app.appliedAt ?? null,
+      confirmationCode: app.confirmationCode ?? null,
+      tailoredCoverNote: app.tailoredCoverNote ?? null,
+      payload: JSON.stringify(app),
+    };
+  }
+
+  return {
+    kind: 'sqlite',
+    loadWorkspaceBlob() {
+      const row = stmts.getWorkspace.get(WORKSPACE_KEY);
+      if (!row) return null;
+      try { return JSON.parse(row.value); } catch { return null; }
+    },
+    saveWorkspaceBlob(state) {
+      const json = JSON.stringify(state);
+      const write = db.transaction(() => {
+        stmts.putWorkspace.run(WORKSPACE_KEY, json);
+        // Keep typed applications table in sync as a projection of the blob.
+        if (Array.isArray(state.applications)) {
+          for (const app of state.applications) {
+            if (app && app.id) stmts.upsertApp.run(appRowPayload(app));
+          }
+        }
+      });
+      write();
+    },
+    insertApplication(app) {
+      stmts.upsertApp.run(appRowPayload(app));
+    },
+    listApplications() {
+      return stmts.listApps.all().map((r) => { try { return JSON.parse(r.payload); } catch { return null; } }).filter(Boolean);
+    },
+    getApplication(id) {
+      const row = stmts.getApp.get(id);
+      if (!row) return null;
+      try { return JSON.parse(row.payload); } catch { return null; }
+    },
+    persistSnapshot({ applicationId, pdfPath, coverLetter, confirmationCode }) {
+      stmts.upsertSnapshot.run({
+        applicationId,
+        pdfPath: pdfPath ?? null,
+        coverLetter: coverLetter ?? null,
+        confirmationCode: confirmationCode ?? null,
+        createdAt: new Date().toISOString(),
+      });
+    },
+    getSnapshot(applicationId) {
+      return stmts.getSnapshot.get(applicationId) ?? null;
+    },
+    upsertWorkflowStep(step) {
+      stmts.upsertStep.run({ output: null, ...step, updatedAt: new Date().toISOString() });
+    },
+    listWorkflowSteps(workflowId) {
+      return stmts.listSteps.all(workflowId);
+    },
+    isEmpty() {
+      return !stmts.getWorkspace.get(WORKSPACE_KEY);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Backend: JSON file fallback (same interface, no native deps)
+// ---------------------------------------------------------------------------
+function createJsonBackend() {
+  ensureDirs();
+  const APPS_FILE = path.join(DATA_DIR, 'applications.json');
+  const SNAPSHOTS_FILE = path.join(DATA_DIR, 'snapshots.json');
+  const STEPS_FILE = path.join(DATA_DIR, 'workflow-steps.json');
+
+  function readJson(file, fallback) {
+    try {
+      if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch { /* corrupted — use fallback */ }
+    return fallback;
+  }
+  function writeJson(file, data) {
+    fs.writeFileSync(file, JSON.stringify(data, null, 2));
+  }
+
+  return {
+    kind: 'json-fallback',
+    loadWorkspaceBlob() {
+      return readJson(STATE_FILE, null);
+    },
+    saveWorkspaceBlob(state) {
+      writeJson(STATE_FILE, state);
+      if (Array.isArray(state.applications)) {
+        const apps = readJson(APPS_FILE, []);
+        const byId = new Map(apps.map((a) => [a.id, a]));
+        for (const app of state.applications) if (app && app.id) byId.set(app.id, app);
+        writeJson(APPS_FILE, [...byId.values()]);
+      }
+    },
+    insertApplication(app) {
+      const apps = readJson(APPS_FILE, []);
+      const idx = apps.findIndex((a) => a.id === app.id);
+      if (idx >= 0) apps[idx] = app; else apps.push(app);
+      writeJson(APPS_FILE, apps);
+    },
+    listApplications() {
+      return readJson(APPS_FILE, []);
+    },
+    getApplication(id) {
+      return readJson(APPS_FILE, []).find((a) => a.id === id) ?? null;
+    },
+    persistSnapshot(meta) {
+      const rows = readJson(SNAPSHOTS_FILE, []);
+      const idx = rows.findIndex((r) => r.applicationId === meta.applicationId);
+      const row = { ...meta, createdAt: new Date().toISOString() };
+      if (idx >= 0) rows[idx] = row; else rows.push(row);
+      writeJson(SNAPSHOTS_FILE, rows);
+    },
+    getSnapshot(applicationId) {
+      return readJson(SNAPSHOTS_FILE, []).find((r) => r.applicationId === applicationId) ?? null;
+    },
+    upsertWorkflowStep(step) {
+      const rows = readJson(STEPS_FILE, []);
+      const idx = rows.findIndex((r) => r.workflowId === step.workflowId && r.stepName === step.stepName);
+      const row = { output: null, ...step, updatedAt: new Date().toISOString() };
+      if (idx >= 0) rows[idx] = row; else rows.push(row);
+      writeJson(STEPS_FILE, rows);
+    },
+    listWorkflowSteps(workflowId) {
+      return readJson(STEPS_FILE, []).filter((r) => r.workflowId === workflowId);
+    },
+    isEmpty() {
+      return !fs.existsSync(STATE_FILE) && readJson(APPS_FILE, []).length === 0;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Backend selection + migration
+// ---------------------------------------------------------------------------
+let backend = null;
+
+function selectBackend() {
+  if (backend) return backend;
+  try {
+    const require = createRequire(import.meta.url);
+    const Database = require('better-sqlite3');
+    backend = createSqliteBackend(Database);
+  } catch (err) {
+    console.warn('[orbit-store] better-sqlite3 unavailable, using JSON fallback:', err?.message ?? err);
+    backend = createJsonBackend();
+  }
+  migrateIfNeeded();
+  return backend;
+}
+
+function migrateIfNeeded() {
+  if (backend.kind !== 'sqlite') return; // JSON backend already reads the legacy file directly
+  try {
+    if (!backend.isEmpty()) return;
+    if (!fs.existsSync(STATE_FILE)) return;
+    const raw = fs.readFileSync(STATE_FILE, 'utf8');
+    const legacy = JSON.parse(raw);
+    backend.saveWorkspaceBlob(legacy);
+    fs.renameSync(STATE_FILE, MIGRATED_BACKUP);
+    console.log('[orbit-store] migrated workspace-state.json into SQLite (backup: workspace-state.json.migrated-backup)');
+  } catch (err) {
+    console.warn('[orbit-store] migration skipped:', err?.message ?? err);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Public async interface
+// ---------------------------------------------------------------------------
+export async function getStoreKind() {
+  return selectBackend().kind;
+}
+
+/** Load the whole workspace state blob, or null if none persisted yet. */
+export async function loadWorkspaceState() {
+  return selectBackend().loadWorkspaceBlob();
+}
+
+/** Persist the whole workspace state blob (also projects applications rows). */
+export async function saveWorkspaceState(state) {
+  selectBackend().saveWorkspaceBlob(state);
+}
+
+/** Insert/upsert a single typed application row (parallel-worker safe). */
+export async function insertApplication(application) {
+  selectBackend().insertApplication(application);
+}
+
+export async function listApplications() {
+  return selectBackend().listApplications();
+}
+
+export async function getApplication(id) {
+  return selectBackend().getApplication(id);
+}
+
+/**
+ * Immutable application snapshot. Call once when an application completes.
+ * Writes PDF bytes to data/snapshots/<applicationId>.pdf (if provided) and a
+ * metadata row into the snapshots table.
+ *
+ * @param {object} appRecord   the ApplicationRecord (needs at least { id })
+ * @param {object} artifacts   { pdfBase64?, pdfBuffer?, coverLetter?, confirmationCode? }
+ * @returns snapshot metadata row
+ */
+export async function persistApplicationSnapshot(appRecord, artifacts = {}) {
+  ensureDirs();
+  const applicationId = String(appRecord?.id ?? '');
+  if (!applicationId) throw new Error('persistApplicationSnapshot: appRecord.id required');
+  let pdfPath = null;
+  const bytes = artifacts.pdfBuffer
+    ? Buffer.from(artifacts.pdfBuffer)
+    : artifacts.pdfBase64
+      ? Buffer.from(String(artifacts.pdfBase64), 'base64')
+      : null;
+  if (bytes && bytes.length > 0) {
+    pdfPath = path.join(SNAPSHOT_DIR, `${applicationId}.pdf`);
+    fs.writeFileSync(pdfPath, bytes);
+  }
+  const meta = {
+    applicationId,
+    pdfPath,
+    coverLetter: artifacts.coverLetter ?? null,
+    confirmationCode: artifacts.confirmationCode ?? appRecord?.confirmationCode ?? null,
+  };
+  selectBackend().persistSnapshot(meta);
+  return selectBackend().getSnapshot(applicationId);
+}
+
+export async function getApplicationSnapshot(applicationId) {
+  return selectBackend().getSnapshot(applicationId);
+}
+
+export function getSnapshotDir() {
+  ensureDirs();
+  return SNAPSHOT_DIR;
+}
+
+/** Cheap workflow-step checkpoint helpers for the DBOS track. */
+export async function upsertWorkflowStep(step) {
+  selectBackend().upsertWorkflowStep(step);
+}
+export async function listWorkflowSteps(workflowId) {
+  return selectBackend().listWorkflowSteps(workflowId);
+}
+
+// ---------------------------------------------------------------------------
+// Synchronous core exports — both backends are synchronous under the hood
+// (better-sqlite3 sync API / sync fs). server/index.mjs uses these to preserve
+// its exact pre-existing synchronous call shapes; the async interface above is
+// the canonical surface for workflows and new code.
+// ---------------------------------------------------------------------------
+export function loadWorkspaceStateSync() {
+  return selectBackend().loadWorkspaceBlob();
+}
+export function saveWorkspaceStateSync(state) {
+  selectBackend().saveWorkspaceBlob(state);
+}
+export function insertApplicationSync(application) {
+  selectBackend().insertApplication(application);
+}
+
+/** Test helper: reset cached backend (used with ORBIT_DATA_DIR override). */
+export function _resetStoreForTests() {
+  backend = null;
+}

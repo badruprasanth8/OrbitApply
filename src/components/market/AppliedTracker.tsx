@@ -1,0 +1,195 @@
+import { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
+import { ChevronRight, Clock, GraduationCap } from 'lucide-react';
+import type { ApplicationRecord, JobListing, ResumeProfile } from '../../types';
+import { buildInterviewPrep, type InterviewPrepBrief } from '../../lib/interviewPrep';
+import { InterviewPrepModal } from '../InterviewPrepModal';
+import { AnimatePresence } from 'framer-motion';
+import {
+  PIPELINE_STAGES,
+  loadStageOverrides,
+  persistStageOverrides,
+  type PipelineCard,
+  type PipelineStage,
+} from './marketTypes';
+
+function stageIndex(stage: PipelineStage): number {
+  return PIPELINE_STAGES.findIndex((s) => s.key === stage);
+}
+
+export function AppliedTracker({
+  applications,
+  jobs,
+  activeProfileName,
+  notify,
+  profile,
+}: {
+  applications: ApplicationRecord[];
+  jobs: JobListing[];
+  activeProfileName: string;
+  notify: (msg: string) => void;
+  profile?: ResumeProfile;
+}) {
+  const [overrides, setOverrides] = useState<Record<string, PipelineStage>>(() => loadStageOverrides());
+  const [prepBrief, setPrepBrief] = useState<InterviewPrepBrief | null>(null);
+
+  const openPrep = (card: PipelineCard) => {
+    if (!profile) {
+      notify('Profile unavailable — interview prep needs your Knowledge Graph');
+      return;
+    }
+    const linked = card.job ?? jobs.find((j) => j.id === card.jobId);
+    const synth: JobListing =
+      linked ??
+      ({
+        id: card.jobId,
+        title: card.title,
+        company: card.company,
+        location: '',
+        remote: false,
+        salaryLabel: '',
+        source: card.source as JobListing['source'],
+        dataOrigin: 'market-index',
+        url: card.application?.applyUrl ?? '',
+        postedAt: card.timestamp,
+        description: '',
+        requiredSkills: [],
+        matchScore: card.matchScore,
+        matchedSkills: [],
+        missingSkills: [],
+        status: 'applied',
+      } as JobListing);
+    setPrepBrief(buildInterviewPrep(profile, synth));
+  };
+
+  const cards = useMemo<PipelineCard[]>(() => {
+    const out: PipelineCard[] = [];
+    const appJobIds = new Set(applications.map((a) => a.jobId));
+
+    // Queued jobs that have not yet been applied to
+    for (const job of jobs) {
+      if (job.status === 'queued' && !appJobIds.has(job.id)) {
+        out.push({
+          id: `job-${job.id}`,
+          jobId: job.id,
+          title: job.title,
+          company: job.company,
+          source: job.source,
+          matchScore: job.matchScore,
+          timestamp: job.postedAt,
+          profileVersion: activeProfileName,
+          stage: 'queued',
+          job,
+        });
+      }
+    }
+
+    for (const app of applications) {
+      const base: PipelineStage = app.status === 'queued' ? 'queued' : 'applied';
+      out.push({
+        id: app.id,
+        jobId: app.jobId,
+        title: app.jobTitle,
+        company: app.company,
+        source: app.source,
+        matchScore: app.matchScore,
+        timestamp: app.appliedAt,
+        profileVersion: activeProfileName,
+        stage: base,
+        application: app,
+      });
+    }
+
+    return out.map((c) => ({ ...c, stage: overrides[c.id] ?? c.stage }));
+  }, [applications, jobs, overrides, activeProfileName]);
+
+  const advance = (card: PipelineCard) => {
+    const idx = stageIndex(card.stage);
+    if (idx >= PIPELINE_STAGES.length - 1) return;
+    const next = PIPELINE_STAGES[idx + 1].key;
+    const updated = { ...overrides, [card.id]: next };
+    setOverrides(updated);
+    persistStageOverrides(updated);
+    notify(`${card.title} @ ${card.company} → ${PIPELINE_STAGES[idx + 1].label}`);
+  };
+
+  return (
+    <>
+      <AnimatePresence>{prepBrief && <InterviewPrepModal brief={prepBrief} onClose={() => setPrepBrief(null)} />}</AnimatePresence>
+      <div className="grid grid-cols-1 md:grid-cols-2 min-[1400px]:grid-cols-4 gap-4">
+      {PIPELINE_STAGES.map((stage) => {
+        const stageCards = cards.filter((c) => c.stage === stage.key);
+        return (
+          <div key={stage.key} className="min-w-0">
+            <div className="flex items-center justify-between px-1 mb-3">
+              <h3 className="font-display text-sm font-semibold text-[#1F2937]">{stage.label}</h3>
+              <span className="font-mono text-[11px] text-[#5B6470] tabular-nums">{stageCards.length}</span>
+            </div>
+            <div className="space-y-2.5">
+              {stageCards.length === 0 && (
+                <div className="rounded-md border border-dashed border-[#EAE6DF] bg-[#F1F3F5]/50 px-4 py-8 text-center">
+                  <span className="text-xs text-[#5B6470]">No applications yet</span>
+                </div>
+              )}
+              {stageCards.map((card, i) => {
+                const canAdvance = stageIndex(card.stage) < PIPELINE_STAGES.length - 1;
+                return (
+                  <motion.div
+                    key={card.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: Math.min(i * 0.04, 0.3), duration: 0.22 }}
+                    className="rounded-lg bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_8px_24px_-4px_rgba(16,24,40,0.05)]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-[#1F2937] leading-snug">{card.title}</div>
+                        <div className="text-[11px] text-[#5B6470] mt-0.5 truncate">{card.company}</div>
+                      </div>
+                      {canAdvance && (
+                        <button
+                          onClick={() => advance(card)}
+                          className="p-1.5 rounded-full bg-[#EBF4FF] text-[#0066CC] hover:bg-[#D8EBFF] transition-colors shrink-0"
+                          title={`Move to ${PIPELINE_STAGES[stageIndex(card.stage) + 1].label}`}
+                        >
+                          <ChevronRight size={12} />
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
+                      <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[11px] font-mono text-[#5B6470]">{card.source}</span>
+                      <span className="font-mono text-[11px] font-bold tabular-nums text-[#0066CC]">{Math.round(card.matchScore)}%</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[#5B6470]">
+                      <Clock size={10} className="shrink-0" />
+                      <span className="font-mono tabular-nums truncate">
+                        {new Date(card.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      </span>
+                      <span className="truncate">· {card.profileVersion}</span>
+                    </div>
+                    {card.application && (
+                      <div className="mt-2 font-mono text-[11px] text-[#10B981] truncate" title={card.application.confirmationCode}>
+                        {card.application.confirmationCode}
+                      </div>
+                    )}
+                    {card.application && profile && (
+                      <button
+                        data-testid={`prep-interview-${card.id}`}
+                        onClick={() => openPrep(card)}
+                        className="mt-2 flex items-center gap-1 px-2 py-1 rounded-md border border-[#0066CC] text-[#0066CC] bg-white text-[10px] font-medium hover:bg-[#EBF4FF] transition-colors"
+                        title="Generate interview prep brief — honest gap defense + recruiter note"
+                      >
+                        <GraduationCap size={10} /> Prepare Interview
+                      </button>
+                    )}
+                  </motion.div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
+      </div>
+    </>
+  );
+}

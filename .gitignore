@@ -1,0 +1,14 @@
+node_modules
+dist
+
+# visual reference screenshots (local design refs, not for distribution)
+.design-ref/
+
+# runtime state, SQLite databases, encrypted vault key, PDF snapshots
+data/
+
+# build + local artifacts
+*.local
+*.log
+.vite
+.rsbuild-cache

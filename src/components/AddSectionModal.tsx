@@ -1,0 +1,135 @@
+import { useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { X, Plus } from 'lucide-react';
+import type { ResumeSectionKey, ExtraResumeSection } from '../types';
+import { ResumeIcon, type ResumeIconName } from './ResumeIcons';
+
+const SECTION_CHOICES: Array<{
+  key: ResumeSectionKey;
+  title: string;
+  icon: ResumeIconName;
+  blurb: string;
+  sample: { heading: string; subheading: string; date: string; description: string };
+}> = [
+  {
+    key: 'projects',
+    title: 'Projects',
+    icon: 'projects',
+    blurb: 'Side projects, open source & portfolio work',
+    sample: { heading: 'Project Name', subheading: 'Tech stack', date: '2024', description: 'What it does and the measurable impact it had.' },
+  },
+  {
+    key: 'certificates',
+    title: 'Certifications',
+    icon: 'certificates',
+    blurb: 'AWS, Azure, GCP, PMP & industry credentials',
+    sample: { heading: 'AWS Solutions Architect', subheading: 'Amazon Web Services', date: '2024', description: '' },
+  },
+  {
+    key: 'languages',
+    title: 'Languages',
+    icon: 'languages',
+    blurb: 'Spoken languages with proficiency levels',
+    sample: { heading: 'English', subheading: 'Native / Fluent', date: '', description: '' },
+  },
+  {
+    key: 'awards',
+    title: 'Awards',
+    icon: 'awards',
+    blurb: 'Hackathons, recognition & honors',
+    sample: { heading: 'Hackathon Winner', subheading: 'Event name', date: '2024', description: '' },
+  },
+];
+
+export function AddSectionModal({
+  open,
+  existingKeys,
+  onClose,
+  onAdd,
+}: {
+  open: boolean;
+  existingKeys: ResumeSectionKey[];
+  onClose: () => void;
+  onAdd: (section: ExtraResumeSection) => void;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [open, onClose]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#1F2937]/20 backdrop-blur-[1px] p-4"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            className="w-full max-w-lg rounded-lg bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E2E6EA]">
+              <div>
+                <h3 className="font-display text-sm font-semibold text-[#1F2937]">Add Section</h3>
+                <p className="text-[11px] text-[#5B6470]">FlowCV-style extra resume blocks — click to add instantly</p>
+              </div>
+              <button onClick={onClose} className="p-1.5 rounded-lg text-[#5B6470] hover:text-[#1F2937] hover:bg-[#F1F3F5] transition-colors">
+                <X size={15} />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 p-4">
+              {SECTION_CHOICES.map((choice) => {
+                const exists = existingKeys.includes(choice.key);
+                return (
+                  <button
+                    key={choice.key}
+                    disabled={exists}
+                    onClick={() => {
+                      onAdd({
+                        id: `sec-${choice.key}-${Date.now().toString(36)}`,
+                        key: choice.key,
+                        title: choice.title,
+                        items: [{ id: `it-${Date.now().toString(36)}`, ...choice.sample }],
+                      });
+                      onClose();
+                    }}
+                    className={`group text-left rounded-md border p-3.5 transition-all ${
+                      exists
+                        ? 'border-transparent bg-[#F1F3F5] opacity-40 cursor-not-allowed'
+                        : 'border-transparent bg-[#F1F3F5] hover:bg-[#EBF4FF] hover:shadow-[0_0_0_2px_#0066CC]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${exists ? 'bg-[#F1F3F5]' : 'bg-[#EBF4FF]'}`}>
+                        <ResumeIcon name={choice.icon} variant="filled" size={16} className={exists ? 'text-[#5B6470]' : 'text-[#0066CC]'} />
+                      </span>
+                      {!exists && (
+                        <span className="w-5 h-5 rounded-full bg-[#EBF4FF] flex items-center justify-center text-[#0066CC] opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Plus size={11} />
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs font-semibold text-[#1F2937]">{choice.title}</div>
+                    <div className="text-[11px] text-[#5B6470] mt-0.5 leading-snug">{exists ? 'Already added' : choice.blurb}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

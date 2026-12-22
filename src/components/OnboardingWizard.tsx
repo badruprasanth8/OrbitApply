@@ -1,0 +1,333 @@
+import { useMemo, useRef, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Upload, ChevronDown, AlertTriangle, Check } from 'lucide-react';
+import type { ResumeProfile, ResumeTemplateId, ExperienceItem } from '../types';
+import { EMPTY_PROFILE } from '../data/defaults';
+import { parseUploadedResumeText } from '../lib/resumeParser';
+import { profileCompletion, requiredMissing, isProfileReady } from '../lib/onboarding';
+import { DEFAULT_RESUME_DESIGN, clampDesignConfig, RESUME_TEMPLATES } from '../lib/resumeDesign';
+import { TemplateGallery } from './TemplateGallery';
+import { A4PageDocument } from './LiveA4ResumePreview';
+
+/* ---------- Dotted circular progress ring ---------- */
+function DottedProgressRing({ pct, size = 128 }: { pct: number; size?: number }) {
+  const stroke = 7;
+  const r = (size - stroke) / 2 - 2;
+  const c = 2 * Math.PI * r;
+  const filled = (pct / 100) * c;
+  return (
+    <div className="relative" style={{ width: size, height: size }} data-testid="onboarding-progress-ring">
+      <svg width={size} height={size} className="-rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#D7DCE2" strokeWidth={stroke} strokeLinecap="round" strokeDasharray="1 9" />
+        <circle
+          cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#0066CC" strokeWidth={stroke} strokeLinecap="round"
+          strokeDasharray={`${filled} ${c - filled}`}
+          style={{ transition: 'stroke-dasharray 400ms ease' }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <span className="font-mono text-xl font-bold text-[#1F2937] tabular-nums" data-testid="onboarding-progress-pct">{pct}%</span>
+      </div>
+    </div>
+  );
+}
+
+/* ---------- collapsible section ---------- */
+function Section({
+  title, open, onToggle, needsReview, children,
+}: { title: string; open: boolean; onToggle: () => void; needsReview: boolean; children: React.ReactNode }) {
+  return (
+    <div className={`rounded-md border transition-colors ${needsReview ? 'border-[#F59E0B]/70 bg-[#FFFBEB]/40' : 'border-[#E2E6EA] bg-white'}`}>
+      <button type="button" onClick={onToggle} className="w-full flex items-center gap-2 px-4 py-3 text-left">
+        <ChevronDown size={14} className={`text-[#5B6470] transition-transform ${open ? '' : '-rotate-90'}`} />
+        <span className="flex-1 text-sm font-semibold text-[#1F2937]">{title}</span>
+        {needsReview && (
+          <span className="flex items-center gap-1 text-[10px] font-medium text-[#B45309] bg-[#F59E0B]/15 px-2 py-0.5 rounded-full">
+            <AlertTriangle size={10} /> Needs review
+          </span>
+        )}
+        {!needsReview && <Check size={13} className="text-[#10B981]" />}
+      </button>
+      {open && <div className="px-4 pb-4 pt-1 space-y-3">{children}</div>}
+    </div>
+  );
+}
+
+function Field({
+  label, value, onChange, missing, placeholder, textarea,
+}: { label: string; value: string; onChange: (v: string) => void; missing?: boolean; placeholder?: string; textarea?: boolean }) {
+  const cls = `w-full rounded-md px-3 py-2 text-sm text-[#1F2937] outline-none transition-all duration-150 bg-white border focus:shadow-[0_0_0_2px_#0066CC] ${
+    missing ? 'border-[#F59E0B] shadow-[0_0_0_1px_#F59E0B]' : 'border-[#E2E6EA]'
+  }`;
+  return (
+    <label className="block">
+      <span className="flex items-center gap-1.5 text-[11px] font-medium text-[#5B6470] mb-1">
+        {label}
+        {missing && <span className="text-[9px] font-semibold text-[#B45309] bg-[#F59E0B]/15 px-1.5 py-px rounded-full">missing</span>}
+      </span>
+      {textarea
+        ? <textarea rows={3} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={`${cls} resize-y`} />
+        : <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cls} />}
+    </label>
+  );
+}
+
+export type OnboardingGoal = 'build-resume' | 'tailor-jd' | 'apply-jobs';
+
+export function OnboardingWizard({
+  initialProfile,
+  onSaveProfile,
+  onComplete,
+  notify,
+}: {
+  initialProfile: ResumeProfile;
+  onSaveProfile: (p: ResumeProfile) => void;
+  /** Called when the user locks in a template — host typically routes to Market + triggers the scan. */
+  onComplete: () => void;
+  notify: (msg: string) => void;
+}) {
+  const [draft, setDraft] = useState<ResumeProfile>(() => ({ ...EMPTY_PROFILE, ...initialProfile }));
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [selectedTemplate, setSelectedTemplate] = useState<ResumeTemplateId | null>(null);
+  const [extracting, setExtracting] = useState(false);
+  const [extracted, setExtracted] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
+  const [openSection, setOpenSection] = useState('personal');
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const completion = useMemo(() => profileCompletion(draft), [draft]);
+  const missing = useMemo(() => requiredMissing(draft), [draft]);
+  const ready = isProfileReady(draft);
+  const design = useMemo(() => clampDesignConfig(draft.design ?? DEFAULT_RESUME_DESIGN), [draft.design]);
+  const patch = (p: Partial<ResumeProfile>) => setDraft((d) => ({ ...d, ...p }));
+  const slotMissing = (key: string) => completion.slots.find((s) => s.key === key)?.filled === false;
+
+  const handleFile = async (file: File) => {
+    if (!/\.(pdf|docx|txt)$/i.test(file.name)) {
+      notify('Unsupported file type — upload a .pdf, .docx, or .txt resume');
+      return;
+    }
+    setExtracting(true);
+    try {
+      const text = await file.text();
+      const parsed = parseUploadedResumeText(text, draft);
+      setDraft(parsed);
+      setExtracted(true);
+      notify(`Extracted career graph from ${file.name}`);
+      setStep(2);
+      setOpenSection('personal');
+    } catch {
+      notify('Could not parse that file — try a plain-text export');
+    } finally {
+      setExtracting(false);
+    }
+  };
+
+  const finish = () => {
+    onSaveProfile(draft);
+    notify('Profile validated — generating resume previews across all templates');
+    setStep(3);
+  };
+
+  const confirmTemplate = () => {
+    if (!selectedTemplate) return;
+    const tpl = RESUME_TEMPLATES.find((t) => t.id === selectedTemplate);
+    if (tpl) {
+      const withDesign = { ...draft, design: clampDesignConfig(tpl.config) };
+      setDraft(withDesign);
+      onSaveProfile(withDesign);
+      notify(`Locked in ${tpl.name} — scanning the market for predicted roles`);
+    }
+    onComplete();
+  };
+
+  /* ------- Step 3: multi-template masonry gallery ------- */
+  if (step === 3) {
+    return (
+      <div className="h-full flex flex-col max-w-[1400px] mx-auto py-2 px-1">
+        <div className="flex items-center gap-4 mb-3">
+          <DottedProgressRing pct={100} size={64} />
+          <div className="flex-1">
+            <h2 className="text-lg font-bold text-[#1F2937]">Choose your resume design</h2>
+            <p className="text-xs text-[#5B6470] mt-0.5">Step 3 — every variant below is rendered live with your verified career data. Click to select, then continue to market role prediction.</p>
+          </div>
+        </div>
+        <TemplateGallery
+          profile={draft}
+          selectedId={selectedTemplate}
+          onSelect={setSelectedTemplate}
+          onConfirm={confirmTemplate}
+          confirmLabel="Next: Predict Target Roles →"
+        />
+      </div>
+    );
+  }
+
+  /* ------- Steps 1-2: split layout ------- */
+  return (
+    <div className="h-full flex gap-5 max-w-[1240px] mx-auto py-2" data-testid="onboarding-wizard">
+      {/* Left column */}
+      <div className="flex-1 min-w-0 flex flex-col gap-4 overflow-y-auto pr-1 pb-4">
+        <div className="flex items-center gap-5">
+          <DottedProgressRing pct={completion.pct} />
+          <div>
+            <h2 className="text-lg font-bold text-[#1F2937]">Build your profile</h2>
+            <p className="text-xs text-[#5B6470] mt-0.5">
+              {step === 1 ? 'Step 1 of 2 — upload a resume to auto-extract your career graph' : 'Step 2 of 2 — review extracted fields and fill the gaps'}
+            </p>
+            <div className="mt-2 flex items-center gap-1.5">
+              {[1, 2].map((s) => (
+                <span key={s} className={`h-1.5 rounded-full transition-all ${s === step ? 'w-8 bg-[#0066CC]' : s < step ? 'w-4 bg-[#10B981]' : 'w-4 bg-[#D7DCE2]'}`} />
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {step === 1 && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+            <div
+              data-testid="onboarding-dropzone"
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                const f = e.dataTransfer.files?.[0];
+                if (f) void handleFile(f);
+              }}
+              onClick={() => fileRef.current?.click()}
+              className={`cursor-pointer rounded-md border-2 border-dashed px-6 py-12 flex flex-col items-center gap-3 text-center transition-colors ${
+                dragOver ? 'border-[#0066CC] bg-[#EBF4FF]' : 'border-[#C7D0DA] bg-white hover:border-[#0066CC]/60'
+              }`}
+            >
+              <span className="w-12 h-12 rounded-full bg-[#EBF4FF] text-[#0066CC] flex items-center justify-center">
+                <Upload size={20} strokeWidth={1.8} />
+              </span>
+              <div className="text-sm font-semibold text-[#1F2937]">
+                {extracting ? 'Extracting career graph…' : 'Drop your resume here, or click to browse'}
+              </div>
+              <div className="text-xs text-[#5B6470]">Accepts .pdf, .docx, or .txt — extraction fills the form and knowledge graph automatically</div>
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".pdf,.docx,.txt"
+                className="hidden"
+                data-testid="onboarding-file-input"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleFile(f);
+                }}
+              />
+            </div>
+            <div className="text-center">
+              <button
+                data-testid="onboarding-scratch-link"
+                onClick={() => { setStep(2); setOpenSection('personal'); }}
+                className="text-xs font-medium text-[#0066CC] hover:underline"
+              >
+                Or start from scratch
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {step === 2 && (
+          <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-3">
+            <Section title="Personal Info" open={openSection === 'personal'} onToggle={() => setOpenSection(openSection === 'personal' ? '' : 'personal')}
+              needsReview={slotMissing('fullName') || slotMissing('email') || slotMissing('headline')}>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Full name" value={draft.fullName} missing={slotMissing('fullName')} onChange={(v) => patch({ fullName: v })} placeholder="Ada Lovelace" />
+                <Field label="Email" value={draft.email} missing={slotMissing('email')} onChange={(v) => patch({ email: v })} placeholder="ada@example.com" />
+                <Field label="Professional headline" value={draft.headline} missing={slotMissing('headline')} onChange={(v) => patch({ headline: v })} placeholder="Senior Frontend Engineer" />
+                <Field label="Phone" value={draft.phone} missing={slotMissing('phone')} onChange={(v) => patch({ phone: v })} placeholder="+1 555 0100" />
+                <Field label="Location" value={draft.location} missing={slotMissing('location')} onChange={(v) => patch({ location: v })} placeholder="New York, NY" />
+                <Field label="LinkedIn URL" value={draft.linkedInUrl} missing={slotMissing('linkedInUrl')} onChange={(v) => patch({ linkedInUrl: v })} placeholder="https://linkedin.com/in/…" />
+              </div>
+            </Section>
+
+            <Section title="Summary" open={openSection === 'summary'} onToggle={() => setOpenSection(openSection === 'summary' ? '' : 'summary')} needsReview={slotMissing('summary')}>
+              <Field label="Professional summary" value={draft.summary} missing={slotMissing('summary')} textarea onChange={(v) => patch({ summary: v })} placeholder="2-3 sentence pitch with your strongest quantified outcomes…" />
+            </Section>
+
+            <Section title="Skills" open={openSection === 'skills'} onToggle={() => setOpenSection(openSection === 'skills' ? '' : 'skills')} needsReview={slotMissing('skills')}>
+              <Field
+                label={`Skills (${draft.skills.filter((s) => s.trim()).length}/3 minimum) — comma separated`}
+                value={draft.skills.join(', ')}
+                missing={slotMissing('skills')}
+                onChange={(v) => patch({ skills: v.split(',').map((s) => s.trim()).filter(Boolean) })}
+                placeholder="typescript, react, node.js"
+              />
+            </Section>
+
+            <Section title="Experience" open={openSection === 'experience'} onToggle={() => setOpenSection(openSection === 'experience' ? '' : 'experience')} needsReview={slotMissing('experience')}>
+              {draft.experience.length === 0 && (
+                <button
+                  onClick={() => patch({ experience: [{ id: `exp-${Date.now()}`, role: '', company: '', duration: '', highlights: [] }] })}
+                  className="text-xs font-medium text-[#0066CC] border border-[#0066CC] rounded-md px-3 py-1.5 bg-white hover:bg-[#EBF4FF]"
+                >
+                  + Add experience entry
+                </button>
+              )}
+              {draft.experience.map((exp: ExperienceItem) => (
+                <div key={exp.id} className="grid grid-cols-2 gap-3 border-t border-[#E2E6EA] pt-3 first:border-0 first:pt-0">
+                  <Field label="Role" value={exp.role} missing={!exp.role.trim()} onChange={(v) => patch({ experience: draft.experience.map((x) => (x.id === exp.id ? { ...x, role: v } : x)) })} />
+                  <Field label="Company" value={exp.company} missing={!exp.company.trim()} onChange={(v) => patch({ experience: draft.experience.map((x) => (x.id === exp.id ? { ...x, company: v } : x)) })} />
+                  <Field label="Duration" value={exp.duration} onChange={(v) => patch({ experience: draft.experience.map((x) => (x.id === exp.id ? { ...x, duration: v } : x)) })} placeholder="2021 — Present" />
+                  <div className="col-span-2">
+                    <Field label="Highlights — one per line" value={exp.highlights.join('\n')} textarea
+                      onChange={(v) => patch({ experience: draft.experience.map((x) => (x.id === exp.id ? { ...x, highlights: v.split('\n').filter((h) => h.trim()) } : x)) })} />
+                  </div>
+                </div>
+              ))}
+            </Section>
+
+            <Section title="Education" open={openSection === 'education'} onToggle={() => setOpenSection(openSection === 'education' ? '' : 'education')} needsReview={slotMissing('education')}>
+              <Field label="Education" value={draft.education} missing={slotMissing('education')} onChange={(v) => patch({ education: v })} placeholder="BS Computer Science — MIT, 2019" />
+            </Section>
+
+            <div className="flex items-center justify-between pt-2">
+              <span className="text-xs text-[#5B6470]">
+                {ready ? 'All required fields complete' : `${missing.length} required field${missing.length === 1 ? '' : 's'} remaining: ${missing.slice(0, 2).join(', ')}${missing.length > 2 ? '…' : ''}`}
+              </span>
+              <button
+                data-testid="onboarding-next"
+                onClick={finish}
+                disabled={!ready}
+                className="px-8 py-2.5 rounded-md bg-[#0066CC] text-white text-sm font-semibold hover:bg-[#0052A3] disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              >
+                Generate Resume Previews →
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </div>
+
+      {/* Right column — live A4 preview */}
+      <div className="w-[420px] shrink-0 flex flex-col gap-2 overflow-hidden">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold text-[#1F2937]">Live Resume Preview</span>
+          <span
+            data-testid="extracted-fields-badge"
+            className={`text-[10px] font-mono px-2 py-0.5 rounded-full ${extracted || completion.filledCount > 0 ? 'bg-[#ECFDF5] text-[#047857]' : 'bg-[#F1F3F5] text-[#5B6470]'}`}
+          >
+            {extracted ? 'Extracted fields' : 'Fields'} {completion.filledCount}/{completion.totalCount} matched
+          </span>
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto rounded-md border border-[#E2E6EA] bg-[#F1F3F5] p-3">
+          <div className="mx-auto" style={{ width: 381, height: 539 }}>
+            <div style={{ transform: 'scale(0.48)', transformOrigin: 'top left', width: 794, height: 1123 }} className="bg-white shadow-md">
+              <A4PageDocument profile={draft} design={design} />
+            </div>
+          </div>
+        </div>
+        <AnimatePresence>
+          {draft.fullName && (
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-[10px] text-[#5B6470] text-center">
+              Every edit on the left reflects here instantly — 794×1123px A4
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+}

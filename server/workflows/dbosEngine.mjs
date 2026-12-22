@@ -1,0 +1,676 @@
+// DBOS 5.7.0 durable workflow engine.
+// Two runtime modes:
+//  1. dbos-postgres: real DBOS durable execution when DBOS_SYSTEM_DATABASE_URL is set
+//  2. dbos-local-checkpoint: zero-config local mode — atomic JSON checkpoints in
+//     data/dbos-workflows.json so paused/interrupted workflows survive restarts.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runStagehandStep, completeStagehandOtpStep } from '../automation/stagehandRunner.mjs';
+import { upsertWorkflowStep, persistApplicationSnapshot, loadWorkspaceState } from '../state/store.mjs';
+import { persistTailoredResumePdf, rehydrateWorkflowContext } from './recovery.mjs';
+import { storeHumanInputAnswers } from './humanInput.mjs';
+import { setAwaitingHumanInputCount } from '../automation/engineStatus.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+let dbosMode = 'dbos-local-checkpoint';
+let dbosReady = false;
+let dbosPostgresAvailable = false;
+
+function dataDir() {
+  return process.env.ORBIT_DATA_DIR
+    ? path.resolve(process.env.ORBIT_DATA_DIR)
+    : path.join(__dirname, '..', '..', 'data');
+}
+
+function workflowFile() {
+  return path.join(dataDir(), 'dbos-workflows.json');
+}
+
+function ensureDataDir() {
+  fs.mkdirSync(dataDir(), { recursive: true });
+}
+
+function loadWorkflows() {
+  ensureDataDir();
+  try {
+    const file = workflowFile();
+    if (fs.existsSync(file)) {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return Array.isArray(parsed) ? parsed.filter((row) => row && typeof row === 'object') : [];
+    }
+  } catch {
+    // corrupted — start fresh rather than losing the server
+  }
+  return [];
+}
+
+function sleepSync(ms) {
+  const sab = new SharedArrayBuffer(4);
+  const int32 = new Int32Array(sab);
+  Atomics.wait(int32, 0, 0, ms);
+}
+
+function acquireWorkflowLock() {
+  ensureDataDir();
+  const lockFile = `${workflowFile()}.lock`;
+  const started = Date.now();
+  for (;;) {
+    try {
+      const fd = fs.openSync(lockFile, 'wx');
+      return () => {
+        try { fs.closeSync(fd); } catch { /* already closed */ }
+        try { fs.unlinkSync(lockFile); } catch { /* another cleaner won the race */ }
+      };
+    } catch (err) {
+      if (err?.code !== 'EEXIST') throw err;
+      try {
+        const stat = fs.statSync(lockFile);
+        if (Date.now() - stat.mtimeMs > 10000) fs.unlinkSync(lockFile);
+      } catch { /* lock disappeared */ }
+      if (Date.now() - started > 12000) throw new Error('workflow journal lock timeout');
+      sleepSync(4);
+    }
+  }
+}
+
+function isRetryableRenameError(err) {
+  return ['EPERM', 'EBUSY', 'EACCES', 'ENOENT'].includes(err?.code);
+}
+
+function writeWorkflowsUnlocked(workflows) {
+  ensureDataDir();
+  // Unique temp name: parallel test/dev API processes may checkpoint different
+  // lanes into the same data dir; a shared *.tmp path causes ENOENT rename races.
+  const tmp = `${workflowFile()}.${process.pid}.${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(workflows, null, 2));
+
+  // Windows indexing/antivirus/Electron file watchers can transiently hold the
+  // destination open and make rename fail with EPERM/EBUSY. Retry briefly, then
+  // use copy+unlink as a final durability fallback rather than dropping the
+  // checkpoint or leaving temp-file debris behind.
+  let renameError = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      fs.renameSync(tmp, workflowFile());
+      return;
+    } catch (err) {
+      renameError = err;
+      if (!isRetryableRenameError(err) || attempt === 2) break;
+      sleepSync(25 * (attempt + 1));
+    }
+  }
+
+  try {
+    fs.copyFileSync(tmp, workflowFile());
+    try { fs.unlinkSync(tmp); } catch { /* best-effort cleanup */ }
+    console.warn('[dbos] workflow journal rename failed; used copy fallback:', renameError?.code ?? renameError);
+    return;
+  } catch (copyError) {
+    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch { /* best-effort cleanup */ }
+    const err = copyError instanceof Error ? copyError : new Error(String(copyError));
+    err.message = `workflow journal write failed (rename: ${renameError?.code ?? renameError}; copy: ${err.message})`;
+    throw err;
+  }
+}
+
+function cleanupOrphanedWorkflowTempFiles({ olderThanMs = 60_000 } = {}) {
+  ensureDataDir();
+  const base = path.basename(workflowFile());
+  const cutoff = Date.now() - olderThanMs;
+  let removed = 0;
+  try {
+    for (const entry of fs.readdirSync(dataDir(), { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      if (!entry.name.startsWith(`${base}.`) || !entry.name.endsWith('.tmp')) continue;
+      const file = path.join(dataDir(), entry.name);
+      try {
+        const stat = fs.statSync(file);
+        if (stat.mtimeMs < cutoff) {
+          fs.unlinkSync(file);
+          removed += 1;
+        }
+      } catch { /* raced with an active writer/cleaner — non-fatal */ }
+    }
+  } catch { /* data dir read failure is non-fatal during boot */ }
+  return removed;
+}
+
+function saveWorkflows(workflows) {
+  const release = acquireWorkflowLock();
+  try {
+    writeWorkflowsUnlocked(workflows);
+  } finally {
+    release();
+  }
+}
+
+function upsertWorkflow(workflow) {
+  const release = acquireWorkflowLock();
+  try {
+    // Re-read inside the cooperative cross-process lock so lanes in separate
+    // API processes merge rather than clobbering each other's journal rows.
+    const all = loadWorkflows();
+    const idx = all.findIndex((w) => w.workflowId === workflow.workflowId);
+    if (idx >= 0) all[idx] = workflow;
+    else all.push(workflow);
+    writeWorkflowsUnlocked(all);
+  } finally {
+    release();
+  }
+}
+
+function checkpointStep(workflow, stepName, output) {
+  if (!Array.isArray(workflow.steps)) workflow.steps = [];
+  const step = { name: stepName, completedAt: new Date().toISOString(), output };
+  workflow.steps.push(step);
+  workflow.updatedAt = step.completedAt;
+  upsertWorkflow(workflow);
+  // SQLite durable step mirror. The store API is async but sync-resolving;
+  // serialize output because better-sqlite3 binds primitive types only.
+  void upsertWorkflowStep({
+    workflowId: workflow.workflowId,
+    stepName,
+    status: 'completed',
+    output: output == null ? null : JSON.stringify(output),
+  }).catch(() => {});
+}
+
+function workflowJobSnapshot(workflow) {
+  return workflow?.jobSnapshot && typeof workflow.jobSnapshot === 'object'
+    ? workflow.jobSnapshot
+    : {
+        id: workflow?.jobId ?? '',
+        title: workflow?.jobTitle ?? '',
+        company: workflow?.company ?? '',
+        matchScore: workflow?.matchScore ?? 0,
+        source: workflow?.jobSource ?? workflow?.otpChallenge?.provider ?? 'Direct ATS',
+        url: workflow?.jobUrl ?? '',
+      };
+}
+
+function compactSnapshotValue(value, depth = 0) {
+  if (typeof value === 'string') return value.slice(0, 4000);
+  if (Array.isArray(value)) return value.slice(0, 80).map((row) => compactSnapshotValue(row, depth + 1));
+  if (value && typeof value === 'object' && depth < 5) {
+    return Object.fromEntries(
+      Object.entries(value)
+        .slice(0, 120)
+        .map(([key, row]) => [key, compactSnapshotValue(row, depth + 1)])
+    );
+  }
+  if (value && typeof value === 'object') return null;
+  return value;
+}
+
+const PROFILE_SNAPSHOT_KEYS = [
+  'fullName', 'email', 'phone', 'location', 'linkedInUrl', 'portfolioUrl', 'githubUrl',
+  'headline', 'summary', 'yearsExperience', 'skills', 'education', 'minSalary', 'workMode',
+  'humanInputMemory', 'humanInputAnswers',
+];
+
+function snapshotProfileForWorkflow(profile) {
+  const source = profile && typeof profile === 'object' ? profile : {};
+  const snapshot = {};
+  for (const key of PROFILE_SNAPSHOT_KEYS) {
+    if (source[key] !== undefined) snapshot[key] = compactSnapshotValue(source[key]);
+  }
+  // PDF/base64 artifacts deliberately live on disk, not in the durable JSON journal.
+  return snapshot;
+}
+
+function snapshotAccountForWorkflow(account) {
+  if (!account || typeof account !== 'object') return null;
+  return compactSnapshotValue({
+    id: account.id ?? '',
+    label: account.label ?? '',
+    email: account.email ?? '',
+    provider: account.provider ?? '',
+  });
+}
+
+function snapshotFormAnalysisForWorkflow(formAnalysis) {
+  if (!formAnalysis || typeof formAnalysis !== 'object') return null;
+  const copy = compactSnapshotValue(formAnalysis);
+  if (!copy || typeof copy !== 'object') return null;
+  // Raw DOM/HTML is not needed for resume and can be megabytes in size.
+  delete copy.html;
+  delete copy.rawHtml;
+  delete copy.inputHtml;
+  if (Array.isArray(copy.mappings)) copy.mappings = copy.mappings.slice(0, 160);
+  if (Array.isArray(copy.humanInputRequired)) copy.humanInputRequired = copy.humanInputRequired.slice(0, 80);
+  if (Array.isArray(copy.stagehandActionPlan)) copy.stagehandActionPlan = copy.stagehandActionPlan.slice(0, 160);
+  return copy;
+}
+
+function ensureWorkflowShape(workflow) {
+  if (!workflow || typeof workflow !== 'object') return workflow;
+  if (!Array.isArray(workflow.steps)) workflow.steps = [];
+  if (!workflow.profileSnapshot || typeof workflow.profileSnapshot !== 'object') workflow.profileSnapshot = {};
+  else workflow.profileSnapshot = snapshotProfileForWorkflow(workflow.profileSnapshot);
+  if (workflow.accountSnapshot && typeof workflow.accountSnapshot === 'object') {
+    workflow.accountSnapshot = snapshotAccountForWorkflow(workflow.accountSnapshot);
+  } else if (workflow.accountId || workflow.accountLabel) {
+    workflow.accountSnapshot = snapshotAccountForWorkflow({ id: workflow.accountId, label: workflow.accountLabel });
+  } else {
+    workflow.accountSnapshot = null;
+  }
+  workflow.emailOtpGuard = Boolean(workflow.emailOtpGuard);
+  workflow.formAnalysis = snapshotFormAnalysisForWorkflow(workflow.formAnalysis);
+  if (!Array.isArray(workflow.humanInputAnswers)) workflow.humanInputAnswers = [];
+  return workflow;
+}
+
+function workflowProfileSnapshot(workflow) {
+  return workflow?.profileSnapshot && typeof workflow.profileSnapshot === 'object' ? workflow.profileSnapshot : {};
+}
+
+function workflowAccountSnapshot(workflow) {
+  return workflow?.accountSnapshot && typeof workflow.accountSnapshot === 'object' ? workflow.accountSnapshot : null;
+}
+
+function normalizeLoadedWorkflowForResume(workflow) {
+  if (!workflow || typeof workflow !== 'object') return workflow ?? null;
+  const repairs = {
+    profileSnapshot: !workflow?.profileSnapshot || typeof workflow.profileSnapshot !== 'object',
+    accountSnapshot: Boolean((workflow?.accountId || workflow?.accountLabel) && (!workflow?.accountSnapshot || typeof workflow.accountSnapshot !== 'object')),
+    steps: !Array.isArray(workflow?.steps),
+  };
+  ensureWorkflowShape(workflow);
+  if (repairs.profileSnapshot || repairs.accountSnapshot || repairs.steps) {
+    checkpointStep(workflow, 'workflow_context_repaired', {
+      reason: 'legacy/corrupted workflow journal row missing durable resume context; repaired with safe empty fallbacks',
+      repairs,
+    });
+  }
+  return workflow;
+}
+
+async function mergeStoredHumanInputMemory(profile) {
+  try {
+    const state = await loadWorkspaceState();
+    const activeNamed = Array.isArray(state?.profiles)
+      ? state.profiles.find((p) => p?.id === (state.activeProfileId ?? state.profiles[0]?.id))
+      : null;
+    const memory = {
+      ...(activeNamed?.humanInputMemory ?? {}),
+      ...(state?.profile?.humanInputMemory ?? {}),
+      ...(profile?.humanInputMemory ?? {}),
+    };
+    return Object.keys(memory).length > 0 ? { ...(profile ?? {}), humanInputMemory: memory } : profile;
+  } catch {
+    return profile;
+  }
+}
+
+function sanitizeRehydrationOutput(context) {
+  if (!context) return null;
+  const { session, ...serializable } = context;
+  return serializable;
+}
+
+function scanOrphanedRunningWorkflows() {
+  const release = acquireWorkflowLock();
+  let all;
+  try {
+    all = loadWorkflows();
+    let changed = false;
+    const now = new Date().toISOString();
+    for (const workflow of all) {
+      if (!workflow || typeof workflow !== 'object' || workflow.status !== 'running') continue;
+      if (!Array.isArray(workflow.steps)) workflow.steps = [];
+      workflow.status = 'awaiting_recovery';
+      workflow.recoveryRequired = true;
+      workflow.updatedAt = now;
+      if (!workflow.steps.some((s) => s.name === 'recovery_orphan_detected')) {
+        workflow.steps.push({
+          name: 'recovery_orphan_detected',
+          completedAt: now,
+          output: {
+            reason: 'server restarted while workflow status was running; browser session is orphaned and must be rehydrated',
+            previousStatus: 'running',
+          },
+        });
+      }
+      void upsertWorkflowStep({
+        workflowId: workflow.workflowId,
+        stepName: 'recovery_orphan_detected',
+        status: 'awaiting_recovery',
+        output: JSON.stringify({ previousStatus: 'running', detectedAt: now }),
+      }).catch(() => {});
+      changed = true;
+    }
+    if (changed) writeWorkflowsUnlocked(all);
+  } finally {
+    release();
+  }
+  return all.filter((w) => w.status === 'awaiting_recovery').length;
+}
+
+export async function initDbosEngine() {
+  if (dbosReady) return dbosMode;
+  if (process.env.DBOS_SYSTEM_DATABASE_URL) {
+    try {
+      const { DBOS } = await import('@dbos-inc/dbos-sdk');
+      DBOS.setConfig({
+        name: 'orbit-apply',
+        systemDatabaseUrl: process.env.DBOS_SYSTEM_DATABASE_URL,
+      });
+      await DBOS.launch();
+      dbosMode = 'dbos-postgres';
+      dbosPostgresAvailable = true;
+    } catch (err) {
+      console.warn('[dbos] postgres mode unavailable, falling back to local checkpoint mode:', err instanceof Error ? err.message : err);
+      dbosMode = 'dbos-local-checkpoint';
+    }
+  }
+  const removedTmp = cleanupOrphanedWorkflowTempFiles();
+  if (removedTmp > 0) console.warn(`[dbos] removed ${removedTmp} orphaned workflow journal temp file(s)`);
+  scanOrphanedRunningWorkflows();
+  dbosReady = true;
+  return dbosMode;
+}
+
+export function getDbosStatus() {
+  const all = loadWorkflows();
+  const awaitingHumanInput = all.filter((w) => w.status === 'awaiting_human_input').length;
+  const deferred = all.filter((w) => w.status === 'deferred_daily_cap').length;
+  setAwaitingHumanInputCount(awaitingHumanInput);
+  return {
+    sdkVersion: '5.7.0',
+    mode: dbosMode,
+    postgresAvailable: dbosPostgresAvailable,
+    counts: {
+      total: all.length,
+      running: all.filter((w) => w.status === 'running').length,
+      awaitingOtp: all.filter((w) => w.status === 'awaiting_email_otp').length,
+      awaitingRecovery: all.filter((w) => w.status === 'awaiting_recovery').length,
+      awaitingHumanInput,
+      deferredDailyCap: deferred,
+      completed: all.filter((w) => w.status === 'completed').length,
+      failed: all.filter((w) => w.status === 'failed').length,
+    },
+  };
+}
+
+export function listDurableWorkflows() {
+  return loadWorkflows().sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
+}
+
+export function listAwaitingHumanInputWorkflows() {
+  return listDurableWorkflows().filter((w) => w.status === 'awaiting_human_input');
+}
+
+export function getDurableWorkflow(workflowId) {
+  return loadWorkflows().find((w) => w.workflowId === workflowId) ?? null;
+}
+
+export function newWorkflowId() {
+  return `dbos-wf-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+}
+
+function baseWorkflowRecord({ workflowId = newWorkflowId(), job, profile, account, mode, status = 'running' }) {
+  const safeJob = job && typeof job === 'object' ? job : {};
+  return {
+    workflowId,
+    jobId: safeJob.id ?? '',
+    jobTitle: safeJob.title ?? '',
+    company: safeJob.company ?? '',
+    jobUrl: safeJob.url ?? '',
+    jobSource: safeJob.source ?? 'Direct ATS',
+    jobSnapshot: compactSnapshotValue({ ...safeJob }),
+    matchScore: safeJob.matchScore ?? 0,
+    accountId: account?.id ?? '',
+    accountLabel: account?.label ?? '',
+    accountSnapshot: snapshotAccountForWorkflow(account),
+    profileSnapshot: snapshotProfileForWorkflow(profile),
+    emailOtpGuard: false,
+    formAnalysis: null,
+    mode,
+    status,
+    steps: [],
+    otpChallenge: null,
+    humanInputChallenge: null,
+    humanInputAnswers: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function createDeferredWorkflow({ workflowId = newWorkflowId(), job, profile, account, mode, scheduledFor, reason = 'daily_cap' }) {
+  const workflow = baseWorkflowRecord({ workflowId, job, profile, account, mode, status: 'deferred_daily_cap' });
+  workflow.deferredReason = reason;
+  workflow.scheduledFor = scheduledFor;
+  checkpointStep(workflow, 'daily_cap_deferred', { scheduledFor, reason });
+  return workflow;
+}
+
+async function finalizeWorkflowApplication(workflow, persistApplication) {
+  const application = persistApplication({
+    job: workflowJobSnapshot(workflow),
+    profile: workflow.profileSnapshot,
+    accountId: workflow.accountId,
+    accountLabel: workflow.accountLabel,
+    mode: workflow.mode === 'desktop-assisted' ? 'desktop-assisted' : 'auto',
+    tailoredCoverNote: workflow.tailoredCoverNote ?? '',
+  });
+
+  workflow.status = 'completed';
+  workflow.applicationId = application.id;
+  workflow.updatedAt = new Date().toISOString();
+  checkpointStep(workflow, 'finalize_submission', {
+    applicationId: application.id,
+    confirmationCode: application.confirmationCode,
+  });
+  upsertWorkflow(workflow);
+
+  // Infra hook: immutable terminal snapshot. Reuse the exact tailored PDF bytes
+  // written at fill time whenever available.
+  try {
+    let pdfBase64 = null;
+    if (workflow.tailoredResumePdfPath && fs.existsSync(workflow.tailoredResumePdfPath)) {
+      pdfBase64 = fs.readFileSync(workflow.tailoredResumePdfPath).toString('base64');
+    }
+    await persistApplicationSnapshot(application, {
+      pdfBase64,
+      coverLetter: workflow.tailoredCoverNote ?? '',
+      confirmationCode: application.confirmationCode,
+    });
+  } catch (err) {
+    console.warn('[dbos] terminal snapshot persist failed (non-fatal):', err instanceof Error ? err.message : err);
+  }
+  return application;
+}
+
+export async function startDurableApplyWorkflow({
+  job,
+  profile,
+  account,
+  mode,
+  tailoredCoverNote,
+  emailOtpGuard,
+  persistApplication,
+  formAnalysis,
+  fields,
+  html,
+  humanInputAnswers,
+  workflowId: providedWorkflowId,
+}) {
+  await initDbosEngine();
+  profile = await mergeStoredHumanInputMemory(profile);
+
+  const workflowId = providedWorkflowId ?? newWorkflowId();
+  const workflow = baseWorkflowRecord({ workflowId, job, profile, account, mode });
+  workflow.tailoredCoverNote = tailoredCoverNote ?? '';
+  workflow.emailOtpGuard = Boolean(emailOtpGuard);
+  workflow.formAnalysis = snapshotFormAnalysisForWorkflow(formAnalysis);
+  // The initial upsert is the pre-first-step durable checkpoint: every resume
+  // path (human-input, OTP, crash rehydration) must have complete trimmed
+  // profile/account/job context even if the process dies immediately after it.
+  upsertWorkflow(workflow);
+
+  // Step 1: wasm_tailor_note
+  checkpointStep(workflow, 'wasm_tailor_note', {
+    noteChars: (tailoredCoverNote ?? '').length,
+    engine: 'assemblyscript-wasm',
+  });
+
+  // Step 2 artifact: persist the exact tailored resume PDF bytes at fill time.
+  const artifact = persistTailoredResumePdf({ workflowId, profile, tailoredCoverNote });
+  workflow.tailoredResumePdfPath = artifact.pdfPath;
+  upsertWorkflow(workflow);
+
+  // Step 2: stagehand_fill_form
+  const shResult = await runStagehandStep({
+    job,
+    profile,
+    account,
+    tailoredCoverNote,
+    mode,
+    emailOtpGuard,
+    formAnalysis,
+    fields,
+    html,
+    humanInputAnswers,
+    tailoredResumePdfPath: artifact.pdfPath,
+  });
+  if (!workflow.formAnalysis && shResult.formAnalysis) {
+    workflow.formAnalysis = snapshotFormAnalysisForWorkflow(shResult.formAnalysis);
+  }
+  checkpointStep(workflow, 'stagehand_fill_form', {
+    mode: shResult.mode,
+    actions: shResult.actions,
+    needsEmailVerification: shResult.needsEmailVerification,
+    needsHumanInput: Boolean(shResult.needsHumanInput),
+    tailoredResumePdfPath: artifact.pdfPath,
+    tailoredResumePdfBytes: artifact.byteLength,
+  });
+
+  if (shResult.needsHumanInput && shResult.humanInputChallenge) {
+    workflow.status = 'awaiting_human_input';
+    workflow.humanInputChallenge = shResult.humanInputChallenge;
+    workflow.updatedAt = new Date().toISOString();
+    checkpointStep(workflow, 'human_input_required', {
+      questionCount: shResult.humanInputChallenge.questions.length,
+      fields: shResult.humanInputChallenge.questions.map((q) => q.fieldId),
+    });
+    upsertWorkflow(workflow);
+    return { workflow, application: null };
+  }
+
+  if (shResult.needsEmailVerification && shResult.otpChallenge) {
+    workflow.status = 'awaiting_email_otp';
+    workflow.otpChallenge = shResult.otpChallenge;
+    workflow.tailoredCoverNote = tailoredCoverNote ?? '';
+    workflow.updatedAt = new Date().toISOString();
+    upsertWorkflow(workflow);
+    return { workflow, application: null };
+  }
+
+  // Step 3: finalize_submission
+  const application = await finalizeWorkflowApplication(workflow, persistApplication);
+  return { workflow, application };
+}
+
+export async function resumeWorkflowWithEmailOtp(workflowId, { otpCode, verifiedViaAccount, persistApplication }) {
+  await initDbosEngine();
+
+  const workflow = normalizeLoadedWorkflowForResume(getDurableWorkflow(workflowId));
+  if (!workflow) {
+    return { error: 'workflow_not_found', workflow: null, application: null };
+  }
+  const canResume = workflow.status === 'awaiting_email_otp' || (workflow.status === 'awaiting_recovery' && workflow.otpChallenge);
+  if (!canResume) {
+    return { error: `workflow_not_awaiting_otp (status=${workflow.status})`, workflow, application: null };
+  }
+  if (!otpCode || String(otpCode).trim().length < 4) {
+    return { error: 'invalid_otp — code must be at least 4 characters', workflow, application: null };
+  }
+
+  workflow.status = 'running';
+  checkpointStep(workflow, 'email_otp_received', {
+    verifiedViaAccount: verifiedViaAccount ?? workflow.accountLabel,
+    codeLength: String(otpCode).length,
+  });
+
+  // Browser sessions are ephemeral. Rehydrate before OTP submission even in
+  // deterministic mode so the recovery step ordering is explicit and auditable.
+  const rehydrationContext = await rehydrateWorkflowContext(workflow);
+  workflow.tailoredResumePdfPath = rehydrationContext.pdfPath;
+  checkpointStep(workflow, 'rehydrate_workflow_context', sanitizeRehydrationOutput(rehydrationContext));
+
+  const otpResult = await completeStagehandOtpStep({
+    job: workflowJobSnapshot(workflow),
+    otpCode: String(otpCode).trim(),
+    workflowId,
+    rehydrationContext,
+  });
+  checkpointStep(workflow, 'stagehand_otp_submit', otpResult);
+
+  const application = await finalizeWorkflowApplication(workflow, persistApplication);
+  return { workflow, application };
+}
+
+export async function resumeWorkflowWithHumanInput(workflowId, { answers, persistApplication }) {
+  await initDbosEngine();
+
+  const workflow = normalizeLoadedWorkflowForResume(getDurableWorkflow(workflowId));
+  if (!workflow) {
+    return { error: 'workflow_not_found', workflow: null, application: null };
+  }
+  if (workflow.status !== 'awaiting_human_input') {
+    return { error: `workflow_not_awaiting_human_input (status=${workflow.status})`, workflow, application: null };
+  }
+  if (!Array.isArray(answers) || answers.length === 0) {
+    return { error: 'answers_required', workflow, application: null };
+  }
+
+  // Persist answers as durable evidence before resuming. This makes memory
+  // reuse available even if the process crashes immediately after this step.
+  await storeHumanInputAnswers({ answers }, { challenge: workflow.humanInputChallenge, source: `workflow:${workflowId}` });
+
+  workflow.status = 'running';
+  workflow.humanInputAnswers = answers;
+  checkpointStep(workflow, 'human_input_received', {
+    answerCount: answers.length,
+    fieldIds: answers.map((a) => a.fieldId).filter(Boolean),
+  });
+
+  const job = workflowJobSnapshot(workflow);
+  const shResult = await runStagehandStep({
+    job,
+    profile: workflowProfileSnapshot(workflow),
+    account: workflowAccountSnapshot(workflow),
+    tailoredCoverNote: workflow.tailoredCoverNote ?? '',
+    mode: workflow.mode,
+    emailOtpGuard: workflow.emailOtpGuard,
+    formAnalysis: workflow.formAnalysis,
+    humanInputAnswers: answers,
+    skipHumanInputGate: true,
+  });
+  checkpointStep(workflow, 'stagehand_fill_form_after_human_input', {
+    mode: shResult.mode,
+    actions: shResult.actions,
+    needsEmailVerification: shResult.needsEmailVerification,
+  });
+
+  if (shResult.needsEmailVerification && shResult.otpChallenge) {
+    workflow.status = 'awaiting_email_otp';
+    workflow.otpChallenge = shResult.otpChallenge;
+    workflow.updatedAt = new Date().toISOString();
+    upsertWorkflow(workflow);
+    return { workflow, application: null };
+  }
+
+  const application = await finalizeWorkflowApplication(workflow, persistApplication);
+  return { workflow, application };
+}
+
+/** Test support: reset runtime flags; does not delete durable workflow files. */
+export function _resetDbosEngineForTests() {
+  dbosReady = false;
+  dbosMode = 'dbos-local-checkpoint';
+  dbosPostgresAvailable = false;
+}

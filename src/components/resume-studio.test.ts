@@ -1,0 +1,102 @@
+import { describe, it, expect } from 'vitest';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import {
+  RESUME_ICON_NAMES,
+  RESUME_ICON_REGISTRY,
+  ResumeIcon,
+  validateIconRegistry,
+} from './ResumeIcons';
+import { ProviderIcon } from './ProviderIcon';
+import { LiveA4ResumePreview } from './LiveA4ResumePreview';
+import { RESUME_TEMPLATES, clampDesignConfig } from '../lib/resumeDesign';
+import { DEMO_PROFILE } from '../data/defaults';
+import type { ResumeDesignConfig } from '../types';
+
+describe('TC-01 — validated 24-icon dual-variant SVG system', () => {
+  it('validateIconRegistry passes: 24 icons, 48 variants, zero errors', () => {
+    const result = validateIconRegistry();
+    expect(result.errors).toEqual([]);
+    expect(result.valid).toBe(true);
+    expect(result.totalIcons).toBe(24);
+    expect(result.totalVariants).toBe(48);
+  });
+
+  it('registry contains exactly the 24 spec icon names', () => {
+    expect(RESUME_ICON_NAMES).toHaveLength(24);
+    for (const name of RESUME_ICON_NAMES) {
+      expect(RESUME_ICON_REGISTRY[name], name).toBeDefined();
+      expect(RESUME_ICON_REGISTRY[name].outline.length).toBeGreaterThan(0);
+      expect(RESUME_ICON_REGISTRY[name].filled.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('every icon renders valid svg markup in both variants', () => {
+    for (const name of RESUME_ICON_NAMES) {
+      for (const variant of ['outline', 'filled'] as const) {
+        const html = renderToStaticMarkup(React.createElement(ResumeIcon, { name, variant, size: 16 }));
+        expect(html, `${name}/${variant}`).toContain('<svg');
+        expect(html).toContain('viewBox="0 0 24 24"');
+        // non-empty child geometry
+        expect(html).toMatch(/<(path|circle|rect|line|polyline)/);
+      }
+    }
+  });
+
+  it('outline variant is stroke-based, filled variant is fill-based', () => {
+    const outline = renderToStaticMarkup(React.createElement(ResumeIcon, { name: 'user', variant: 'outline' }));
+    expect(outline).toContain('stroke=');
+    const filled = renderToStaticMarkup(React.createElement(ResumeIcon, { name: 'user', variant: 'filled' }));
+    expect(filled).not.toContain('stroke-width="1.8"');
+  });
+
+  it('all 4 ProviderIcon providers render valid svg with paths', () => {
+    for (const provider of ['google', 'hotmail', 'email', 'linkedin'] as const) {
+      const html = renderToStaticMarkup(React.createElement(ProviderIcon, { provider, size: 16 }));
+      expect(html, provider).toContain('<svg');
+      expect(html).toMatch(/<(path|circle|rect)/);
+    }
+  });
+});
+
+describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon styles', () => {
+  const profile = { ...DEMO_PROFILE, approved: false };
+
+  it('renders exact 794px width and 1123px min-height A4 surface', () => {
+    const design = clampDesignConfig(RESUME_TEMPLATES[0].config);
+    const html = renderToStaticMarkup(
+      React.createElement(LiveA4ResumePreview, { profile, design, onDesignChange: () => {} })
+    );
+    expect(html).toMatch(/width:\s*794px/);
+    expect(html).toMatch(/min-height:\s*1123px/);
+    expect(html).toContain('794×1123');
+  });
+
+  it('renders candidate content across all 24 templates and all 3 icon styles', () => {
+    for (const template of RESUME_TEMPLATES) {
+      for (const iconStyle of ['none', 'outline', 'filled'] as const) {
+        const design: ResumeDesignConfig = clampDesignConfig({ ...template.config, headingIconStyle: iconStyle });
+        const html = renderToStaticMarkup(
+          React.createElement(LiveA4ResumePreview, { profile, design, onDesignChange: () => {} })
+        );
+        expect(html, `${template.id}/${iconStyle}`).toContain(DEMO_PROFILE.fullName);
+        expect(html).toMatch(/width:\s*794px/);
+        expect(html).toMatch(/min-height:\s*1123px/);
+        // studio frame telemetry present
+        expect(html).toContain('Page Fill:');
+        expect(html).toContain(template.name);
+      }
+    }
+  });
+
+  it('shows template pill and export controls in studio frame bar', () => {
+    const design = clampDesignConfig(RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!.config);
+    const html = renderToStaticMarkup(
+      React.createElement(LiveA4ResumePreview, { profile, design, onDesignChange: () => {} })
+    );
+    expect(html).toContain('Print / PDF');
+    expect(html).toContain('HTML');
+    expect(html).toContain('Copy Text');
+    expect(html).toContain('Atlantic Blue');
+  });
+});

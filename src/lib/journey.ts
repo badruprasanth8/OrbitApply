@@ -1,0 +1,234 @@
+import type { AccountItem, ApplicationRecord, JobListing, ResumeProfile } from '../types';
+
+/* ---------- Step 4: role-cluster prediction ---------- */
+
+const ROLE_PATTERNS: Array<{ re: RegExp; cluster: string }> = [
+  { re: /\b(full[\s-]?stack).*(ai|ml|machine learning)|\b(ai|ml|machine learning).*(full[\s-]?stack)/i, cluster: 'Senior Full-Stack AI Engineer' },
+  { re: /\bfull[\s-]?stack\b/i, cluster: 'Full-Stack Engineer' },
+  { re: /\bfront[\s-]?end\b|\breact\b.*\bengineer\b/i, cluster: 'Frontend Engineer' },
+  { re: /\bback[\s-]?end\b/i, cluster: 'Backend Engineer' },
+  { re: /\b(staff|principal|lead).*(cloud|platform|infra)|(cloud|platform|infra).*(architect)/i, cluster: 'Staff Cloud Architect' },
+  { re: /\bdevops\b|\bsre\b|site reliability/i, cluster: 'DevOps / SRE Engineer' },
+  { re: /\bdata\b.*\bengineer/i, cluster: 'Data Engineer' },
+  { re: /\b(machine learning|ml|ai)\b.*\bengineer|\bengineer\b.*\b(machine learning|ml|ai)/i, cluster: 'Machine Learning Engineer' },
+  { re: /\bmobile\b|\bios\b|\bandroid\b/i, cluster: 'Mobile Engineer' },
+  { re: /\bsecurity\b/i, cluster: 'Security Engineer' },
+  { re: /\bqa\b|quality assurance|test engineer/i, cluster: 'QA / Test Engineer' },
+  { re: /\bproduct\b.*\bmanager|\bpm\b/i, cluster: 'Product Manager' },
+  { re: /\bdesigner\b|\bux\b|\bui\b/i, cluster: 'Product Designer' },
+];
+
+export interface RoleCluster {
+  title: string;
+  jobs: JobListing[];
+  verifiedOverlap: string[];
+  honestGaps: string[];
+  avgMatchScore: number;
+}
+
+/** Group scanned jobs into predicted target-role clusters with verified overlap vs honest gaps. */
+export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): RoleCluster[] {
+  const owned = new Set(profileSkills.map((s) => s.toLowerCase()));
+  const groups = new Map<string, JobListing[]>();
+  for (const job of jobs) {
+    const hay = `${job.title} ${job.description ?? ''}`.slice(0, 400);
+    const cluster = ROLE_PATTERNS.find((p) => p.re.test(hay))?.cluster ?? 'General Software Engineer';
+    const list = groups.get(cluster) ?? [];
+    list.push(job);
+    groups.set(cluster, list);
+  }
+  const clusters: RoleCluster[] = [];
+  for (const [title, groupJobs] of groups) {
+    const skillCounts = new Map<string, number>();
+    const matchedCounts = new Map<string, number>();
+    for (const j of groupJobs) {
+      for (const s of j.requiredSkills ?? []) {
+        const k = s.toLowerCase();
+        skillCounts.set(k, (skillCounts.get(k) ?? 0) + 1);
+        if (owned.has(k) || j.matchedSkills?.map((m) => m.toLowerCase()).includes(k)) {
+          matchedCounts.set(k, (matchedCounts.get(k) ?? 0) + 1);
+        }
+      }
+    }
+    const allSkills = [...skillCounts.entries()].sort((a, b) => b[1] - a[1]).map(([s]) => s);
+    const verifiedOverlap = allSkills.filter((s) => matchedCounts.has(s)).slice(0, 8);
+    const honestGaps = allSkills.filter((s) => !matchedCounts.has(s)).slice(0, 8);
+    clusters.push({
+      title,
+      jobs: groupJobs.sort((a, b) => b.matchScore - a.matchScore),
+      verifiedOverlap,
+      honestGaps,
+      avgMatchScore: Math.round(groupJobs.reduce((sum, j) => sum + j.matchScore, 0) / groupJobs.length),
+    });
+  }
+  return clusters.sort((a, b) => b.jobs.length - a.jobs.length || b.avgMatchScore - a.avgMatchScore);
+}
+
+/* ---------- .hbs BYO-AI market import validator ---------- */
+
+export interface HbsImportResult {
+  valid: boolean;
+  error?: string;
+  jobs: Array<{ title: string; company: string; location: string; url: string; description: string }>;
+}
+
+/**
+ * Validate + parse pasted BYO-AI (Google AI / Gemini) market research exports.
+ * Accepts JSON arrays or markdown-ish bullet lists with "Title — Company (Location)" lines.
+ */
+export function validateHbsImport(raw: string): HbsImportResult {
+  const text = raw.trim();
+  if (!text) return { valid: false, error: 'Paste the AI export first — the input is empty', jobs: [] };
+  if (/^#+\s*(hi|hello|help)/i.test(text) || text.length < 30) {
+    return { valid: false, error: 'That does not look like a job market export — expected JSON or a list of roles', jobs: [] };
+  }
+
+  // JSON array form
+  if (text.startsWith('[')) {
+    try {
+      const arr = JSON.parse(text) as Array<Record<string, unknown>>;
+      if (!Array.isArray(arr) || arr.length === 0) return { valid: false, error: 'JSON parsed but contains no roles', jobs: [] };
+      const jobs = arr
+        .filter((j) => typeof j === 'object' && j !== null && (j.title || j.role))
+        .map((j) => ({
+          title: String(j.title ?? j.role ?? ''),
+          company: String(j.company ?? 'Unknown company'),
+          location: String(j.location ?? 'Remote'),
+          url: String(j.url ?? j.link ?? ''),
+          description: String(j.description ?? j.summary ?? ''),
+        }));
+      if (jobs.length === 0) return { valid: false, error: 'JSON array has no objects with a title/role field', jobs: [] };
+      return { valid: true, jobs };
+    } catch {
+      return { valid: false, error: 'Invalid JSON — fix the paste or use the bullet-list format', jobs: [] };
+    }
+  }
+
+  // Bullet/line form: "- Senior Engineer — Acme (Remote)" or "Title | Company | Location"
+  const lines = text.split(/\r?\n/).map((l) => l.replace(/^\s*[-*•\d.)\]]+\s*/, '').trim()).filter((l) => l.length > 8);
+  const jobs: HbsImportResult['jobs'] = [];
+  for (const line of lines) {
+    let m = line.match(/^(.+?)\s*[—–-]\s*(.+?)\s*\((.+?)\)\s*$/);
+    if (m) {
+      jobs.push({ title: m[1].trim(), company: m[2].trim(), location: m[3].trim(), url: '', description: '' });
+      continue;
+    }
+    m = line.match(/^(.+?)\s*\|\s*(.+?)\s*\|\s*(.+?)\s*$/);
+    if (m) {
+      jobs.push({ title: m[1].trim(), company: m[2].trim(), location: m[3].trim(), url: '', description: '' });
+    }
+  }
+  if (jobs.length === 0) {
+    return { valid: false, error: 'No parseable roles found — use "Title — Company (Location)" lines or a JSON array', jobs: [] };
+  }
+  return { valid: true, jobs };
+}
+
+/* ---------- Step 5: pre-flight readiness ---------- */
+
+export interface PreflightCheck {
+  key: string;
+  label: string;
+  ok: boolean;
+  detail: string;
+}
+
+const EMAIL_PROVIDERS = new Set(['google', 'hotmail', 'outlook', 'gmail', 'email']);
+
+export function preflightChecks(accounts: AccountItem[], profile: ResumeProfile): PreflightCheck[] {
+  const emailAcct = accounts.find((a) => EMAIL_PROVIDERS.has(a.provider) && a.status === 'connected' && a.email);
+  const phoneOk = /^\+\d[\d\s().-]{6,}\d$/.test(profile.phone.trim());
+  const locationOk = Boolean(profile.location.trim());
+  return [
+    {
+      key: 'email-session',
+      label: 'Connected email session',
+      ok: Boolean(emailAcct),
+      detail: emailAcct
+        ? `${emailAcct.label} connected — OTP codes will be fetched automatically`
+        : 'Connect Gmail or Outlook so OTP verification codes can be fetched automatically (mail.tm is sandbox-only)',
+    },
+    {
+      key: 'phone',
+      label: 'Phone number with country code',
+      ok: phoneOk,
+      detail: phoneOk ? `${profile.phone.trim()} — valid for Workday/Greenhouse/Taleo forms` : 'Required by Workday/Greenhouse/Taleo forms — include country code (e.g. +1 / +91)',
+    },
+    {
+      key: 'location',
+      label: 'Location present in profile',
+      ok: locationOk,
+      detail: locationOk ? profile.location.trim() : 'ATS forms require a city/region — add it to your profile',
+    },
+  ];
+}
+
+export function preflightReady(checks: PreflightCheck[]): boolean {
+  return checks.every((c) => c.ok);
+}
+
+/* ---------- Step 7: analytics funnel metrics ---------- */
+
+export type AnalyticsStatus = 'applied' | 'awaiting' | 'interviewing' | 'failed';
+
+export interface FunnelMetrics {
+  scanned: number;
+  matched: number;
+  applied: number;
+  scanToMatchRatio: number;
+  matchToApplyRatio: number;
+  interviewRatio: number;
+  avgAtsLift: number | null;
+  byStatus: Record<AnalyticsStatus, number>;
+  dailyVelocity: number;
+}
+
+const STATUS_OVERRIDE_KEY = 'orbit-pipeline-stages';
+
+export function readStageOverrides(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(STATUS_OVERRIDE_KEY) ?? '{}') as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+
+export function classifyApplication(app: ApplicationRecord, overrides: Record<string, string>): AnalyticsStatus {
+  const override = overrides[app.id]?.toLowerCase() ?? '';
+  if (override.includes('interview')) return 'interviewing';
+  if (app.status === 'failed') return 'failed';
+  if (override.includes('otp') || override.includes('input') || app.status === 'queued') return 'awaiting';
+  return 'applied';
+}
+
+export function computeFunnelMetrics(
+  scannedCount: number,
+  matchedCount: number,
+  applications: ApplicationRecord[],
+  overrides: Record<string, string> = {},
+  atsBefore?: number,
+  atsAfter?: number,
+  now: number = Date.now()
+): FunnelMetrics {
+  const byStatus: Record<AnalyticsStatus, number> = { applied: 0, awaiting: 0, interviewing: 0, failed: 0 };
+  let appliedToday = 0;
+  const dayStart = new Date(now).setHours(0, 0, 0, 0);
+  for (const app of applications) {
+    byStatus[classifyApplication(app, overrides)] += 1;
+    const t = Date.parse(app.appliedAt);
+    if (!Number.isNaN(t) && t >= dayStart) appliedToday += 1;
+  }
+  const applied = byStatus.applied;
+  const total = applications.length;
+  return {
+    scanned: scannedCount,
+    matched: matchedCount,
+    applied,
+    scanToMatchRatio: scannedCount > 0 ? Math.min(100, Math.round((matchedCount / scannedCount) * 100)) : 0,
+    matchToApplyRatio: matchedCount > 0 ? Math.min(100, Math.round((applied / matchedCount) * 100)) : 0,
+    interviewRatio: total > 0 ? Math.round((byStatus.interviewing / total) * 100) : 0,
+    avgAtsLift: atsBefore != null && atsAfter != null ? Math.round((atsAfter - atsBefore) * 10) / 10 : null,
+    byStatus,
+    dailyVelocity: appliedToday,
+  };
+}

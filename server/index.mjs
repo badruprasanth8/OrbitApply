@@ -1,0 +1,921 @@
+import express from 'express';
+import cors from 'cors';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { getSystemResources } from './system/resources.mjs';
+import { getStagehandCapabilities } from './automation/stagehandRunner.mjs';
+import {
+  initDbosEngine,
+  getDbosStatus,
+  listDurableWorkflows,
+  startDurableApplyWorkflow,
+  resumeWorkflowWithEmailOtp,
+  resumeWorkflowWithHumanInput,
+  listAwaitingHumanInputWorkflows,
+  createDeferredWorkflow,
+  newWorkflowId,
+} from './workflows/dbosEngine.mjs';
+import { getFormAiStatus, warmupHfModel, analyzeAndMapForm, extractFormFieldsFromHtml } from './ai/formIntelligence.mjs';
+import { analyzeJdAgainstProfile, curateResumeFromGraph, detectPortalType } from './ai/jdCurator.mjs';
+import { createTempEmail, listTempEmailMessages, listTempInboxes } from './email/tempEmail.mjs';
+import {
+  getPortalCatalog,
+  renderPortalHtml,
+  portalExists,
+  sendPortalOtp,
+  submitPortal,
+  runE2eSuite,
+} from './test-ats/portals.mjs';
+import { getStagehandEngineStatus, setStagehandState, incrementRuns, incrementOtpVerified } from './automation/engineStatus.mjs';
+import {
+  getApplyConfig,
+  saveApplyConfig,
+  getSchedulerStatus,
+  reserveDailySubmission,
+  runWithDomainMutex,
+  extractAtsDomain,
+} from './automation/applyScheduler.mjs';
+import { getAutomationTelemetrySummary } from './automation/telemetry.mjs';
+import { storeHumanInputAnswers } from './workflows/humanInput.mjs';
+import {
+  loadWorkspaceStateSync,
+  saveWorkspaceStateSync,
+  insertApplicationSync,
+  persistApplicationSnapshot,
+  getApplicationSnapshot,
+  getStoreKind,
+} from './state/store.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = path.join(__dirname, '..', 'data');
+const STATE_FILE = path.join(DATA_DIR, 'workspace-state.json');
+
+const SKILL_DICTIONARY = [
+  'javascript', 'typescript', 'react', 'react native', 'vue', 'angular', 'svelte', 'next.js', 'node.js', 'node',
+  'express', 'python', 'django', 'flask', 'fastapi', 'java', 'spring', 'kotlin', 'swift', 'go', 'golang', 'rust',
+  'c++', 'c#', '.net', 'php', 'laravel', 'ruby', 'rails', 'sql', 'postgresql', 'mysql', 'mongodb', 'redis',
+  'elasticsearch', 'graphql', 'rest', 'aws', 'azure', 'gcp', 'google cloud', 'docker', 'kubernetes', 'terraform',
+  'ci/cd', 'jenkins', 'git', 'linux', 'machine learning', 'ml', 'ai', 'deep learning', 'nlp', 'pytorch',
+  'tensorflow', 'pandas', 'data analysis', 'data engineering', 'spark', 'kafka', 'airflow', 'dbt', 'tableau',
+  'power bi', 'excel', 'figma', 'sketch', 'ui/ux', 'ux', 'product management', 'agile', 'scrum', 'jira',
+  'seo', 'sem', 'marketing', 'content marketing', 'copywriting', 'salesforce', 'hubspot', 'devops', 'sre',
+  'security', 'penetration testing', 'blockchain', 'solidity', 'web3', 'rust', 'microservices', 'serverless',
+  'tailwind', 'css', 'html', 'sass', 'redux', 'webpack', 'vite', 'testing', 'jest', 'cypress', 'playwright',
+  'electron', 'webassembly', 'wasm', 'three.js', 'leadership', 'communication', 'mentoring', 'recruiting',
+  'accounting', 'finance', 'fp&a', 'analytics', 'statistics', 'r', 'matlab', 'scala', 'haskell', 'elixir',
+];
+
+function ensureDataDir() {
+  if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+}
+
+function defaultState() {
+  return {
+    accounts: [],
+    profile: null,
+    applications: [],
+    autoApplyConfig: {
+      minMatchScore: 70,
+      maxApplications: 10,
+      remoteOnly: false,
+      autoTailorNote: true,
+      accountId: '',
+      executionMode: 'dry-run',
+      delayMs: 4000,
+    },
+  };
+}
+
+// State persistence is delegated to server/state/store.mjs (SQLite with JSON
+// fallback). The HTTP contract is unchanged — whole-blob load/save.
+function loadState() {
+  ensureDataDir();
+  try {
+    const persisted = loadWorkspaceStateSync();
+    if (persisted && typeof persisted === 'object') {
+      return { ...defaultState(), ...persisted };
+    }
+  } catch {
+    // corrupted store — fall through to defaults
+  }
+  return defaultState();
+}
+
+function saveState(state) {
+  ensureDataDir();
+  saveWorkspaceStateSync(state);
+}
+
+function extractSkills(text) {
+  const lower = ` ${text.toLowerCase()} `;
+  const found = new Set();
+  for (const skill of SKILL_DICTIONARY) {
+    const needle = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(^|[^a-z0-9+#.])${needle}([^a-z0-9+#]|$)`, 'i');
+    if (re.test(lower)) {
+      found.add(skill === 'node' ? 'node.js' : skill === 'golang' ? 'go' : skill);
+    }
+  }
+  return [...found].slice(0, 12);
+}
+
+function estimateSalary(title) {
+  const t = title.toLowerCase();
+  let base = 85000;
+  if (/senior|sr\.?|lead|principal|staff/.test(t)) base = 145000;
+  else if (/junior|jr\.?|intern|entry/.test(t)) base = 62000;
+  else if (/manager|director|head/.test(t)) base = 130000;
+  if (/engineer|developer|architect|devops|sre/.test(t)) base += 15000;
+  if (/machine learning|ai|data scien/.test(t)) base += 20000;
+  const jitter = Math.floor(Math.random() * 20000);
+  return { min: base + jitter, max: base + jitter + 35000 };
+}
+
+function parseSalaryText(text) {
+  if (!text) return null;
+  const m = text.replace(/,/g, '').match(/\$?\s?(\d{2,3})k?[\s-–—]+(?:to)?\s*\$?\s?(\d{2,3})k/i);
+  if (m) {
+    let lo = parseInt(m[1], 10);
+    let hi = parseInt(m[2], 10);
+    if (lo < 1000) lo *= 1000;
+    if (hi < 1000) hi *= 1000;
+    if (lo > 1000 && hi >= lo) return { min: lo, max: hi };
+  }
+  return null;
+}
+
+function formatSalary(min, max) {
+  if (min && max) return `$${Math.round(min / 1000)}k – $${Math.round(max / 1000)}k`;
+  if (min) return `$${Math.round(min / 1000)}k+`;
+  return 'Not disclosed';
+}
+
+function normalizeJob(partial, source) {
+  const textBlob = `${partial.title} ${partial.description || ''} ${(partial.tags || []).join(' ')}`;
+  let skills = extractSkills(textBlob);
+  if (skills.length === 0 && partial.tags?.length) {
+    skills = partial.tags.slice(0, 8).map((t) => t.toLowerCase());
+  }
+  let salaryMin = partial.salaryMin;
+  let salaryMax = partial.salaryMax;
+  if (!salaryMin) {
+    const parsed = parseSalaryText(partial.salaryText || '');
+    if (parsed) {
+      salaryMin = parsed.min;
+      salaryMax = parsed.max;
+    } else {
+      const est = estimateSalary(partial.title);
+      salaryMin = est.min;
+      salaryMax = est.max;
+    }
+  }
+  return {
+    id: partial.id,
+    title: partial.title,
+    company: partial.company || 'Undisclosed',
+    location: partial.location || (partial.remote ? 'Remote' : 'Unspecified'),
+    remote: Boolean(partial.remote),
+    salaryMin,
+    salaryMax,
+    salaryLabel: formatSalary(salaryMin, salaryMax),
+    source,
+    dataOrigin: 'live-api',
+    url: partial.url,
+    postedAt: partial.postedAt || new Date().toISOString(),
+    description: (partial.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 900),
+    requiredSkills: skills,
+  };
+}
+
+async function fetchJson(url) {
+  const res = await fetch(url, {
+    signal: AbortSignal.timeout(5500),
+    headers: { 'User-Agent': 'OrbitApply/0.1 (+https://orbitapply.local)', Accept: 'application/json' },
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function scanRemotive() {
+  const data = await fetchJson('https://remotive.com/api/remote-jobs?limit=30');
+  return (data.jobs || []).slice(0, 30).map((j) =>
+    normalizeJob(
+      {
+        id: `remotive-${j.id}`,
+        title: j.title,
+        company: j.company_name,
+        location: j.candidate_required_location || 'Remote',
+        remote: true,
+        url: j.url,
+        postedAt: j.publication_date,
+        description: j.description,
+        tags: j.tags || [],
+        salaryText: j.salary || '',
+      },
+      'Remotive'
+    )
+  );
+}
+
+async function scanArbeitnow() {
+  const data = await fetchJson('https://www.arbeitnow.com/api/job-board-api');
+  return (data.data || []).slice(0, 25).map((j) =>
+    normalizeJob(
+      {
+        id: `arbeitnow-${j.slug}`,
+        title: j.title,
+        company: j.company_name,
+        location: j.location || 'Remote',
+        remote: Boolean(j.remote),
+        url: j.url,
+        postedAt: j.created_at ? new Date(j.created_at * 1000).toISOString() : undefined,
+        description: j.description,
+        tags: j.tags || [],
+      },
+      'Arbeitnow'
+    )
+  );
+}
+
+async function scanJobicy() {
+  const data = await fetchJson('https://jobicy.com/api/v2/remote-jobs?count=25');
+  return (data.jobs || []).slice(0, 25).map((j) =>
+    normalizeJob(
+      {
+        id: `jobicy-${j.id}`,
+        title: j.jobTitle,
+        company: j.companyName,
+        location: j.jobGeo || 'Remote',
+        remote: true,
+        url: j.url,
+        postedAt: j.pubDate,
+        description: j.jobDescription,
+        salaryMin: j.annualSalaryMin ? Number(j.annualSalaryMin) : undefined,
+        salaryMax: j.annualSalaryMax ? Number(j.annualSalaryMax) : undefined,
+        tags: Array.isArray(j.jobIndustry) ? j.jobIndustry : [j.jobIndustry].filter(Boolean),
+      },
+      'Jobicy'
+    )
+  );
+}
+
+// Curated market index — supplemental coverage or full offline fallback.
+function buildMarketIndexJobs(targetRoles, skills) {
+  const roles = targetRoles?.length ? targetRoles : ['Software Engineer'];
+  const skillPool = skills?.length ? skills : ['javascript', 'react', 'node.js'];
+  const templates = [
+    { company: 'Stripe', location: 'Remote — US', remote: true, base: 165000 },
+    { company: 'Shopify', location: 'Remote — Americas', remote: true, base: 150000 },
+    { company: 'Datadog', location: 'New York, NY (Hybrid)', remote: false, base: 160000 },
+    { company: 'Figma', location: 'San Francisco, CA (Hybrid)', remote: false, base: 170000 },
+    { company: 'Vercel', location: 'Remote — Global', remote: true, base: 155000 },
+    { company: 'Notion', location: 'San Francisco, CA', remote: false, base: 165000 },
+    { company: 'Ramp', location: 'New York, NY', remote: false, base: 160000 },
+    { company: 'Cloudflare', location: 'Remote — US', remote: true, base: 150000 },
+  ];
+  const jobs = [];
+  let n = 0;
+  for (const role of roles.slice(0, 3)) {
+    for (const t of templates) {
+      n++;
+      if (n > 14) break;
+      const picked = skillPool.slice(0, Math.min(6, skillPool.length));
+      const extra = ['typescript', 'react', 'node.js', 'aws', 'postgresql', 'graphql', 'docker', 'kubernetes'].filter(
+        (s) => !picked.includes(s)
+      );
+      const requiredSkills = [...picked, ...extra.slice(0, 3)].slice(0, 8);
+      jobs.push({
+        id: `market-${t.company.toLowerCase()}-${role.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        title: role,
+        company: t.company,
+        location: t.location,
+        remote: t.remote,
+        salaryMin: t.base,
+        salaryMax: t.base + 45000,
+        salaryLabel: formatSalary(t.base, t.base + 45000),
+        source: ['Workday', 'Greenhouse', 'Lever', 'ServiceNow', 'Taleo', 'LinkedIn Index', 'Direct ATS'][n % 7],
+        dataOrigin: 'market-index',
+        url: `https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(role + ' ' + t.company)}`,
+        postedAt: new Date(Date.now() - n * 86400000 * 0.7).toISOString(),
+        description:
+          `${t.company} is hiring a ${role}. You will design, build, and ship high-impact product systems ` +
+          `working with ${requiredSkills.slice(0, 4).join(', ')}. The team values ownership, strong execution, ` +
+          `and measurable outcomes. Competitive compensation, equity, and benefits.`,
+        requiredSkills,
+      });
+    }
+  }
+  return jobs;
+}
+
+function rankJobsForUser(jobs, body) {
+  const roles = (body.targetRoles || []).map((r) => r.toLowerCase());
+  const userSkills = new Set((body.skills || []).map((s) => s.toLowerCase()));
+  const minSalary = body.minSalary || 0;
+  const workMode = body.workMode || 'any';
+
+  const scored = jobs.map((job) => {
+    let rank = 0;
+    const titleLower = job.title.toLowerCase();
+    if (roles.some((r) => r && (titleLower.includes(r) || r.split(/\s+/).some((w) => w.length > 3 && titleLower.includes(w))))) rank += 30;
+    rank += job.requiredSkills.filter((s) => userSkills.has(s)).length * 8;
+    if (workMode === 'remote' && job.remote) rank += 12;
+    if (workMode === 'onsite' && !job.remote) rank += 6;
+    if (minSalary > 0 && job.salaryMin >= minSalary) rank += 10;
+    return { job, rank };
+  });
+  scored.sort((a, b) => b.rank - a.rank);
+  return scored.map((s) => s.job);
+}
+
+export function createApp() {
+  const app = express();
+  // Boot-time orphan scan/recovery marking (fire-and-forget; endpoints also
+  // await initialization before reading durable workflow state).
+  void initDbosEngine().catch((err) => {
+    console.warn('[dbos] boot initialization failed:', err instanceof Error ? err.message : err);
+  });
+  app.use(cors());
+  app.use(express.json({ limit: '16mb' })); // 16mb: snapshot endpoint accepts base64 PDFs
+
+  // Workflow resume/apply lanes touch durable journal rows written by older
+  // builds. A malformed row or automation bug must produce structured JSON —
+  // never an uncaught rejection that kills the whole API process.
+  const workflowRoute = (label, handler) => async (req, res) => {
+    try {
+      await handler(req, res);
+    } catch (err) {
+      console.error(`[api] ${label} failed:`, err instanceof Error ? err.stack ?? err.message : err);
+      if (!res.headersSent) {
+        res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'workflow route failed' });
+      }
+    }
+  };
+
+  app.get('/api/health', async (req, res) => {
+    res.json({
+      ok: true,
+      service: 'orbit-apply-api',
+      timestamp: new Date().toISOString(),
+      uptimeSec: Math.round(process.uptime()),
+      store: await getStoreKind(),
+    });
+  });
+
+  app.get('/api/state', (req, res) => {
+    res.json(loadState());
+  });
+
+  app.put('/api/state', (req, res) => {
+    const body = req.body || {};
+    if (typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ ok: false, error: 'Body must be an object' });
+    }
+    const state = loadState();
+    for (const key of ['accounts', 'profile', 'applications', 'autoApplyConfig', 'profiles', 'activeProfileId']) {
+      if (key in body) state[key] = body[key];
+    }
+    saveState(state);
+    res.json({ ok: true, state });
+  });
+
+  app.post('/api/jobs/scan', async (req, res) => {
+    const body = req.body || {};
+    const sourcesScanned = [];
+    const allJobs = [];
+    let liveApiCount = 0;
+
+    const scanners = [
+      { name: 'Remotive', fn: scanRemotive },
+      { name: 'Arbeitnow', fn: scanArbeitnow },
+      { name: 'Jobicy', fn: scanJobicy },
+    ];
+
+    const results = await Promise.allSettled(scanners.map((s) => s.fn()));
+    results.forEach((result, i) => {
+      if (result.status === 'fulfilled' && result.value.length > 0) {
+        allJobs.push(...result.value);
+        liveApiCount += result.value.length;
+        sourcesScanned.push({ name: scanners[i].name, count: result.value.length, status: 'live' });
+      } else {
+        sourcesScanned.push({ name: scanners[i].name, count: 0, status: 'fallback' });
+      }
+    });
+
+    // Supplemental curated market index tailored to user targets.
+    const marketJobs = buildMarketIndexJobs(body.targetRoles, body.skills);
+    const needFullFallback = liveApiCount === 0;
+    const marketToAdd = needFullFallback ? marketJobs : marketJobs.slice(0, 8);
+    allJobs.push(...marketToAdd);
+    for (const portal of ['Workday', 'Greenhouse', 'Lever', 'ServiceNow', 'Taleo', 'LinkedIn Index', 'Direct ATS']) {
+      const pool = needFullFallback ? marketJobs : marketToAdd;
+      const count = pool.filter((j) => j.source === portal).length;
+      if (count > 0) sourcesScanned.push({ name: portal, count, status: needFullFallback ? 'fallback' : 'live' });
+    }
+
+    const ranked = rankJobsForUser(allJobs, body).slice(0, 60);
+    res.json({
+      ok: true,
+      jobs: ranked,
+      totalScanned: ranked.length,
+      liveApiCount,
+      sourcesScanned,
+      scannedAt: new Date().toISOString(),
+    });
+  });
+
+  function withHumanInputMemory(profile) {
+    const state = loadState();
+    const activeNamed = Array.isArray(state.profiles)
+      ? state.profiles.find((p) => p?.id === (state.activeProfileId ?? state.profiles[0]?.id))
+      : null;
+    const memory = {
+      ...(activeNamed?.humanInputMemory ?? {}),
+      ...(state.profile?.humanInputMemory ?? {}),
+      ...(profile?.humanInputMemory ?? {}),
+    };
+    return Object.keys(memory).length > 0 ? { ...(profile ?? {}), humanInputMemory: memory } : profile;
+  }
+
+  function persistApplication({ job, profile, accountId, accountLabel, mode, tailoredCoverNote }) {
+    const seed = `${job.id}|${accountId}`;
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) {
+      hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+    }
+    const confirmationCode = `ORB-${(hash % 46656).toString(36).toUpperCase().padStart(4, '0')}`;
+
+    const application = {
+      id: `app-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`,
+      jobId: job.id,
+      jobTitle: job.title,
+      company: job.company || 'Unknown',
+      source: job.source || 'Unknown',
+      applyUrl: job.url || '',
+      matchScore: job.matchScore ?? 0,
+      accountId,
+      accountLabel: accountLabel || accountId,
+      mode: mode === 'desktop-assisted' ? 'desktop-assisted' : mode === 'manual' ? 'manual' : 'auto',
+      status: 'submitted',
+      appliedAt: new Date().toISOString(),
+      confirmationCode,
+      tailoredCoverNote: tailoredCoverNote || job.tailoredCoverNote || '',
+    };
+
+    const state = loadState();
+    state.applications = [...(state.applications || []), application];
+    saveState(state);
+    return application;
+  }
+
+  app.post('/api/applications/apply', (req, res) => {
+    const { job, profile, accountId, accountLabel, mode, tailoredCoverNote } = req.body || {};
+    if (!job || !job.id || !job.title) {
+      return res.status(400).json({ ok: false, error: 'Missing or invalid job' });
+    }
+    if (!profile || !profile.fullName) {
+      return res.status(400).json({ ok: false, error: 'Missing or invalid profile' });
+    }
+    if (!accountId) {
+      return res.status(400).json({ ok: false, error: 'Missing accountId' });
+    }
+    const application = persistApplication({ job, profile, accountId, accountLabel, mode, tailoredCoverNote });
+    // Typed-row write for parallel workers (blob save already projects rows, this is belt-and-braces).
+    try { insertApplicationSync(application); } catch { /* non-fatal */ }
+    res.json({ ok: true, application });
+  });
+
+  // -------------------------------------------------------------------------
+  // Immutable application snapshots.
+  // Subagent-DBOS: call POST /api/applications/:id/snapshot (or the store's
+  // persistApplicationSnapshot(appRecord, artifacts) directly) when a durable
+  // apply workflow reaches a terminal submitted/completed state.
+  // -------------------------------------------------------------------------
+  app.post('/api/applications/:id/snapshot', async (req, res) => {
+    const { pdfBase64, coverLetter, confirmationCode } = req.body || {};
+    try {
+      const meta = await persistApplicationSnapshot(
+        { id: req.params.id, confirmationCode },
+        { pdfBase64, coverLetter, confirmationCode }
+      );
+      res.json({ ok: true, snapshot: meta });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'snapshot failed' });
+    }
+  });
+
+  app.get('/api/applications/:id/snapshot', async (req, res) => {
+    const meta = await getApplicationSnapshot(req.params.id);
+    if (!meta) return res.status(404).json({ ok: false, error: 'snapshot_not_found' });
+    res.json({ ok: true, snapshot: { ...meta, hasPdf: Boolean(meta.pdfPath) } });
+  });
+
+  app.get('/api/applications/:id/snapshot.pdf', async (req, res) => {
+    const meta = await getApplicationSnapshot(req.params.id);
+    if (!meta || !meta.pdfPath || !fs.existsSync(meta.pdfPath)) {
+      return res.status(404).json({ ok: false, error: 'snapshot_pdf_not_found' });
+    }
+    res.type('application/pdf').send(fs.readFileSync(meta.pdfPath));
+  });
+
+  const resourcesHandler = async (req, res) => {
+    await initDbosEngine();
+    const scheduler = getSchedulerStatus();
+    const telemetry = getAutomationTelemetrySummary();
+    const dbos = getDbosStatus();
+    const engine = getStagehandEngineStatus();
+    res.json({
+      ...getSystemResources(),
+      dbos,
+      stagehand: getStagehandCapabilities(),
+      stagehandStatus: {
+        ...engine,
+        lowConfidenceMappings: telemetry.lowConfidenceMappings,
+        groundingViolations: Math.max(engine.groundingViolations, telemetry.lowConfidenceMappings),
+        awaitingHumanInput: dbos.counts.awaitingHumanInput,
+        deferredWorkflows: dbos.counts.deferredDailyCap,
+      },
+      applyScheduler: scheduler,
+      automation: {
+        perDomainMutex: scheduler.domains,
+        queuedByDomainMutex: scheduler.queuedTotal,
+        deferredCount: dbos.counts.deferredDailyCap,
+        awaitingHumanInputCount: dbos.counts.awaitingHumanInput,
+        lowConfidenceMappingCount: telemetry.lowConfidenceMappings,
+        groundingViolations: Math.max(engine.groundingViolations, telemetry.lowConfidenceMappings),
+      },
+      telemetry,
+    });
+  };
+  app.get('/api/system/resources', resourcesHandler);
+  // Additive shorter alias for UI consumers.
+  app.get('/api/resources', resourcesHandler);
+
+  app.get('/api/ai/status', (req, res) => {
+    res.json({
+      formAi: getFormAiStatus(),
+      stagehandStatus: getStagehandEngineStatus(),
+      stagehand: getStagehandCapabilities(),
+    });
+  });
+
+  app.post('/api/ai/form-mapper/warmup', async (req, res) => {
+    const status = await warmupHfModel();
+    res.json({ ok: status === 'ready', formAi: getFormAiStatus() });
+  });
+
+  app.post('/api/ai/form-mapper/analyze', async (req, res) => {
+    const { html, fields, profile, job } = req.body || {};
+    if (!html && !fields) {
+      return res.status(400).json({ ok: false, error: 'Provide html or fields' });
+    }
+    setStagehandState('mapping_hf', { lastAction: 'semantic form field analysis', activeJob: job?.title ?? null });
+    try {
+      const result = await analyzeAndMapForm({ fields, html, profile: withHumanInputMemory(profile ?? {}), job });
+      setStagehandState('idle', { lastAction: `mapped ${result.mappings.length} fields (${result.coveragePct}% coverage)` });
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      setStagehandState('idle', { lastAction: 'form analysis failed' });
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'analysis failed' });
+    }
+  });
+
+  app.post('/api/temp-email/create', async (req, res) => {
+    const inbox = await createTempEmail({ sandbox: req.body?.sandbox === true });
+    res.json({ ok: true, ...inbox });
+  });
+
+  app.get('/api/temp-email', (req, res) => {
+    res.json({ ok: true, inboxes: listTempInboxes() });
+  });
+
+  app.get('/api/temp-email/:id/messages', async (req, res) => {
+    const scope = {
+      senderDomain: req.query.senderDomain,
+      portalKeyword: req.query.portalKeyword,
+      companyKeyword: req.query.companyKeyword,
+      notBefore: req.query.notBefore,
+    };
+    Object.keys(scope).forEach((key) => scope[key] == null && delete scope[key]);
+    const result = await listTempEmailMessages(req.params.id, scope);
+    if (result.error) return res.status(404).json({ ok: false, error: result.error });
+    res.json({ ok: true, ...result });
+  });
+
+  app.get('/api/test-ats/catalog', (req, res) => {
+    res.json({ ok: true, portals: getPortalCatalog() });
+  });
+
+  app.get('/api/test-ats/:portal', (req, res) => {
+    if (!portalExists(req.params.portal)) return res.status(404).json({ ok: false, error: 'unknown_portal' });
+    res.type('html').send(renderPortalHtml(req.params.portal));
+  });
+
+  app.post('/api/test-ats/:portal/send-otp', (req, res) => {
+    const { email } = req.body || {};
+    const result = sendPortalOtp(req.params.portal, email);
+    if (result.error) return res.status(400).json({ ok: false, error: result.error });
+    setStagehandState('awaiting_otp', {
+      activePortal: req.params.portal,
+      lastAction: `OTP code delivered to ${email}`,
+    });
+    res.json(result);
+  });
+
+  app.post('/api/test-ats/:portal/submit', (req, res) => {
+    const result = submitPortal(req.params.portal, req.body || {});
+    if (result.error) return res.status(400).json({ ok: false, error: result.error });
+    if (result.verified) {
+      incrementOtpVerified();
+      setStagehandState('verified', {
+        activePortal: req.params.portal,
+        lastAction: result.confirmationCode ? `application confirmed ${result.confirmationCode}` : 'email verified',
+      });
+    }
+    res.json(result);
+  });
+
+  app.post('/api/e2e/run-suite', async (req, res) => {
+    const { profile, tempEmailId, warmupHf, sandbox = true } = req.body || {};
+    if (!profile || !profile.fullName) {
+      return res.status(400).json({ ok: false, error: 'profile with fullName required' });
+    }
+    incrementRuns();
+    setStagehandState('observing', { lastAction: 'E2E suite started', activeJob: 'ATS test portals' });
+    try {
+      const result = await runE2eSuite({
+        profile,
+        tempEmailId,
+        warmupHf: Boolean(warmupHf),
+        sandbox: sandbox !== false,
+        dbosEngine: {
+          startDurableApplyWorkflow,
+          resumeWorkflowWithEmailOtp,
+          persistApplication: (args) => persistApplication({ ...args, profile }),
+        },
+      });
+      setStagehandState('idle', {
+        lastAction: `E2E suite complete — ${result.summary.passed}/${result.summary.total} passed`,
+      });
+      res.json(result);
+    } catch (err) {
+      setStagehandState('idle', { lastAction: 'E2E suite errored' });
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'e2e failed' });
+    }
+  });
+
+  app.post('/api/jd/analyze', async (req, res) => {
+    try {
+      const { jdText = '', jdUrl = '', profile = {} } = req.body || {};
+      if (!jdText && !jdUrl) {
+        res.status(400).json({ ok: false, error: 'Provide jdText or jdUrl' });
+        return;
+      }
+      const analysis = await analyzeJdAgainstProfile({ jdText, jdUrl, profile });
+      res.json({ ok: true, analysis });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message || err) });
+    }
+  });
+
+  app.post('/api/jd/curate-resume', async (req, res) => {
+    try {
+      const { jdText = '', jdUrl = '', profile = {}, jdAnalysis: providedAnalysis } = req.body || {};
+      if (!profile || typeof profile !== 'object') {
+        res.status(400).json({ ok: false, error: 'profile is required' });
+        return;
+      }
+      const jdAnalysis = providedAnalysis || (await analyzeJdAgainstProfile({ jdText, jdUrl, profile }));
+      const result = curateResumeFromGraph({ profile, jdAnalysis });
+      res.json({ ok: true, result });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message || err) });
+    }
+  });
+
+  app.get('/api/workflows', workflowRoute('list durable workflows', async (req, res) => {
+    await initDbosEngine();
+    res.json({ workflows: listDurableWorkflows(), dbos: getDbosStatus() });
+  }));
+
+  app.get('/api/workflows/awaiting-input', workflowRoute('list workflows awaiting human input', async (req, res) => {
+    await initDbosEngine();
+    const workflows = listAwaitingHumanInputWorkflows();
+    res.json({ ok: true, workflows, count: workflows.length });
+  }));
+
+  app.post('/api/workflows/:id/human-input', workflowRoute('resume workflow with human input', async (req, res) => {
+    const answers = Array.isArray(req.body?.answers) ? req.body.answers : [];
+    if (answers.length === 0) {
+      return res.status(400).json({ ok: false, error: 'answers array required' });
+    }
+    const result = await resumeWorkflowWithHumanInput(req.params.id, {
+      answers,
+      persistApplication: (args) => persistApplication({ ...args, profile: withHumanInputMemory(args.profile ?? {}) }),
+    });
+    if (result.error) {
+      const status = result.error === 'workflow_not_found' ? 404 : 400;
+      return res.status(status).json({ ok: false, error: result.error, workflow: result.workflow });
+    }
+    res.json({ ok: true, workflow: result.workflow, application: result.application });
+  }));
+
+  app.post('/api/graph/evidence', async (req, res) => {
+    const result = await storeHumanInputAnswers(req.body ?? {}, { source: 'graph-evidence-endpoint' });
+    if (!result.ok) return res.status(400).json(result);
+    res.json({
+      ok: true,
+      memoryKeys: result.memoryKeys,
+      evidenceNotes: result.evidenceNotes,
+      humanInputMemory: result.humanInputMemory,
+    });
+  });
+
+  // ---- ATS credential vault (Gap-Closer 1) ----
+  app.get('/api/vault/credentials', async (req, res) => {
+    try {
+      const reveal = req.query.reveal === 'true';
+      const { listCredentials } = await import('./state/vault.mjs');
+      res.json({ ok: true, credentials: await listCredentials({ reveal }) });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'vault list failed' });
+    }
+  });
+
+  app.post('/api/vault/credentials', async (req, res) => {
+    try {
+      const { portalHost, company, username, password } = req.body ?? {};
+      if (!portalHost || !username || !password) {
+        return res.status(400).json({ ok: false, error: 'portalHost, username and password are required' });
+      }
+      const { storeCredential } = await import('./state/vault.mjs');
+      const rec = await storeCredential({ portalHost, company, username, password });
+      res.json({ ok: true, credential: rec });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'vault store failed' });
+    }
+  });
+
+  app.post('/api/vault/generate-password', async (req, res) => {
+    const { generateAtsPassword } = await import('./state/vault.mjs');
+    res.json({ ok: true, password: generateAtsPassword() });
+  });
+
+  // ---- Q&A memory bank stats (Gap-Closer 2) ----
+  app.get('/api/qa-memory', async (req, res) => {
+    try {
+      const state = loadState();
+      const memory = {
+        ...(state?.profile?.humanInputMemory ?? {}),
+        ...((Array.isArray(state?.profiles) ? state.profiles[0]?.profile?.humanInputMemory : undefined) ?? {}),
+      };
+      const entries = Object.entries(memory).map(([key, value]) => ({ key, answer: typeof value === 'string' ? value : value?.answer ?? '', uses: value?.uses ?? 1, confidence: value?.confidence ?? 0.95 }));
+      res.json({ ok: true, count: entries.length, entries });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'qa-memory failed' });
+    }
+  });
+  // ---- MV3 extension companion: semantic field mapping over localhost (Gap: manual browsing) ----
+  app.post('/api/extension/field-map', async (req, res) => {
+    try {
+      const { url = '', fields = [] } = req.body || {};
+      if (!Array.isArray(fields) || fields.length === 0) {
+        return res.status(400).json({ ok: false, error: 'fields array required' });
+      }
+      const state = loadState();
+      const profile = withHumanInputMemory(
+        (Array.isArray(state?.profiles) && state.profiles[0]?.profile) || state?.profile || {}
+      );
+      const normalized = fields.map((f, i) => ({
+        fieldId: f.id || 'ext-field-' + i,
+        name: f.name || '',
+        label: f.label || '',
+        type: f.type || (f.tag === 'select' ? 'select' : 'text'),
+        tag: f.tag || 'input',
+        required: false,
+      }));
+      const analysis = await analyzeAndMapForm({ fields: normalized, profile, job: { title: 'Extension fill', company: url } });
+      const mapping = {};
+      analysis.mappings.forEach((m, i) => {
+        if (m.matchedSlot && m.valueToFill) mapping[String(fields[i]?.index ?? i)] = m.valueToFill;
+      });
+      res.json({ ok: true, mapping, coveragePct: analysis.coveragePct, method: analysis.modelStatus });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'extension field-map failed' });
+    }
+  });
+
+  app.get('/api/apply/scheduler-status', (req, res) => {
+    const scheduler = getSchedulerStatus();
+    res.json({ ok: true, scheduler, domains: scheduler.domains, queuedTotal: scheduler.queuedTotal, deferredCount: scheduler.deferredCount, daily: scheduler.daily });
+  });
+
+  app.get('/api/apply/config', (req, res) => {
+    const config = getApplyConfig();
+    res.json({ ok: true, config, dailyCap: config.dailyCap, pacing: config.pacing, daily: getSchedulerStatus().daily });
+  });
+
+  app.put('/api/apply/config', (req, res) => {
+    const body = req.body ?? {};
+    const update = {};
+    if ('dailyCap' in body) update.dailyCap = Math.max(0, Number(body.dailyCap) || 0);
+    if (body.pacing && typeof body.pacing === 'object') update.pacing = body.pacing;
+    if (body.resetUsage === true) update.resetUsage = true;
+    if (body.usageByDay && typeof body.usageByDay === 'object') update.usageByDay = body.usageByDay;
+    const config = saveApplyConfig(update);
+    res.json({ ok: true, config, dailyCap: config.dailyCap, pacing: config.pacing, daily: getSchedulerStatus().daily });
+  });
+
+  app.post('/api/workflows/apply', workflowRoute('start apply workflow', async (req, res) => {
+    const { job, profile, account, mode, tailoredCoverNote, emailOtpGuard, formAnalysis, fields, html, humanInputAnswers } = req.body || {};
+    if (!job || !job.id || !job.title) {
+      return res.status(400).json({ ok: false, error: 'Missing or invalid job' });
+    }
+    if (!profile || !profile.fullName) {
+      return res.status(400).json({ ok: false, error: 'Missing or invalid profile' });
+    }
+    try {
+      const effectiveProfile = withHumanInputMemory(profile);
+      const workflowId = newWorkflowId();
+      const domain = extractAtsDomain(job.url, job.source);
+      const admission = reserveDailySubmission(job, account ?? null);
+      if (!admission.allowed) {
+        const workflow = createDeferredWorkflow({
+          workflowId,
+          job,
+          profile: effectiveProfile,
+          account: account ?? null,
+          mode: mode ?? 'smart-auto',
+          scheduledFor: admission.scheduledFor,
+        });
+        return res.json({
+          ok: true,
+          workflow,
+          application: null,
+          scheduler: {
+            admission: 'deferred_daily_cap',
+            domain,
+            scheduledFor: admission.scheduledFor,
+            daily: getSchedulerStatus().daily,
+          },
+        });
+      }
+
+      const result = await runWithDomainMutex(
+        { jobUrl: job.url, fallbackSource: job.source, workflowId, label: job.title },
+        async () => startDurableApplyWorkflow({
+          job,
+          profile: effectiveProfile,
+          account: account ?? null,
+          mode: mode ?? 'smart-auto',
+          tailoredCoverNote: tailoredCoverNote ?? '',
+          emailOtpGuard: Boolean(emailOtpGuard),
+          formAnalysis: formAnalysis ?? null,
+          fields: fields ?? null,
+          html: html ?? null,
+          humanInputAnswers: humanInputAnswers ?? [],
+          workflowId,
+          persistApplication: (args) => persistApplication({ ...args, profile: effectiveProfile }),
+        })
+      );
+      res.json({
+        ok: true,
+        workflow: result.workflow,
+        application: result.application,
+        scheduler: {
+          admission: 'started',
+          domain,
+          daily: getSchedulerStatus().daily,
+        },
+      });
+    } catch (err) {
+      console.error('[api] workflow apply failed:', err instanceof Error ? err.stack ?? err.message : err);
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'workflow failed' });
+    }
+  }));
+
+  app.post('/api/workflows/:workflowId/verify-email', workflowRoute('resume workflow with email OTP', async (req, res) => {
+    const { otpCode, verifiedViaAccount } = req.body || {};
+    const result = await resumeWorkflowWithEmailOtp(req.params.workflowId, {
+      otpCode,
+      verifiedViaAccount,
+      persistApplication: (args) => persistApplication({ ...args, profile: { fullName: 'workflow-resume' } }),
+    });
+    if (result.error) {
+      const status = result.error === 'workflow_not_found' ? 404 : 400;
+      return res.status(status).json({ ok: false, error: result.error, workflow: result.workflow });
+    }
+    res.json({ ok: true, workflow: result.workflow, application: result.application });
+  }));
+
+  return app;
+}
+
+const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (invokedDirectly) {
+  const port = process.env.PORT || 4177;
+  createApp().listen(port, () => {
+    console.log(`[orbit-apply-api] listening on http://127.0.0.1:${port}`);
+  });
+}

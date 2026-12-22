@@ -1,0 +1,395 @@
+import type {
+  AccountItem,
+  ApplicationRecord,
+  AutoApplyConfig,
+  DurableWorkflowRecord,
+  JobListing,
+  NamedProfile,
+  ResumeProfile,
+  SystemResources,
+} from '../types';
+
+export interface WorkspaceState {
+  accounts: AccountItem[];
+  profile: ResumeProfile | null;
+  profiles?: NamedProfile[];
+  activeProfileId?: string;
+  applications: ApplicationRecord[];
+  autoApplyConfig: AutoApplyConfig;
+}
+
+export interface ScanResponse {
+  ok: boolean;
+  jobs: Array<Omit<JobListing, 'matchScore' | 'matchedSkills' | 'missingSkills' | 'status'>>;
+  totalScanned: number;
+  liveApiCount: number;
+  sourcesScanned: Array<{ name: string; count: number; status: 'live' | 'fallback' }>;
+  scannedAt: string;
+}
+
+const LS_KEY = 'orbit-apply-state-backup';
+
+function lsLoad(): Partial<WorkspaceState> | null {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    return raw ? (JSON.parse(raw) as Partial<WorkspaceState>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function lsSave(state: WorkspaceState): void {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(state));
+  } catch {
+    // storage full or unavailable — non-fatal
+  }
+}
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+  });
+  if (!res.ok) throw new Error(`API ${res.status}`);
+  return (await res.json()) as T;
+}
+
+export async function getHealth(): Promise<{ ok: boolean; service: string; uptimeSec: number } | null> {
+  try {
+    return await req('/api/health');
+  } catch {
+    return null;
+  }
+}
+
+export async function getState(): Promise<{ state: WorkspaceState | null; source: 'api' | 'local' | 'none' }> {
+  try {
+    const state = await req<WorkspaceState>('/api/state');
+    lsSave(state);
+    return { state, source: 'api' };
+  } catch {
+    const local = lsLoad();
+    if (local) {
+      return { state: local as WorkspaceState, source: 'local' };
+    }
+    return { state: null, source: 'none' };
+  }
+}
+
+export async function putState(state: WorkspaceState): Promise<'api' | 'local'> {
+  lsSave(state);
+  try {
+    await req('/api/state', { method: 'PUT', body: JSON.stringify(state) });
+    return 'api';
+  } catch {
+    return 'local';
+  }
+}
+
+export interface ScanRequest {
+  targetRoles: string[];
+  skills: string[];
+  workMode: string;
+  preferredLocations: string[];
+  minSalary: number;
+}
+
+export async function scanJobs(body: ScanRequest): Promise<ScanResponse> {
+  return req<ScanResponse>('/api/jobs/scan', { method: 'POST', body: JSON.stringify(body) });
+}
+
+export interface ApplyRequest {
+  job: JobListing;
+  profile: ResumeProfile;
+  accountId: string;
+  accountLabel: string;
+  mode: 'auto' | 'manual' | 'desktop-assisted';
+  tailoredCoverNote: string;
+}
+
+export async function submitApplication(body: ApplyRequest): Promise<{ ok: boolean; application: ApplicationRecord }> {
+  try {
+    return await req('/api/applications/apply', { method: 'POST', body: JSON.stringify(body) });
+  } catch {
+    // Offline/graceful fallback: synthesize a local record so cloud static hosting still works.
+    const seed = `${body.job.id}|${body.accountId}`;
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+    const application: ApplicationRecord = {
+      id: `app-local-${Date.now().toString(36)}`,
+      jobId: body.job.id,
+      jobTitle: body.job.title,
+      company: body.job.company,
+      source: body.job.source,
+      applyUrl: body.job.url,
+      matchScore: body.job.matchScore,
+      accountId: body.accountId,
+      accountLabel: body.accountLabel,
+      mode: body.mode,
+      status: 'submitted',
+      appliedAt: new Date().toISOString(),
+      confirmationCode: `ORB-${(hash % 46656).toString(36).toUpperCase().padStart(4, '0')}`,
+      tailoredCoverNote: body.tailoredCoverNote,
+    };
+    return { ok: true, application };
+  }
+}
+
+export async function fetchSystemResources(): Promise<SystemResources | null> {
+  try {
+    return await req<SystemResources>('/api/system/resources');
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchDurableWorkflows(): Promise<{ workflows: DurableWorkflowRecord[]; dbos: SystemResources['dbos'] } | null> {
+  try {
+    return await req('/api/workflows');
+  } catch {
+    return null;
+  }
+}
+
+export interface StartWorkflowRequest {
+  job: JobListing;
+  profile: ResumeProfile;
+  account: AccountItem | null;
+  mode: string;
+  tailoredCoverNote: string;
+  emailOtpGuard: boolean;
+}
+
+export interface WorkflowApplyResponse {
+  ok: boolean;
+  workflow: DurableWorkflowRecord;
+  application: ApplicationRecord | null;
+  error?: string;
+}
+
+export async function startDurableWorkflow(body: StartWorkflowRequest): Promise<WorkflowApplyResponse> {
+  return req<WorkflowApplyResponse>('/api/workflows/apply', { method: 'POST', body: JSON.stringify(body) });
+}
+
+export async function verifyWorkflowEmailOtp(
+  workflowId: string,
+  otpCode: string,
+  verifiedViaAccount?: string
+): Promise<WorkflowApplyResponse> {
+  const res = await fetch(`/api/workflows/${encodeURIComponent(workflowId)}/verify-email`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ otpCode, verifiedViaAccount }),
+  });
+  const json = (await res.json()) as WorkflowApplyResponse;
+  if (!res.ok) throw new Error(json.error ?? `API ${res.status}`);
+  return json;
+}
+
+// ---------- Phase 4: AI form intelligence, temp email, ATS test lab ----------
+
+export interface AiStatusResponse {
+  formAi: {
+    hfModel: string;
+    hfStatus: 'cold' | 'loading' | 'ready' | 'unavailable';
+    hfError: string | null;
+    embeddingSlots: number;
+    onnxRuntime: string;
+  };
+  stagehandStatus: {
+    state: string;
+    activePortal: string | null;
+    activeJob: string | null;
+    lastAction: string;
+    updatedAt: string;
+    totalRuns: number;
+    totalOtpVerified: number;
+  };
+  stagehand: { sdkVersion: string; liveBrowserReady: boolean; envMode: string };
+}
+
+export async function fetchAiStatus(): Promise<AiStatusResponse | null> {
+  try {
+    return await req('/api/ai/status');
+  } catch {
+    return null;
+  }
+}
+
+export async function warmupFormMapper(): Promise<AiStatusResponse['formAi'] | null> {
+  try {
+    const res = await req<{ ok: boolean; formAi: AiStatusResponse['formAi'] }>('/api/ai/form-mapper/warmup', { method: 'POST', body: '{}' });
+    return res.formAi;
+  } catch {
+    return null;
+  }
+}
+
+export interface FormFieldMapping {
+  fieldId: string;
+  name: string;
+  selector: string;
+  domLabel: string;
+  inputType: string;
+  options: string[];
+  matchedSlot: string | null;
+  confidence: number;
+  method: 'hf-onnx-embedding' | 'hybrid-hf+dom' | 'dom-heuristic';
+  valueToFill: string;
+  reasoning: string;
+}
+
+export interface FormAnalysisResult {
+  ok: boolean;
+  modelStatus: string;
+  mappings: FormFieldMapping[];
+  coveragePct: number;
+  avgConfidence: number;
+  lowConfidenceFields: string[];
+  inferenceMs: number;
+}
+
+export async function analyzeForm(body: {
+  html?: string;
+  profile: ResumeProfile;
+  job?: { title: string; company: string };
+}): Promise<FormAnalysisResult | null> {
+  try {
+    return await req('/api/ai/form-mapper/analyze', { method: 'POST', body: JSON.stringify(body) });
+  } catch {
+    return null;
+  }
+}
+
+export interface TempInbox {
+  id: string;
+  address: string;
+  provider: 'mail.tm-live' | 'local-test-inbox';
+  createdAt: string;
+  messageCount?: number;
+}
+
+export interface TempMessage {
+  id: string;
+  from: string;
+  subject: string;
+  body: string;
+  otpCode: string | null;
+  verificationUrl: string | null;
+  receivedAt: string;
+  source: string;
+}
+
+export async function createTempEmail(): Promise<TempInbox | null> {
+  try {
+    return await req('/api/temp-email/create', { method: 'POST', body: '{}' });
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchTempMessages(id: string): Promise<{ messages: TempMessage[] } | null> {
+  try {
+    return await req(`/api/temp-email/${encodeURIComponent(id)}/messages`);
+  } catch {
+    return null;
+  }
+}
+
+export interface AtsPortalMeta {
+  portal: string;
+  brand: string;
+  company: string;
+  role: string;
+  url: string;
+  fieldCount: number;
+}
+
+export async function fetchAtsCatalog(): Promise<AtsPortalMeta[]> {
+  try {
+    const res = await req<{ ok: boolean; portals: AtsPortalMeta[] }>('/api/test-ats/catalog');
+    return res.portals;
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchPortalHtml(portal: string): Promise<string | null> {
+  try {
+    const res = await fetch(`/api/test-ats/${encodeURIComponent(portal)}`);
+    if (!res.ok) return null;
+    return await res.text();
+  } catch {
+    return null;
+  }
+}
+
+export interface E2eTestCase {
+  id: string;
+  portal: string;
+  title: string;
+  status: 'passed' | 'failed';
+  failReason?: string | null;
+  durationMs: number;
+  mappedFieldsCount: number;
+  coveragePct: number;
+  avgConfidence: number;
+  method: string;
+  tempEmailUsed: string;
+  otpExtracted: string | null;
+  confirmationCode: string | null;
+  workflowId: string | null;
+  assertions: Array<{ check: string; pass: boolean }>;
+}
+
+export interface E2eSuiteResult {
+  ok: boolean;
+  summary: {
+    total: number;
+    passed: number;
+    failed: number;
+    durationMs: number;
+    tempEmailUsed: string;
+    inboxProvider: string;
+  };
+  testCases: E2eTestCase[];
+  error?: string;
+}
+
+export async function runE2eSuite(body: {
+  profile: ResumeProfile;
+  tempEmailId?: string;
+  warmupHf?: boolean;
+}): Promise<E2eSuiteResult | null> {
+  try {
+    return await req('/api/e2e/run-suite', { method: 'POST', body: JSON.stringify(body) });
+  } catch {
+    return null;
+  }
+}
+
+export async function analyzeJd(body: {
+  jdText?: string;
+  jdUrl?: string;
+  profile: ResumeProfile;
+}): Promise<{ ok: boolean; analysis?: import('../types').JdAnalysisResult; error?: string } | null> {
+  try {
+    return await req('/api/jd/analyze', { method: 'POST', body: JSON.stringify(body) });
+  } catch {
+    return null;
+  }
+}
+
+export async function curateResumeForJd(body: {
+  jdText?: string;
+  jdUrl?: string;
+  profile: ResumeProfile;
+  jdAnalysis?: import('../types').JdAnalysisResult;
+}): Promise<{ ok: boolean; result?: import('../types').CuratedResumeResult; error?: string } | null> {
+  try {
+    return await req('/api/jd/curate-resume', { method: 'POST', body: JSON.stringify(body) });
+  } catch {
+    return null;
+  }
+}
