@@ -263,11 +263,15 @@ export function ProfileStage({
   const setDesign = (d: ResumeDesignConfig) => set({ design: d });
 
   const importFile = async (file: File) => {
-    const text = await file.text();
-    const parsed = parseUploadedResumeText(text, profile);
+    // pdfjs extraction for binary PDFs (file.text() on a PDF yields garbage),
+    // then hybrid extraction: local model when connected, deterministic always
+    const { extractResumeText } = await import('../lib/pdfText');
+    const { hybridExtractResume } = await import('../lib/hybridExtract');
+    const text = await extractResumeText(file);
+    const { parsed, engine } = await hybridExtractResume(text, profile, parseUploadedResumeText);
     setHistory((h) => h.push(parsed));
     onChangeProfile(parsed);
-    notify(`Imported resume from ${file.name}`);
+    notify(`Imported resume from ${file.name}${engine === 'llm' ? ' — AI-assisted extraction' : ''}`);
   };
 
   const pullFromAccounts = () => {
@@ -602,7 +606,7 @@ export function ProfileStage({
           <input
             ref={fileRef}
             type="file"
-            accept=".txt,.md,.json"
+            accept=".pdf,.docx,.txt,.md,.json"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];

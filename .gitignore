@@ -1,8 +1,21 @@
 node_modules
 dist
 
+﻿
 # visual reference screenshots (local design refs, not for distribution)
 .design-ref/
+
+# validation screenshots + live-run artifacts
+_v_*.png
+live_run_*.png
+_ob*.png
+_dv*.png
+_llm*.png
+
+# one-off fix/probe scripts used during development
+_*.py
+_*.cjs
+_*.mjs
 
 # runtime state, SQLite databases, encrypted vault key, PDF snapshots
 data/

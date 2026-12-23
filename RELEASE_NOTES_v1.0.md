@@ -1,0 +1,58 @@
+# OrbitApply v1.0 — Release Notes
+
+Date: 2026-12-23 · Test gate: **317/317 passing (41 files)** · tsc: clean
+
+## Headline features
+
+### Real local AI — free, offline, honest
+- **Docker model server** (`ollama/ollama`, qwen2.5:1.5b, ~1 GB persistent volume) serving OpenAI-compatible inference on `:8000`. No GPU, no API keys, no data leaving your machine.
+- **Orbit AI copilot** runs genuine model inference for `@quantify-impact` / `@tailor-to-jd` bullet rewrites — with a server-side anti-fabrication digit-token gate that structurally rejects invented metrics, plus per-experience chunking and greedy decoding for small-model JSON reliability.
+- **AI-assisted resume extraction** through the onboarding dropzone and Profiles import — hybrid pipeline: deterministic parsing always, local-model structuring when connected, merge preferring whichever recovered more real content.
+- Honest provider gate: when no model is connected, AI features hard-disable with a truthful banner — never a deterministic fake presented as intelligence.
+
+### Draft-vs-save isolation (architectural honesty fix)
+- Copilot chat edits live in an **isolated in-memory draft**. The master profile is provably untouched until you choose:
+  - **Save to Active Profile** — commits the draft
+  - **Save as Tailored Copy** — clones into a new named profile variant
+  - **Discard Draft** — reverts cleanly
+- Amber status bar shows exactly how many uncommitted changes exist.
+- Fixed the underlying leak: every edit used to hit SQLite within 1.2s via the autosave chain.
+- Fixed the root data-integrity bug it exposed: extracted experiences now always carry real UUIDs (null ids caused cross-job patch contamination).
+
+### Resume studio
+- 24-template gallery with live A4 preview, working zoom controls (`− / % / + / Fit`), in-place printing (no more broken popup tabs), and direct **Download PDF** (selectable text, proven byte-level) + **Word (.docx)** exports (native editable OOXML).
+- Toolbar undo/redo + before/after mirror compare slider.
+
+### Jobs, directory, applications
+- 1,020-company real registry (Bengaluru + Global) with search/filters/pagination, ghost-job and low-fit badges, executive dossier drawer.
+- Domain-aware role prediction — HR profiles cluster into HR roles, not "General Software Engineer".
+- Guided browser fill via the thin Chrome extension broker — never submits without your explicit confirmation; CAPTCHA/OTP pauses honestly.
+- AES-256-GCM credential vault, Q&A memory bank, durable workflow engine with GitLens-style activity timeline.
+
+### Desktop packaging
+- `npm run dist:win|mac|linux` — electron-builder installers (nsis/dmg/AppImage).
+- Embedded backend serves the built frontend over `http://127.0.0.1:4177` — no broken file:// API calls.
+- User data in `userData/orbit-data`; heavy assets (Playwright Chromium, ONNX weights) download on first run — installer stays lightweight.
+
+## Verification highlights (all live, browser-probed)
+
+| Claim | Evidence |
+|---|---|
+| Draft never leaks to master | edit → reload → master accent unchanged; save → persisted across reload; discard → clean |
+| Real inference | "Rewrote 11 bullets with the connected model — verified zero new metrics" in ~30s; zero cross-contamination (`kpmgInTeva: false`) |
+| Extraction end-to-end | UI file upload → "AI-assisted extraction" toast; correct name/companies/bullet counts; real UUIDs |
+| Layout integrity | every A4 toolbar button inside viewport at both 1440×900 and 1280×800 |
+| Zero jargon leaks | no MCP/WASM/Stagehand/ONNX/DBOS copy in user-facing surfaces |
+
+## Known honest limitations
+
+- qwen2.5:1.5b rewrites are conservative — faithful but not dramatic. Larger models are a config change away if you have the RAM.
+- Print rendering uses real `@media print` CSS (in-place, LTR-forced) but final printed output can't be screenshot-verified in headless CI.
+- Chrome extension end-to-end fill on live external portals requires the packaged extension installed in real Chrome — sandbox-verified only.
+- Session drafts are intentionally ephemeral: reloading the page discards unsaved drafts. That's the honest semantic — save explicitly.
+
+## Upgrade notes
+
+- `ORBITAPPLY_LLM_PROVIDER` env var now overrides the configured provider (dev/CI).
+- `ORBIT_DATA_DIR` env var relocates the data directory (used by the desktop shell).
+- Backend now serves `dist/` statically when present — set `ORBIT_SERVE_STATIC=0` to disable (tests do this automatically).

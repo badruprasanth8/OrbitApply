@@ -116,12 +116,14 @@ export function OrbitAiChatTab({
   profile,
   profileId,
   onProfileChange,
+  onSaveAsCopy,
   notify,
   onConfigureAi,
 }: {
   profile: ResumeProfile;
   profileId: string;
   onProfileChange: (p: ResumeProfile) => void;
+  onSaveAsCopy?: (tabName: string, p: ResumeProfile) => void;
   notify?: (msg: string) => void;
   onConfigureAi?: () => void;
 }) {
@@ -132,6 +134,7 @@ export function OrbitAiChatTab({
   useEffect(() => {
     if (activeRef.current !== profileId) {
       activeRef.current = profileId;
+      netEdits.current = 0;
       setHistory(createHistoryStack(profile));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -140,27 +143,54 @@ export function OrbitAiChatTab({
   const present = history.present;
   const design = clampDesignConfig(present.design ?? DEFAULT_RESUME_DESIGN);
 
+  /* ---- isolated draft working copy ----
+     Every chat edit lives ONLY in the in-memory history stack above. Nothing
+     reaches the persisted master profile (App autosaves global state to SQLite
+     within ~1s) until the user explicitly clicks Save. The dirty flag compares
+     content, ignoring approval metadata which edits legitimately invalidate. */
+  const netEdits = useRef(0);
+  const stripForCompare = (p: ResumeProfile) => {
+    const { approved: _a, approvedAt: _aa, ...rest } = p as ResumeProfile & { approvedAt?: string };
+    return JSON.stringify(rest);
+  };
+  const dirty = stripForCompare(present) !== stripForCompare(profile);
+
   const set = (patch: Partial<ResumeProfile>) => {
     const next = { ...present, ...patch, approved: false };
+    netEdits.current += 1;
     setHistory((h) => h.push(next));
-    onProfileChange(next);
   };
 
   const undo = () => {
     setHistory((h) => {
       if (!h.canUndo) return h;
-      const nh = h.undo();
-      onProfileChange(nh.present);
-      return nh;
+      netEdits.current -= 1;
+      return h.undo();
     });
   };
   const redo = () => {
     setHistory((h) => {
       if (!h.canRedo) return h;
-      const nh = h.redo();
-      onProfileChange(nh.present);
-      return nh;
+      netEdits.current += 1;
+      return h.redo();
     });
+  };
+
+  const saveDraft = () => {
+    onProfileChange(present);
+    netEdits.current = 0;
+    notify?.('Draft saved to active profile');
+  };
+  const saveDraftAsCopy = () => {
+    const base = (present.fullName || 'Profile').trim();
+    onSaveAsCopy?.(`${base} — AI Tailored`, present);
+    netEdits.current = 0;
+    // history baseline resets when the profile switch effect fires
+  };
+  const discardDraft = () => {
+    netEdits.current = 0;
+    setHistory(createHistoryStack(profile));
+    notify?.('Draft discarded — master profile untouched');
   };
 
   /* ---- skills registry ---- */
@@ -430,7 +460,7 @@ export function OrbitAiChatTab({
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-semibold text-[#0F172A]">Orbit AI</div>
-            <div className="text-[10px] text-[#64748B]">Every edit is applied session-scoped — undo anything in one click</div>
+            <div className="text-[10px] text-[#64748B]">Edits stay in an unsaved draft until you choose to save them</div>
           </div>
           <button
             onClick={() => setManageOpen(true)}
@@ -440,6 +470,38 @@ export function OrbitAiChatTab({
             <SlidersHorizontal size={11} /> Skills
           </button>
         </div>
+
+        {/* draft status bar — visible only while uncommitted edits exist; the
+            master profile is provably untouched until an explicit save */}
+        {dirty && (
+          <div className="flex items-center gap-2 px-3 py-2 bg-[#FFFBEB] border-b border-[#FDE68A] shrink-0 flex-wrap" data-testid="draft-status-bar">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0" />
+            <span className="text-[11px] font-medium text-[#92400E] flex-1 min-w-0">
+              Unsaved AI Draft{netEdits.current > 0 ? ` (${netEdits.current} change${netEdits.current === 1 ? '' : 's'})` : ''} — master profile untouched
+            </span>
+            <button
+              onClick={saveDraft}
+              data-testid="draft-save"
+              className="px-2 py-1 rounded-lg bg-[#0052CC] text-white text-[10.5px] font-medium hover:bg-[#0043A6] transition-colors"
+            >
+              Save to Active Profile
+            </button>
+            <button
+              onClick={saveDraftAsCopy}
+              data-testid="draft-save-copy"
+              className="px-2 py-1 rounded-lg border border-[#0052CC] text-[#0052CC] text-[10.5px] font-medium hover:bg-[#EFF6FF] transition-colors"
+            >
+              Save as Tailored Copy
+            </button>
+            <button
+              onClick={discardDraft}
+              data-testid="draft-discard"
+              className="px-2 py-1 rounded-lg border border-[#E2E8F0] text-[#64748B] text-[10.5px] font-medium hover:border-[#DC2626] hover:text-[#DC2626] transition-colors"
+            >
+              Discard Draft
+            </button>
+          </div>
+        )}
 
         {/* thread */}
         <div ref={threadRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-2.5">

@@ -115,7 +115,13 @@ export function OnboardingWizard({
     setExtracting(true);
     try {
       const text = await extractResumeText(file);
-      const parsed = parseUploadedResumeText(text, draft);
+      // Hybrid extraction: when a live AI provider is connected, the local model
+      // structures the resume text (server-side, anti-fabrication constrained to
+      // facts present in the text). Deterministic parsing runs regardless as the
+      // base layer and the fallback — the merge prefers whichever filled each field.
+      const { hybridExtractResume } = await import('../lib/hybridExtract');
+      const { parsed, engine } = await hybridExtractResume(text, draft, parseUploadedResumeText);
+      const llmUsed = engine === 'llm';
       const embeddedPhoto = await extractEmbeddedPhoto(file);
       if (embeddedPhoto && !parsed.photoUrl) {
         parsed.photoUrl = embeddedPhoto;
@@ -123,7 +129,8 @@ export function OnboardingWizard({
       }
       setDraft(parsed);
       setExtracted(true);
-      notify(embeddedPhoto ? `Extracted career graph + headshot photo from ${file.name}` : `Extracted career graph from ${file.name}`);
+      const engineNote = llmUsed ? 'AI-assisted extraction' : 'local extraction';
+      notify(embeddedPhoto ? `Extracted career graph + headshot photo from ${file.name} (${engineNote})` : `Extracted career graph from ${file.name} (${engineNote})`);
       setStep(2);
       setOpenSection('personal');
     } catch {

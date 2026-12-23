@@ -29,7 +29,13 @@ function startApiServer() {
   if (isDev) return; // dev: api runs via concurrently
   const serverPath = path.join(__dirname, '..', 'server', 'index.mjs');
   apiProcess = spawn(process.execPath, [serverPath], {
-    env: { ...process.env, PORT: '4177', ELECTRON_RUN_AS_NODE: '1' },
+    env: {
+      ...process.env,
+      PORT: '4177',
+      ELECTRON_RUN_AS_NODE: '1',
+      // user-writable data dir — the install tree is read-only under Program Files
+      ORBIT_DATA_DIR: path.join(app.getPath('userData'), 'orbit-data'),
+    },
     stdio: 'ignore',
   });
   apiProcess.on('error', () => {});
@@ -79,7 +85,22 @@ function createWindow() {
   if (isDev) {
     mainWindow.loadURL(DEV_SERVER_URL);
   } else {
-    mainWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+    // Load the UI over HTTP from the embedded backend (which statically serves
+    // dist/) — every relative /api fetch in the frontend then just works.
+    // file:// would strand those calls, so wait for the backend to come up.
+    const target = 'http://127.0.0.1:4177';
+    const tryLoad = (attempt) => {
+      fetch(`${target}/api/health`)
+        .then((r) => (r.ok ? mainWindow.loadURL(target) : Promise.reject(new Error('not ready'))))
+        .catch(() => {
+          if (mainWindow && !mainWindow.isDestroyed() && attempt < 60) {
+            setTimeout(() => tryLoad(attempt + 1), 500);
+          } else if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.loadURL(target); // last resort — backend may still be booting
+          }
+        });
+    };
+    tryLoad(0);
   }
 
   mainWindow.on('closed', () => {

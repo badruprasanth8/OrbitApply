@@ -56,7 +56,7 @@ import {
 } from './state/store.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.join(__dirname, '..', 'data');
+const DATA_DIR = process.env.ORBIT_DATA_DIR ? path.resolve(process.env.ORBIT_DATA_DIR) : path.join(__dirname, '..', 'data');
 const STATE_FILE = path.join(DATA_DIR, 'workspace-state.json');
 
 const SKILL_DICTIONARY = [
@@ -1098,7 +1098,7 @@ export function createApp() {
       const completion = await chatCompletion([
         { role: 'system', content: 'You are a resume parser. Extract structured data from the resume text. Respond with JSON only: {"fullName":"","headline":"","email":"","phone":"","location":"","linkedInUrl":"","skills":["..."],"experience":[{"role":"","company":"","duration":"","highlights":["..."]}],"education":""}. Use only facts literally present in the text; empty string/array when absent. No commentary.' },
         { role: 'user', content: text.slice(0, 6000) },
-      ], { jsonMode: true, maxTokens: 1800, timeoutMs: 110000 });
+      ], { jsonMode: true, maxTokens: 1800, timeoutMs: 110000, temperature: 0 });
       if (!completion.ok) {
         return res.status(502).json({ ok: false, error: 'model inference failed: ' + String(completion.error ?? '').slice(0, 120) });
       }
@@ -1797,6 +1797,19 @@ export function createApp() {
     }
     return res.status(400).json({ ok: false, error: 'unknown action type — expected SUBMIT_CODE | RESEND_OTP | RESTART_STEP' });
   }));
+
+  // Production desktop mode: serve the built frontend when dist/ exists so the
+  // Electron shell can load http://127.0.0.1:4177 and every relative /api call
+  // just works. Dev mode is untouched — vite serves the frontend with HMR.
+  const distDir = path.join(__dirname, '..', 'dist');
+  if (fs.existsSync(path.join(distDir, 'index.html')) && process.env.ORBIT_SERVE_STATIC !== '0') {
+    app.use(express.static(distDir));
+    // SPA fallback for non-API GETs — middleware form works across express versions
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
 
   return app;
 }

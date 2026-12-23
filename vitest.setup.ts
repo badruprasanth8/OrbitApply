@@ -11,3 +11,7 @@ if (!process.env.ORBIT_DATA_DIR) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), `orbit-suite-w${process.env.VITEST_WORKER_ID ?? 'x'}-`));
   process.env.ORBIT_DATA_DIR = dir;
 }
+
+// tests exercise the API surface only — static SPA serving is a production
+// desktop concern and would shadow 404 expectations on unknown routes
+process.env.ORBIT_SERVE_STATIC = '0';

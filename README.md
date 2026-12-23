@@ -1,0 +1,118 @@
+# OrbitApply
+
+**Open-core job-search automation** — resume tailoring with real local AI, a 1,000+ company directory, guided browser fill, and honest human-in-the-loop application tracking. Your data never leaves your machine.
+
+## Architecture — 4 services, open core
+
+```
+┌─────────────────────────┐     ┌──────────────────────────────┐
+│  React + WASM frontend  │────▶│  Node backend (:4177)        │
+│  (vite, :5173)          │     │  SQLite state · DBOS durable │
+│  instant local scoring  │     │  workflows · MCP resume tools│
+└─────────────────────────┘     └──────────┬───────────────────┘
+                                           │
+          ┌────────────────────────────────┼─────────────────────┐
+          ▼                                ▼                     ▼
+┌───────────────────────┐   ┌────────────────────────┐  ┌────────────────────┐
+│ Local model server    │   │ Chrome extension       │  │ Playwright browser │
+│ (Docker, optional)    │   │ (thin fill broker)     │  │ automation         │
+│ qwen2.5:1.5b · :8000  │   │ MV3 · pairs to backend │  │ guided fill        │
+│ free offline AI       │   │ never submits for you  │  │ pause on CAPTCHA   │
+└───────────────────────┘   └────────────────────────┘  └────────────────────┘
+```
+
+**Honesty invariants, enforced in code and tested in the suite:**
+
+- AI features hard-disable with a truthful banner when no model is connected — never a silent deterministic fake presented as AI output.
+- LLM bullet rewrites pass through an anti-fabrication digit-token gate: any rewrite inventing numbers/metrics absent from your originals is structurally rejected.
+- Copilot chat edits live in an **isolated draft** — your master profile is never overwritten until you click **Save to Active Profile** or **Save as Tailored Copy**.
+- The extension never marks an application `Submitted` without your explicit confirmation; CAPTCHAs/OTPs pause the workflow instead of failing it.
+- PDF exports are 100% selectable text (real text operators, embedded fonts) — never screenshots.
+
+## 2-minute quickstart
+
+### Desktop app (recommended)
+
+1. Download `OrbitApply-Setup-1.0.0-x64.exe` (Windows), `.dmg` (macOS), or `.AppImage` (Linux) from Releases.
+2. Launch OrbitApply — the embedded backend starts automatically; heavy assets (Playwright Chromium, ONNX weights) download to your user-data folder on first run.
+3. Import your resume PDF — extraction runs locally (deterministic always, AI-assisted when the model server is up).
+
+### From source
+
+```bash
+npm install
+npm run build          # frontend → dist/
+node server/index.mjs  # backend → http://127.0.0.1:4177
+npm run dev            # frontend dev server → http://localhost:5173
+```
+
+### Free offline AI (optional but recommended)
+
+```bash
+docker compose up -d model-server          # ollama on :8000
+docker exec orbit-apply-model-server-1 ollama pull qwen2.5:1.5b   # one-time ~1 GB
+```
+
+`orbitapply.config.toml` ships with `active_provider = "local_model_server"` — once the container is healthy, Orbit AI rewrites bullets, extracts resumes, and answers questions entirely offline. No GPU needed; ~15 tok/s on a modern CPU. Cloud providers (OpenAI, Azure, Anthropic) are drop-in alternatives in Settings → AI Provider Config.
+
+### Chrome extension pairing
+
+1. In the app: Settings → Extension → download the ZIP, unzip it.
+2. `chrome://extensions` → enable Developer Mode → **Load unpacked** → select the folder.
+3. Click the extension icon → **Pair** — the dashboard pill turns green. Fill runs are guided: the extension populates fields, you review and submit.
+
+## Community contributions
+
+### Add companies to the directory
+
+`employers/` holds the 1,000+ Bengaluru & Global company registry as small JSON files:
+
+```json
+{
+  "name": "Acme India",
+  "city": "Bengaluru",
+  "country": "IN",
+  "industry": "SaaS",
+  "size": "501-1000",
+  "careersUrl": "https://acme.example/careers",
+  "ats": "greenhouse"
+}
+```
+
+Drop in a file and the directory picks it up — no code changes. Please include a working `careersUrl`; entries are deduplicated by domain.
+
+### Write reusable `@skills`
+
+`skills/<slug>/SKILL.md` defines an invocable copilot skill:
+
+```markdown
+---
+name: quantify-impact
+description: Strengthen passive bullets with action verbs and measurable scope.
+---
+# Quantify Impact
+Rewrite passive phrasing into high-impact statements.
+Never invent metrics, employers, or tools…
+```
+
+Users invoke it in Orbit AI with `@quantify-impact`. Skills can be toggled in **Manage Skills**, and custom skills can be created from the same modal. The best skills are evidence-bound: they tell the model what it may *not* invent, not just what to do.
+
+### Ground rules
+
+- `npx tsc --noEmit` and `npx vitest run` must stay green (311+ tests).
+- Never introduce a mock presented as a live capability — honest degradation over fake success.
+- No user-data dependencies in tests: pin `ORBITAPPLY_LLM_PROVIDER=byo_hbs_paste` for deterministic-layer tests.
+
+## Packaging
+
+```bash
+npm run dist:win     # electron-builder → release/OrbitApply-Setup-*.exe (nsis)
+npm run dist:mac     # .dmg (x64 + arm64)
+npm run dist:linux   # .AppImage
+```
+
+Playwright Chromium and ONNX weights are deliberately externalized to first-run download, keeping the installer lightweight.
+
+## License
+
+Open core — see LICENSE. Community contributions welcome.

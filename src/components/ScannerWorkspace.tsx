@@ -910,6 +910,7 @@ export function ScannerWorkspace({
             profile={profile}
             profileId={activeProfileId}
             onProfileChange={onProfileChange}
+            onSaveAsCopy={(tabName, p) => tabOps.onAddCustomTab?.(tabName, p)}
             notify={notify}
             onConfigureAi={onConfigureAi}
           />
