@@ -7,11 +7,12 @@ import {
 import type { AccountItem, ExperienceItem, ExtraResumeSection, ResumeAnalysis, ResumeDesignConfig, ResumeProfile, ResumeSectionKey } from '../types';
 import { DEMO_PROFILE, EMPTY_PROFILE, SKILL_SUGGESTIONS } from '../data/defaults';
 import { parseUploadedResumeText } from '../lib/resumeParser';
-import { DEFAULT_RESUME_DESIGN, clampDesignConfig, enhanceBulletWithAi, createHistoryStack } from '../lib/resumeDesign';
+import { DEFAULT_RESUME_DESIGN, clampDesignConfig, enhanceBulletWithAi, createHistoryStack, computeAutoFitConfig } from '../lib/resumeDesign';
 import { PhotoUploader } from './PhotoUploader';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { AddSectionModal } from './AddSectionModal';
 import { KnowledgeGraphPanel } from './KnowledgeGraphPanel';
+import { OrbitAiCopilot, type CopilotPatch } from './OrbitAiCopilot';
 import { buildProfileKnowledgeGraph } from '../lib/knowledgeGraph';
 
 export interface ProfileTabOps {
@@ -259,6 +260,60 @@ export function ProfileStage({
   const design = clampDesignConfig(profile.design ?? DEFAULT_RESUME_DESIGN);
   const profileGraph = useMemo(() => buildProfileKnowledgeGraph(profile, activeProfileId, 'Active Profile'), [profile, activeProfileId]);
   const setDesign = (d: ResumeDesignConfig) => set({ design: d });
+
+  // MCP copilot patch resolver — applies validated server tool patches through
+  // the SAME history stack as manual edits, so Undo/Redo stay coherent.
+  // Anti-hallucination is enforced structurally: polish only rewords existing
+  // bullets (enhanceBulletWithAi invents nothing), skills/experience land only
+  // when the user explicitly supplied them.
+  const applyCopilotPatch = (patch: CopilotPatch) => {
+    const partial: Partial<ResumeProfile> = {};
+
+    if (patch.design) {
+      const { autofit, ...rest } = patch.design as Record<string, unknown> & { autofit?: boolean };
+      let next = clampDesignConfig({ ...design, ...rest } as ResumeDesignConfig);
+      if (autofit) next = computeAutoFitConfig(next) ?? next;
+      partial.design = next;
+    }
+
+    const p = patch.profile;
+    if (p) {
+      if (p.addSkill) {
+        const skill = p.addSkill.trim();
+        if (skill && !profile.skills.some((s) => s.toLowerCase() === skill.toLowerCase())) {
+          partial.skills = [...profile.skills, skill];
+        }
+      }
+      let experience = profile.experience;
+      if (p.experienceOp) {
+        const op = p.experienceOp;
+        experience = [...experience];
+        if (op.id) {
+          const i = experience.findIndex((e) => e.id === op.id);
+          if (i >= 0) {
+            experience[i] = { ...experience[i], role: op.role, company: op.company, duration: op.duration, highlights: op.highlights.length > 0 ? op.highlights : experience[i].highlights };
+          } else {
+            experience.push({ id: op.id, role: op.role, company: op.company, duration: op.duration, highlights: op.highlights });
+          }
+        } else {
+          experience.push({ id: crypto.randomUUID(), role: op.role, company: op.company, duration: op.duration, highlights: op.highlights });
+        }
+        partial.experience = experience;
+      }
+      if (p.polishBullets) {
+        const target = p.polishBullets.experienceId;
+        partial.experience = (partial.experience ?? experience).map((e) =>
+          !target || e.id === target
+            ? { ...e, highlights: e.highlights.map((h) => enhanceBulletWithAi(h, 'concise', profile.skills)) }
+            : e,
+        );
+      }
+      if (typeof p.showPhoto === 'boolean') partial.showPhoto = p.showPhoto;
+    }
+
+    if (Object.keys(partial).length > 0) set(partial);
+  };
+
 
   const importFile = async (file: File) => {
     const text = await file.text();
@@ -821,7 +876,15 @@ export function ProfileStage({
       </div>
 
       {/* Right sticky A4 desk — 56% */}
-      <div className="flex-1 min-w-0 sticky top-0 self-start">
+      <div className="flex-1 min-w-0 sticky top-0 self-start space-y-3">
+        <OrbitAiCopilot
+          profileId={activeProfileId}
+          applyPatch={applyCopilotPatch}
+          onUndo={undo}
+          onRedo={redo}
+          canUndo={history.canUndo}
+          canRedo={history.canRedo}
+        />
         <LiveA4ResumePreview
           profile={profile}
           design={design}

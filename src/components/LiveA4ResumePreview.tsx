@@ -581,60 +581,63 @@ export function LiveA4ResumePreview({
 
   return (
     <div className="rounded-[10px] bg-[#E9EDF1] overflow-hidden" style={{ boxShadow: 'inset 0 0 0 1px rgba(16,24,40,0.05)' }}>
-      {/* Floating white toolbar */}
-      <div className="m-3 mb-0 flex flex-wrap items-center gap-2 px-4 py-2.5 bg-white rounded-lg shadow-sm">
-        <span className="px-2 py-0.5 rounded-full bg-[#0052CC]/10 border border-[#0052CC]/25 text-[#0052CC] font-mono text-[11px] tracking-wide">
-          {template.name}
-        </span>
-        <span className="font-mono text-[11px] tracking-widest text-[#475569] tabular-nums">
-          A4 · 794×1123 · Zoom {Math.round(scale * 100)}%
-        </span>
-        <span className={`font-mono text-[11px] tabular-nums ${fillColor}`}>
-          Page Fill: {fill.fillPct}% · {fill.pages} A4 Page{fill.pages > 1 ? 's' : ''}
-        </span>
-        {fill.status === 'overflow' && (
-          <button
-            onClick={autoFit}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFFBEB] text-[11px] font-medium text-[#D97706] hover:brightness-[0.97] transition-all"
-            title="Step margins, line height & font down one notch toward a single page"
-          >
-            <Wand2 size={11} /> Overflows Page 1 · Auto-Fit
+      {/* Floating white toolbar — two independently-wrapping rows so narrow split panes never clip the right edge */}
+      <div className="m-3 mb-0 px-3 py-2 bg-white rounded-lg shadow-sm space-y-1.5 min-w-0 overflow-hidden">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+          <span className="px-2 py-0.5 rounded-full bg-[#0052CC]/10 border border-[#0052CC]/25 text-[#0052CC] font-mono text-[11px] tracking-wide shrink-0">
+            {template.name}
+          </span>
+          <span className="font-mono text-[11px] tracking-widest text-[#475569] tabular-nums whitespace-nowrap">
+            A4 · 794×1123 · Zoom {Math.round(scale * 100)}%
+          </span>
+          <span className={`font-mono text-[11px] tabular-nums whitespace-nowrap ${fillColor}`}>
+            Page Fill: {fill.fillPct}% · {fill.pages}pg
+          </span>
+          {fill.status === 'overflow' && (
+            <button
+              onClick={autoFit}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FFFBEB] text-[11px] font-medium text-[#D97706] hover:brightness-[0.97] transition-all"
+              title="Step margins, line height & font down one notch toward a single page"
+            >
+              <Wand2 size={11} /> Auto-Fit 1 Page
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0" data-testid="preview-toolbar-actions">
+          <button onClick={printPdf} data-testid="print-pdf-btn" className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-[11px] text-white hover:bg-[#0F172A]/90 transition-colors shadow-sm whitespace-nowrap">
+            <Printer size={11} /> Print / PDF
           </button>
-        )}
-        <div className="flex-1" />
-        <button onClick={printPdf} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-[11px] text-white hover:bg-[#0F172A]/90 transition-colors shadow-sm">
-          <Printer size={11} /> Print / PDF
-        </button>
-        <button onClick={downloadHtml} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#0F172A] hover:bg-[#E2E8F0] transition-colors">
-          <FileDown size={11} /> HTML
-        </button>
-        <button onClick={copyText} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#0F172A] hover:bg-[#E2E8F0] transition-colors">
-          <Copy size={11} /> Copy Text
-        </button>
-        {scanCtaState && (
-          <button
-            onClick={onScanCta}
-            disabled={scanCtaState === 'disabled' || scanCtaState === 'scanning'}
-            title={scanCtaState === 'disabled' ? scanDisabledReason : undefined}
-            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-bold text-white transition-all ${
-              scanCtaState === 'ready'
-                ? 'hover:brightness-105'
-                : scanCtaState === 'results'
-                  ? 'bg-[#0F172A] hover:bg-[#0F172A]/90'
-                  : 'opacity-55 cursor-not-allowed'
-            }`}
-            style={
-              scanCtaState === 'ready' || scanCtaState === 'disabled'
-                ? { background: 'linear-gradient(135deg,#0052CC,#0747A6)', boxShadow: '0 6px 18px -4px rgba(236,0,140,0.30)' }
-                : scanCtaState === 'scanning'
-                  ? { background: '#0F172A' }
-                  : undefined
-            }
-          >
-            {scanCtaState === 'scanning' && <Loader2 size={11} className="animate-spin" />}
-            {scanCtaState === 'scanning' ? 'Scanning…' : scanCtaState === 'results' ? 'View Market Results →' : 'Looks Good → Scan Market'}
+          <button onClick={downloadHtml} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#0F172A] hover:bg-[#E2E8F0] transition-colors whitespace-nowrap">
+            <FileDown size={11} /> HTML
           </button>
-        )}
+          <button onClick={copyText} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#0F172A] hover:bg-[#F1F3F5] transition-colors whitespace-nowrap">
+            <Copy size={11} /> Copy Text
+          </button>
+          {scanCtaState && (
+            <button
+              onClick={onScanCta}
+              disabled={scanCtaState === 'disabled' || scanCtaState === 'scanning'}
+              title={scanCtaState === 'disabled' ? scanDisabledReason : undefined}
+              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-bold text-white transition-all whitespace-nowrap ${
+                scanCtaState === 'ready'
+                  ? 'hover:brightness-105'
+                  : scanCtaState === 'results'
+                    ? 'bg-[#0F172A] hover:bg-[#0F172A]/90'
+                    : 'opacity-55 cursor-not-allowed'
+              }`}
+              style={
+                scanCtaState === 'ready' || scanCtaState === 'disabled'
+                  ? { background: 'linear-gradient(135deg,#0052CC,#0747A6)', boxShadow: '0 6px 18px -4px rgba(236,0,140,0.30)' }
+                  : scanCtaState === 'scanning'
+                    ? { background: '#0F172A' }
+                    : undefined
+              }
+            >
+              {scanCtaState === 'scanning' && <Loader2 size={11} className="animate-spin" />}
+              {scanCtaState === 'scanning' ? 'Scanning…' : scanCtaState === 'results' ? 'View Market Results →' : 'Looks Good → Scan Market'}
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Scaled A4 surface on warm stationery desk */}

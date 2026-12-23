@@ -153,7 +153,7 @@ export function MotionBanner(props: ScannerStageCompositionProps) {
         <Player
           ref={playerRef}
           component={ScannerStageComposition as unknown as ComponentType<Record<string, unknown>>}
-          inputProps={props}
+          inputProps={props as unknown as Record<string, unknown>}
           durationInFrames={360}
           fps={60}
           compositionWidth={960}

@@ -1,0 +1,369 @@
+/**
+ * Session-scoped MCP Tool Registry — the only path through which AI may edit
+ * a resume. The LLM never mutates state directly; it invokes typed tools whose
+ * arguments are Zod-validated, and every execution is scoped to one
+ * (sessionId, profileId) pair with optimistic-concurrency revision checking.
+ *
+ * Isolation guarantee: sessions are keyed `${sessionId}:${profileId}` — a patch
+ * computed for one session can never be written into another's undo/redo
+ * stack, and a stale expectedRevision is rejected with a conflict instead of
+ * silently clobbering newer edits.
+ */
+import { z } from 'zod';
+
+// ---------- argument schemas ----------
+
+const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'accent must be a #rrggbb hex color');
+
+const setResumeThemeArgs = z.object({
+  accentColor: hexColor.optional(),
+  fontFamily: z.string().min(1).max(60).optional(),
+  headingFontFamily: z.string().min(1).max(60).optional(),
+  templateId: z.string().min(1).max(60).optional(),
+});
+
+const updateLayoutArgs = z.object({
+  columns: z.enum(['one', 'two', 'mix']).optional(),
+  leftColumnPct: z.number().min(20).max(50).optional(),
+  marginXMm: z.number().min(8).max(30).optional(),
+  marginYMm: z.number().min(8).max(30).optional(),
+  lineHeight: z.number().min(1.1).max(1.8).optional(),
+  baseFontPt: z.number().min(8).max(13).optional(),
+});
+
+const addOrEditExperienceArgs = z.object({
+  id: z.string().max(80).optional(),
+  role: z.string().min(1).max(120),
+  company: z.string().max(120).optional(),
+  duration: z.string().max(60).optional(),
+  highlights: z.array(z.string().max(300)).max(12).optional(),
+});
+
+const addSkillArgs = z.object({
+  skill: z.string().min(1).max(80),
+  evidence: z.string().max(300).optional(),
+});
+
+const polishBulletsArgs = z.object({
+  experienceId: z.string().max(80).optional(),
+});
+
+const togglePhotoArgs = z.object({
+  show: z.boolean(),
+});
+
+const autofitArgs = z.object({}).strict();
+
+const emptyArgs = z.object({}).strict();
+
+// ---------- tool registry ----------
+
+export const TOOL_DEFS = [
+  {
+    name: 'set_resume_theme',
+    description: 'Change the resume visual theme: accent color, fonts, or template. Styling only — never touches content.',
+    schema: setResumeThemeArgs,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        accentColor: { type: 'string', description: '#rrggbb hex, e.g. #047857 for emerald' },
+        fontFamily: { type: 'string', description: 'body font, e.g. Georgia for serif, DM Sans for sans' },
+        headingFontFamily: { type: 'string' },
+        templateId: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'update_layout',
+    description: 'Change layout structure: one/two-column mix, column width, margins, line height, base font size.',
+    schema: updateLayoutArgs,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        columns: { type: 'string', enum: ['one', 'two', 'mix'] },
+        leftColumnPct: { type: 'number' },
+        marginXMm: { type: 'number' },
+        marginYMm: { type: 'number' },
+        lineHeight: { type: 'number' },
+        baseFontPt: { type: 'number' },
+      },
+    },
+  },
+  {
+    name: 'add_or_edit_experience',
+    description: 'Add a new experience entry or edit an existing one by id. STRICT RULE: only user-supplied facts — never invent companies, roles, or metrics.',
+    schema: addOrEditExperienceArgs,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string' },
+        role: { type: 'string' },
+        company: { type: 'string' },
+        duration: { type: 'string' },
+        highlights: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['role'],
+    },
+  },
+  {
+    name: 'add_skill_with_evidence',
+    description: 'Add a skill the user explicitly states they have. Evidence text records where the user said it — never add skills the user did not claim.',
+    schema: addSkillArgs,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        skill: { type: 'string' },
+        evidence: { type: 'string' },
+      },
+      required: ['skill'],
+    },
+  },
+  {
+    name: 'polish_bullets_grounded',
+    description: 'Tighten grammar and punctuation of existing experience bullets WITHOUT adding facts, numbers, or claims. Purely editorial.',
+    schema: polishBulletsArgs,
+    inputSchema: {
+      type: 'object',
+      properties: { experienceId: { type: 'string' } },
+    },
+  },
+  {
+    name: 'toggle_ats_photo',
+    description: 'Show or hide the resume headshot photo (ATS-safe versions usually hide it).',
+    schema: togglePhotoArgs,
+    inputSchema: {
+      type: 'object',
+      properties: { show: { type: 'boolean' } },
+      required: ['show'],
+    },
+  },
+  {
+    name: 'autofit_single_page',
+    description: 'Tighten margins, line height and font one notch to pull an overflowing resume back to one page.',
+    schema: autofitArgs,
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'undo_last_change',
+    description: 'Revert the most recent AI-applied change in this session.',
+    schema: emptyArgs,
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'redo_last_change',
+    description: 'Re-apply the most recently undone AI change in this session.',
+    schema: emptyArgs,
+    inputSchema: { type: 'object', properties: {} },
+  },
+];
+
+const toolByName = new Map(TOOL_DEFS.map((t) => [t.name, t]));
+
+// ---------- session store ----------
+
+const sessions = new Map();
+
+function sessionKey(sessionId, profileId) {
+  return `${sessionId}:${profileId}`;
+}
+
+export function getSession(sessionId, profileId) {
+  const key = sessionKey(sessionId, profileId);
+  if (!sessions.has(key)) {
+    sessions.set(key, { revision: 0, undoStack: [], redoStack: [] });
+  }
+  return sessions.get(key);
+}
+
+/** Test helper — wipe all session state. */
+export function resetSessions() {
+  sessions.clear();
+}
+
+// ---------- patch computation (pure, content-safe) ----------
+
+const SERIF_FONTS = new Set(['georgia', 'playfair display', 'source serif 4', 'merriweather', 'lora', 'times new roman']);
+
+function computePatch(name, args) {
+  switch (name) {
+    case 'set_resume_theme': {
+      const design = {};
+      const bits = [];
+      if (args.accentColor) { design.accentColor = args.accentColor; bits.push(`accent ${args.accentColor}`); }
+      if (args.fontFamily) { design.fontFamily = args.fontFamily; bits.push(`${args.fontFamily} body`); }
+      if (args.headingFontFamily) { design.headingFontFamily = args.headingFontFamily; bits.push(`${args.headingFontFamily} headings`); }
+      if (args.templateId) { design.templateId = args.templateId; bits.push(`template ${args.templateId}`); }
+      return { patch: { design }, summary: `Updated theme: ${bits.join(' + ') || 'no changes'}` };
+    }
+    case 'update_layout': {
+      const design = {};
+      const bits = [];
+      for (const k of ['columns', 'leftColumnPct', 'marginXMm', 'marginYMm', 'lineHeight', 'baseFontPt']) {
+        if (args[k] !== undefined) { design[k] = args[k]; bits.push(`${k}=${args[k]}`); }
+      }
+      return { patch: { design }, summary: `Updated layout: ${bits.join(', ') || 'no changes'}` };
+    }
+    case 'add_or_edit_experience': {
+      return {
+        patch: {
+          profile: {
+            experienceOp: {
+              id: args.id ?? null,
+              role: args.role,
+              company: args.company ?? '',
+              duration: args.duration ?? '',
+              highlights: args.highlights ?? [],
+            },
+          },
+        },
+        summary: args.id ? `Edited experience: ${args.role}` : `Added experience: ${args.role}`,
+      };
+    }
+    case 'add_skill_with_evidence':
+      return { patch: { profile: { addSkill: args.skill } }, summary: `Added skill: ${args.skill}` };
+    case 'polish_bullets_grounded':
+      return { patch: { profile: { polishBullets: { experienceId: args.experienceId ?? null } } }, summary: 'Polished bullets — grammar only, zero new facts' };
+    case 'toggle_ats_photo':
+      return { patch: { profile: { showPhoto: args.show } }, summary: args.show ? 'Photo visible on resume' : 'Photo hidden (ATS-safe)' };
+    case 'autofit_single_page':
+      return { patch: { design: { autofit: true } }, summary: 'Auto-fit applied — tightened toward one page' };
+    default:
+      return { patch: {}, summary: 'no-op' };
+  }
+}
+
+// ---------- execution ----------
+
+export class RevisionConflictError extends Error {
+  constructor(expected, actual) {
+    super(`revision conflict: client expected ${expected}, session is at ${actual}`);
+    this.code = 'REVISION_CONFLICT';
+    this.expected = expected;
+    this.actual = actual;
+  }
+}
+
+export class UnknownToolError extends Error {
+  constructor(name) {
+    super(`unknown tool: ${name}`);
+    this.code = 'UNKNOWN_TOOL';
+  }
+}
+
+export class ValidationError extends Error {
+  constructor(toolName, issues) {
+    super(`invalid arguments for ${toolName}: ${issues}`);
+    this.code = 'VALIDATION_ERROR';
+  }
+}
+
+/**
+ * Execute a tool inside a session. Returns the forward patch the client should
+ * apply, plus the new revision. Inverse bookkeeping stays server-side so
+ * undo/redo never leaks across sessions.
+ */
+export function executeTool({ sessionId, profileId, expectedRevision, tool, args = {} }) {
+  if (!sessionId || !profileId) {
+    throw new ValidationError(tool ?? 'unknown', 'sessionId and profileId are required');
+  }
+  const def = toolByName.get(tool);
+  if (!def) throw new UnknownToolError(tool);
+
+  const session = getSession(sessionId, profileId);
+  if (typeof expectedRevision === 'number' && expectedRevision !== session.revision) {
+    throw new RevisionConflictError(expectedRevision, session.revision);
+  }
+
+  const parsed = def.schema.safeParse(args);
+  if (!parsed.success) {
+    throw new ValidationError(tool, parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
+  }
+
+  if (tool === 'undo_last_change') {
+    const entry = session.undoStack.pop();
+    if (!entry) return { revision: session.revision, patch: {}, inversePatch: {}, summary: 'Nothing to undo', noOp: true };
+    session.redoStack.push(entry);
+    session.revision += 1;
+    return { revision: session.revision, patch: entry.inversePatch, inversePatch: entry.patch, summary: `Undid: ${entry.summary}` };
+  }
+  if (tool === 'redo_last_change') {
+    const entry = session.redoStack.pop();
+    if (!entry) return { revision: session.revision, patch: {}, inversePatch: {}, summary: 'Nothing to redo', noOp: true };
+    session.undoStack.push(entry);
+    session.revision += 1;
+    return { revision: session.revision, patch: entry.patch, inversePatch: entry.inversePatch, summary: `Redid: ${entry.summary}` };
+  }
+
+  const { patch, summary } = computePatch(tool, parsed.data);
+
+  // Inverse patch: the server cannot know current values (client owns state),
+  // so the client reports the affected current values in `args._current` when available.
+  // When absent the inverse is a best-effort semantic undo marker the client resolves
+  // against its own history stack — which is session-independent by design.
+  const inversePatch = args._current && typeof args._current === 'object' ? structuredClone(args._current) : { clientHistoryUndo: true };
+  delete parsed.data._current;
+
+  session.undoStack.push({ tool, patch, inversePatch, summary });
+  session.redoStack.length = 0;
+  session.revision += 1;
+
+  return { revision: session.revision, patch, inversePatch, summary };
+}
+
+// ---------- deterministic local command router (offline fallback) ----------
+
+const COLOR_WORDS = {
+  emerald: '#047857', green: '#047857', cobalt: '#0052CC', blue: '#0052CC', navy: '#1E3A8A',
+  crimson: '#BE123C', red: '#BE123C', burgundy: '#881337', teal: '#0F766E', orange: '#C2410C',
+  terracotta: '#C2410C', purple: '#7C3AED', violet: '#7C3AED', black: '#0F172A', slate: '#334155',
+  gold: '#B45309', amber: '#B45309', pink: '#DB2777',
+};
+
+/**
+ * Deterministic offline command router — maps plain-English styling/layout
+ * commands to tool calls without any LLM. Returns null when nothing matches
+ * so callers can fall back to the model (or report no-understanding honestly).
+ */
+export function routeLocalCommand(message) {
+  const m = message.toLowerCase();
+  const calls = [];
+
+  // colors
+  for (const [word, hex] of Object.entries(COLOR_WORDS)) {
+    if (new RegExp(`\\b${word}\\b`).test(m) && /colou?r|accent|theme/.test(m)) {
+      calls.push({ tool: 'set_resume_theme', args: { accentColor: hex } });
+      break;
+    }
+  }
+  // fonts
+  if (/serif/.test(m)) {
+    const serif = /playfair/.test(m) ? 'Playfair Display' : 'Georgia';
+    calls.push({ tool: 'set_resume_theme', args: { fontFamily: serif === 'Georgia' ? 'Georgia' : 'Source Serif 4', headingFontFamily: serif } });
+  } else if (/sans[- ]serif|dm sans|modern font/.test(m)) {
+    calls.push({ tool: 'set_resume_theme', args: { fontFamily: 'DM Sans', headingFontFamily: 'DM Sans' } });
+  } else if (/monospace|mono font/.test(m)) {
+    calls.push({ tool: 'set_resume_theme', args: { fontFamily: 'JetBrains Mono' } });
+  }
+  // layout
+  if (/2[- ]column|two[- ]column/.test(m)) {
+    calls.push({ tool: 'update_layout', args: { columns: 'two' } });
+  } else if (/single[- ]column|one[- ]column|1[- ]column/.test(m)) {
+    calls.push({ tool: 'update_layout', args: { columns: 'one' } });
+  }
+  // page fit
+  if (/tighten|fit.*(one|1).*page|single page|too long|overflow/.test(m)) {
+    calls.push({ tool: 'autofit_single_page', args: {} });
+  }
+  // bullets
+  if (/polish|improve|tighten.*bullet|bullet/.test(m) && !/tighten.*page/.test(m)) {
+    if (/polish|improve|bullet/.test(m)) calls.push({ tool: 'polish_bullets_grounded', args: {} });
+  }
+  // photo
+  if (/hide.*photo|remove.*photo|no photo/.test(m)) calls.push({ tool: 'toggle_ats_photo', args: { show: false } });
+  else if (/show.*photo|add.*photo|with photo/.test(m)) calls.push({ tool: 'toggle_ats_photo', args: { show: true } });
+  // undo/redo
+  if (/^undo/.test(m.trim())) return [{ tool: 'undo_last_change', args: {} }];
+  if (/^redo/.test(m.trim())) return [{ tool: 'redo_last_change', args: {} }];
+
+  return calls.length > 0 ? calls : null;
+}

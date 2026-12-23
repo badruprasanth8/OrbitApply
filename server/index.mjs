@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getSystemResources } from './system/resources.mjs';
-import { loadPlatformConfig, updatePlatformConfig, evaluateLowSpec } from './config/platformConfig.mjs';
+import { loadPlatformConfig, updatePlatformConfig, evaluateLowSpec, activeLlmProvider } from './config/platformConfig.mjs';
 import { describeProviders } from './ai/llmClient.mjs';
 import { getStagehandCapabilities } from './automation/stagehandRunner.mjs';
 import {
@@ -711,6 +711,141 @@ export function createApp() {
       await archive.finalize();
     } catch (err) {
       if (!res.headersSent) res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
+  // ---- Session-scoped MCP tool registry: standard JSON-RPC endpoint ----
+  app.post('/api/mcp', async (req, res) => {
+    try {
+      const { executeTool, TOOL_DEFS, RevisionConflictError, UnknownToolError, ValidationError } = await import('./mcp/resumeTools.mjs');
+      const rpc = req.body ?? {};
+      const reply = (result) => res.json({ jsonrpc: '2.0', id: rpc.id ?? null, result });
+      const fail = (code, message, data) => res.json({ jsonrpc: '2.0', id: rpc.id ?? null, error: { code, message, data } });
+      if (rpc.method === 'initialize') {
+        return reply({
+          protocolVersion: '2024-11-05',
+          serverInfo: { name: 'orbitapply-resume-tools', version: '1.0.0' },
+          capabilities: { tools: {} },
+        });
+      }
+      if (rpc.method === 'tools/list') {
+        return reply({
+          tools: TOOL_DEFS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
+        });
+      }
+      if (rpc.method === 'tools/call') {
+        const p = rpc.params ?? {};
+        const session = p.session ?? {};
+        try {
+          const result = executeTool({
+            sessionId: String(session.sessionId ?? p.sessionId ?? ''),
+            profileId: String(session.profileId ?? p.profileId ?? ''),
+            expectedRevision: typeof (session.expectedRevision ?? p.expectedRevision) === 'number' ? (session.expectedRevision ?? p.expectedRevision) : undefined,
+            tool: String(p.name ?? ''),
+            args: (p.arguments ?? {}) ,
+          });
+          return reply({ content: [{ type: 'text', text: result.summary }], data: result });
+        } catch (err) {
+          if (err instanceof RevisionConflictError) return fail(-32001, err.message, { expected: err.expected, actual: err.actual });
+          if (err instanceof UnknownToolError) return fail(-32602, err.message);
+          if (err instanceof ValidationError) return fail(-32602, err.message);
+          throw err;
+        }
+      }
+      return fail(-32601, `method not found: ${rpc.method}`);
+    } catch (err) {
+      res.status(500).json({ jsonrpc: '2.0', id: req.body?.id ?? null, error: { code: -32603, message: String(err?.message ?? err) } });
+    }
+  });
+
+  // ---- Orbit AI resume copilot: model-agnostic tool-calling with deterministic offline router ----
+  app.post('/api/ai/resume-copilot', async (req, res) => {
+    try {
+      const { executeTool, routeLocalCommand, RevisionConflictError, UnknownToolError, ValidationError } = await import('./mcp/resumeTools.mjs');
+      const sessionId = String(req.body?.sessionId ?? '');
+      const profileId = String(req.body?.profileId ?? '');
+      const message = String(req.body?.message ?? '').trim();
+      const expectedRevision = typeof req.body?.expectedRevision === 'number' ? req.body.expectedRevision : undefined;
+      if (!message) return res.status(400).json({ ok: false, error: 'message required' });
+      if (!sessionId || !profileId) return res.status(400).json({ ok: false, error: 'sessionId and profileId required' });
+
+      // Deterministic local router first — styling/layout commands resolve
+      // instantaneously even fully offline, and never hallucinate.
+      const localCalls = routeLocalCommand(message);
+      let engine = 'local-router';
+      let calls = localCalls;
+
+      if (!calls) {
+        // Try the configured LLM provider with tool-calling; any failure falls
+        // through to an honest no-understanding response (never invented edits).
+        const provider = activeLlmProvider();
+        if (provider.configured && provider.id !== 'byo_hbs_paste') {
+          try {
+            const { TOOL_DEFS } = await import('./mcp/resumeTools.mjs');
+            const { resolveProviderRequest } = await import('./ai/llmClient.mjs');
+            const req2 = resolveProviderRequest(provider);
+            const controller = new AbortController();
+            const timeout = setTimeout(() => controller.abort(), 20000);
+            const r = await fetch(req2.url, {
+              method: 'POST',
+              headers: req2.headers,
+              signal: controller.signal,
+              body: JSON.stringify({
+                model: req2.model,
+                messages: [
+                  { role: 'system', content: 'You are the OrbitApply resume copilot. You may ONLY edit the resume by calling the provided tools. STRICT RULE: never invent companies, roles, metrics or facts — content edits use only what the user explicitly states. Styling commands (colors, fonts, layout) are always safe. If the request is not a resume edit, call no tools.' },
+                  { role: 'user', content: message },
+                ],
+                tools: TOOL_DEFS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })),
+                tool_choice: 'auto',
+                max_tokens: 400,
+                temperature: 0.1,
+              }),
+            });
+            clearTimeout(timeout);
+            if (r.ok) {
+              const data = await r.json();
+              const toolCalls = data?.choices?.[0]?.message?.tool_calls ?? [];
+              if (toolCalls.length > 0) {
+                calls = toolCalls.map((tc) => ({
+                  tool: tc.function?.name,
+                  args: (() => { try { return JSON.parse(tc.function?.arguments ?? '{}'); } catch { return {}; } })(),
+                }));
+                engine = 'llm';
+              }
+            }
+          } catch { /* fall through to honest no-op */ }
+        }
+      }
+
+      if (!calls || calls.length === 0) {
+        return res.json({
+          ok: true,
+          engine: 'none',
+          results: [],
+          message: 'I can restyle your resume (colors, fonts, layout), tighten it to one page, polish existing bullets, or toggle the photo. Content additions need your explicit facts — tell me the role, company, or skill and I will add exactly that.',
+        });
+      }
+
+      const results = [];
+      let conflict = null;
+      for (const call of calls.slice(0, 4)) {
+        try {
+          const out = executeTool({ sessionId, profileId, expectedRevision, tool: call.tool, args: call.args });
+          results.push({ tool: call.tool, ...out });
+        } catch (err) {
+          if (err instanceof RevisionConflictError) { conflict = { expected: err.expected, actual: err.actual }; break; }
+          if (err instanceof UnknownToolError || err instanceof ValidationError) {
+            results.push({ tool: call.tool, error: err.message });
+            continue;
+          }
+          throw err;
+        }
+      }
+      if (conflict) return res.status(409).json({ ok: false, error: 'revision conflict', ...conflict });
+      res.json({ ok: true, engine, results });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
     }
   });
 
