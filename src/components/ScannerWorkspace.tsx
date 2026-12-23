@@ -66,6 +66,7 @@ export function ScannerWorkspace({
   extensionConnected,
   onConnectEmail,
   onGetPlugin,
+  onConfigureAi,
 }: {
   mode: WorkspaceMode;
   onModeChange: (mode: WorkspaceMode) => void;
@@ -88,6 +89,7 @@ export function ScannerWorkspace({
   extensionConnected?: boolean;
   onConnectEmail?: () => void;
   onGetPlugin?: () => void;
+  onConfigureAi?: () => void;
 }) {
   const [jobs, setJobs] = useState<JobListing[]>(() => {
     // Jobs survive backend/browser restarts — scans and .hbs imports are real user work.
@@ -909,6 +911,7 @@ export function ScannerWorkspace({
             profileId={activeProfileId}
             onProfileChange={onProfileChange}
             notify={notify}
+            onConfigureAi={onConfigureAi}
           />
         </div>
       )}

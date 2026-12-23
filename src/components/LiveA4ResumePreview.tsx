@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { Printer, FileDown, Copy, Wand2, Undo2, Redo2, Loader2 } from 'lucide-react';
+import { Printer, FileDown, Copy, Wand2, Undo2, Redo2, Loader2, Columns2 } from 'lucide-react';
 import type { ResumeProfile, ResumeDesignConfig, ResumeSectionKey } from '../types';
-import { RESUME_TEMPLATES, estimateA4PageFillPct, getAutoContrastInk, exportResumeAsStandaloneHtml, clampDesignConfig, computeAutoFitConfig, initialsFor } from '../lib/resumeDesign';
+import { RESUME_TEMPLATES, estimateA4PageFillPct, getAutoContrastInk, exportResumeAsStandaloneHtml, clampDesignConfig, computeAutoFitConfig, initialsFor, DEFAULT_RESUME_DESIGN } from '../lib/resumeDesign';
 import { ResumeIcon, type ResumeIconName } from './ResumeIcons';
+import { ResumeCompareSlider } from './ResumeCompareSlider';
 
 const SECTION_ICONS: Record<ResumeSectionKey, ResumeIconName> = {
   summary: 'summary',
@@ -530,6 +531,7 @@ export function LiveA4ResumePreview({
   onRedo,
   canUndo,
   canRedo,
+  compareBefore,
   onSectionSpark,
 }: {
   profile: ResumeProfile;
@@ -543,6 +545,8 @@ export function LiveA4ResumePreview({
   onRedo?: () => void;
   canUndo?: boolean;
   canRedo?: boolean;
+  /** previous-revision snapshot — enables the Compare Before/After mirror slider */
+  compareBefore?: ResumeProfile | null;
   onSectionSpark?: (sectionKey: string) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -550,6 +554,28 @@ export function LiveA4ResumePreview({
   const [zoomMode, setZoomMode] = useState<'fit' | '100'>('fit');
   const [hoveredSparkSection, setHoveredSparkSection] = useState<string | null>(null);
   const [pulseKey, setPulseKey] = useState(0);
+  const [compareOn, setCompareOn] = useState(false);
+
+  // Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) session undo-redo — skipped while typing
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (e.key.toLowerCase() === 'z' && !e.shiftKey) {
+        if (canUndo) { e.preventDefault(); onUndo?.(); }
+      } else if (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey)) {
+        if (canRedo) { e.preventDefault(); onRedo?.(); }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canUndo, canRedo, onUndo, onRedo]);
+
+  // compare mode requires a before snapshot — auto-release when history resets
+  useEffect(() => {
+    if (!compareBefore && compareOn) setCompareOn(false);
+  }, [compareBefore, compareOn]);
   const scale = zoomMode === 'fit' ? fitScale : 1;
 
   useEffect(() => {
@@ -655,6 +681,39 @@ export function LiveA4ResumePreview({
           )}
         </div>
         <div className="flex flex-wrap items-center gap-1.5 min-w-0" data-testid="preview-toolbar-actions">
+          {onUndo && (
+            <button
+              onClick={onUndo}
+              disabled={!canUndo}
+              data-testid="toolbar-undo"
+              title="Undo (Ctrl+Z)"
+              className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#0F172A] font-medium hover:bg-[#E2E8F0] transition-colors disabled:opacity-35"
+            >
+              <Undo2 size={11} /> Undo
+            </button>
+          )}
+          {onRedo && (
+            <button
+              onClick={onRedo}
+              disabled={!canRedo}
+              data-testid="toolbar-redo"
+              title="Redo (Ctrl+Y)"
+              className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#0F172A] font-medium hover:bg-[#E2E8F0] transition-colors disabled:opacity-35"
+            >
+              <Redo2 size={11} /> Redo
+            </button>
+          )}
+          <button
+            onClick={() => setCompareOn((c) => !c)}
+            disabled={!compareBefore}
+            data-testid="compare-toggle"
+            title={compareBefore ? 'Mirror-compare the previous revision against current' : 'Make an edit first — then compare before/after'}
+            className={`flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-medium transition-colors disabled:opacity-35 ${
+              compareOn ? 'bg-[#0052CC] text-white' : 'bg-[#F1F3F5] text-[#0F172A] hover:bg-[#E2E8F0]'
+            }`}
+          >
+            <Columns2 size={11} /> {compareOn ? 'Exit Compare' : 'Compare'}
+          </button>
           <button onClick={printPdf} data-testid="print-pdf-btn" className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-[11px] text-white hover:bg-[#0F172A]/90 transition-colors shadow-sm whitespace-nowrap">
             <Printer size={11} /> Print / PDF
           </button>
@@ -715,16 +774,27 @@ export function LiveA4ResumePreview({
               overflow: 'hidden',
             }}
           >
-            <A4PageDocument
-              profile={profile}
-              design={d}
-              spark={onSectionSpark ? {
-                hovered: hoveredSparkSection,
-                onHover: setHoveredSparkSection,
-                onSpark: onSectionSpark,
-                invScale: 1 / scale,
-              } : undefined}
-            />
+            {compareOn && compareBefore ? (
+              <ResumeCompareSlider
+                before={compareBefore}
+                after={profile}
+                beforeDesign={clampDesignConfig(compareBefore.design ?? DEFAULT_RESUME_DESIGN)}
+                afterDesign={d}
+                invScale={1 / scale}
+                paper={paper}
+              />
+            ) : (
+              <A4PageDocument
+                profile={profile}
+                design={d}
+                spark={onSectionSpark ? {
+                  hovered: hoveredSparkSection,
+                  onHover: setHoveredSparkSection,
+                  onSpark: onSectionSpark,
+                  invScale: 1 / scale,
+                } : undefined}
+              />
+            )}
             {pulseKey > 0 && (
               <motion.div
                 key={pulseKey}

@@ -516,6 +516,10 @@ export default function App() {
                 setMode('ailab');
               }}
               onGetPlugin={() => setPluginSetupOpen(true)}
+              onConfigureAi={() => {
+                setSettingsDeepLink('ai');
+                setMode('ailab');
+              }}
             />
             <SettingsPage
               visible={mode === 'ailab'}

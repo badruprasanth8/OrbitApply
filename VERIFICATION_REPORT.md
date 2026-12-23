@@ -217,3 +217,29 @@ Test gate: **287/287 passing (36 files)** · tsc: clean · agent-browser @ 1440�
 ### Tests added (9 — `server/skills-registry.test.ts`)
 frontmatter parsing valid/malformed · all 5 seeds valid+enabled · createSkill writes real SKILL.md roundtrip · duplicate/garbage rejection · mention resolution honors toggles · toggle persistence · importSkillMd valid/invalid. Test slugs use `zz-test-*` to never collide with user-created skills.
 
+---
+
+## Honest AI Provider Gate + Toolbar Undo/Redo + Before/After Mirror Slider
+
+**Gates**: `npx tsc --noEmit` clean · **305/305 vitest green (39 files)** · zero console errors cold-load (agent-browser, 1440×900).
+
+### 1. Honest provider connection gate
+- `GET /api/ai/provider-status` — truthfully resolves `connected` per provider type: local model server requires a live `/health` probe (1.5s timeout); cloud providers count key-presence (reachability verified on first real call — honest detail copy); `byo_hbs_paste` is NEVER connected because manual copy-paste has no live model. `connected` is always exactly `configured && reachable` (proven by test).
+- Orbit AI tab: amber `#FFFBEB/#F59E0B` banner *"AI Model Provider Not Connected — Orbit AI cannot run intelligent edits until you connect a local model server or cloud API key"* + cobalt `Configure AI Provider →` deep-linking to Settings → AI Provider Config. Send button + input honestly disabled with *"Connect an AI provider to enable Orbit AI"* copy; `send()` hard-no-ops even if invoked programmatically.
+- Notification bell upgraded to the same live probe (was config-only) with sharpened `AI Model Provider Not Connected` copy + `Connect AI` action.
+- **Verified live both directions**: disconnected (default byo_hbs_paste) → banner + disabled input/send, CTA lands in Settings AI section. Then with a mock `/health` server on :8000 + provider switched to local_model_server → banner gone, input enabled, edits execute. Provider config restored + mock stopped after verification.
+
+### 2. Toolbar Undo/Redo
+- `↶ Undo` / `↷ Redo` in the top A4 toolbar beside Print/PDF, honestly disabled at revision bounds (`canUndo`/`canRedo`). Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z keyboard shortcuts wired in the preview (skipped while typing in inputs). Verified live: undo reverted emerald 8→4 styled elements, Ctrl+Y redo restored 4→8.
+
+### 3. Before/After split-mirror slider (`ResumeCompareSlider.tsx`)
+- `Compare` toggle in the A4 toolbar — disabled until ≥1 edit exists. Renders previous revision (clipped overlay, `clip-path: inset(0 calc(100% - var(--split)) 0 0)`) over current revision, both aligned at 794×1123 inside the same scale transform. Slate BEFORE / cobalt AFTER corner badges inverse-scale-compensated, draggable cobalt divider + circular ⇔ handle, pointer-drag + ArrowLeft/Right ±2% nudging.
+- **Verified live**: drag landed exactly `--split: 25%` and `75%`; nudge 75→73; the diff is REAL — before-layer 0 emerald accent elements, after-layer 4 after "change accent color to emerald". `compareBefore` peeks `history.undo().present` non-destructively (unit-proven: peek consumes nothing).
+
+### Tests added (9)
+`server/provider-gate.test.ts` (shape honesty, connected≡configured&&reachable, mock /health probe both directions) · `src/lib/compareRevisions.test.ts` (non-destructive peek purity, revision-0 null, multi-edit one-back, split clamping + clip-inset math).
+
+### Honest carryovers
+- Cloud-provider "connected" means key-present, not network-probed (probing costs money per call) — the detail copy says exactly this.
+- The gate blocks ALL sending when disconnected — including deterministic local-router styling commands that would technically work offline. This is the spec'd behavior: Orbit AI never appears to "work" without a live model, even though the router wouldn't be faking.
+

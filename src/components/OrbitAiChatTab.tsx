@@ -117,11 +117,13 @@ export function OrbitAiChatTab({
   profileId,
   onProfileChange,
   notify,
+  onConfigureAi,
 }: {
   profile: ResumeProfile;
   profileId: string;
   onProfileChange: (p: ResumeProfile) => void;
   notify?: (msg: string) => void;
+  onConfigureAi?: () => void;
 }) {
   /* ---- session + history ---- */
   const sessionId = useMemo(() => crypto.randomUUID(), []);
@@ -173,6 +175,24 @@ export function OrbitAiChatTab({
   const enabledSkills = useMemo(() => skills.filter((s) => s.enabled), [skills]);
   const knownSlugs = useMemo(() => new Set(enabledSkills.map((s) => s.slug)), [enabledSkills]);
 
+  /* ---- honest AI provider connection gate ---- */
+  const [provider, setProvider] = useState<{ connected: boolean; label: string; detail: string | null } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    const check = async () => {
+      try {
+        const res = await fetch('/api/ai/provider-status').then((r) => r.json());
+        if (!cancelled && res?.ok) setProvider({ connected: Boolean(res.connected), label: res.label ?? '', detail: res.detail ?? null });
+      } catch {
+        if (!cancelled) setProvider({ connected: false, label: '', detail: 'backend unreachable' });
+      }
+    };
+    void check();
+    const t = window.setInterval(check, 20000);
+    return () => { cancelled = true; window.clearInterval(t); };
+  }, []);
+  const providerBlocked = provider !== null && !provider.connected;
+
   /* ---- chat state ---- */
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -190,6 +210,10 @@ export function OrbitAiChatTab({
   const send = async (rawMessage: string) => {
     let message = rawMessage.trim();
     if (!message || thinking) return;
+    if (providerBlocked) {
+      notify?.('Connect an AI provider first — Orbit AI never fakes edits without a live model');
+      return;
+    }
     setInput('');
     setPlusOpen(false);
     msgId += 1;
@@ -388,6 +412,9 @@ export function OrbitAiChatTab({
     } catch { /* non-fatal */ }
   };
 
+  // previous revision for the Before/After mirror slider — non-destructive peek
+  const compareBefore = history.canUndo ? history.undo().present : null;
+
   const shimmerActive = thinking;
   const swarmVisible = thinking || sparkActive;
 
@@ -553,6 +580,36 @@ export function OrbitAiChatTab({
 
         {/* ============ M365-COPILOT-STYLE COMPOSER ============ */}
         <div className="shrink-0 border-t border-[#E2E8F0] bg-white px-3 py-2.5">
+          {/* honest provider gate — never fake edits without a live model */}
+          <AnimatePresence>
+            {providerBlocked && (
+              <motion.div
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                className="mb-2 overflow-hidden"
+                data-testid="provider-gate-banner"
+              >
+                <div className="rounded-xl border border-[#F59E0B] bg-[#FFFBEB] px-3.5 py-2.5 flex items-start gap-2.5">
+                  <AlertTriangle size={14} className="text-[#B45309] shrink-0 mt-0.5" />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-[12px] font-semibold text-[#B45309]">AI Model Provider Not Connected</div>
+                    <div className="text-[11px] text-[#92400E] leading-snug mt-0.5">
+                      Orbit AI cannot run intelligent edits until you connect a local model server or cloud API key.
+                      {provider?.detail ? <span className="block mt-0.5 text-[10px] opacity-80">{provider.detail}</span> : null}
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => onConfigureAi?.()}
+                    data-testid="configure-ai-provider"
+                    className="shrink-0 px-3 py-1.5 rounded-lg bg-[#0052CC] text-white text-[11px] font-medium hover:bg-[#0043A8] transition-colors"
+                  >
+                    Configure AI Provider →
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           {/* voice model download progress */}
           <AnimatePresence>
             {voice.state === 'downloading' && (
@@ -636,8 +693,8 @@ export function OrbitAiChatTab({
                 }
                 if (e.key === 'Escape') setPlusOpen(false);
               }}
-              placeholder="Describe what you'd like to edit or type @ to invoke a skill…"
-              disabled={thinking}
+              placeholder={providerBlocked ? 'Connect an AI provider to enable Orbit AI' : "Describe what you'd like to edit or type @ to invoke a skill…"}
+              disabled={thinking || providerBlocked}
               rows={1}
               data-testid="orbit-ai-input"
               className="w-full resize-none bg-transparent border-0 px-3 pt-1.5 pb-1 text-[13px] text-[#0F172A] outline-none placeholder:text-[#9AA3AF] disabled:opacity-60"
@@ -822,7 +879,8 @@ export function OrbitAiChatTab({
               {/* send */}
               <button
                 onClick={() => void send(input)}
-                disabled={thinking || !input.trim()}
+                disabled={thinking || !input.trim() || providerBlocked}
+                title={providerBlocked ? 'Connect an AI provider to enable Orbit AI' : 'Send'}
                 data-testid="orbit-ai-send"
                 className="w-8 h-8 rounded-full bg-[#0052CC] text-white flex items-center justify-center hover:bg-[#0043A8] transition-colors disabled:opacity-40 shrink-0"
                 aria-label="Send"
@@ -897,6 +955,7 @@ export function OrbitAiChatTab({
         </AnimatePresence>
 
         <LiveA4ResumePreview
+          compareBefore={compareBefore}
           profile={comparing ?? present}
           design={comparing ? clampDesignConfig(comparing.design ?? DEFAULT_RESUME_DESIGN) : design}
           onDesignChange={(d) => set({ design: d })}

@@ -760,6 +760,58 @@ export function createApp() {
 
   // ---- Orbit AI resume copilot: model-agnostic tool-calling with deterministic offline router ----
   
+  // ---- Honest live provider status for the Orbit AI connection gate ----
+  // connected = the app can genuinely call a model right now:
+  //   local_model_server -> /health must actually answer
+  //   cloud providers    -> api key present (no cheap probe; honest detail note)
+  //   byo_hbs_paste      -> never connected: manual copy-paste has no live model
+  app.get('/api/ai/provider-status', async (req, res) => {
+    try {
+      const provider = activeLlmProvider();
+      let reachable = false;
+      let detail = null;
+      if (provider.id === 'byo_hbs_paste') {
+        detail = 'Copy-paste mode is manual — there is no live model for Orbit AI to call';
+      } else if (provider.id === 'local_model_server') {
+        if (!provider.baseUrl) {
+          detail = 'no base_url configured for the local model server';
+        } else {
+          const controller = new AbortController();
+          const t = setTimeout(() => controller.abort(), 1500);
+          try {
+            const r = await fetch(provider.baseUrl.replace(/\/$/, '') + '/health', { signal: controller.signal });
+            clearTimeout(t);
+            reachable = r.ok;
+            if (!r.ok) detail = 'model server answered HTTP ' + r.status;
+          } catch (err) {
+            clearTimeout(t);
+            detail = 'unreachable at ' + provider.baseUrl + ' — is the model server running?';
+          }
+        }
+      } else {
+        if (!provider.apiKey) {
+          detail = 'missing API key for ' + provider.id;
+        } else {
+          reachable = true; // keys are static credentials; probing costs money per call
+          detail = 'api key present (cloud reachability is verified on first real call)';
+        }
+      }
+      const configured = provider.id !== 'byo_hbs_paste' && provider.configured;
+      res.json({
+        ok: true,
+        providerId: provider.id,
+        label: provider.label,
+        model: provider.model,
+        configured,
+        reachable,
+        connected: configured && reachable,
+        detail,
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
   // ---- SKILL.md registry (M365-Copilot-style @skills) ----
   app.get('/api/skills', async (req, res) => {
     try {

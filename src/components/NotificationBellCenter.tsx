@@ -34,8 +34,8 @@ export function NotificationBellCenter({
     let cancelled = false;
     const check = async () => {
       try {
-        const res = await fetch('http://localhost:4177/api/config/platform').then((r) => r.json());
-        if (!cancelled) setAiConfigured(Boolean(res?.providers?.active?.configured));
+        const res = await fetch('http://localhost:4177/api/ai/provider-status').then((r) => r.json());
+        if (!cancelled) setAiConfigured(Boolean(res?.connected));
       } catch {
         if (!cancelled) setAiConfigured(false);
       }
@@ -100,8 +100,8 @@ export function NotificationBellCenter({
       title: 'AI / LLM Model',
       ok: aiConfigured === true,
       okText: 'Configured — tailoring and polish powered on',
-      missingText: aiConfigured === null ? 'Checking…' : 'Not configured or offline — choose where AI runs',
-      actionLabel: 'Configure AI',
+      missingText: aiConfigured === null ? 'Checking…' : 'AI Model Provider Not Connected — Orbit AI cannot edit until a model is reachable',
+      actionLabel: 'Connect AI',
       action: () => {
         setOpen(false);
         onConfigureAi();
