@@ -8,6 +8,7 @@ import {
 import type { ResumeProfile } from '../types';
 import { clampDesignConfig, createHistoryStack, DEFAULT_RESUME_DESIGN } from '../lib/resumeDesign';
 import { applyCopilotPatchToProfile } from '../lib/copilotPatch';
+import { COPILOT_CATEGORY_LIST, DEFAULT_CATEGORY, getCategory, type CopilotCategoryId } from '../lib/copilotCategories';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { SwarmCanvas, type SwarmTarget } from './SwarmCanvas';
 import { LocalVoiceEngine, type VoiceProgress } from '../services/localVoiceEngine';
@@ -48,13 +49,6 @@ interface ChatMessage {
   steps?: StepTrace[];
   skills?: string[];
 }
-
-const STARTER_PROMPTS = [
-  'Make my resume look more modern with a serif font',
-  '@quantify-impact my experience bullets',
-  'Tailor my summary for a Senior HRBP role',
-  '@fit-one-page please',
-];
 
 const SKILL_ICONS: Record<string, typeof Zap> = {
   'quantify-impact': Zap,
@@ -223,6 +217,12 @@ export function OrbitAiChatTab({
   }, []);
   const providerBlocked = provider !== null && !provider.connected;
 
+  /* ---- workflow category (sub-tabs) — scopes focus copy, starter chips and
+     the tool subset the server offers the model. The draft working copy,
+     undo/redo stack and compare slider are shared across all categories. ---- */
+  const [category, setCategory] = useState<CopilotCategoryId>(DEFAULT_CATEGORY);
+  const activeCategory = getCategory(category);
+
   /* ---- chat state ---- */
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -263,6 +263,7 @@ export function OrbitAiChatTab({
           profileId,
           message,
           mode,
+          category,
           profile,
           ...(withRevision && revisionRef.current !== null ? { expectedRevision: revisionRef.current } : {}),
         }),
@@ -443,6 +444,27 @@ export function OrbitAiChatTab({
     } catch { /* non-fatal */ }
   };
 
+  /* starter chips: 'send' chips fire immediately; 'compose' chips seed the
+     composer for the user to complete. The tailor tab's JD chip opens the
+     job-description editor directly — tailoring never guesses a JD. */
+  const activateChip = (chip: { label: string; prompt: string; behavior: 'send' | 'compose' }) => {
+    if (chip.behavior === 'send') {
+      void send(chip.prompt);
+      return;
+    }
+    if (!chip.prompt) {
+      setPlusOpen(true);
+      setJdEditorOpen(true);
+      setJdDraft(jdText ?? '');
+      return;
+    }
+    setInput(chip.prompt);
+    window.setTimeout(() => {
+      inputRef.current?.focus();
+      inputRef.current?.setSelectionRange(chip.prompt.length, chip.prompt.length);
+    }, 0);
+  };
+
   // previous revision for the Before/After mirror slider — non-destructive peek
   const compareBefore = history.canUndo ? history.undo().present : null;
 
@@ -469,6 +491,38 @@ export function OrbitAiChatTab({
           >
             <SlidersHorizontal size={11} /> Skills
           </button>
+        </div>
+
+        {/* workflow category sub-tabs — switching scopes the focus, starter
+            chips and server-side tool subset; the draft, undo/redo stack and
+            compare slider are shared across every tab */}
+        <div className="flex items-stretch gap-0 px-2 pt-1.5 bg-white border-b border-[#E2E8F0] shrink-0 overflow-x-auto" data-testid="copilot-category-bar" style={{ scrollbarWidth: 'none' }}>
+          {COPILOT_CATEGORY_LIST.map((cat) => {
+            const active = cat.id === category;
+            return (
+              <button
+                key={cat.id}
+                onClick={() => setCategory(cat.id)}
+                data-testid={`copilot-cat-${cat.id}`}
+                title={cat.focus}
+                className={`relative px-2.5 pb-2 pt-1 text-[10.5px] font-medium whitespace-nowrap transition-colors ${
+                  active ? 'text-[#0052CC]' : 'text-[#64748B] hover:text-[#0F172A]'
+                }`}
+              >
+                {cat.label}
+                {active && (
+                  <motion.span
+                    layoutId="copilot-cat-indicator"
+                    className="absolute left-1 right-1 -bottom-px h-[2px] rounded-full bg-[#0052CC]"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
+        {/* context badge — the active workflow's focus in plain English */}
+        <div className="px-3 py-1 bg-[#F8FAFC] border-b border-[#E2E8F0] shrink-0" data-testid="copilot-category-focus">
+          <span className="text-[9.5px] text-[#64748B]">{activeCategory.focus}</span>
         </div>
 
         {/* draft status bar — visible only while uncommitted edits exist; the
@@ -508,13 +562,15 @@ export function OrbitAiChatTab({
           {messages.length === 0 && (
             <div className="pt-6 space-y-2.5">
               <p className="text-center text-xs text-[#64748B] mb-3">Ask Orbit AI to restyle, tighten, or polish your resume — or type <span className="font-medium text-[#0052CC]">@</span> to invoke a skill.</p>
-              {STARTER_PROMPTS.map((s) => (
+              {activeCategory.chips.map((chip) => (
                 <button
-                  key={s}
-                  onClick={() => void send(s)}
-                  className="w-full text-left px-3.5 py-2.5 rounded-lg bg-white border border-[#E2E8F0] text-[12px] text-[#0F172A] hover:border-[#0052CC] hover:shadow-sm transition-all"
+                  key={chip.label}
+                  onClick={() => activateChip(chip)}
+                  data-testid={`chip-${chip.label.slice(0, 24).replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`}
+                  className="w-full text-left px-3.5 py-2.5 rounded-lg bg-white border border-[#E2E8F0] text-[12px] text-[#0F172A] hover:border-[#0052CC] hover:shadow-sm transition-all flex items-center gap-2"
                 >
-                  {renderWithMentions(s, knownSlugs)}
+                  <span className="flex-1 min-w-0">{renderWithMentions(chip.label, knownSlugs)}</span>
+                  {chip.behavior === 'compose' && <ChevronRight size={12} className="text-[#94A3B8] shrink-0" />}
                 </button>
               ))}
             </div>

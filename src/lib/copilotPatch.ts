@@ -74,6 +74,55 @@ export function applyCopilotPatchToProfile(profile: ResumeProfile, patch: Copilo
       );
     }
     if (typeof p.showPhoto === 'boolean') partial.showPhoto = p.showPhoto;
+
+    // ---- workflow-category mutation ops ----
+    const ops = p as Record<string, unknown>;
+    if (ops.summaryOp && typeof ops.summaryOp === 'object') {
+      const op = ops.summaryOp as { text?: string; tighten?: boolean };
+      if (op.text) {
+        partial.summary = op.text;
+      } else if (op.tighten && profile.summary) {
+        // deterministic editorial pass — strips filler phrases only, never
+        // rewrites meaning or adds facts
+        let s = profile.summary;
+        for (const filler of [
+          /\bresults?-driven\s+/gi, /\bhighly motivated\s+/gi, /\bdynamic\s+/gi,
+          /\bpassionate about\b\s*/gi, /\bproven track record of\b\s*/gi,
+          /\bteam player\b\s*/gi, /\bdetail-oriented\s+/gi, /\bhard-?working\s+/gi,
+          /\s{2,}/g,
+        ]) s = s.replace(filler, ' ');
+        partial.summary = s.replace(/\s{2,}/g, ' ').replace(/\s+([.,;])/g, '$1').trim();
+      }
+    }
+    if (ops.reorderHighlights && typeof ops.reorderHighlights === 'object') {
+      const op = ops.reorderHighlights as { experienceIndex: number; order: number[] };
+      partial.experience = (partial.experience ?? experience).map((e, idx) => {
+        if (idx !== op.experienceIndex) return e;
+        const reordered = op.order
+          .filter((i) => i >= 0 && i < e.highlights.length)
+          .map((i) => e.highlights[i]);
+        // any bullet missing from the order is appended — nothing is ever dropped
+        const missing = e.highlights.filter((_, i) => !op.order.includes(i));
+        return { ...e, highlights: [...reordered, ...missing] };
+      });
+    }
+    if (ops.identity && typeof ops.identity === 'object') {
+      const id = ops.identity as Partial<Pick<ResumeProfile, 'fullName' | 'headline' | 'email' | 'phone' | 'location' | 'linkedInUrl' | 'portfolioUrl'>>;
+      for (const k of ['fullName', 'headline', 'email', 'phone', 'location', 'linkedInUrl', 'portfolioUrl'] as const) {
+        if (typeof id[k] === 'string' && id[k]) (partial as Record<string, unknown>)[k] = id[k];
+      }
+    }
+    if (typeof ops.education === 'string' && ops.education.trim()) {
+      partial.education = ops.education;
+    }
+    if (Array.isArray(ops.skillsReorder) && ops.skillsReorder.length > 0) {
+      // safety: only accept a reorder that is a permutation of existing skills
+      // (or a strict subset ordering) — the tailor tool must never add skills
+      const existing = new Set(profile.skills.map((s) => s.toLowerCase()));
+      const clean = (ops.skillsReorder as string[]).filter((s) => existing.has(String(s).toLowerCase()));
+      const remainder = profile.skills.filter((s) => !clean.some((c) => c.toLowerCase() === s.toLowerCase()));
+      if (clean.length > 0) partial.skills = [...clean, ...remainder];
+    }
   }
 
   return partial;

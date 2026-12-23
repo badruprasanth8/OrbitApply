@@ -58,6 +58,40 @@ const togglePhotoArgs = z.object({
 
 const autofitArgs = z.object({}).strict();
 
+const updateSummaryArgs = z.object({
+  text: z.string().min(1).max(1200).optional(),
+  tighten: z.boolean().optional(),
+});
+
+const reorderHighlightsArgs = z.object({
+  experienceIndex: z.number().int().min(0).max(30),
+  order: z.array(z.number().int().min(0).max(30)).min(1).max(20),
+});
+
+const updateIdentityArgs = z.object({
+  fullName: z.string().min(1).max(120).optional(),
+  headline: z.string().max(160).optional(),
+  email: z.string().max(120).optional(),
+  phone: z.string().max(40).optional(),
+  location: z.string().max(120).optional(),
+  linkedInUrl: z.string().max(200).optional(),
+  portfolioUrl: z.string().max(200).optional(),
+});
+
+const updateEducationArgs = z.object({
+  education: z.string().min(1).max(600),
+});
+
+const tailorToJdArgs = z.object({
+  orderedSkills: z.array(z.string().max(80)).max(60).optional(),
+  emphasized: z.array(z.string().max(80)).max(30).optional(),
+  missing: z.array(z.string().max(80)).max(30).optional(),
+});
+
+const generationArgs = z.object({
+  focus: z.string().max(400).optional(),
+});
+
 const emptyArgs = z.object({}).strict();
 
 // ---------- tool registry ----------
@@ -169,9 +203,126 @@ export const TOOL_DEFS = [
     schema: emptyArgs,
     inputSchema: { type: 'object', properties: {} },
   },
+  {
+    name: 'update_summary',
+    description: 'Replace the professional summary with user-supplied text, or tighten the existing summary deterministically (no new facts, ever).',
+    schema: updateSummaryArgs,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        text: { type: 'string', description: 'explicit replacement text the user supplied or approved' },
+        tighten: { type: 'boolean', description: 'strip filler from the existing summary without adding facts' },
+      },
+    },
+  },
+  {
+    name: 'reorder_highlights',
+    description: 'Reorder the bullets of one experience entry by array index — emphasis only, content unchanged.',
+    schema: reorderHighlightsArgs,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        experienceIndex: { type: 'number' },
+        order: { type: 'array', items: { type: 'number' }, description: 'original bullet indices in their new order' },
+      },
+      required: ['experienceIndex', 'order'],
+    },
+  },
+  {
+    name: 'update_identity',
+    description: 'Update contact/identity fields (name, headline, email, phone, location, links). Only user-supplied values — never invented.',
+    schema: updateIdentityArgs,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        fullName: { type: 'string' }, headline: { type: 'string' }, email: { type: 'string' },
+        phone: { type: 'string' }, location: { type: 'string' }, linkedInUrl: { type: 'string' }, portfolioUrl: { type: 'string' },
+      },
+    },
+  },
+  {
+    name: 'update_education',
+    description: 'Replace the education section text with user-supplied content.',
+    schema: updateEducationArgs,
+    inputSchema: {
+      type: 'object',
+      properties: { education: { type: 'string' } },
+      required: ['education'],
+    },
+  },
+  {
+    name: 'tailor_to_jd',
+    description: 'Align the resume to a job description the user pasted: reorders skills so JD-matching skills lead and reports honest gaps. Never adds skills the user does not have.',
+    schema: tailorToJdArgs,
+    inputSchema: {
+      type: 'object',
+      properties: {
+        orderedSkills: { type: 'array', items: { type: 'string' } },
+        emphasized: { type: 'array', items: { type: 'string' } },
+        missing: { type: 'array', items: { type: 'string' } },
+      },
+    },
+  },
+  {
+    name: 'generate_cover_note',
+    description: 'Draft a cover note grounded strictly in verified profile facts. Read-only generation — does not mutate the resume.',
+    schema: generationArgs,
+    inputSchema: { type: 'object', properties: { focus: { type: 'string' } } },
+  },
+  {
+    name: 'draft_recruiter_outreach',
+    description: 'Draft a short recruiter outreach note from verified profile facts. Read-only generation.',
+    schema: generationArgs,
+    inputSchema: { type: 'object', properties: { focus: { type: 'string' } } },
+  },
+  {
+    name: 'generate_interview_prep',
+    description: 'Build STAR interview stories from the user\'s own verified bullets, plus honest gap-defense coaching. Read-only generation.',
+    schema: generationArgs,
+    inputSchema: { type: 'object', properties: { focus: { type: 'string' } } },
+  },
+  {
+    name: 'analyze_offer_ctc',
+    description: 'Review offer compensation against the user\'s stated expectations. Read-only analysis.',
+    schema: generationArgs,
+    inputSchema: { type: 'object', properties: { focus: { type: 'string' } } },
+  },
+  {
+    name: 'draft_followup_note',
+    description: 'Draft a post-interview follow-up note grounded in verified profile facts. Read-only generation.',
+    schema: generationArgs,
+    inputSchema: { type: 'object', properties: { focus: { type: 'string' } } },
+  },
 ];
 
 const toolByName = new Map(TOOL_DEFS.map((t) => [t.name, t]));
+
+// ---------- category scoping ----------
+// The Orbit AI workspace is organized into 5 focused sub-tabs. Small local
+// models perform measurably better when the tool schema they are offered is
+// scoped to the active workflow instead of the full registry — so each
+// category exposes only its relevant subset. undo/redo are always available.
+
+export const COPILOT_CATEGORIES = ['design', 'content', 'profile', 'tailor', 'interview'];
+
+export const CATEGORY_TOOLS = {
+  design: ['set_resume_theme', 'update_layout', 'toggle_ats_photo', 'autofit_single_page'],
+  content: ['polish_bullets_grounded', 'rewrite_bullets', 'update_summary', 'reorder_highlights'],
+  profile: ['add_or_edit_experience', 'add_skill_with_evidence', 'update_identity', 'update_education'],
+  tailor: ['tailor_to_jd', 'generate_cover_note', 'draft_recruiter_outreach', 'rewrite_bullets', 'polish_bullets_grounded'],
+  interview: ['generate_interview_prep', 'analyze_offer_ctc', 'draft_followup_note'],
+};
+
+const ALWAYS_TOOLS = ['undo_last_change', 'redo_last_change'];
+
+/**
+ * Resolve the allowed tool-name subset for a category. Returns null when the
+ * category is absent/unknown — meaning no scoping (full registry, legacy).
+ */
+export function toolsForCategory(category) {
+  if (!category || !COPILOT_CATEGORIES.includes(category)) return null;
+  return [...CATEGORY_TOOLS[category], ...ALWAYS_TOOLS];
+}
 
 // ---------- session store ----------
 
@@ -245,6 +396,35 @@ function computePatch(name, args) {
       return { patch: { profile: { showPhoto: args.show } }, summary: args.show ? 'Photo visible on resume' : 'Photo hidden (ATS-safe)' };
     case 'autofit_single_page':
       return { patch: { design: { autofit: true } }, summary: 'Auto-fit applied — tightened toward one page' };
+    case 'update_summary': {
+      if (args.text) return { patch: { profile: { summaryOp: { text: args.text } } }, summary: 'Summary updated with your text' };
+      return { patch: { profile: { summaryOp: { tighten: true } } }, summary: 'Summary tightened — filler removed, zero new facts' };
+    }
+    case 'reorder_highlights':
+      return {
+        patch: { profile: { reorderHighlights: { experienceIndex: args.experienceIndex, order: args.order } } },
+        summary: 'Reordered bullets for emphasis — content unchanged',
+      };
+    case 'update_identity': {
+      const identity = {};
+      for (const k of ['fullName', 'headline', 'email', 'phone', 'location', 'linkedInUrl', 'portfolioUrl']) {
+        if (args[k] !== undefined) identity[k] = args[k];
+      }
+      return { patch: { profile: { identity } }, summary: `Updated contact details: ${Object.keys(identity).join(', ') || 'no changes'}` };
+    }
+    case 'update_education':
+      return { patch: { profile: { education: args.education } }, summary: 'Education section updated' };
+    case 'tailor_to_jd': {
+      const matched = args.emphasized ?? [];
+      const missing = args.missing ?? [];
+      const bits = [];
+      if (matched.length > 0) bits.push(`moved ${matched.length} matching skill${matched.length === 1 ? '' : 's'} to the front`);
+      if (missing.length > 0) bits.push(`honest gaps: ${missing.slice(0, 5).join(', ')}`);
+      return {
+        patch: args.orderedSkills ? { profile: { skillsReorder: args.orderedSkills } } : {},
+        summary: `Tailored to the job description — ${bits.join(' · ') || 'profile already aligned'}`,
+      };
+    }
     default:
       return { patch: {}, summary: 'no-op' };
   }
@@ -382,6 +562,22 @@ export function routeLocalCommand(message) {
   // undo/redo
   if (/^undo/.test(m.trim())) return [{ tool: 'undo_last_change', args: {} }];
   if (/^redo/.test(m.trim())) return [{ tool: 'redo_last_change', args: {} }];
+
+  // summary tightening — deterministic editorial pass, never generative
+  if (/summary/.test(m) && /punchier|tighten|improve|rewrite|shorter|concise/.test(m)) {
+    calls.push({ tool: 'update_summary', args: { tighten: true } });
+  }
+  // generation + analysis workflows — grounded deterministically in verified
+  // profile facts server-side; never routed through the mutation machinery
+  if (/cover (letter|note)|cover letter/.test(m)) calls.push({ tool: 'generate_cover_note', args: {} });
+  else if (/recruiter|outreach/.test(m)) calls.push({ tool: 'draft_recruiter_outreach', args: {} });
+  else if (/star|interview (prep|stories|questions)|prep.*interview/.test(m)) calls.push({ tool: 'generate_interview_prep', args: {} });
+  else if (/offer|ctc|compensation|salary review|expected (ctc|salary)/.test(m)) calls.push({ tool: 'analyze_offer_ctc', args: {} });
+  else if (/follow.?up/.test(m)) calls.push({ tool: 'draft_followup_note', args: {} });
+  // jd tailoring — keyword alignment + honest gap report
+  if (/tailor|skill gap|align.*(job|jd|role)|gap.*(role|job)/.test(m) && /\[attached job description\]/.test(m)) {
+    calls.push({ tool: 'tailor_to_jd', args: {} });
+  }
 
   return calls.length > 0 ? calls : null;
 }

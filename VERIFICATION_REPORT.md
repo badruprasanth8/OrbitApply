@@ -340,3 +340,28 @@ The first browser run put EXL bullets under the Teva heading. Root-caused with a
 
 qwen2.5:1.5b rewrites are **conservative** — strengthened verbs, dropped redundant header prefixes, faithful wording. It does not produce dramatic transformations; larger models (more RAM) would rewrite more aggressively. What matters architecturally is proven: real inference, honest fallback, zero fabrication, zero cross-contamination.
 
+
+## 7. Orbit AI 5-Category Specialized Sub-Tabs (2026-12-23, fourth pass)
+
+**Feature:** the Orbit AI chat pane now carries 5 workflow sub-tabs — Design & UI, Resume Content, Profile & Data, Job Tailor & Cover, Interview & Offer — each scoping its focus badge, starter chips, and the MCP tool subset the server offers the model. Small local models pick tools far more reliably from a focused schema than the full registry.
+
+**Architecture:**
+- `server/mcp/resumeTools.mjs`: 10 new tools — mutations `update_summary`, `reorder_highlights`, `update_identity`, `update_education`, `tailor_to_jd` (skill reorder + honest gaps) and read-only generators `generate_cover_note`, `draft_recruiter_outreach`, `generate_interview_prep`, `analyze_offer_ctc`, `draft_followup_note`. `CATEGORY_TOOLS` + `toolsForCategory()` scope resolution; undo/redo always available.
+- `server/ai/copilotGenerators.mjs`: deterministic grounded generation — cover notes, outreach (hard 300-char cap), STAR stories anchored to verbatim bullets, CTC guidance — every fact interpolated from the verified profile, fabrication impossible by construction. Generation tools never enter the mutation machinery (noOp results rendered as chat text).
+- `tailor_to_jd` honest-by-design: JD keyword extraction is pure frequency analysis; skill alignment reorders ONLY the user's existing skills (client enforces permutation-of-existing safety); missing keywords are reported as honest gaps rather than papered over.
+- Endpoint: `category` field scopes the LLM tool-calling schema + adds workflow framing to the system prompt. The deterministic router and explicit @skill invocations remain globally honored — scoping focuses the model, never blocks the user.
+- Shared draft: edits across any tabs accumulate in the single "Unsaved AI Draft" bar; Save/Discard semantics unchanged.
+
+**Browser-verified (1440×900 + 1280×800):**
+
+| Check | Result |
+|---|---|
+| All 5 sub-tabs render, zero clipping both resolutions | ✅ rightmost tab edge x=617 at 1280 (viewport 1280), zero page overflow, zero bar scroll |
+| Chips update per tab + focus badges correct | ✅ 4/3/3/3/3 chips across the 5 tabs, per-tab first chips verified |
+| Cross-tab draft accumulation | ✅ crimson accent edit (Design tab) + summary tighten (Content tab) → single "Unsaved AI Draft (2 changes)" bar; crimson verified live in A4 preview |
+| STAR interview prep generation | ✅ "Prepared 3 STAR stories from your verified bullets" — anchored to real Teva bullets verbatim |
+| Recruiter outreach generation | ✅ "Hi, I'm Shanmathi — HR Specialist II at Teva Pharmaceuticals…" — grounded, ≤300 chars |
+| JD chip → editor opens | ✅ (fixed real bug: editor nests inside the `+` menu, chip now opens both) |
+| Tailor with attached JD | ✅ server probe: 6 matching skills moved to front, honest gaps reported (acquisition, stakeholder, automation…), zero invented skills — client permutation guard enforced |
+| Compose-mode chips | ✅ seed composer text with cursor at end for user completion |
+| Unit tests | ✅ 16/16 category contract tests — client/server category ids pinned, tool subsets mirrored, router coverage, mutation validation, patch-resolver safety (invented-skill rejection) |

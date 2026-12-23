@@ -882,12 +882,17 @@ export function createApp() {
 
   app.post('/api/ai/resume-copilot', async (req, res) => {
     try {
-      const { executeTool, routeLocalCommand, RevisionConflictError, UnknownToolError, ValidationError } = await import('./mcp/resumeTools.mjs');
+      const { executeTool, routeLocalCommand, toolsForCategory, RevisionConflictError, UnknownToolError, ValidationError } = await import('./mcp/resumeTools.mjs');
       const sessionId = String(req.body?.sessionId ?? '');
       const profileId = String(req.body?.profileId ?? '');
       const message = String(req.body?.message ?? '').trim();
       const expectedRevision = typeof req.body?.expectedRevision === 'number' ? req.body.expectedRevision : undefined;
       const mode = req.body?.mode === 'ask' ? 'ask' : 'edit';
+      // Category-scoped workflows (Orbit AI sub-tabs): the LLM is offered only
+      // the tool subset relevant to the active workflow — small local models
+      // pick the right tool far more reliably from a focused schema.
+      const category = typeof req.body?.category === 'string' ? req.body.category : null;
+      const allowedTools = toolsForCategory(category);
       const { resolveMentions, getSkill } = await import('./mcp/skillsRegistry.mjs');
       const mentionedSlugs = resolveMentions(message);
       const mentionedSkills = mentionedSlugs.map((s) => getSkill(s)).filter(Boolean);
@@ -1005,6 +1010,15 @@ export function createApp() {
             const { TOOL_DEFS } = await import('./mcp/resumeTools.mjs');
             const { resolveProviderRequest } = await import('./ai/llmClient.mjs');
             const req2 = resolveProviderRequest(provider);
+            const scopedDefs = allowedTools ? TOOL_DEFS.filter((t) => allowedTools.includes(t.name)) : TOOL_DEFS;
+            const CATEGORY_FOCUS = {
+              design: 'The user is in the Design & UI workflow — focus on fonts, accent colors, layout columns, margins/page-fit, photo visibility, and template styling.',
+              content: 'The user is in the Resume Content workflow — focus on polishing existing bullets, tightening the summary, and reordering highlights. Never invent facts.',
+              profile: 'The user is in the Profile & Data workflow — focus on adding or editing roles, education, contact details, and skills the user explicitly states.',
+              tailor: 'The user is in the Job Tailor & Cover workflow — focus on aligning the resume to the pasted job description, honest skill gaps, cover notes, and recruiter outreach.',
+              interview: 'The user is in the Interview & Offer workflow — focus on STAR interview preparation from verified bullets, gap defense, and offer/CTC review.',
+            };
+            const focusLine = category && CATEGORY_FOCUS[category] ? `${CATEGORY_FOCUS[category]} ` : '';
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(), 20000);
             const r = await fetch(req2.url, {
@@ -1014,10 +1028,10 @@ export function createApp() {
               body: JSON.stringify({
                 model: req2.model,
                 messages: [
-                  { role: 'system', content: 'You are the OrbitApply resume copilot. You may ONLY edit the resume by calling the provided tools. STRICT RULE: never invent companies, roles, metrics or facts — content edits use only what the user explicitly states. Styling commands (colors, fonts, layout) are always safe. If the request is not a resume edit, call no tools.' },
+                  { role: 'system', content: `${focusLine}You are the OrbitApply resume copilot. You may ONLY edit the resume by calling the provided tools. STRICT RULE: never invent companies, roles, metrics or facts — content edits use only what the user explicitly states. Styling commands (colors, fonts, layout) are always safe. If the request is not a resume edit, call no tools.` },
                   { role: 'user', content: message },
                 ],
-                tools: TOOL_DEFS.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })),
+                tools: scopedDefs.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })),
                 tool_choice: 'auto',
                 max_tokens: 400,
                 temperature: 0.1,
@@ -1059,8 +1073,28 @@ export function createApp() {
 
       const results = [];
       let conflict = null;
-      for (const call of calls.slice(0, 4)) {
+      for (let call of calls.slice(0, 4)) {
         try {
+          // Read-only generation tools never enter the mutation machinery —
+          // they are grounded deterministically in verified profile facts and
+          // returned as chat text (noOp). tailor_to_jd gets its skill alignment
+          // pre-computed against the real profile before validation.
+          const { GENERATION_TOOLS, runGenerationTool, computeTailorAlignment, extractAttachedJd } = await import('./ai/copilotGenerators.mjs');
+          if (GENERATION_TOOLS.has(call.tool)) {
+            const text = runGenerationTool(call.tool, req.body?.profile ?? {}, message);
+            results.push({ tool: call.tool, noOp: true, patch: {}, summary: text ?? 'Nothing to generate yet.' });
+            steps.push({ label: 'Generated from verified profile facts only — zero invention', status: 'done' });
+            continue;
+          }
+          if (call.tool === 'tailor_to_jd' && !call.args?.orderedSkills) {
+            const jd = extractAttachedJd(message);
+            const alignment = computeTailorAlignment(req.body?.profile ?? {}, jd);
+            if (!alignment) {
+              results.push({ tool: call.tool, noOp: true, patch: {}, summary: jd ? 'Could not extract enough keywords from the job description to tailor against.' : 'Attach or paste a job description first — I tailor strictly against real JD text, never a guessed one.' });
+              continue;
+            }
+            call = { ...call, args: { ...call.args, orderedSkills: alignment.orderedSkills, emphasized: alignment.emphasized, missing: alignment.missing } };
+          }
           const out = executeTool({ sessionId, profileId, expectedRevision, tool: call.tool, args: call.args });
           results.push({ tool: call.tool, ...out });
         } catch (err) {
