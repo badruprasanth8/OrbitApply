@@ -858,6 +858,7 @@ export function ScannerWorkspace({
                 scanning={scanning}
                 hasMarketResults={jobs.length > 0}
                 onViewMarket={() => onModeChange('market')}
+                onOpenOrbitAi={() => onModeChange('orbitai')}
                 notify={notify}
               activeProfileId={activeProfileId}
               />

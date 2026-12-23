@@ -12,8 +12,6 @@ import { PhotoUploader } from './PhotoUploader';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { AddSectionModal } from './AddSectionModal';
 import { KnowledgeGraphPanel } from './KnowledgeGraphPanel';
-import { OrbitAiCopilot, type CopilotPatch } from './OrbitAiCopilot';
-import { applyCopilotPatchToProfile } from '../lib/copilotPatch';
 import { buildProfileKnowledgeGraph } from '../lib/knowledgeGraph';
 
 export interface ProfileTabOps {
@@ -186,6 +184,7 @@ export function ProfileStage({
   scanning,
   hasMarketResults,
   onViewMarket,
+  onOpenOrbitAi,
   notify,
   activeProfileId,
 }: {
@@ -197,6 +196,7 @@ export function ProfileStage({
   scanning?: boolean;
   hasMarketResults?: boolean;
   onViewMarket?: () => void;
+  onOpenOrbitAi?: () => void;
   notify: (msg: string) => void;
   activeProfileId: string;
 }) {
@@ -261,14 +261,6 @@ export function ProfileStage({
   const design = clampDesignConfig(profile.design ?? DEFAULT_RESUME_DESIGN);
   const profileGraph = useMemo(() => buildProfileKnowledgeGraph(profile, activeProfileId, 'Active Profile'), [profile, activeProfileId]);
   const setDesign = (d: ResumeDesignConfig) => set({ design: d });
-
-  // MCP copilot patch resolver — applies validated server tool patches through
-  // the SAME history stack as manual edits, so Undo/Redo stay coherent.
-  // Shared with the Orbit AI chat tab via src/lib/copilotPatch.ts.
-  const applyCopilotPatch = (patch: CopilotPatch) => {
-    const partial = applyCopilotPatchToProfile(profile, patch);
-    if (Object.keys(partial).length > 0) set(partial);
-  };
 
   const importFile = async (file: File) => {
     const text = await file.text();
@@ -369,43 +361,6 @@ export function ProfileStage({
           <label className={labelCls}>Location</label>
           <input className={inputCls} value={profile.location} onChange={(e) => set({ location: e.target.value })} placeholder="Remote / City" />
         </div>
-        <div>
-          <label className={labelCls}>Years of experience</label>
-          <input className={inputCls} type="number" min={0} value={profile.yearsExperience || ''} onChange={(e) => set({ yearsExperience: Number(e.target.value) || 0 })} />
-        </div>
-        <div>
-          <label className={labelCls}>Minimum salary (USD)</label>
-          <input className={inputCls} type="number" min={0} step={5000} value={profile.minSalary || ''} onChange={(e) => set({ minSalary: Number(e.target.value) || 0 })} />
-        </div>
-        <div>
-          <label className={labelCls}>Work mode</label>
-          <div className="flex rounded-md bg-[#F1F3F5] p-0.5 gap-0.5">
-            {(['remote', 'hybrid', 'onsite', 'any'] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => set({ workMode: m })}
-                className={`flex-1 py-1.5 rounded-lg text-xs capitalize transition-colors ${
-                  profile.workMode === m ? 'bg-white text-[#0F172A] shadow-sm font-medium' : 'text-[#475569] hover:text-[#0F172A]'
-                }`}
-              >
-                {m}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <label className={labelCls}>Target locations</label>
-        <div className="flex flex-wrap gap-1.5 items-center rounded-md border border-[#E2E8F0] bg-white px-3 py-2.5">
-          {(profile.preferredLocations ?? []).length === 0 ? (
-            <span className="text-xs text-[#64748B]">None yet — pick them on the globe in Jobs.</span>
-          ) : (
-            (profile.preferredLocations ?? []).map((loc) => (
-              <span key={loc} className="badge badge-blue">{loc}</span>
-            ))
-          )}
-        </div>
       </div>
 
       <div className="flex flex-wrap gap-1.5">
@@ -457,13 +412,7 @@ export function ProfileStage({
             </div>
           )}
         </div>
-      )}
-
-      <div>
-        <label className={labelCls}>Target roles</label>
-        <ChipEditor chips={profile.targetRoles} onChange={(targetRoles) => set({ targetRoles })} placeholder="e.g. Senior Software Engineer" />
-      </div>
-    </div>
+      )}    </div>
   );
 
   const summaryEditor = (
@@ -831,15 +780,18 @@ export function ProfileStage({
       </div>
 
       {/* Right sticky A4 desk — 56% */}
-      <div className="flex-1 min-w-0 sticky top-0 self-start space-y-3">
-        <OrbitAiCopilot
-          profileId={activeProfileId}
-          applyPatch={applyCopilotPatch}
-          onUndo={undo}
-          onRedo={redo}
-          canUndo={history.canUndo}
-          canRedo={history.canRedo}
-        />
+      <div className="flex-1 min-w-0 sticky top-0 self-start space-y-1.5">
+        {onOpenOrbitAi && (
+          <div className="flex justify-end">
+            <button
+              onClick={onOpenOrbitAi}
+              data-testid="open-orbit-ai-link"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium text-[#0052CC] hover:bg-[#EBF4FF] transition-colors"
+            >
+              <Sparkles size={11} /> Open in Orbit AI Chat →
+            </button>
+          </div>
+        )}
         <LiveA4ResumePreview
           profile={profile}
           design={design}
