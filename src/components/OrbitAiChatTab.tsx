@@ -233,6 +233,7 @@ export function OrbitAiChatTab({
           profileId,
           message,
           mode,
+          profile,
           ...(withRevision && revisionRef.current !== null ? { expectedRevision: revisionRef.current } : {}),
         }),
       });

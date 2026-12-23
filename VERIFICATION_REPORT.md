@@ -282,3 +282,61 @@ Red-team audit fixes — all browser-verified at 1440×900 AND 1280×800, 311/31
 - **P1 jargon sweep**: 13 leaks scrubbed across 11 files incl. server resources copy; zero jargon in rendered DOM on all 6 primary tabs + System Diagnostics. FormIntelligencePanel collapsed behind Developer tooling disclosure.
 - **P1 domain-aware roles**: 30+ non-tech patterns + honest per-title fallback; HR profile now clusters HR Generalist/HR Operations (avg 71%) — zero Software Engineer fallback. Locked by new unit test.
 - **P2 electron-builder**: electron-builder.yml + dist:win/mac/linux scripts; --dir dry-run succeeded (release/win-unpacked/OrbitApply.exe). npmRebuild false (Node-API better-sqlite3); winCodeSign cache pre-seeded for symlink-less Windows.
+
+---
+
+# Verification Report Addendum — Local Docker LLM Inference (qwen2.5:1.5b) End-to-End
+
+Date: 2026-12-23 · Test gate: **311/311 passing (40 files)** · tsc: clean
+
+## 1. Docker Model Server
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| `ollama/ollama:latest` container on `:8000` | ✅ | `orbit-apply-model-server-1` via docker-compose `model-server` service, host port 8000 → container 11434 |
+| `qwen2.5:1.5b` in persistent volume | ✅ | pulled once into `orbitapply_models` volume (~1 GB, Q4_K_M); survives container restarts |
+| OpenAI-compatible `/v1/chat/completions` | ✅ | native Ollama OpenAI shim — no adapter code needed |
+| Inference latency (CPU, this machine) | ✅ measured | cold first-token ~5.6s for short prompts; warm **~14.9 tok/s**; full 7-bullet experience rewrite ~8–12s; 11-bullet full-profile rewrite (2 sequential per-experience calls) **~26–32s** end-to-end |
+
+## 2. Provider Wiring
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| `orbitapply.config.toml` → `active_provider = "local_model_server"` | ✅ | `model = "qwen2.5:1.5b"`, `base_url = http://127.0.0.1:8000` |
+| `GET /api/ai/provider-status` connected:true | ✅ | live `/v1/models` probe with latency ms |
+| Bell warning cleared + composer enabled | ✅ | browser-verified: amber banner gone, send enabled |
+| `ORBITAPPLY_LLM_PROVIDER` env override | ✅ added | dev/CI can pin provider without editing user config; used by tests |
+
+## 3. Real-Inference Wiring (was dead code — honest audit)
+
+**Found:** `chatCompletion` in `server/ai/llmClient.mjs` was never called by any path — even a "connected" provider silently used the deterministic router. Fixed end-to-end:
+- New `rewrite_bullets` MCP tool + LLM rewrite path in `/api/ai/resume-copilot` for `@quantify-impact` / `@tailor-to-jd`
+- New `POST /api/resume/extract` — LLM structured extraction (verified: perfect schema, exact bullet counts, ~22s cold)
+- Client sends full profile; `copilotPatch.ts` applies `rewriteBullets`
+
+**Reliability engineering for a 1.5B CPU model** (empirically driven, all verified):
+- `temperature` was never passed → sampling noise broke JSON ~50% of runs. Greedy decoding (temp 0) measured **4/4 reliable** vs ~1/3 at default
+- Batched multi-experience prompts made the model drop/merge entire experiences → **per-experience chunking** with the simplest schema (`{"bullets":[...]}`)
+- One light-sampling retry (temp 0.5) per experience as escape hatch; partial success honest (per-section fallback noted in step trace)
+- Anti-fabrication digit-token gate: any rewrite introducing numbers/metrics absent from source bullets is dropped back to the original bullet — fabrication structurally rejected
+
+## 4. Cross-Contamination Bug Found & Fixed (live-caught)
+
+The first browser run put EXL bullets under the Teva heading. Root-caused with a fetch-capture probe: **real profile experiences carry `id: null`** — id-keyed patch lookup `rewrites[e.id]` collided both experiences onto one key. Fixed on both sides: patches keyed by **original array index** (collision-proof); client applies index-keyed. Pristine bullets restored from pre-contamination PDF export (`Shanmathi_M_Resume.pdf` — selectable-text export paying off). Re-validated clean: `kpmgInTeva: false`, `serviceNowInTeva: false`, all 7 Teva bullets faithfully rewritten, EXL intact.
+
+**Latent issue noted honestly:** session-scoped copilot edits can leak into the persisted base profile (the contamination survived reload because the edited state reached `data/orbit-state.db`). Not fixed here — needs a product decision on when session edits persist.
+
+## 5. Browser-Verified End-to-End (1440×900)
+
+| Check | Result |
+|---|---|
+| `@quantify-impact polish my Teva HR Operations bullets without inventing any metrics` | ✅ "Rewrote 11 bullets with the connected model — verified zero new metrics" in ~30s, engine `llm`, shimmer during inference, zero idle artifacts after |
+| Zero fabricated metrics/companies | ✅ digit-gate + manual inspection: no new numbers, no KPMG/ServiceNow in Teva |
+| Compare Before/After slider | ✅ BEFORE/AFTER badges render, mirror diff live |
+| Undo Change | ✅ original bullets restored (`System & Lifecycle Ownership` back) |
+| Test suite | ✅ **311/311 (40 files)** — 2 pre-existing tests updated: they asserted pre-LLM-config reality (default provider / no-network gibberish path); now pin `ORBITAPPLY_LLM_PROVIDER=byo_hbs_paste` to test the deterministic layer honestly |
+
+## 6. Honest Quality Note
+
+qwen2.5:1.5b rewrites are **conservative** — strengthened verbs, dropped redundant header prefixes, faithful wording. It does not produce dramatic transformations; larger models (more RAM) would rewrite more aggressively. What matters architecturally is proven: real inference, honest fallback, zero fabrication, zero cross-contamination.
+

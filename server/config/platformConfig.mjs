@@ -106,7 +106,9 @@ export function loadPlatformConfig() {
 /** Active LLM provider block, resolved with credentials (never logged). */
 export function activeLlmProvider() {
   const { config } = loadPlatformConfig();
-  const id = config.llm.active_provider;
+  // ORBITAPPLY_LLM_PROVIDER env override — dev/CI can pin the provider
+  // (e.g. byo_hbs_paste) without editing the user's config file.
+  const id = process.env.ORBITAPPLY_LLM_PROVIDER || config.llm.active_provider;
   const providerConfig = config.llm[id] ?? {};
   return {
     id,

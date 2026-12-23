@@ -21,12 +21,20 @@ describe('platform config (orbitapply.config.toml)', () => {
     expect(described.providers.map((p: { id: string }) => p.id)).toEqual(LLM_PROVIDERS);
   });
 
-  it('defaults to byo_hbs_paste (zero-cost, always configured)', () => {
-    const provider = activeLlmProvider();
-    expect(provider.id).toBe('byo_hbs_paste');
-    expect(provider.configured).toBe(true);
-    // paste-back never hits the network
-    expect(resolveProviderRequest(provider)).toBeNull();
+  it('byo_hbs_paste is zero-cost, always configured, never hits the network', () => {
+    // Independent of the user's active config: pin via env override.
+    const prev = process.env.ORBITAPPLY_LLM_PROVIDER;
+    process.env.ORBITAPPLY_LLM_PROVIDER = 'byo_hbs_paste';
+    try {
+      const provider = activeLlmProvider();
+      expect(provider.id).toBe('byo_hbs_paste');
+      expect(provider.configured).toBe(true);
+      // paste-back never hits the network
+      expect(resolveProviderRequest(provider)).toBeNull();
+    } finally {
+      if (prev === undefined) delete process.env.ORBITAPPLY_LLM_PROVIDER;
+      else process.env.ORBITAPPLY_LLM_PROVIDER = prev;
+    }
   });
 
   it('resolves OpenAI-compatible endpoint shapes per provider', () => {

@@ -11,13 +11,13 @@ model_server_url = "http://127.0.0.1:8000"
 job_runner_enabled = true
 
 [llm]
-active_provider = "byo_hbs_paste"
-timeout_ms = 30000
+active_provider = "local_model_server"
+timeout_ms = 120000
 max_tokens = 2048
 
 [llm.local_model_server]
 base_url = "http://127.0.0.1:8000"
-model = "qwen2.5-1.5b-instruct"
+model = "qwen2.5:1.5b"
 api_key = ""
 
 [llm.azure_openai]

@@ -38,17 +38,25 @@ services:
       - backend
 
   model-server:
-    build:
-      context: ./model-server
+    # Ollama — battle-tested quantized CPU inference (Q4_K_M) with a native
+    # OpenAI-compatible /v1/chat/completions surface. The custom FastAPI
+    # model-server/ remains as an alternative implementation but transformers
+    # fp16 inference is far heavier on low-RAM laptops than quantized GGUF.
+    image: ollama/ollama:latest
     profiles: ["full"]
     ports:
-      - "8000:8000"
+      - "8000:11434"
     volumes:
-      - orbitapply-models:/root/.cache/huggingface
+      # persistent model store — qwen2.5:1.5b (~1 GB) is pulled exactly once
+      # and survives container restarts/recreations forever
+      - orbitapply-models:/root/.ollama
     environment:
-      - ORBITAPPLY_MODEL=Qwen/Qwen2.5-1.5B-Instruct
+      # CPU-only laptops: keep threads sane, keep the model hot in memory
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_KEEP_ALIVE=24h
+      - OLLAMA_HOST=0.0.0.0
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status==200 else 1)"]
+      test: ["CMD-SHELL", "ollama --version >/dev/null 2>&1 && wget -q -O /dev/null http://localhost:11434/ 2>/dev/null || curl -sf http://localhost:11434/ >/dev/null 2>&1 || exit 1"]
       interval: 30s
       timeout: 10s
       retries: 3

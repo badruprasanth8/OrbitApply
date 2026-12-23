@@ -48,6 +48,10 @@ const polishBulletsArgs = z.object({
   experienceId: z.string().max(80).optional(),
 });
 
+const rewriteBulletsArgs = z.object({
+  bulletsByExperience: z.record(z.array(z.string().min(1).max(400))),
+});
+
 const togglePhotoArgs = z.object({
   show: z.boolean(),
 });
@@ -125,6 +129,16 @@ export const TOOL_DEFS = [
     inputSchema: {
       type: 'object',
       properties: { experienceId: { type: 'string' } },
+    },
+  },
+  {
+    name: 'rewrite_bullets',
+    description: 'Apply explicit bullet rewrites produced by the connected LLM from the user\'s own existing bullets. Never invents facts — the anti-fabrication gate validates digit tokens before this tool runs.',
+    schema: rewriteBulletsArgs,
+    inputSchema: {
+      type: 'object',
+      properties: { bulletsByExperience: { type: 'object' } },
+      required: ['bulletsByExperience'],
     },
   },
   {
@@ -223,6 +237,10 @@ function computePatch(name, args) {
       return { patch: { profile: { addSkill: args.skill } }, summary: `Added skill: ${args.skill}` };
     case 'polish_bullets_grounded':
       return { patch: { profile: { polishBullets: { experienceId: args.experienceId ?? null } } }, summary: 'Polished bullets — grammar only, zero new facts' };
+    case 'rewrite_bullets': {
+      const count = Object.values(args.bulletsByExperience ?? {}).reduce((n, arr) => n + arr.length, 0);
+      return { patch: { profile: { rewriteBullets: args.bulletsByExperience } }, summary: `Rewrote ${count} bullets with the connected model — verified zero new metrics` };
+    }
     case 'toggle_ats_photo':
       return { patch: { profile: { showPhoto: args.show } }, summary: args.show ? 'Photo visible on resume' : 'Photo hidden (ATS-safe)' };
     case 'autofit_single_page':

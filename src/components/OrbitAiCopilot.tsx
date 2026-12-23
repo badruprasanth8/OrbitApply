@@ -16,6 +16,7 @@ export interface CopilotPatch {
     experienceOp?: { id: string | null; role: string; company: string; duration: string; highlights: string[] };
     addSkill?: string;
     polishBullets?: { experienceId: string | null };
+    rewriteBullets?: Record<string, string[]>;
     showPhoto?: boolean;
   };
 }

@@ -136,13 +136,23 @@ describe('session-scoped MCP resume tools', () => {
   });
 
   it('gibberish honestly reports no-understanding — never invents edits', async () => {
-    const res = await copilot({
-      sessionId: `gib-${Date.now()}`,
-      profileId: 'p1',
-      message: 'xyzzy foobarbaz quantum banana',
-    });
-    expect(res.json.results).toEqual([]);
-    expect(res.json.message).toContain('restyle');
+    // Pin the zero-cost paste-back provider so the deterministic no-understanding
+    // path is exercised without network — with a live LLM the same message is
+    // legitimately interpreted by the model instead.
+    const prev = process.env.ORBITAPPLY_LLM_PROVIDER;
+    process.env.ORBITAPPLY_LLM_PROVIDER = 'byo_hbs_paste';
+    try {
+      const res = await copilot({
+        sessionId: `gib-${Date.now()}`,
+        profileId: 'p1',
+        message: 'xyzzy foobarbaz quantum banana',
+      });
+      expect(res.json.results).toEqual([]);
+      expect(res.json.message).toContain('restyle');
+    } finally {
+      if (prev === undefined) delete process.env.ORBITAPPLY_LLM_PROVIDER;
+      else process.env.ORBITAPPLY_LLM_PROVIDER = prev;
+    }
   });
 
   it('requires sessionId and profileId — no anonymous mutation', async () => {

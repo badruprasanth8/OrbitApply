@@ -52,6 +52,19 @@ export function applyCopilotPatchToProfile(profile: ResumeProfile, patch: Copilo
       }
       partial.experience = experience;
     }
+    if (p.rewriteBullets && typeof p.rewriteBullets === 'object') {
+      // verbatim LLM rewrites (anti-fabrication-gated server-side) — keyed by
+      // experience ARRAY INDEX (not id: real profiles can carry null/duplicate
+      // ids, which collided and cross-contaminated bullets across jobs).
+      // Per-bullet fallback to the original when lengths mismatch so nothing
+      // is silently dropped.
+      const rewrites = p.rewriteBullets as Record<string, string[]>;
+      partial.experience = (partial.experience ?? experience).map((e, idx) => {
+        const rw = rewrites[String(idx)];
+        if (!Array.isArray(rw) || rw.length === 0) return e;
+        return { ...e, highlights: e.highlights.map((h, i) => rw[i] ?? h) };
+      });
+    }
     if (p.polishBullets) {
       const target = p.polishBullets.experienceId;
       partial.experience = (partial.experience ?? experience).map((e) =>

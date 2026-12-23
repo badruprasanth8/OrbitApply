@@ -78,7 +78,7 @@ function fromAnthropicResponse(json) {
  * decides the deterministic fallback. jsonMode enforces strict JSON output
  * where the provider supports it.
  */
-export async function chatCompletion(messages, { jsonMode = false, maxTokens, timeoutMs } = {}) {
+export async function chatCompletion(messages, { jsonMode = false, maxTokens, timeoutMs, temperature } = {}) {
   const provider = activeLlmProvider();
   if (provider.id === 'byo_hbs_paste') {
     return { ok: false, provider: provider.id, error: 'byo_hbs_paste: no network calls — use paste-back workflow or deterministic extractor' };
@@ -96,6 +96,7 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
     body = {
       messages,
       max_tokens: maxTokens ?? provider.maxTokens,
+      ...(temperature != null ? { temperature } : {}),
       ...(req.model ? { model: req.model } : {}),
       ...(jsonMode ? { response_format: { type: 'json_object' }, format: 'json' } : {}),
     };

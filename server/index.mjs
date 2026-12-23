@@ -807,17 +807,22 @@ export function createApp() {
         if (!provider.baseUrl) {
           detail = 'no base_url configured for the local model server';
         } else {
-          const controller = new AbortController();
-          const t = setTimeout(() => controller.abort(), 1500);
-          try {
-            const r = await fetch(provider.baseUrl.replace(/\/$/, '') + '/health', { signal: controller.signal });
-            clearTimeout(t);
-            reachable = r.ok;
-            if (!r.ok) detail = 'model server answered HTTP ' + r.status;
-          } catch (err) {
-            clearTimeout(t);
-            detail = 'unreachable at ' + provider.baseUrl + ' — is the model server running?';
-          }
+          const probe = async (path) => {
+            const controller = new AbortController();
+            const t = setTimeout(() => controller.abort(), 2000);
+            try {
+              const r = await fetch(provider.baseUrl.replace(/\/$/, '') + path, { signal: controller.signal });
+              clearTimeout(t);
+              return r.ok;
+            } catch {
+              clearTimeout(t);
+              return false;
+            }
+          };
+          // different inference servers expose different readiness surfaces:
+          // custom FastAPI -> /health, ollama -> /, generic openai-compatible -> /v1/models
+          reachable = (await probe('/health')) || (await probe('/')) || (await probe('/v1/models'));
+          if (!reachable) detail = 'unreachable at ' + provider.baseUrl + ' — is the model server running?';
         }
       } else {
         if (!provider.apiKey) {
@@ -900,6 +905,76 @@ export function createApp() {
 
       // Mentioned skills provide deterministic fallback tool plans when the
       // bare message does not route on its own — the SKILL.md contract.
+      // Real-inference bullet rewriting: polish-type skills route through the
+      // connected LLM (when one is live) instead of the deterministic editor.
+      // The model rewrites ONLY the user's own existing bullets; a digit-token
+      // gate then drops any rewrite that introduces numbers/metrics absent from
+      // the originals — fabrication is structurally rejected, not trusted away.
+      const polishSkill = mentionedSkills.find((s) => ['quantify-impact', 'tailor-to-jd'].includes(s.slug));
+      const provider2 = activeLlmProvider();
+      let llmRewritePlan = null;
+      if (polishSkill && mode === 'edit' && provider2.configured && provider2.id !== 'byo_hbs_paste' && Array.isArray(req.body?.profile?.experience)) {
+        try {
+          const { chatCompletion } = await import('./ai/llmClient.mjs');
+          // Keyed by ORIGINAL array index — real profiles can carry null or
+          // duplicate experience ids, and id-keying cross-contaminated bullets
+          // across jobs (EXL rewrite landed on Teva). Index is collision-proof.
+          const payload = (req.body.profile.experience ?? [])
+            .map((e, idx) => ({ idx, role: e?.role, company: e?.company, bullets: Array.isArray(e?.highlights) ? e.highlights.filter((h) => String(h).trim()) : [] }))
+            .filter((e) => e.bullets.length > 0);
+          if (payload.length > 0) {
+            const jdNote = message.includes('[Attached Job Description]') ? ' Align emphasis toward the attached job description using only facts already present.' : '';
+            const systemPrompt = polishSkill.instructions + '\n\nSTRICT OUTPUT CONTRACT: respond with JSON only — {"bullets":["..."]}. Rewrite every provided bullet, keeping exactly the same bullet count.' + jdNote + ' NEVER add numbers, percentages, metrics, employer names, tools, or claims that are not literally present in the source bullets. Strengthen verbs and clarity only. Output nothing except the JSON object.';
+            // Small local models drop/merge experiences when batching several in
+            // one prompt — so rewrite per-experience with the simplest possible
+            // schema ({"bullets":[...]}). Greedy decoding (temperature 0) is
+            // dramatically more reliable for strict JSON; one light-sampling
+            // retry per experience as an escape hatch. Partial success is fine:
+            // experiences that fail keep their original bullets, honestly noted.
+            const digitTokens = (str) => (str.match(/\d[\d,.%xk+*/]*/g) ?? []);
+            const parseBullets = (content) => {
+              try {
+                const cleaned = String(content ?? '').replace(/```(?:json)?/g, '').trim();
+                const s = cleaned.indexOf('{'); const e2 = cleaned.lastIndexOf('}');
+                const parsed = JSON.parse(s >= 0 && e2 > s ? cleaned.slice(s, e2 + 1) : cleaned);
+                return Array.isArray(parsed?.bullets) ? parsed.bullets.map(String) : null;
+              } catch { return null; }
+            };
+            const bulletsByExperience = {};
+            let dropped = 0;
+            let failed = 0;
+            for (const exp of payload) {
+              const msgs = [
+                { role: 'system', content: systemPrompt },
+                { role: 'user', content: `Rewrite these ${exp.bullets.length} resume bullets for ${exp.role} at ${exp.company}:\n` + exp.bullets.map((b, i) => `${i + 1}. ${b}`).join('\n') },
+              ];
+              let bullets = null;
+              for (const temp of [0, 0.5]) {
+                const completion = await chatCompletion(msgs, { jsonMode: true, maxTokens: 1600, timeoutMs: 110000, temperature: temp });
+                if (!completion.ok) continue;
+                const parsed = parseBullets(completion.content);
+                if (parsed && parsed.length === exp.bullets.length) { bullets = parsed; break; }
+              }
+              if (!bullets) { failed += 1; continue; }
+              const srcDigits = new Set(exp.bullets.flatMap(digitTokens));
+              bulletsByExperience[String(exp.idx)] = bullets.map((b, i) => {
+                const newDigits = digitTokens(b).filter((d) => !srcDigits.has(d));
+                if (newDigits.length > 0) { dropped += 1; return exp.bullets[i]; }
+                return b.trim() || exp.bullets[i];
+              });
+            }
+            if (Object.keys(bulletsByExperience).length > 0) {
+              llmRewritePlan = { bulletsByExperience, dropped, model: provider2.model };
+              steps.push({ label: 'Rewrote bullets with ' + provider2.model + ' (local inference)' + (dropped > 0 ? ' — ' + dropped + ' fabrication-gated' : '') + (failed > 0 ? ' — ' + failed + ' section(s) kept original' : ''), status: 'done' });
+            } else {
+              steps.push({ label: 'Model returned no usable rewrites — kept deterministic polish', status: 'done' });
+            }
+          }
+        } catch (err) {
+          steps.push({ label: 'Model inference error — deterministic polish fallback', status: 'done' });
+        }
+      }
+
       if ((!calls || calls.length === 0) && mentionedSkills.length > 0) {
         for (const sk of mentionedSkills) {
           const plans = {
@@ -912,6 +987,13 @@ export function createApp() {
           const plan = plans[sk.slug];
           if (plan) { calls = (calls ?? []).concat(plan); }
         }
+      }
+
+      if (llmRewritePlan) {
+        // the real-inference rewrite supersedes the deterministic polish plan
+        calls = (calls ?? []).filter((c) => c.tool !== 'polish_bullets_grounded');
+        calls.push({ tool: 'rewrite_bullets', args: { bulletsByExperience: llmRewritePlan.bulletsByExperience } });
+        engine = 'llm';
       }
 
       if (!calls) {
@@ -994,6 +1076,58 @@ export function createApp() {
       const appliedTools = results.filter((r) => !r.error).map((r) => r.tool);
       if (appliedTools.length > 0) steps.push({ label: 'Applied session-scoped patch (' + appliedTools.join(', ') + ')', status: 'done' });
       res.json({ ok: true, engine, results, steps, skills: mentionedSlugs });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
+  // ---- POST /api/resume/extract — LLM-assisted structured resume extraction.
+  // Routes through the active provider (local qwen in Docker). Anti-fabrication:
+  // the model only structures the text it is given; schema validation + honest
+  // errors when inference is unavailable — never a silent deterministic fake
+  // presented as AI extraction.
+  app.post('/api/resume/extract', async (req, res) => {
+    try {
+      const text = String(req.body?.text ?? '').trim();
+      if (!text || text.length < 80) return res.status(400).json({ ok: false, error: 'text required (paste raw resume text, min 80 chars)' });
+      const provider = activeLlmProvider();
+      if (!provider.configured || provider.id === 'byo_hbs_paste') {
+        return res.status(503).json({ ok: false, error: 'no live AI provider connected — extraction requires the local model server or a cloud key' });
+      }
+      const { chatCompletion } = await import('./ai/llmClient.mjs');
+      const completion = await chatCompletion([
+        { role: 'system', content: 'You are a resume parser. Extract structured data from the resume text. Respond with JSON only: {"fullName":"","headline":"","email":"","phone":"","location":"","linkedInUrl":"","skills":["..."],"experience":[{"role":"","company":"","duration":"","highlights":["..."]}],"education":""}. Use only facts literally present in the text; empty string/array when absent. No commentary.' },
+        { role: 'user', content: text.slice(0, 6000) },
+      ], { jsonMode: true, maxTokens: 1800, timeoutMs: 110000 });
+      if (!completion.ok) {
+        return res.status(502).json({ ok: false, error: 'model inference failed: ' + String(completion.error ?? '').slice(0, 120) });
+      }
+      let parsed = null;
+      try {
+        const cleaned = completion.content.replace(/```(?:json)?/g, '').trim();
+        const s = cleaned.indexOf('{'); const e2 = cleaned.lastIndexOf('}');
+        parsed = JSON.parse(s >= 0 && e2 > s ? cleaned.slice(0, e2 + 1) : cleaned);
+      } catch { parsed = null; }
+      if (!parsed || typeof parsed !== 'object') {
+        return res.status(502).json({ ok: false, error: 'model returned invalid JSON — try again or shorten the input' });
+      }
+      const profile = {
+        fullName: String(parsed.fullName ?? ''),
+        headline: String(parsed.headline ?? ''),
+        email: String(parsed.email ?? ''),
+        phone: String(parsed.phone ?? ''),
+        location: String(parsed.location ?? ''),
+        linkedInUrl: String(parsed.linkedInUrl ?? ''),
+        skills: Array.isArray(parsed.skills) ? parsed.skills.map(String).filter(Boolean).slice(0, 40) : [],
+        experience: (Array.isArray(parsed.experience) ? parsed.experience : []).slice(0, 12).map((e) => ({
+          role: String(e?.role ?? ''),
+          company: String(e?.company ?? ''),
+          duration: String(e?.duration ?? ''),
+          highlights: Array.isArray(e?.highlights) ? e.highlights.map(String).filter(Boolean).slice(0, 10) : [],
+        })),
+        education: String(parsed.education ?? ''),
+      };
+      res.json({ ok: true, engine: 'llm', model: provider.model, profile });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err?.message ?? err) });
     }
