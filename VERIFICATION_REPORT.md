@@ -87,3 +87,27 @@ Date: 2026-12-23 · Test gate: **256/256 passing (31 files)** · tsc: clean · a
 
 - The vault is now empty by design — real credentials appear only when workers create real portal accounts.
 - The topbar email badge will flip to Gmail Connected only when the user actually signs in and clicks I have completed sign-in — that is the intended honest design, not a bug.
+
+
+---
+
+# Addendum — Connection Warning Badges & 1-Click Plugin Downloader (dd4efd0)
+
+Date: 2026-12-23 · Test gate: **258/258 passing (32 files)** · tsc: clean · agent-browser: zero console errors
+
+## Verified live in agent-browser
+
+| Requirement | Evidence |
+|---|---|
+| Amber top-bar warning pills when disconnected | Both render: Plugin Not Connected + Email Not Connected with AlertTriangle icons, #FFFBEB/#B45309/#F59E0B palette |
+| Email pill deep-links into Email & OTP Setup | Clicked -> landed directly inside the section (Sign in as aram010522@gmail.com visible) |
+| Overview readiness strip | Action needed callout with Connect Email + Get Plugin buttons; Get Plugin opens the modal |
+| GET /api/extension/download | Live-verified: HTTP 200, 13,275 bytes, valid PK zip, correct Content-Disposition, contains manifest.json + content.js + background.js + popup.html, excludes README.md |
+| Animated download flow | Clicked Download Chrome Plugin (.zip) -> Packaging extension progress state -> Downloaded! Unzip & load in Chrome spring checkmark -> 3-step stepper auto-expanded (Unzip / Load in Chrome / pairing code) |
+| Copy chrome://extensions + live pairing code + pulsing handshake indicator | All render in step 3; polling flips to emerald celebration the moment a device pairs |
+| Zero console errors | Fresh browser session audit clean (an earlier swc error was stale HMR noise from a mid-edit save, confirmed gone after reload) |
+
+## Honest notes
+
+- The zip download is a real browser download of the live extension source — what the user unzips is byte-identical to what runs in production here.
+- The pairing handshake indicator polls /api/extension/devices every 3s and only celebrates when a device heartbeat is genuinely fresh (<2 min) — no fake success states.
