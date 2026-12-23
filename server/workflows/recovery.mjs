@@ -52,7 +52,7 @@ function synthesizeResumePdf({ workflowId, profile, tailoredCoverNote }) {
       const heading = [role?.role, role?.company].filter(Boolean).join(' — ');
       const dates = [role?.start, role?.end].filter(Boolean).join(' – ');
       push(heading + (dates ? '  (' + dates + ')' : ''), 10, 14);
-      for (const bullet of (role?.bullets ?? []).slice(0, 6)) {
+      for (const bullet of (role?.highlights ?? role?.bullets ?? []).slice(0, 6)) {
         for (const [i, line] of wrapText(String(bullet), 92).entries()) {
           push((i === 0 ? '• ' : '  ') + line, 9, 12);
         }

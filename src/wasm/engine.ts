@@ -180,7 +180,7 @@ function buildResumeText(profile: ResumeProfile): string {
     profile.rawResumeText ?? '',
   ];
   for (const exp of profile.experience) {
-    parts.push(exp.role, exp.company, exp.duration, ...exp.highlights);
+    parts.push(exp.role, exp.company, exp.duration, ...(Array.isArray(exp.highlights) ? exp.highlights : []));
   }
   return parts.filter(Boolean).join('\n');
 }
@@ -208,7 +208,7 @@ export function analyzeResume(profile: ResumeProfile): ResumeAnalysis {
   if (profile.phone) contactMask |= 2;
   if (profile.linkedInUrl || profile.portfolioUrl) contactMask |= 4;
 
-  const expBullets = profile.experience.reduce((n, e) => n + e.highlights.length, 0);
+  const expBullets = profile.experience.reduce((n, e) => n + (Array.isArray(e.highlights) ? e.highlights.length : 0), 0);
 
   const ex = wasmExports;
   let atsScore: number, impactScore: number, structureScore: number;
