@@ -111,3 +111,46 @@ Date: 2026-12-23 · Test gate: **258/258 passing (32 files)** · tsc: clean · a
 
 - The zip download is a real browser download of the live extension source — what the user unzips is byte-identical to what runs in production here.
 - The pairing handshake indicator polls /api/extension/devices every 3s and only celebrates when a device heartbeat is genuinely fresh (<2 min) — no fake success states.
+
+---
+
+# Verification Report Addendum — Orbit AI Chat Tab, Voice Engine & Session-Scoped MCP (2026-12-23, second pass)
+
+Test gate: **282/282 passing (35 files)** · tsc: clean · Browser: agent-browser @ 1440×900, zero console errors
+
+## A. Session-scoped MCP tool calling (backend)
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Typed tool registry (`set_resume_theme`, `update_layout`, `add_or_edit_experience`, `add_skill_with_evidence`, `polish_bullets_grounded`, `toggle_ats_photo`, `autofit_single_page`) | ✅ | `server/mcp/resumeTools.mjs` — Zod-validated args, `tools/list` exposes all 9 incl. undo/redo |
+| Strict session isolation `{sessionId, profileId, expectedRevision}` | ✅ | 10/10 vitest — two concurrent sessionIds never share undo state; stale revision → HTTP 409, never clobbers |
+| `POST /api/mcp` standard JSON-RPC MCP | ✅ | Live probe: `initialize`/`tools/list`/`tools/call` all return spec-shaped envelopes; unknown methods → `-32601` |
+| `POST /api/ai/resume-copilot` model-agnostic + deterministic offline router | ✅ | Live probe: compound command "Emerald + Serif" → 2 correct patches via `local-router`; gibberish honestly returns zero edits |
+| Anti-hallucination structural guarantee | ✅ | `copilotPatch.test.ts` — polish rewords existing bullets only, never adds metrics/facts; skills deduped; experience only from explicit user input |
+
+## B. Ringing bell action center + print toolbar
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Wide topbar pills removed, ringing bell popover with 3 readiness items | ✅ | Snapshot: Chrome Plugin / Email & OTP / AI-LLM all render with honest states, count badge 2 |
+| Print/PDF inside viewport at 1440×900 AND 1280×800 | ✅ | `printRight` 610–1018px vs viewport — inside at both; toolbar flex-wraps cleanly |
+| Copilot in Profiles: emerald accent applied live + undone through shared history | ✅ | `emeraldStyled` 0→5 on apply, 5→0 on undo, cobalt restored |
+
+## C. Orbit AI chat tab + on-demand voice
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Left rail `Orbit AI` tab below Profiles | ✅ | `rail` snapshot verified, routes to split-screen workspace |
+| Split-screen: chat 48% / live A4 52%, zero overflow @1440×900 | ✅ | `printInside: true`, `noHScroll: true` |
+| Chat: command → flocking swarm → live A4 mutation → per-message Undo pill | ✅ | "Change accent color to Royal Indigo and switch to 2-column layout" → `#4F46E5` + `columns=two` applied (5 styled elements), assistant card shows `MCP: set_resume_theme, update_layout` + Undo pill; undo → indigo 0 elements |
+| Voice: zero pre-download; first mic click shows progress UI | ✅ | "Downloading offline voice model (39 MB)…" with live % rendered on first click only |
+| Voice: model cached in browser CacheStorage | ✅ | `caches.keys()` → `["transformers-cache"]` after download; second click skips download entirely |
+| Voice: honest failure without mic hardware | ✅ | Headless Chrome `NotAllowedError` → graceful return to ready, zero console errors |
+| Delete Cached Voice Model in Settings → System Diagnostics | ✅ | `DataPurgeControls` — client-side cache eviction, no server round-trip |
+| Unit tests: voice state machine + chat undo/redo coherence | ✅ | 8/8 voice (`unloaded→downloading→ready→recording→transcribing`, idempotent ensureReady, honest error state) + 6/6 copilotPatch (multi-patch merges to ONE history entry, cross-session isolation) |
+| Zero console errors | ✅ | Fixed pre-existing React key warnings in `A4PageDocument` (Fragment keys + flatMap) — fresh browser session shows zero errors |
+
+### Honest carryovers
+- Voice transcription end-to-end (audio → text) cannot be exercised in headless Chrome — no microphone hardware exists. The download/cache/state-machine/error paths are all verified; the record-transcribe path is covered by unit-test mocks only. First real-mic use on a physical machine is the last untested mile.
+- `@huggingface/transformers` pinned to exact `3.8.1`; zod bumped to `^3.25.76` to satisfy the stagehand peer range.
+

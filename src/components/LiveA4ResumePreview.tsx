@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Printer, FileDown, Copy, Wand2, Undo2, Redo2, Loader2 } from 'lucide-react';
@@ -288,7 +288,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
     if (extra.length > 0) {
       return (
         <div>
-          {extra.map((sec) =>
+          {extra.flatMap((sec) =>
             sec.items.map((item) => (
               <div key={item.id} style={{ marginBottom: '4pt', overflow: 'hidden' }}>
                 <div style={{ fontWeight: 700 }}>
@@ -386,7 +386,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
         {renderSection('certificates', sidebarOnAccent)}
       </div>
     );
-    const main = <div style={{ flex: 1, padding: '24pt 18pt' }}>{order.filter(mainFilter).map((k) => renderSection(k))}</div>;
+    const main = <div style={{ flex: 1, padding: '24pt 18pt' }}>{order.filter(mainFilter).map((k) => <Fragment key={k}>{renderSection(k)}</Fragment>)}</div>;
     return (
       <div style={{ display: 'flex', flexDirection: d.sidebarSide === 'right' ? 'row-reverse' : 'row', minHeight: '1123px', fontFamily, color: '#0F172A' }}>
         {sidebar}
@@ -405,7 +405,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
         {renderSection('awards')}
       </div>
     );
-    const rightCol = <div style={{ flex: 1 }}>{order.filter((k) => !['skills', 'certificates', 'languages', 'awards'].includes(k)).map((k) => renderSection(k))}</div>;
+    const rightCol = <div style={{ flex: 1 }}>{order.filter((k) => !['skills', 'certificates', 'languages', 'awards'].includes(k)).map((k) => <Fragment key={k}>{renderSection(k)}</Fragment>)}</div>;
     return (
       <div style={{ padding: `${d.marginYMm * 2.83}pt ${d.marginXMm * 2.83}pt`, fontFamily }}>
         <div style={{ borderBottom: `1px solid ${accent}`, paddingBottom: '6pt', marginBottom: '8pt' }}>
@@ -446,7 +446,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
         {renderSection('languages')}
       </div>
     );
-    const rightCol = <div style={{ flex: 1 }}>{order.filter((k) => !['skills', 'certificates', 'languages'].includes(k)).map((k) => renderSection(k))}</div>;
+    const rightCol = <div style={{ flex: 1 }}>{order.filter((k) => !['skills', 'certificates', 'languages'].includes(k)).map((k) => <Fragment key={k}>{renderSection(k)}</Fragment>)}</div>;
     return (
       <div style={{ fontFamily, color: '#0F172A' }}>
         {band}
@@ -465,7 +465,7 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
         {headerWithPhoto(false)}
         <div style={{ marginTop: '3pt' }}>{contactRow(false)}</div>
       </div>
-      {order.map((k) => renderSection(k))}
+      {order.map((k) => <Fragment key={k}>{renderSection(k)}</Fragment>)}
     </div>
   );
 }

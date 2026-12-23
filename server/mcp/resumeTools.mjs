@@ -316,7 +316,7 @@ const COLOR_WORDS = {
   emerald: '#047857', green: '#047857', cobalt: '#0052CC', blue: '#0052CC', navy: '#1E3A8A',
   crimson: '#BE123C', red: '#BE123C', burgundy: '#881337', teal: '#0F766E', orange: '#C2410C',
   terracotta: '#C2410C', purple: '#7C3AED', violet: '#7C3AED', black: '#0F172A', slate: '#334155',
-  gold: '#B45309', amber: '#B45309', pink: '#DB2777',
+  gold: '#B45309', amber: '#B45309', pink: '#DB2777', indigo: '#4F46E5', royal: '#4F46E5',
 };
 
 /**

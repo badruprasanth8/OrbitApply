@@ -17,6 +17,7 @@ import type {
 import { analyzeResume, generateTailoredCoverNote, getWasmEngineState, scoreJobsWithWasm } from '../wasm/engine';
 import { scanJobs, fetchSystemResources, startDurableWorkflow, sendOtpAction, fetchDurableWorkflows } from '../lib/api';
 import { ProfileStage, type ProfileTabOps } from './ProfileStage';
+import { OrbitAiChatTab } from './OrbitAiChatTab';
 import { WorkflowCommandHub } from './WorkflowCommandHub';
 import { ResultsStage } from './ResultsStage';
 import { AutoApplyPanel, type AutoApplyRunState } from './AutoApplyPanel';
@@ -899,6 +900,17 @@ export function ScannerWorkspace({
           </div>
         );
       })()}
+
+      {mode === 'orbitai' && (
+        <div className="h-full min-h-0">
+          <OrbitAiChatTab
+            profile={profile}
+            profileId={activeProfileId}
+            onProfileChange={onProfileChange}
+            notify={notify}
+          />
+        </div>
+      )}
 
       {mode === 'workflows' && (
         <div className="max-w-[780px] mx-auto py-5">

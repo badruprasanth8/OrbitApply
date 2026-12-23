@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Trash2, AlertTriangle, Loader2 } from 'lucide-react';
+import { Trash2, AlertTriangle, Loader2, Mic } from 'lucide-react';
+import { deleteCachedVoiceModel } from '../services/localVoiceEngine';
 
 type PurgeAction = {
   id: string;
@@ -43,6 +44,19 @@ const ACTIONS: PurgeAction[] = [
  */
 export function DataPurgeControls({ notify }: { notify: (msg: string) => void }) {
   const [running, setRunning] = useState<string | null>(null);
+
+  const runVoiceDelete = async () => {
+    if (!window.confirm('Delete the cached offline voice model (~39 MB)? It will re-download only if you use voice dictation again.')) return;
+    setRunning('voice-model');
+    try {
+      const { cachesDeleted } = await deleteCachedVoiceModel();
+      notify(cachesDeleted > 0 ? `Voice model cache deleted — reclaimed offline model storage (${cachesDeleted} cache${cachesDeleted === 1 ? '' : 's'} cleared)` : 'Voice model cache deleted — no cached model found (already clean)');
+    } catch {
+      notify('Voice model cache delete failed in this browser');
+    } finally {
+      setRunning(null);
+    }
+  };
 
   const run = async (action: PurgeAction) => {
     if (!window.confirm(action.confirmText)) return;
@@ -97,6 +111,27 @@ export function DataPurgeControls({ notify }: { notify: (msg: string) => void })
             </button>
           </div>
         ))}
+        {/* client-side: offline voice model cache — no server round-trip,
+            the ~39 MB lives in this browser's CacheStorage/IndexedDB */}
+        <div className="rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-3 flex items-start gap-3">
+          <div className="flex-1 min-w-0">
+            <div className="text-[13px] font-semibold text-[#0F172A] flex items-center gap-1.5">
+              <Mic size={13} className="text-[#475569]" /> Delete Cached Voice Model
+            </div>
+            <div className="text-[11px] text-[#64748B] leading-relaxed mt-0.5">
+              Removes the offline Whisper speech model (~39 MB) downloaded for Orbit AI voice dictation. It re-downloads only if you click the microphone again.
+            </div>
+          </div>
+          <button
+            data-testid="purge-voice-model-btn"
+            onClick={() => void runVoiceDelete()}
+            disabled={running !== null}
+            className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#FECACA] text-[#991B1B] text-xs font-medium hover:bg-[#FEF2F2] transition-colors disabled:opacity-40"
+          >
+            {running === 'voice-model' ? <Loader2 size={12} className="animate-spin" /> : <AlertTriangle size={12} />}
+            {running === 'voice-model' ? 'Working…' : 'Run'}
+          </button>
+        </div>
       </div>
     </div>
   );

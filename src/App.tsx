@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Orbit, FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus } from 'lucide-react';
+import { Orbit, FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus, Sparkles } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { AccountItem, ApplicationRecord, AutoApplyConfig, NamedProfile, ResumeProfile, ScannerStage, WorkspaceMode } from './types';
 import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB_COLORS, buildPresetProfiles } from './data/defaults';
@@ -25,9 +25,10 @@ interface Toast {
 
 let toastId = 0;
 
-const RAIL_ITEMS: Array<{ id: WorkspaceMode; label: string; icon: 'home' | 'file' | 'target' | 'zap' | 'chart' | 'flask' }> = [
+const RAIL_ITEMS: Array<{ id: WorkspaceMode; label: string; icon: 'home' | 'file' | 'sparkles' | 'target' | 'zap' | 'chart' | 'flask' }> = [
   { id: 'status', label: 'Overview', icon: 'home' },
   { id: 'studio', label: 'Profiles', icon: 'file' },
+  { id: 'orbitai', label: 'Orbit AI', icon: 'sparkles' },
   { id: 'market', label: 'Jobs', icon: 'target' },
   { id: 'autopilot', label: 'Apply', icon: 'zap' },
   { id: 'analytics', label: 'Activity', icon: 'chart' },
@@ -38,6 +39,7 @@ function RailIcon({ icon, size = 27 }: { icon: string; size?: number }) {
   switch (icon) {
     case 'home': return <Home size={size} strokeWidth={1.9} />;
     case 'file': return <FileText size={size} strokeWidth={1.9} />;
+    case 'sparkles': return <Sparkles size={size} strokeWidth={1.9} />;
     case 'target': return <Target size={size} strokeWidth={1.9} />;
     case 'zap': return <Zap size={size} strokeWidth={1.9} />;
     case 'chart': return <BarChart3 size={size} strokeWidth={1.9} />;
