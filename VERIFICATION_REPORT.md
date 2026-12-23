@@ -57,3 +57,33 @@ Jargon scrub: "DBOS lanes" → plain English in Analytics; Apply tooltip de-jarg
 ## Verdict
 
 Sync architecture, honesty gates, and all 6 screens verified. 251/251 tests green. Servers running: frontend `:5173`, backend `:4177`.
+
+
+---
+
+# Addendum — Settings Sub-Screen Repairs & Self-Service Purge Controls (e09070b)
+
+Date: 2026-12-23 · Test gate: **256/256 passing (31 files)** · tsc: clean · agent-browser audit: zero console errors
+
+## Fixes verified live in agent-browser (1440px)
+
+| Defect | Fix | Evidence |
+|---|---|---|
+| Saved Screening Answers rendered developer diagnostics | Now routes to a real Q&A memory bank editor (list/add/delete); Stagehand/ONNX/mail.tm/E2E moved strictly under System Diagnostics behind a Developer tooling divider | Clicked card -> Q&A editor with Add a screening answer, zero jargon |
+| Topbar Gmail Connected vs card Needs Sign-In mismatch | Root cause: sign-in popup auto-marked accounts connected the instant a window opened. Removed that lie; ghost demo account me@gmail.com deleted; real primary aram010522@gmail.com wired into the Google scaffolding account | Topbar now honestly reads Connect Email; card shows Sign in as aram010522@gmail.com + Needs Sign-In — both agree |
+| Legacy controls | Quick Mark Connected, Cloud Remote Browser Stream, Electron session partition copy, CLOUD MODE badge all removed; replaced with plain-language sign-in explainer + honest I have completed sign-in confirm | grep of rendered snapshot: zero matches for legacy strings |
+| AI Provider Config shallow | Per-provider Base URL / Model-or-Deployment / API Key inputs (synced to orbitapply.config.toml via existing PUT) + honest Test Connection endpoint; .hbs Paste-Back renamed Free Copy-Paste Mode (ChatGPT / Gemini Web) | Test Connection clicked live: correctly reported ECONNREFUSED for the offline local model server — honesty over theater |
+
+## Purge & data controls (all confirmation-guarded)
+
+- POST /api/system/purge-sandbox — live-verified: deleted the 3 residual orbit_g3ycty15@temp.orbitapply.local vault rows while Shanmathi profile + real applications untouched
+- POST /api/system/purge-applications — clears tracker rows + cached tailored PDFs, reports counts
+- POST /api/qa-memory/clear — wipes screening memory bank
+- DELETE /api/vault/credentials/:id — row-level delete; verified live (probe credential removed, vault honestly at zero)
+- UI: Data & Purge Controls card under both Submission Pace & Safety and System Diagnostics; trash buttons on every vault + Q&A row
+- Tests: server/purge-controls.test.ts — 5 tests proving sandbox rows die and real rows survive
+
+## Honest carryover
+
+- The vault is now empty by design — real credentials appear only when workers create real portal accounts.
+- The topbar email badge will flip to Gmail Connected only when the user actually signs in and clicks I have completed sign-in — that is the intended honest design, not a bug.
