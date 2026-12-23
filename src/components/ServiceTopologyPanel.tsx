@@ -18,7 +18,16 @@ type LowSpec = {
   workerCap: number | null;
 };
 
-type ProviderInfo = { id: string; label: string; cost: string; needsKey: boolean };
+type ProviderInfo = {
+  id: string;
+  label: string;
+  cost: string;
+  needsKey: boolean;
+  baseUrl?: string;
+  model?: string;
+  deployment?: string;
+  hasKey?: boolean;
+};
 
 const SERVICE_ICONS: Record<string, typeof Server> = {
   frontend: Globe2,
@@ -127,7 +136,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
 
       <div className="border-t border-[#F1F3F5] pt-3">
         <div className="flex items-center gap-2 mb-2">
-          <h4 className="text-xs font-bold text-[#0F172A]">LLM Provider</h4>
+          <h4 className="text-xs font-bold text-[#0F172A]">AI Provider</h4>
           {savingProvider && <Loader2 size={12} className="animate-spin text-[#0052CC]" />}
         </div>
         <div className="space-y-1.5">
@@ -148,13 +157,153 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-xs font-medium text-[#0F172A]">{p.label}</span>
-                  <span className="block text-[10px] text-[#98A2B3]">{p.cost}{p.needsKey ? ' · API key required' : ''}</span>
+                  <span className="block text-[10px] text-[#98A2B3]">{p.cost}{p.needsKey ? (p.hasKey ? ' · key configured' : ' · API key required') : ''}</span>
                 </span>
               </button>
             );
           })}
         </div>
+        {activeProvider && activeProvider !== 'byo_hbs_paste' && (
+          <ProviderConfigForm
+            key={activeProvider}
+            provider={providers.find((p) => p.id === activeProvider) ?? null}
+            notify={notify}
+          />
+        )}
+        {activeProvider === 'byo_hbs_paste' && (
+          <p className="mt-3 text-[11px] text-[#64748B] leading-relaxed rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2.5">
+            Copy-paste mode needs no connection or key — OrbitApply prepares the prompt, you paste it into ChatGPT or Gemini web, and paste the answer back. Nothing leaves your machine except what you paste yourself.
+          </p>
+        )}
       </div>
+    </div>
+  );
+}
+
+function ProviderConfigForm({ provider, notify }: { provider: ProviderInfo | null; notify: (msg: string) => void }) {
+  const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? '');
+  const [model, setModel] = useState(provider?.deployment || provider?.model || '');
+  const [apiKey, setApiKey] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; detail: string } | null>(null);
+
+  if (!provider) return null;
+  const isAzure = provider.id === 'azure_openai';
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const body: Record<string, unknown> = {
+        base_url: baseUrl.trim(),
+        ...(isAzure ? { deployment: model.trim() } : { model: model.trim() }),
+      };
+      if (apiKey.trim()) body.api_key = apiKey.trim();
+      const res = await fetch('http://localhost:4177/api/config/platform', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ patch: { llm: { [provider.id]: body } } }),
+      }).then((r) => r.json());
+      if (res?.ok) {
+        notify(`${provider.label} settings saved — stored in orbitapply.config.toml`);
+        setApiKey('');
+      } else {
+        notify(`Save failed: ${res?.error ?? 'unknown'}`);
+      }
+    } catch (err) {
+      notify(`Save failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const test = async () => {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const res = await fetch('http://localhost:4177/api/config/platform/test-provider', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ providerId: provider.id }),
+      }).then((r) => r.json());
+      setTestResult({
+        ok: Boolean(res?.reachable) && res?.authenticated !== false,
+        detail: res?.detail ?? res?.error ?? 'No detail returned',
+      });
+    } catch (err) {
+      setTestResult({ ok: false, detail: `Test failed: ${err instanceof Error ? err.message : String(err)}` });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const inputCls = 'w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-md px-3 py-2 text-sm text-[#0F172A] outline-none focus:border-[#0052CC] transition-colors';
+
+  return (
+    <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#FAFBFC] p-3.5 space-y-2.5" data-testid="provider-config-form">
+      <div className="text-[11px] font-semibold text-[#0F172A]">{provider.label} connection</div>
+      <div>
+        <label className="block text-[10px] font-medium text-[#64748B] mb-1">Base URL</label>
+        <input
+          className={inputCls}
+          data-testid="provider-base-url"
+          value={baseUrl}
+          onChange={(e) => setBaseUrl(e.target.value)}
+          placeholder={isAzure ? 'https://your-resource.openai.azure.com' : provider.id === 'local_model_server' ? 'http://127.0.0.1:8000' : 'https://api.openai.com'}
+        />
+      </div>
+      <div>
+        <label className="block text-[10px] font-medium text-[#64748B] mb-1">{isAzure ? 'Deployment Name' : 'Model'}</label>
+        <input
+          className={inputCls}
+          data-testid="provider-model"
+          value={model}
+          onChange={(e) => setModel(e.target.value)}
+          placeholder={isAzure ? 'gpt-4o-deployment' : provider.id === 'anthropic' ? 'claude-sonnet-4-5' : 'gpt-4o-mini'}
+        />
+      </div>
+      {provider.needsKey && (
+        <div>
+          <label className="block text-[10px] font-medium text-[#64748B] mb-1">API Key</label>
+          <input
+            className={inputCls}
+            data-testid="provider-api-key"
+            type="password"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder={provider.hasKey ? 'Key configured — enter a new one to replace' : 'Paste your API key'}
+          />
+          <p className="text-[10px] text-[#94A3B8] mt-1">Stored locally in orbitapply.config.toml — never sent anywhere except the provider itself.</p>
+        </div>
+      )}
+      <div className="flex items-center gap-2 pt-1">
+        <button
+          onClick={() => void save()}
+          disabled={saving}
+          data-testid="provider-save"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0052CC] text-white text-xs font-semibold hover:bg-[#0747A6] transition-colors disabled:opacity-40"
+        >
+          {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />} Save settings
+        </button>
+        <button
+          onClick={() => void test()}
+          disabled={testing}
+          data-testid="provider-test"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-[#E2E8F0] text-[#334155] text-xs font-medium hover:bg-[#F1F5F9] transition-colors disabled:opacity-40"
+        >
+          {testing ? <Loader2 size={12} className="animate-spin" /> : null} Test Connection
+        </button>
+      </div>
+      {testResult && (
+        <div
+          data-testid="provider-test-result"
+          className={`text-[11px] leading-relaxed rounded-lg border px-3 py-2 ${
+            testResult.ok ? 'border-emerald-200 bg-[#ECFDF5] text-[#047857]' : 'border-amber-200 bg-[#FFFBEB] text-[#92400E]'
+          }`}
+        >
+          {testResult.detail}
+        </div>
+      )}
     </div>
   );
 }

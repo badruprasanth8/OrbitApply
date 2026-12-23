@@ -10,7 +10,7 @@
  *  - byo_hbs_paste      : zero-cost copy-paste workflow — never calls the network,
  *                         callers fall back to deterministic extractors/paste-back
  */
-import { activeLlmProvider } from '../config/platformConfig.mjs';
+import { activeLlmProvider, loadPlatformConfig } from '../config/platformConfig.mjs';
 
 /** Resolve the chat-completions endpoint + headers for the active provider. */
 export function resolveProviderRequest(provider = activeLlmProvider()) {
@@ -119,16 +119,30 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
 }
 
 /** Public provider metadata for the AI Lab editor (never exposes api keys). */
+function providerSettings(id) {
+  const { config } = loadPlatformConfig();
+  const c = config.llm[id] ?? {};
+  return {
+    baseUrl: c.base_url ?? '',
+    model: c.model ?? '',
+    deployment: c.deployment ?? '',
+    hasKey: Boolean(c.api_key),
+  };
+}
+
 export function describeProviders() {
   const provider = activeLlmProvider();
+  const labels = {
+    local_model_server: ['Local Model Server', 'free · local', false],
+    azure_openai: ['Azure OpenAI', 'cloud', true],
+    openai: ['OpenAI', 'cloud', true],
+    anthropic: ['Anthropic Claude', 'cloud', true],
+    byo_hbs_paste: ['Free Copy-Paste Mode (ChatGPT / Gemini Web)', 'free · manual', false],
+  };
   return {
     active: { id: provider.id, model: provider.model, configured: provider.configured, baseUrl: provider.baseUrl },
-    providers: [
-      { id: 'local_model_server', label: 'Local Model Server (Qwen2.5, gunicorn)', cost: 'free · local', needsKey: false },
-      { id: 'azure_openai', label: 'Azure OpenAI', cost: 'cloud', needsKey: true },
-      { id: 'openai', label: 'OpenAI', cost: 'cloud', needsKey: true },
-      { id: 'anthropic', label: 'Anthropic Claude', cost: 'cloud', needsKey: true },
-      { id: 'byo_hbs_paste', label: 'Free .hbs Paste-Back (ChatGPT/Gemini web)', cost: 'free · manual', needsKey: false },
-    ],
+    providers: Object.entries(labels).map(([id, [label, cost, needsKey]]) => ({
+      id, label, cost, needsKey, ...providerSettings(id),
+    })),
   };
 }

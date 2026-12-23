@@ -138,7 +138,7 @@ export function evaluateLowSpec(resources) {
       cpuCores < floors.low_spec_cpu_cores ? `CPU cores ${cpuCores} < ${floors.low_spec_cpu_cores}` : null,
     ].filter(Boolean),
     recommendation: lowSpec
-      ? 'Lightweight hardware detected — recommending qwen2.5-1.5b (1.1 GB), Cloud API, or Free .hbs Paste-Back, and capping parallel workers to 1-2.'
+      ? 'Lightweight hardware detected — recommending qwen2.5-1.5b (1.1 GB), Cloud API, or Free Copy-Paste Mode, and capping parallel workers to 1-2.'
       : null,
     workerCap: lowSpec ? 2 : null,
   };

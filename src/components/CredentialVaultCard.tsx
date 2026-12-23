@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Vault, Copy, RefreshCcw, Eye, EyeOff, Check } from 'lucide-react';
+import { Vault, Copy, RefreshCcw, Eye, EyeOff, Check, Trash2 } from 'lucide-react';
 
 interface VaultCredential {
   id: string;
@@ -108,6 +108,21 @@ export function CredentialVaultCard({ notify }: { notify?: (msg: string) => void
     }
   };
 
+  const remove = async (cred: VaultCredential) => {
+    if (!window.confirm(`Delete the saved credential for ${cred.company || cred.portalHost} (${cred.username})?`)) return;
+    try {
+      const res = await fetch(`/api/vault/credentials/${cred.id}`, { method: 'DELETE' });
+      if (!res.ok) {
+        notify?.('Delete failed — server error');
+        return;
+      }
+      notify?.(`Credential for ${cred.company || cred.portalHost} deleted`);
+      await refresh();
+    } catch {
+      notify?.('Delete failed — server unreachable');
+    }
+  };
+
   return (
     <div data-testid="credential-vault-card" className="surface-card p-5 space-y-3">
       <div className="flex items-center gap-2.5">
@@ -170,6 +185,14 @@ export function CredentialVaultCard({ notify }: { notify?: (msg: string) => void
                   title="Rotate — generate a fresh strong password"
                 >
                   <RefreshCcw size={12} className={rotating === cred.id ? 'animate-spin' : ''} />
+                </button>
+                <button
+                  data-testid={`vault-delete-${cred.id}`}
+                  onClick={() => void remove(cred)}
+                  className="w-7 h-7 rounded-md border border-[#E2E8F0] text-[#475569] flex items-center justify-center hover:text-[#991B1B] hover:border-[#FECACA] hover:bg-[#FEF2F2] transition-colors"
+                  title="Delete this credential"
+                >
+                  <Trash2 size={12} />
                 </button>
               </div>
             </div>

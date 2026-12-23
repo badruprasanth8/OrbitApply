@@ -5,6 +5,8 @@ import { AccountsWorkspace } from './AccountsWorkspace';
 import { FormIntelligencePanel } from './FormIntelligencePanel';
 import { CredentialVaultCard } from './CredentialVaultCard';
 import { ServiceTopologyPanel } from './ServiceTopologyPanel';
+import { QaMemoryBankPanel } from './QaMemoryBankPanel';
+import { DataPurgeControls } from './DataPurgeControls';
 import { ProviderIcon } from './ProviderIcon';
 
 type SectionId = 'email' | 'ai' | 'pace' | 'answers' | 'privacy' | 'diagnostics' | 'copilot';
@@ -166,16 +168,13 @@ export function SettingsPage({
               </div>
             </div>
             <CredentialVaultCard notify={notify} />
+            <DataPurgeControls notify={notify} />
           </div>
         )}
 
         {section === 'answers' && (
           <div className="max-w-[860px]">
-            <FormIntelligencePanel
-              profile={profile}
-              onUseTempEmailInProfile={onUseTempEmailInProfile}
-              notify={notify}
-            />
+            <QaMemoryBankPanel notify={notify} />
           </div>
         )}
 
@@ -194,7 +193,13 @@ export function SettingsPage({
 
         {section === 'copilot' && <CopilotDetail notify={notify} />}
 
-        {section === 'diagnostics' && <DiagnosticsDetail />}
+        {section === 'diagnostics' && (
+          <DiagnosticsDetail
+            profile={profile}
+            onUseTempEmailInProfile={onUseTempEmailInProfile}
+            notify={notify}
+          />
+        )}
       </div>
     </div>
   );
@@ -301,7 +306,15 @@ function CopilotDetail({ notify }: { notify: (msg: string) => void }) {
   );
 }
 
-function DiagnosticsDetail() {
+function DiagnosticsDetail({
+  profile,
+  onUseTempEmailInProfile,
+  notify,
+}: {
+  profile: ResumeProfile;
+  onUseTempEmailInProfile: (email: string) => void;
+  notify: (msg: string) => void;
+}) {
   const [resources, setResources] = useState<{ cpu?: { cores?: number; model?: string }; ram?: { totalGb?: number; freeGb?: number }; platform?: string } | null>(null);
   const [services, setServices] = useState<Array<{ id: string; status: string; detail?: string }>>([]);
 
@@ -336,6 +349,15 @@ function DiagnosticsDetail() {
             </div>
           ))}
         </div>
+      </div>
+      <DataPurgeControls notify={notify} />
+      <div className="border-t border-[#E2E8F0] pt-4">
+        <p className="text-[11px] font-medium text-[#64748B] uppercase tracking-wider mb-3">Developer tooling — form-mapping engines and end-to-end test harness</p>
+        <FormIntelligencePanel
+          profile={profile}
+          onUseTempEmailInProfile={onUseTempEmailInProfile}
+          notify={notify}
+        />
       </div>
     </div>
   );

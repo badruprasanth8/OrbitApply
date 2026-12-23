@@ -239,3 +239,10 @@ export async function deleteMemoryEntry(id) {
   db.close();
   return { deleted: info.changes > 0 };
 }
+
+export async function clearMemory() {
+  const db = openDb();
+  const info = db.prepare('DELETE FROM screening_qa_memory').run();
+  db.close();
+  return { purged: info.changes };
+}

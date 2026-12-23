@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import {
-  ArrowLeft, ArrowRight, RotateCw, Home, ExternalLink, Trash2, RefreshCcw, Cloud, MonitorSmartphone, Eraser,
+  ArrowLeft, ArrowRight, RotateCw, Home, ExternalLink, Trash2, RefreshCcw, Mail, Eraser,
 } from 'lucide-react';
 import type { AccountItem, ResumeProfile } from '../types';
 
@@ -34,7 +34,6 @@ export function AccountsWorkspace({
   notify: (msg: string) => void;
 }) {
   const webviewRef = useRef<WebviewElement | null>(null);
-  const [showStreamInput, setShowStreamInput] = useState(false);
   const isDesktop = Boolean(window.orbitDesktop?.isDesktop);
   const statusMeta = STATUS_META[account.status];
 
@@ -83,8 +82,10 @@ export function AccountsWorkspace({
 
   const launchPopup = () => {
     window.open(account.url, `orbit-${account.id}`, 'width=1100,height=760,noopener');
-    onUpdateAccount({ ...account, status: 'connected', lastSyncedAt: new Date().toISOString() });
-    notify(`Launched sign-in popup for ${account.label}`);
+    // Honesty: opening a popup proves nothing about sign-in. Status only flips
+    // to connected when the user explicitly confirms below — this keeps the
+    // top-bar badge truthful instead of optimistic.
+    notify(`Sign-in window opened for ${account.label} — confirm below once you are signed in`);
   };
 
   return (
@@ -162,60 +163,37 @@ export function AccountsWorkspace({
       ) : (
         <div className="flex-1 overflow-y-auto p-5">
           <div className="max-w-3xl mx-auto space-y-4">
-            {/* Mode explainer */}
+            {/* Sign-in explainer */}
             <div className="surface-card p-5">
               <div className="flex items-center gap-3 mb-2">
-                <Cloud size={18} className="text-[#0052CC]" />
-                <h3 className="font-display text-base font-semibold text-[#0F172A]">Cloud Session Command Center</h3>
+                <Mail size={18} className="text-[#0052CC]" />
+                <h3 className="font-display text-base font-semibold text-[#0F172A]">Sign in on this device</h3>
               </div>
               <p className="text-sm text-[#475569] leading-relaxed">
-                You are running in <span className="text-[#0052CC] font-medium">Cloud Web mode</span>. Sign-in sessions open in a
-                secure browser popup on this device. For fully persistent, isolated in-app sessions (Google, Hotmail, LinkedIn tabs
-                that stay signed in), run the <span className="text-[#0F172A] font-medium">OrbitApply Desktop app</span> — each account
-                gets its own isolated Electron session partition.
+                {account.email ? (
+                  <>Sign in as <span className="text-[#0F172A] font-medium">{account.email}</span> so verification codes and
+                  employer replies reach OrbitApply. The sign-in window opens in your own browser — your password never passes through the app.</>
+                ) : (
+                  <>Sign in so verification codes and employer replies reach OrbitApply. The sign-in window opens in your own
+                  browser — your password never passes through the app. Set the email address below first.</>
+                )}
               </p>
               <div className="flex flex-wrap items-center gap-2 mt-4">
                 <button
                   onClick={launchPopup}
                   className="px-4 py-2.5 rounded-md bg-[#0052CC] hover:bg-[#0052CC]/90 text-white font-semibold text-sm transition-colors glow-cyan"
                 >
-                  Launch Live Sign-In Popup
+                  Open Sign-In Window
                 </button>
-                <button
-                  onClick={() => setShowStreamInput((v) => !v)}
-                  className="px-4 py-2.5 rounded-md border border-[#E2E8F0] text-[#0F172A] text-sm hover:bg-[#F1F3F5] transition-colors"
-                >
-                  {showStreamInput ? 'Hide Stream Config' : 'Cloud Remote Browser Stream'}
-                </button>
-                <span className="flex items-center gap-1.5 font-mono text-[11px] tracking-widest text-[#475569]">
-                  <MonitorSmartphone size={11} /> CLOUD MODE
-                </span>
+                {account.provider === 'email' && (
+                  <span className="text-[11px] text-[#64748B]">OTP forwarding uses the IMAP host below once set.</span>
+                )}
               </div>
             </div>
 
-            {/* Stream config + embed */}
-            {showStreamInput && (
-              <div className="surface-card p-5">
-                <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1.5">
-                  REMOTE BROWSER STREAM URL (WebRTC / noVNC / Browserless)
-                </label>
-                <input
-                  className="w-full bg-[#F1F3F5] border-0 shadow-none rounded-md px-3 py-2 text-sm text-[#0F172A] outline-none transition-all duration-150 ease-out focus:bg-white focus:shadow-[0_0_0_2px_#0052CC]"
-                  placeholder="https://your-self-hosted-browser-stream"
-                  value={account.cloudStreamUrl ?? ''}
-                  onChange={(e) => onUpdateAccount({ ...account, cloudStreamUrl: e.target.value || undefined })}
-                />
-                {showStreamUrlValid(account) && (
-                  <div className="mt-3 rounded-md overflow-hidden border border-[#E2E8F0] h-[420px]">
-                    <iframe src={account.cloudStreamUrl} className="w-full h-full bg-white" title="Remote browser stream" />
-                  </div>
-                )}
-              </div>
-            )}
-
             {/* Metadata editor */}
             <div className="surface-card p-5">
-              <h3 className="font-display text-sm font-semibold text-[#0F172A] mb-4">Account Metadata</h3>
+              <h3 className="font-display text-sm font-semibold text-[#0F172A] mb-4">Account Details</h3>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1">EMAIL ADDRESS</label>
@@ -270,7 +248,7 @@ export function AccountsWorkspace({
                       : 'border-[#E2E8F0] text-[#0F172A] hover:bg-[#F1F3F5]'
                   }`}
                 >
-                  {account.status === 'connected' ? '✓ Marked Connected' : 'Quick Mark Connected'}
+                  {account.status === 'connected' ? '✓ Signed In — click to undo' : "I've completed sign-in"}
                 </button>
                 <span className="font-mono text-[11px] text-[#475569]">
                   {account.lastSyncedAt ? `last synced ${new Date(account.lastSyncedAt).toLocaleString()}` : 'never synced'}
@@ -282,8 +260,4 @@ export function AccountsWorkspace({
       )}
     </div>
   );
-}
-
-function showStreamUrlValid(account: AccountItem): boolean {
-  return Boolean(account.cloudStreamUrl && /^https?:\/\//.test(account.cloudStreamUrl));
 }

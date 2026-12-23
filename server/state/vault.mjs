@@ -150,6 +150,19 @@ export async function rotateCredential({ portalHost, id } = {}) {
   return { id: row.id, portalHost: row.portalHost, portalFamily: row.portalFamily, company: row.company, username: row.username, rotatedAt: new Date().toISOString(), status: 'active' };
 }
 
+/** Delete a single credential row by id. */
+export async function deleteCredential(id) {
+  const info = db().prepare('DELETE FROM ats_credentials WHERE id = ?').run(id);
+  return { deleted: info.changes > 0 };
+}
+
+/** Purge sandbox/test credentials — anything minted for the local temp-email
+ * sandbox inboxes. Real user credentials are never matched. Returns count. */
+export async function purgeSandboxCredentials() {
+  const info = db().prepare("DELETE FROM ats_credentials WHERE username LIKE '%@temp.orbitapply.local'").run();
+  return { purged: info.changes };
+}
+
 /** Round-trip helper used by tests: encrypt then decrypt must reproduce the input. */
 export function vaultRoundTrip(plaintext) {
   const key = loadKey();

@@ -643,6 +643,48 @@ export function createApp() {
     }
   });
 
+  // ---- AI provider connection test — honest reachability + auth probe (never lies) ----
+  app.post('/api/config/platform/test-provider', async (req, res) => {
+    try {
+      const providerId = String(req.body?.providerId ?? '');
+      if (!providerId) return res.status(400).json({ ok: false, error: 'providerId required' });
+      if (providerId === 'byo_hbs_paste') {
+        return res.json({ ok: true, reachable: true, detail: 'Copy-paste mode needs no connection — nothing to test.' });
+      }
+      const { config } = loadPlatformConfig();
+      const pc = config.llm[providerId] ?? {};
+      const baseUrl = String(pc.base_url ?? '').replace(/\/$/, '');
+      if (!baseUrl) return res.json({ ok: true, reachable: false, detail: 'No Base URL configured yet — enter one first.' });
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 8000);
+      const started = Date.now();
+      try {
+        // Honest probe: hit the models endpoint if it exists, else a bare GET on the base.
+        // A 401/403 means reachable-but-unauthorized (bad key); 404 still proves reachability.
+        const probeUrl = providerId === 'azure_openai' ? baseUrl : `${baseUrl}/v1/models`;
+        const headers = {};
+        if (pc.api_key) {
+          if (providerId === 'azure_openai') headers['api-key'] = pc.api_key;
+          else if (providerId === 'anthropic') { headers['x-api-key'] = pc.api_key; headers['anthropic-version'] = '2023-06-01'; }
+          else headers['authorization'] = `Bearer ${pc.api_key}`;
+        }
+        const r = await fetch(probeUrl, { headers, signal: controller.signal });
+        const latencyMs = Date.now() - started;
+        if (r.status === 401 || r.status === 403) {
+          return res.json({ ok: true, reachable: true, authenticated: false, latencyMs, detail: `Server reached in ${latencyMs}ms but rejected the API key (HTTP ${r.status}) — check the key.` });
+        }
+        return res.json({ ok: true, reachable: true, authenticated: true, latencyMs, detail: `Connected in ${latencyMs}ms (HTTP ${r.status}).` });
+      } catch (err) {
+        const msg = err?.name === 'AbortError' ? 'timed out after 8s' : (err?.cause?.code ?? err?.message ?? 'connection failed');
+        return res.json({ ok: true, reachable: false, detail: `Could not reach ${baseUrl} — ${msg}. Is the server running?` });
+      } finally {
+        clearTimeout(timeout);
+      }
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
   app.get('/api/services/status', async (req, res) => {
     const { config } = loadPlatformConfig();
     const probe = async (url, timeoutMs = 2500) => {
@@ -918,6 +960,80 @@ export function createApp() {
       res.json({ ok: true, credential: rec });
     } catch (err) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'vault rotate failed' });
+    }
+  });
+
+  app.delete('/api/vault/credentials/:id', async (req, res) => {
+    try {
+      const { deleteCredential } = await import('./state/vault.mjs');
+      const result = await deleteCredential(req.params.id);
+      if (!result.deleted) return res.status(404).json({ ok: false, error: 'credential_not_found' });
+      res.json({ ok: true, deleted: true });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'vault delete failed' });
+    }
+  });
+
+  // ---- Self-service purge controls. Confirmation-guarded in the UI; these
+  // endpoints are deliberately narrow so a mistaken click can never touch real
+  // profile data, real applications, or saved screening answers. ----
+
+  // Purge test & sandbox artifacts ONLY: temp-inbox credentials, sandbox
+  // application rows (test-ats/example.com/localhost targets), cached sandbox
+  // tailored PDFs. Real user data is structurally untouchable here.
+  app.post('/api/system/purge-sandbox', async (req, res) => {
+    try {
+      const { purgeSandboxCredentials } = await import('./state/vault.mjs');
+      const credResult = await purgeSandboxCredentials();
+      const state = loadState();
+      const before = (state.applications ?? []).length;
+      const isSandbox = (a) => {
+        const url = String(a?.applyUrl ?? '');
+        return url.includes('/api/test-ats') || /\bexample\.(com|org|net)\b/.test(url) || url.includes('localhost') || url.includes('127.0.0.1');
+      };
+      state.applications = (state.applications ?? []).filter((a) => !isSandbox(a));
+      const purgedApps = before - state.applications.length;
+      saveState(state);
+      emitEvent('SANDBOX_PURGED', { credentials: credResult.purged, applications: purgedApps });
+      res.json({ ok: true, credentialsPurged: credResult.purged, applicationsPurged: purgedApps });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'purge failed' });
+    }
+  });
+
+  // Clear ALL application history + cached tailored PDFs. Profiles, answers,
+  // and credentials survive — this is the fresh-start button.
+  app.post('/api/system/purge-applications', async (req, res) => {
+    try {
+      const state = loadState();
+      const count = (state.applications ?? []).length;
+      state.applications = [];
+      saveState(state);
+      let pdfsPurged = 0;
+      try {
+        const dir = path.join(DATA_DIR, 'tailored');
+        if (fs.existsSync(dir)) {
+          for (const f of fs.readdirSync(dir)) {
+            if (f.endsWith('.pdf')) { fs.unlinkSync(path.join(dir, f)); pdfsPurged++; }
+          }
+        }
+      } catch { /* best-effort */ }
+      emitEvent('APPLICATIONS_PURGED', { count });
+      res.json({ ok: true, applicationsPurged: count, pdfsPurged });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'purge failed' });
+    }
+  });
+
+  // Reset the screening Q&A memory bank entirely (career-track switch).
+  app.post('/api/qa-memory/clear', async (req, res) => {
+    try {
+      const { clearMemory } = await import('./services/qaMemoryBank.mjs');
+      const result = await clearMemory();
+      emitEvent('QA_MEMORY_CLEARED', { purged: result.purged });
+      res.json({ ok: true, purged: result.purged });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'clear failed' });
     }
   });
 
