@@ -154,3 +154,39 @@ Test gate: **282/282 passing (35 files)** · tsc: clean · Browser: agent-browse
 - Voice transcription end-to-end (audio → text) cannot be exercised in headless Chrome — no microphone hardware exists. The download/cache/state-machine/error paths are all verified; the record-transcribe path is covered by unit-test mocks only. First real-mic use on a physical machine is the last untested mile.
 - `@huggingface/transformers` pinned to exact `3.8.1`; zod bumped to `^3.25.76` to satisfy the stagehand peer range.
 
+---
+
+# Verification Report Addendum — Napkin-Style WASM Particle Swarm, Dot-Matrix Desk & AI Suggestions (2026-12-23, third pass)
+
+Test gate: **287/287 passing (36 files)** · tsc: clean · agent-browser @ 1440×900, zero console errors
+
+## A. Rust/WASM particle swarm engine
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Zero-dependency spring-boids simulator, 240 particles, stride-6 Float32Array `[x,y,vx,vy,colorIdx,alpha]` | ✅ | `rust-wasm/src/swarm.rs` (Rust reference implementation, xorshift32 PRNG, no physics deps) + `wasm/assembly/swarm.ts` mirror compiled to `public/wasm/swarm.wasm` (7.6 KB) via the project's established `asc` pipeline — **the machine has no Rust toolchain** (`cargo`/`wasm-pack` absent), so the executing WASM ships through AssemblyScript exactly like the ATS scorer does; the Rust source is the byte-identical-math reference for any future wasm-pack build |
+| Idle ambient drift / active magnetic elliptical swirl | ✅ | vitest against the REAL compiled binary: 240/240 particles converge within the elliptical aura band in active mode; idle stable over 600 frames; zero NaN in both modes |
+| Multi-hue additive glow (cobalt/emerald/violet/amber) | ✅ | `SwarmCanvas` — `globalCompositeOperation: lighter`, radial-gradient halos + bright cores; visible in `_swarm-final.png` swarming over the Experience section |
+| Smooth disperse when complete | ✅ | alpha ease-out proven in test: active alpha >0.8 → <0.5 after idle transition; velocities carry over so dispersal is organic, not a cut |
+| JS fallback byte-identical math | ✅ | `particleSwarmEngine.ts` — same xorshift/forces; fallback exercised in vitest, NaN-free |
+
+## B. Dot-matrix desk + section spark
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Light dot-matrix grid across A4 desk | ✅ | `radial-gradient` 1px dots / 18px lattice on the desk — `dotMatrix: true` in computed style probe |
+| Hover section → floating `⚡ Ask Orbit AI` | ✅ | agent-browser mouse-move over Experience → `sparkVisible: true`; inverse-scale compensation keeps the pill crisp at any zoom |
+| Click spark → swarm targets that section + composer prefill | ✅ | click `spark-experience` → input reads `Polish the Experience section`, swarm elliptical aura centers on the section rect for 2.6s |
+
+## C. AI Suggestions 3-variant strip
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| 3 selectable variant mini-cards after styling/polish | ✅ | "Change accent color to Emerald" → strip renders: A · Classic Executive (Serif/Navy/1-col), B · Modern Two-Column (Sans/Cobalt/2-col), C · Concise Impact (Emerald/tightened) |
+| Click variant → instant apply with session undo/redo | ✅ | variant-A click → `#1E3A8A` navy on 7 styled elements + serif fonts live in A4 DOM; applies through the same history stack as all edits |
+| Mini thumbnail previews | ✅ | CSS mock-layout thumbnails inside each card (visible in screenshot) |
+
+## Honest carryovers
+- `cargo test` cannot run — no Rust toolchain on this machine (documented above). The WASM that executes in production is covered by 5 vitest suites instantiating the real binary.
+- The FlockingDotsCanvas in the compact Profiles copilot was superseded by SwarmCanvas in the dedicated tab; the Profiles inline copilot box was removed in the declutter pass anyway.
+

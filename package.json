@@ -5,7 +5,7 @@
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
-    "build:wasm": "asc wasm/assembly/index.ts --outFile public/wasm/scanner.wasm --textFile public/wasm/scanner.wat --optimize",
+    "build:wasm": "asc wasm/assembly/index.ts --outFile public/wasm/scanner.wasm --textFile public/wasm/scanner.wat --optimize && asc wasm/assembly/swarm.ts --outFile public/wasm/swarm.wasm --textFile public/wasm/swarm.wat --optimize",
     "dev:api": "node server/index.mjs",
     "dev:web": "rsbuild dev --port 5173",
     "dev:vite": "vite --port 5173",

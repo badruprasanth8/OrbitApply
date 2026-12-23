@@ -97,7 +97,7 @@ function Headshot({
   );
 }
 
-export function A4PageDocument({ profile, design }: { profile: ResumeProfile; design: ResumeDesignConfig }) {
+export function A4PageDocument({ profile, design, spark }: { profile: ResumeProfile; design: ResumeDesignConfig; spark?: { hovered: string | null; onHover: (k: string | null) => void; onSpark: (k: string) => void; invScale: number } }) {
   const d = clampDesignConfig(design);
   const ink = getAutoContrastInk(d.accentColor);
   const photoLayout = d.photoLayout ?? 'none';
@@ -309,10 +309,58 @@ export function A4PageDocument({ profile, design }: { profile: ResumeProfile; de
   const renderSection = (key: ResumeSectionKey, onAccent = false): ReactNode => {
     const body = renderSectionBody(key, onAccent);
     if (!body) return null;
+    if (!spark) {
+      return (
+        <div key={key} style={{ marginBottom: '7pt' }}>
+          {sectionHeading(key, SECTION_TITLES[key], onAccent)}
+          {body}
+        </div>
+      );
+    }
+    const hovered = spark.hovered === key;
     return (
-      <div key={key} style={{ marginBottom: '7pt' }}>
+      <div
+        key={key}
+        data-section={key}
+        onMouseEnter={() => spark.onHover(key)}
+        onMouseLeave={() => spark.onHover(null)}
+        style={{ marginBottom: '7pt', position: 'relative' }}
+      >
         {sectionHeading(key, SECTION_TITLES[key], onAccent)}
         {body}
+        {hovered && (
+          <button
+            data-testid={`spark-${key}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              spark.onSpark(key);
+            }}
+            style={{
+              position: 'absolute',
+              top: 0,
+              right: 0,
+              transform: `scale(${spark.invScale})`,
+              transformOrigin: 'top right',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '4px 10px',
+              borderRadius: '999px',
+              border: 'none',
+              background: '#0052CC',
+              color: '#FFFFFF',
+              fontSize: '11px',
+              fontWeight: 600,
+              fontFamily: 'DM Sans, sans-serif',
+              cursor: 'pointer',
+              boxShadow: '0 4px 14px -2px rgba(0,82,204,0.45)',
+              zIndex: 30,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            ⚡ Ask Orbit AI
+          </button>
+        )}
       </div>
     );
   };
@@ -482,6 +530,7 @@ export function LiveA4ResumePreview({
   onRedo,
   canUndo,
   canRedo,
+  onSectionSpark,
 }: {
   profile: ResumeProfile;
   design: ResumeDesignConfig;
@@ -494,10 +543,12 @@ export function LiveA4ResumePreview({
   onRedo?: () => void;
   canUndo?: boolean;
   canRedo?: boolean;
+  onSectionSpark?: (sectionKey: string) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [fitScale, setFitScale] = useState(0.6);
   const [zoomMode, setZoomMode] = useState<'fit' | '100'>('fit');
+  const [hoveredSparkSection, setHoveredSparkSection] = useState<string | null>(null);
   const [pulseKey, setPulseKey] = useState(0);
   const scale = zoomMode === 'fit' ? fitScale : 1;
 
@@ -580,7 +631,7 @@ export function LiveA4ResumePreview({
   const fillColor = fill.status === 'overflow' ? 'text-[#D97706]' : fill.status === 'light' ? 'text-[#475569]' : 'text-[#10B981]';
 
   return (
-    <div className="rounded-[10px] bg-[#E9EDF1] overflow-hidden" style={{ boxShadow: 'inset 0 0 0 1px rgba(16,24,40,0.05)' }}>
+    <div className="rounded-[10px] bg-[#E9EDF1] overflow-hidden" style={{ boxShadow: 'inset 0 0 0 1px rgba(16,24,40,0.05)', backgroundImage: 'radial-gradient(circle, rgba(100,116,139,0.28) 1px, transparent 1px)', backgroundSize: '18px 18px' }}>
       {/* Floating white toolbar — two independently-wrapping rows so narrow split panes never clip the right edge */}
       <div className="m-3 mb-0 px-3 py-2 bg-white rounded-lg shadow-sm space-y-1.5 min-w-0 overflow-hidden">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
@@ -664,7 +715,16 @@ export function LiveA4ResumePreview({
               overflow: 'hidden',
             }}
           >
-            <A4PageDocument profile={profile} design={d} />
+            <A4PageDocument
+              profile={profile}
+              design={d}
+              spark={onSectionSpark ? {
+                hovered: hoveredSparkSection,
+                onHover: setHoveredSparkSection,
+                onSpark: onSectionSpark,
+                invScale: 1 / scale,
+              } : undefined}
+            />
             {pulseKey > 0 && (
               <motion.div
                 key={pulseKey}

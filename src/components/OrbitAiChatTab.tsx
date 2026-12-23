@@ -5,7 +5,7 @@ import type { ResumeProfile } from '../types';
 import { clampDesignConfig, createHistoryStack, DEFAULT_RESUME_DESIGN } from '../lib/resumeDesign';
 import { applyCopilotPatchToProfile } from '../lib/copilotPatch';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
-import { FlockingDotsCanvas } from './FlockingDotsCanvas';
+import { SwarmCanvas, type SwarmTarget } from './SwarmCanvas';
 import { LocalVoiceEngine, type VoiceProgress } from '../services/localVoiceEngine';
 import type { CopilotPatch } from './OrbitAiCopilot';
 
@@ -26,6 +26,8 @@ interface ChatMessage {
   /** profile snapshot before this edit — powers the per-message Undo pill */
   undoSnapshot?: ResumeProfile;
   failed?: boolean;
+  /** render the 3-variant AI suggestions strip */
+  showVariants?: boolean;
 }
 
 const STARTER_PROMPTS = [
@@ -34,6 +36,33 @@ const STARTER_PROMPTS = [
   'Tailor my summary for a Senior HRBP role',
   'Tighten spacing to fit 1 page',
 ];
+
+const AI_VARIANTS = [
+  {
+    id: 'A',
+    name: 'Classic Executive',
+    hint: 'Serif · Navy · Single column',
+    accent: '#1E3A8A',
+    columns: 1,
+    design: { fontFamily: 'Source Serif 4', headingFontFamily: 'Playfair Display', accentColor: '#1E3A8A', columns: 'one' },
+  },
+  {
+    id: 'B',
+    name: 'Modern Two-Column',
+    hint: 'Sans · Cobalt · Two columns',
+    accent: '#0052CC',
+    columns: 2,
+    design: { fontFamily: 'DM Sans', headingFontFamily: 'DM Sans', accentColor: '#0052CC', columns: 'two' },
+  },
+  {
+    id: 'C',
+    name: 'Concise Impact',
+    hint: 'Emerald · Tightened to fit',
+    accent: '#047857',
+    columns: 1,
+    design: { accentColor: '#047857', lineHeight: 1.3, marginXMm: 10, marginYMm: 10 },
+  },
+] as const;
 
 let msgId = 0;
 
@@ -156,6 +185,9 @@ export function OrbitAiChatTab({
       if (Object.keys(merged).length > 0) set(merged);
 
       msgId += 1;
+      const stylingRan = results.some((r: { tool?: string }) =>
+        r.tool === 'set_resume_theme' || r.tool === 'update_layout' || r.tool === 'autofit_single_page' || r.tool === 'polish_bullets_grounded',
+      );
       setMessages((m) => [
         ...m,
         {
@@ -165,6 +197,7 @@ export function OrbitAiChatTab({
           toolSummary: results.map((r: { tool?: string }) => r.tool).filter(Boolean).join(', '),
           engine: out.json.engine,
           undoSnapshot: Object.keys(merged).length > 0 ? snapshot : undefined,
+          showVariants: stylingRan,
         },
       ]);
     } catch {
@@ -175,10 +208,44 @@ export function OrbitAiChatTab({
     }
   };
 
+  const applyVariant = (variant: (typeof AI_VARIANTS)[number]) => {
+    const partial = applyCopilotPatchToProfile(present, { design: variant.design });
+    if (Object.keys(partial).length > 0) {
+      set(partial);
+      notify?.(`Applied ${variant.name} — undo restores the previous look`);
+    }
+  };
+
   const undoMessage = (msg: ChatMessage) => {
     if (!msg.undoSnapshot) return;
     set(msg.undoSnapshot);
     notify?.('Reverted that edit');
+  };
+
+  /* ---- swarm targeting (spark) ---- */
+  const [sparkTarget, setSparkTarget] = useState<SwarmTarget | null>(null);
+  const [sparkActive, setSparkActive] = useState(false);
+  const rightPaneRef = useRef<HTMLDivElement>(null);
+
+  const onSectionSpark = (sectionKey: string) => {
+    const pane = rightPaneRef.current;
+    if (!pane) return;
+    const el = pane.querySelector(`[data-section="${sectionKey}"]`);
+    if (el) {
+      const paneRect = pane.getBoundingClientRect();
+      const r = el.getBoundingClientRect();
+      setSparkTarget({
+        cx: r.left - paneRect.left + r.width / 2,
+        cy: r.top - paneRect.top + r.height / 2,
+        rx: Math.max(r.width / 2 + 30, 120),
+        ry: Math.max(r.height / 2 + 24, 80),
+      });
+    }
+    setSparkActive(true);
+    window.setTimeout(() => setSparkActive(false), 2600);
+    const label = sectionKey.charAt(0).toUpperCase() + sectionKey.slice(1);
+    setInput(`Polish the ${label} section`);
+    notify?.(`⚡ Targeting ${label} — adjust the prompt and hit send`);
   };
 
   /* ---- voice engine ---- */
@@ -281,6 +348,43 @@ export function OrbitAiChatTab({
                           <RotateCcw size={10} /> Undo
                         </button>
                       )}
+                    </div>
+                  )}
+                  {msg.showVariants && (
+                    <div className="mt-2">
+                      <div className="font-mono text-[9px] tracking-widest uppercase text-[#94A3B8] mb-1.5">AI Suggestions — click to switch</div>
+                      <div className="grid grid-cols-3 gap-1.5" data-testid="ai-suggestions-strip">
+                        {AI_VARIANTS.map((v) => (
+                          <button
+                            key={v.id}
+                            onClick={() => applyVariant(v)}
+                            data-testid={`variant-${v.id}`}
+                            className="group text-left rounded-lg border border-[#E2E8F0] bg-white p-1.5 hover:border-[#0052CC] hover:shadow-sm transition-all"
+                          >
+                            {/* mini thumbnail mock */}
+                            <div className="rounded bg-[#F8FAFC] border border-[#F1F5F9] h-14 p-1 flex gap-1 overflow-hidden mb-1">
+                              {v.columns === 2 && (
+                                <div className="w-[30%] space-y-1">
+                                  <div className="h-1 rounded-sm" style={{ background: v.accent, opacity: 0.7 }} />
+                                  <div className="h-0.5 bg-[#CBD5E1] rounded-sm" />
+                                  <div className="h-0.5 bg-[#CBD5E1] rounded-sm w-4/5" />
+                                  <div className="h-0.5 bg-[#CBD5E1] rounded-sm w-3/5" />
+                                </div>
+                              )}
+                              <div className="flex-1 space-y-1">
+                                <div className="h-1.5 rounded-sm w-3/4" style={{ background: v.accent }} />
+                                <div className="h-0.5 rounded-sm w-1/2" style={{ background: v.accent, opacity: 0.45 }} />
+                                <div className="h-0.5 bg-[#CBD5E1] rounded-sm" />
+                                <div className="h-0.5 bg-[#CBD5E1] rounded-sm" />
+                                <div className="h-0.5 bg-[#CBD5E1] rounded-sm w-5/6" />
+                                <div className="h-0.5 bg-[#CBD5E1] rounded-sm w-4/6" />
+                              </div>
+                            </div>
+                            <div className="text-[10px] font-semibold text-[#0F172A] leading-tight group-hover:text-[#0052CC]">{v.id} · {v.name}</div>
+                            <div className="text-[9px] text-[#64748B] leading-tight">{v.hint}</div>
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -401,8 +505,8 @@ export function OrbitAiChatTab({
         </div>
       </div>
 
-      {/* ---- Right pane: live A4 canvas + flocking swarm (52%) ---- */}
-      <div className="flex-1 min-w-0 relative">
+      {/* ---- Right pane: live A4 canvas + WASM particle swarm (52%) ---- */}
+      <div className="flex-1 min-w-0 relative" ref={rightPaneRef}>
         <LiveA4ResumePreview
           profile={present}
           design={design}
@@ -412,22 +516,13 @@ export function OrbitAiChatTab({
           onRedo={redo}
           canUndo={history.canUndo}
           canRedo={history.canRedo}
+          onSectionSpark={onSectionSpark}
         />
-        {/* flocking dots swarm over the resume while thinking */}
-        <AnimatePresence>
-          {thinking && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.4 }}
-              className="absolute inset-0 pointer-events-none z-10"
-              data-testid="flocking-overlay"
-            >
-              <FlockingDotsCanvas thinking={thinking} />
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {/* WASM particle swarm — idle ambient drift, magnetic elliptical aura
+            over the targeted section while MCP tools run */}
+        <div className="absolute inset-0 pointer-events-none z-10" data-testid="swarm-overlay">
+          <SwarmCanvas active={thinking || sparkActive} target={sparkActive ? sparkTarget : null} />
+        </div>
       </div>
     </div>
   );
