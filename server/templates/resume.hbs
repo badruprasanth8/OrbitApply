@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>{{fullName}} — Resume</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { direction: ltr; text-align: left; }
+  body {
+    font-family: {{fontStack}};
+    font-size: {{baseFontPt}}pt;
+    line-height: {{lineHeight}};
+    color: #0f172a;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  @page { size: A4; margin: 0; }
+  .sheet { width: 210mm; min-height: 297mm; }
+  .pad { padding: {{marginYpt}}pt {{marginXpt}}pt; }
+
+  .name { font-family: {{headingStack}}; font-size: {{namePt}}pt; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; }
+  .headline { font-weight: 500; font-size: {{headlinePt}}pt; color: #4b5563; margin-top: 2pt; }
+  .contact { font-size: {{smallPt}}pt; color: #6b7280; margin-top: 3pt; }
+  .contact span + span::before { content: " · "; color: #9ca3af; }
+
+  .header-block { border-bottom: 1px solid {{accent}}; padding-bottom: 5pt; margin-bottom: 8pt; }
+
+  h2.sec {
+    font-family: {{headingStack}};
+    font-size: {{headPt}}pt;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: {{accent}};
+    border-bottom: 1pt solid {{accent}};
+    padding-bottom: 2pt;
+    margin-bottom: 4pt;
+  }
+  h2.on-accent { color: {{ink}}; border-bottom-color: {{inkSoft}}; }
+  .section { margin-bottom: 7pt; }
+
+  .exp { margin-bottom: 5pt; overflow: hidden; }
+  .exp-role { font-weight: 700; }
+  .exp-date { font-weight: 400; color: #6b7280; font-size: {{smallPt}}pt; float: right; }
+  .bullet { margin-bottom: 1.5pt; padding-left: 10pt; text-indent: -10pt; }
+
+  .tags { display: flex; flex-wrap: wrap; gap: 3pt; }
+  .tag {
+    padding: 1pt 5pt;
+    border-radius: 8pt;
+    background: {{tint}};
+    font-size: {{smallPt}}pt;
+  }
+  .tag.on-accent { background: rgba(255,255,255,0.16); color: {{ink}}; }
+
+  /* two-column sidebar layout */
+  .cols { display: flex; min-height: 297mm; }
+  .cols.reverse { flex-direction: row-reverse; }
+  .sidebar {
+    width: {{leftPct}}%;
+    background: {{sidebarBg}};
+    color: {{sidebarInk}};
+    padding: 24pt 14pt;
+  }
+  .sidebar .side-block { margin-bottom: 8pt; }
+  .sidebar .side-name { font-family: {{headingStack}}; font-size: {{sideNamePt}}pt; font-weight: 700; line-height: 1.15; }
+  .sidebar .side-headline { opacity: 0.85; font-weight: 600; margin-top: 2pt; }
+  .main-col { flex: 1; padding: 24pt 18pt; }
+  .skill-line { margin-bottom: 1pt; }
+</style>
+</head>
+<body>
+{{#if twoColumn}}
+<div class="sheet cols{{#if sidebarRight}} reverse{{/if}}">
+  <div class="sidebar">
+    <div class="side-block">
+      <div class="side-name">{{fullName}}</div>
+      <div class="side-headline">{{headline}}</div>
+    </div>
+    <div class="side-block">
+      <h2 class="sec on-accent">Contact</h2>
+      <div class="contact" style="color: inherit; opacity: 0.85;">
+        {{#each contactParts}}<div>{{this}}</div>{{/each}}
+      </div>
+    </div>
+    {{#if skills.length}}
+    <div class="side-block">
+      <h2 class="sec on-accent">Skills</h2>
+      {{#each skills}}<div class="skill-line">{{this}}</div>{{/each}}
+    </div>
+    {{/if}}
+    {{#each extraSections}}
+    <div class="side-block">
+      <h2 class="sec on-accent">{{title}}</h2>
+      {{#each items}}
+      <div class="exp">
+        <div class="exp-role">{{heading}}{{#if subheading}} — {{subheading}}{{/if}}</div>
+        {{#if description}}<div>{{description}}</div>{{/if}}
+      </div>
+      {{/each}}
+    </div>
+    {{/each}}
+  </div>
+  <div class="main-col">
+    {{#if summary}}
+    <div class="section">
+      <h2 class="sec">Summary</h2>
+      <p>{{summary}}</p>
+    </div>
+    {{/if}}
+    {{#if experience.length}}
+    <div class="section">
+      <h2 class="sec">Experience</h2>
+      {{#each experience}}
+      <div class="exp">
+        <div class="exp-role">{{role}}{{#if company}} — {{company}}{{/if}} <span class="exp-date">{{duration}}</span></div>
+        <div style="margin-top: 2pt;">
+          {{#each highlights}}<div class="bullet">• {{this}}</div>{{/each}}
+        </div>
+      </div>
+      {{/each}}
+    </div>
+    {{/if}}
+    {{#if education}}
+    <div class="section">
+      <h2 class="sec">Education</h2>
+      <p>{{education}}</p>
+    </div>
+    {{/if}}
+  </div>
+</div>
+{{else}}
+<div class="sheet pad">
+  <div class="header-block">
+    <div class="name">{{fullName}}</div>
+    <div class="headline">{{headline}}</div>
+    <div class="contact">{{#each contactParts}}<span>{{this}}</span>{{/each}}</div>
+  </div>
+  {{#if summary}}
+  <div class="section">
+    <h2 class="sec">Summary</h2>
+    <p>{{summary}}</p>
+  </div>
+  {{/if}}
+  {{#if experience.length}}
+  <div class="section">
+    <h2 class="sec">Experience</h2>
+    {{#each experience}}
+    <div class="exp">
+      <div class="exp-role">{{role}}{{#if company}} — {{company}}{{/if}} <span class="exp-date">{{duration}}</span></div>
+      <div style="margin-top: 2pt;">
+        {{#each highlights}}<div class="bullet">• {{this}}</div>{{/each}}
+      </div>
+    </div>
+    {{/each}}
+  </div>
+  {{/if}}
+  {{#if skills.length}}
+  <div class="section">
+    <h2 class="sec">Skills</h2>
+    <div class="tags">{{#each skills}}<span class="tag">{{this}}</span>{{/each}}</div>
+  </div>
+  {{/if}}
+  {{#if education}}
+  <div class="section">
+    <h2 class="sec">Education</h2>
+    <p>{{education}}</p>
+  </div>
+  {{/if}}
+  {{#each extraSections}}
+  <div class="section">
+    <h2 class="sec">{{title}}</h2>
+    {{#each items}}
+    <div class="exp">
+      <div class="exp-role">{{heading}}{{#if subheading}} — {{subheading}}{{/if}} <span class="exp-date">{{date}}</span></div>
+      {{#if description}}<div>{{description}}</div>{{/if}}
+    </div>
+    {{/each}}
+  </div>
+  {{/each}}
+</div>
+{{/if}}
+</body>
+</html>

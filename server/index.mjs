@@ -760,6 +760,37 @@ export function createApp() {
 
   // ---- Orbit AI resume copilot: model-agnostic tool-calling with deterministic offline router ----
   
+  // ---- Document export — .hbs-compiled PDF (selectable text) + editable .docx ----
+  app.post('/api/export/pdf', express.json({ limit: '2mb' }), async (req, res) => {
+    try {
+      const { exportPdfBuffer, resumeFilename } = await import('./services/documentExporter.mjs');
+      const profile = req.body?.profile;
+      if (!profile || typeof profile !== 'object') return res.status(400).json({ ok: false, error: 'profile object required' });
+      const pdf = await exportPdfBuffer(profile, req.body?.design ?? profile.design ?? {});
+      const filename = resumeFilename(profile, 'pdf');
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.send(Buffer.from(pdf));
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
+  app.post('/api/export/docx', express.json({ limit: '2mb' }), async (req, res) => {
+    try {
+      const { exportDocxBuffer, resumeFilename } = await import('./services/documentExporter.mjs');
+      const profile = req.body?.profile;
+      if (!profile || typeof profile !== 'object') return res.status(400).json({ ok: false, error: 'profile object required' });
+      const docx = await exportDocxBuffer(profile, req.body?.design ?? profile.design ?? {});
+      const filename = resumeFilename(profile, 'docx');
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.send(Buffer.from(docx));
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
   // ---- Honest live provider status for the Orbit AI connection gate ----
   // connected = the app can genuinely call a model right now:
   //   local_model_server -> /health must actually answer

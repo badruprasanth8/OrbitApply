@@ -243,3 +243,30 @@ frontmatter parsing valid/malformed · all 5 seeds valid+enabled · createSkill 
 - Cloud-provider "connected" means key-present, not network-probed (probing costs money per call) — the detail copy says exactly this.
 - The gate blocks ALL sending when disconnected — including deterministic local-router styling commands that would technically work offline. This is the spec'd behavior: Orbit AI never appears to "work" without a live model, even though the router wouldn't be faking.
 
+---
+
+## Interactive Zoom + In-Place Print + .hbs-Powered PDF/DOCX Export
+
+**Gates**: `npx tsc --noEmit` clean · **310/310 vitest green (40 files)** · zero console errors (agent-browser, 1440×900).
+
+### 1. Working zoom controls
+- Static `Zoom 100%` text replaced with interactive `− | 100% | + | Fit` widget in the A4 toolbar. Continuous zoom model (`zoomPct` null=fit, 50–150% in 10% steps); percentage readout click resets to fit; bounding box height/width scales exactly so nothing clips; horizontal scroll engages when zoomed past pane width. **Verified live**: 78% (fit) → `+` 90% → `+` 100% → `−` 90% → Fit 78%.
+
+### 2. In-place print fix
+- `window.open()` popup logic **deleted** — it was the source of the unstyled/mirrored-RTL broken tab. `Print` now calls `window.print()` in-place. New `src/styles/print.css`: `@page A4 margin 0`, everything except `.resume-a4-page` visibility-hidden, `direction: ltr !important` forced on html/body/document, `-webkit-print-color-adjust: exact` for sidebar backgrounds, compare-slider/spark artifacts excluded. Stylesheet probe confirms all rules live in the browser.
+
+### 3. .hbs-powered export engine (`server/services/documentExporter.mjs`)
+- `server/templates/resume.hbs` — shared Handlebars A4 template: single-column + two-column sidebar variants, accent color, font stacks, margins, tint computation mirroring the React preview's layout logic (`buildViewModel`).
+- `POST /api/export/pdf` — renders the .hbs HTML in headless Chromium (playwright-core, system-channel fallback) → `page.pdf({ format: 'A4', printBackground: true, margin: 0 })`. **Selectable text proven byte-level**: font programs embedded + `Tj/TJ` text operators found inside inflated content streams — never a screenshot. Correct `Content-Disposition` filename (`Shanmathi_M_Resume.pdf`).
+- `POST /api/export/docx` — native editable OOXML via `docx` package: headings, bullet lists, tab-separated dates, borderless Table for two-column sidebar layout. **Verified**: valid `PK` zip, `word/document.xml` contains candidate name, company, and bullet text as real editable runs.
+- Toolbar buttons swapped: `Download PDF` (cobalt primary) · `Word (.docx)` · `Print` · `Copy Text` — HTML button removed, loading states while rendering.
+- **Browser-verified**: both buttons fired real blob downloads in-page with correct filenames, zero console errors.
+
+### Tests added (5 — `server/export.test.ts`)
+PDF magic bytes + headers + size · selectable-text proof via zlib-inflated content streams · docx PK/OOXML validity + editable content roundtrip through python zipfile · honest 400s on missing profiles.
+
+### Honest carryovers
+- The .hbs template mirrors the React preview's layout logic but is a separate implementation — exotic template combinations (mix columns, banner modes) render in the closest equivalent rather than pixel-perfectly. The core single-column and two-column sidebar layouts are faithful.
+- In-place print output can't be screenshot-verified in headless Chrome (no print pipeline) — the CSS rules are probe-verified present and correct, and the previous broken-popup path is gone.
+- Playwright uses the machine's cached Chromium build; if absent it falls back to the system Chrome channel.
+

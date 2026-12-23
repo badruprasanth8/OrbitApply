@@ -94,8 +94,9 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
     const html = renderToStaticMarkup(
       React.createElement(LiveA4ResumePreview, { profile, design, onDesignChange: () => {} })
     );
-    expect(html).toContain('Print / PDF');
-    expect(html).toContain('HTML');
+    expect(html).toContain('Download PDF');
+    expect(html).toContain('Word (.docx)');
+    expect(html).toContain('Print');
     expect(html).toContain('Copy Text');
     expect(html).toContain('Atlantic Slate');
   });

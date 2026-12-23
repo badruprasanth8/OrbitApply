@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Printer, FileDown, Copy, Wand2, Undo2, Redo2, Loader2, Columns2 } from 'lucide-react';
 import type { ResumeProfile, ResumeDesignConfig, ResumeSectionKey } from '../types';
-import { RESUME_TEMPLATES, estimateA4PageFillPct, getAutoContrastInk, exportResumeAsStandaloneHtml, clampDesignConfig, computeAutoFitConfig, initialsFor, DEFAULT_RESUME_DESIGN } from '../lib/resumeDesign';
+import { RESUME_TEMPLATES, estimateA4PageFillPct, getAutoContrastInk, clampDesignConfig, computeAutoFitConfig, initialsFor, DEFAULT_RESUME_DESIGN } from '../lib/resumeDesign';
 import { ResumeIcon, type ResumeIconName } from './ResumeIcons';
 import { ResumeCompareSlider } from './ResumeCompareSlider';
 
@@ -551,7 +551,7 @@ export function LiveA4ResumePreview({
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [fitScale, setFitScale] = useState(0.6);
-  const [zoomMode, setZoomMode] = useState<'fit' | '100'>('fit');
+  const [zoomPct, setZoomPct] = useState<number | null>(null); // null = fit-to-pane
   const [hoveredSparkSection, setHoveredSparkSection] = useState<string | null>(null);
   const [pulseKey, setPulseKey] = useState(0);
   const [compareOn, setCompareOn] = useState(false);
@@ -576,7 +576,10 @@ export function LiveA4ResumePreview({
   useEffect(() => {
     if (!compareBefore && compareOn) setCompareOn(false);
   }, [compareBefore, compareOn]);
-  const scale = zoomMode === 'fit' ? fitScale : 1;
+  const scale = zoomPct === null ? fitScale : zoomPct / 100;
+  const zoomIn = () => setZoomPct((z) => Math.min(150, Math.round(((z === null ? fitScale * 100 : z) + 10) / 10) * 10));
+  const zoomOut = () => setZoomPct((z) => Math.max(50, Math.round(((z === null ? fitScale * 100 : z) - 10) / 10) * 10));
+  const zoomFit = () => setZoomPct(null);
 
   useEffect(() => {
     const el = wrapRef.current;
@@ -611,28 +614,44 @@ export function LiveA4ResumePreview({
     notify?.('Auto-fit applied — tightened margins, line height & font one notch');
   };
 
-  const printPdf = () => {
-    const html = exportResumeAsStandaloneHtml(profile, d);
-    const win = window.open('', '_blank');
-    if (!win) {
-      notify?.('Popup blocked — allow popups to print PDF');
-      return;
-    }
-    win.document.write(html);
-    win.document.close();
-    setTimeout(() => win.print(), 250);
+  const printInPlace = () => {
+    // direct in-place print — print.css strips all app chrome and forces
+    // clean LTR A4 output with exact background colors; zero new tabs
+    window.print();
   };
 
-  const downloadHtml = () => {
-    const html = exportResumeAsStandaloneHtml(profile, d);
-    const blob = new Blob([html], { type: 'text/html' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${(profile.fullName || 'resume').replace(/\s+/g, '-').toLowerCase()}-resume.html`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-    notify?.('Standalone HTML resume downloaded');
+  const [exporting, setExporting] = useState<'pdf' | 'docx' | null>(null);
+
+  const downloadExport = async (kind: 'pdf' | 'docx') => {
+    if (exporting) return;
+    setExporting(kind);
+    try {
+      const res = await fetch(`/api/export/${kind}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile, design: d }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => null);
+        notify?.(`Export failed — ${err?.error ?? `HTTP ${res.status}`}`);
+        return;
+      }
+      const blob = await res.blob();
+      const disposition = res.headers.get('Content-Disposition') ?? '';
+      const match = disposition.match(/filename="([^"]+)"/);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = match?.[1] ?? `resume.${kind}`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      notify?.(kind === 'pdf' ? 'PDF downloaded — 100% selectable text' : 'Editable Word document downloaded — open in Word or Google Docs');
+    } catch {
+      notify?.('Export failed — is the OrbitApply server running?');
+    } finally {
+      setExporting(null);
+    }
   };
+
 
   const copyText = () => {
     const lines = [
@@ -665,7 +684,43 @@ export function LiveA4ResumePreview({
             {template.name}
           </span>
           <span className="font-mono text-[11px] tracking-widest text-[#475569] tabular-nums whitespace-nowrap">
-            A4 · 794×1123 · Zoom {Math.round(scale * 100)}%
+            A4 · 794×1123 · Zoom
+          </span>
+          <span className="flex items-center gap-0.5" data-testid="zoom-controls">
+            <button
+              onClick={zoomOut}
+              disabled={zoomPct !== null && zoomPct <= 50}
+              data-testid="zoom-out"
+              title="Zoom out (min 50%)"
+              className="w-5 h-5 rounded flex items-center justify-center text-[13px] font-bold text-[#475569] hover:bg-[#F1F3F5] transition-colors disabled:opacity-30"
+            >
+              −
+            </button>
+            <button
+              onClick={zoomFit}
+              data-testid="zoom-readout"
+              title="Reset to fit-to-pane"
+              className="px-1 h-5 rounded font-mono text-[11px] tabular-nums text-[#0F172A] hover:bg-[#F1F3F5] transition-colors min-w-[38px] text-center"
+            >
+              {Math.round(scale * 100)}%
+            </button>
+            <button
+              onClick={zoomIn}
+              disabled={zoomPct !== null && zoomPct >= 150}
+              data-testid="zoom-in"
+              title="Zoom in (max 150%)"
+              className="w-5 h-5 rounded flex items-center justify-center text-[13px] font-bold text-[#475569] hover:bg-[#F1F3F5] transition-colors disabled:opacity-30"
+            >
+              +
+            </button>
+            <button
+              onClick={zoomFit}
+              data-testid="zoom-fit"
+              title="Fit to pane width"
+              className={`px-1.5 h-5 rounded text-[10px] font-medium transition-colors ${zoomPct === null ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F3F5]'}`}
+            >
+              Fit
+            </button>
           </span>
           <span className={`font-mono text-[11px] tabular-nums whitespace-nowrap ${fillColor}`}>
             Page Fill: {fill.fillPct}% · {fill.pages}pg
@@ -714,11 +769,14 @@ export function LiveA4ResumePreview({
           >
             <Columns2 size={11} /> {compareOn ? 'Exit Compare' : 'Compare'}
           </button>
-          <button onClick={printPdf} data-testid="print-pdf-btn" className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0F172A] text-[11px] text-white hover:bg-[#0F172A]/90 transition-colors shadow-sm whitespace-nowrap">
-            <Printer size={11} /> Print / PDF
+          <button onClick={() => void downloadExport('pdf')} disabled={exporting !== null} data-testid="download-pdf-btn" className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0052CC] text-[11px] text-white font-medium hover:bg-[#0043A8] transition-colors disabled:opacity-50 whitespace-nowrap">
+            {exporting === 'pdf' ? <Loader2 size={11} className="animate-spin" /> : <FileDown size={11} />} {exporting === 'pdf' ? 'Rendering…' : 'Download PDF'}
           </button>
-          <button onClick={downloadHtml} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#0F172A] hover:bg-[#E2E8F0] transition-colors whitespace-nowrap">
-            <FileDown size={11} /> HTML
+          <button onClick={() => void downloadExport('docx')} disabled={exporting !== null} data-testid="download-docx-btn" className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#0F172A] font-medium hover:bg-[#E2E8F0] transition-colors disabled:opacity-50 whitespace-nowrap">
+            {exporting === 'docx' ? <Loader2 size={11} className="animate-spin" /> : <FileDown size={11} />} {exporting === 'docx' ? 'Building…' : 'Word (.docx)'}
+          </button>
+          <button onClick={printInPlace} data-testid="print-btn" className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#0F172A] font-medium hover:bg-[#E2E8F0] transition-colors whitespace-nowrap">
+            <Printer size={11} /> Print
           </button>
           <button onClick={copyText} className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#F1F3F5] text-[11px] text-[#0F172A] hover:bg-[#F1F3F5] transition-colors whitespace-nowrap">
             <Copy size={11} /> Copy Text
@@ -754,8 +812,8 @@ export function LiveA4ResumePreview({
       <div className="p-4 pb-2 overflow-auto">
         <div
           ref={wrapRef}
-          className={zoomMode === 'fit' ? 'w-full' : ''}
-          style={{ height: Math.round(1123 * scale) + 16, width: zoomMode === '100' ? 794 : undefined }}
+          className={zoomPct === null ? 'w-full' : ''}
+          style={{ height: Math.round(1123 * scale) + 16, width: zoomPct === null ? undefined : Math.round(794 * scale) + 16 }}
         >
           <div
             className="resume-a4-page relative"
@@ -840,9 +898,9 @@ export function LiveA4ResumePreview({
           {(['fit', '100'] as const).map((z) => (
             <button
               key={z}
-              onClick={() => setZoomMode(z)}
+              onClick={() => (z === 'fit' ? setZoomPct(null) : setZoomPct(100))}
               className={`px-2.5 py-1.5 rounded-full text-[11px] font-medium transition-colors ${
-                zoomMode === z ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F3F5]'
+                (z === 'fit' ? zoomPct === null : zoomPct === 100) ? 'bg-[#0F172A] text-white' : 'text-[#475569] hover:bg-[#F1F3F5]'
               }`}
             >
               {z === 'fit' ? 'Fit' : '100%'}

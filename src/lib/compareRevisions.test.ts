@@ -23,6 +23,11 @@ const baseProfile = (accentColor: string): ResumeProfile => ({
   experience: [],
   education: '',
   approved: false,
+  targetRoles: [],
+  preferredLocations: [],
+  workMode: 'any',
+  minSalary: 0,
+  yearsExperience: 0,
   design: { accentColor } as ResumeProfile['design'],
 });
 
