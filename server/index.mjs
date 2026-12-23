@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,6 +35,7 @@ import {
 } from './test-ats/portals.mjs';
 import { getStagehandEngineStatus, setStagehandState, incrementRuns, incrementOtpVerified } from './automation/engineStatus.mjs';
 import { mountExtensionBridge } from './extension/bridge.mjs';
+import { mountEventStream, emitEvent } from './services/eventBus.mjs';
 import {
   getApplyConfig,
   saveApplyConfig,
@@ -374,6 +376,9 @@ export function createApp() {
     });
   });
 
+  // Real-time event stream — the dashboard subscribes once and updates live.
+  mountEventStream(app);
+
   // Browser copilot extension bridge — authenticated device pairing.
   mountExtensionBridge(app, {
     getActiveProfile: () => {
@@ -382,6 +387,31 @@ export function createApp() {
         ? state.profiles.find((t) => t?.id === state.activeProfileId) ?? state.profiles[0]
         : null;
       return activeTab?.profile && typeof activeTab.profile === 'object' ? activeTab.profile : state.profile ?? null;
+    },
+    // User-attested submissions from the copilot path. The human clicked submit
+    // in their own browser and confirmed the outcome — that IS the verification
+    // for this path, so the row is honest. persistApplication is hoisted.
+    onConfirmSubmitted: ({ jobUrl, jobTitle, company, coverNote, matchScore, device, profile }) => {
+      const job = {
+        id: 'copilot-' + crypto.createHash('sha256').update(String(jobUrl || jobTitle)).digest('hex').slice(0, 12),
+        title: jobTitle || 'Untitled role',
+        company: company || 'Unknown',
+        source: 'copilot-extension',
+        url: jobUrl,
+        matchScore: matchScore ?? 0,
+      };
+      const state = loadState();
+      const account = (state.accounts ?? []).find((a) => a?.status === 'connected') ?? state.accounts?.[0] ?? { id: 'copilot', label: device ?? 'copilot' };
+      const application = persistApplication({
+        job,
+        profile: profile ?? {},
+        accountId: account.id,
+        accountLabel: account.label ?? account.id,
+        mode: 'copilot',
+        tailoredCoverNote: coverNote,
+      });
+      try { insertApplicationSync(application); } catch { /* non-fatal */ }
+      return application;
     },
   });
 

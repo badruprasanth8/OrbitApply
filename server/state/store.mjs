@@ -45,6 +45,8 @@ function createSqliteBackend(Database) {
   ensureDirs();
   const db = new Database(DB_FILE);
   db.pragma('journal_mode = WAL');
+  db.pragma('synchronous = NORMAL');
+  db.pragma('temp_store = MEMORY');
   db.exec(`
     CREATE TABLE IF NOT EXISTS workspace (
       key TEXT PRIMARY KEY,
@@ -79,6 +81,8 @@ function createSqliteBackend(Database) {
       updatedAt TEXT,
       PRIMARY KEY (workflowId, stepName)
     );
+    CREATE INDEX IF NOT EXISTS idx_applications_status_time ON applications(status, appliedAt);
+    CREATE INDEX IF NOT EXISTS idx_applications_company ON applications(company);
   `);
 
   const stmts = {

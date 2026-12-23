@@ -186,7 +186,7 @@ function scopeEvaluation(message, scope = {}) {
   if (scope.notBefore) {
     const checkpoint = +new Date(scope.notBefore);
     const received = +new Date(message.receivedAt ?? 0);
-    if (Number.isFinite(checkpoint) && !(received > checkpoint)) reasons.push('received_before_fill_checkpoint');
+    if (Number.isFinite(checkpoint) && !(received >= checkpoint)) reasons.push('received_before_fill_checkpoint');
   }
 
   if (companyNeedle) {

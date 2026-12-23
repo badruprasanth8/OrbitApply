@@ -1,4 +1,4 @@
-import { Play, Pause, Square, RefreshCcw, Cpu, MailCheck } from 'lucide-react';
+﻿import { Play, Pause, Square, RefreshCcw, Cpu, MailCheck } from 'lucide-react';
 import { useState } from 'react';
 import { ProcessIcon } from './ProcessIcon';
 import { OtpActionCard } from './OtpActionCard';
@@ -174,7 +174,7 @@ export function AutoApplyPanel({
       });
       const data = await res.json().catch(() => ({}));
       window.dispatchEvent(new CustomEvent('orbit:workflows-cleared', { detail: data }));
-    } catch { /* stop already happened locally — archival is best-effort */ }
+    } catch { /* stop already happened locally â€” archival is best-effort */ }
   };
 
   const workersActive = runState.running || runState.paused || queuedWfs.length > 0 || activeWfs.length > 0;
@@ -187,7 +187,7 @@ export function AutoApplyPanel({
           className="sticky top-0 z-20 surface-card px-4 py-2.5 flex items-center gap-2 border-l-2 border-l-[#0052CC]"
         >
           <span className="text-xs font-medium text-[#0F172A]">
-            {runState.running ? (runState.paused ? 'Paused' : 'Applying…') : `${activeWfs.length + queuedWfs.length} runs in progress`}
+            {runState.running ? (runState.paused ? 'Paused' : 'Applyingâ€¦') : `${activeWfs.length + queuedWfs.length} runs in progress`}
           </span>
           <span className="flex-1" />
           {runState.running && (
@@ -234,18 +234,18 @@ export function AutoApplyPanel({
               <div className="rounded-md bg-[#F1F3F5] p-3">
                 <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-1">CPU</div>
                 <div className="text-xs text-[#0F172A] font-medium truncate">{systemResources.cpu.model}</div>
-                <div className="font-mono text-[11px] text-[#0052CC] mt-0.5 tabular-nums">{systemResources.cpu.cores} cores · {systemResources.arch}</div>
+                <div className="font-mono text-[11px] text-[#0052CC] mt-0.5 tabular-nums">{systemResources.cpu.cores} cores Â· {systemResources.arch}</div>
                 {systemResources.accelerators?.npuDetected && (
                   <div className="flex items-center gap-1.5 mt-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
                     <span className="font-mono text-[11px] text-[#10B981] truncate" title={systemResources.accelerators.npuName}>
-                      NPU · {systemResources.accelerators.npuName}
+                      NPU Â· {systemResources.accelerators.npuName}
                     </span>
                   </div>
                 )}
                 {systemResources.accelerators?.gpuName && (
                   <div className="font-mono text-[11px] text-[#0052CC] mt-1 truncate" title={systemResources.accelerators.gpuName}>
-                    GPU · {systemResources.accelerators.gpuName}
+                    GPU Â· {systemResources.accelerators.gpuName}
                   </div>
                 )}
               </div>
@@ -283,7 +283,7 @@ export function AutoApplyPanel({
                       className={`px-4 py-1.5 rounded-full font-mono text-xs tabular-nums transition-all disabled:opacity-40 ${
                         config.parallelJobs === n ? 'bg-white text-[#0052CC] font-bold shadow-[0_1px_3px_rgba(16,24,40,0.10)]' : 'text-[#475569] hover:text-[#0F172A]'
                       }`}
-                    >{n === 1 ? 'Gentle · 1' : n === 2 ? 'Balanced · 2' : 'Fast · 4'}</button>
+                    >{n === 1 ? 'Gentle Â· 1' : n === 2 ? 'Balanced Â· 2' : 'Fast Â· 4'}</button>
                   ))}
                   <button
                     onClick={() => onConfigChange({ ...config, parallelJobs: rec?.recommended ?? 4 })}
@@ -295,7 +295,7 @@ export function AutoApplyPanel({
                     }`}
                     title={`Hardware recommendation: ${rec?.recommended ?? '?'} workers`}
                   >
-                    Auto{rec ? ` ·${rec.recommended}` : ''}
+                    Auto{rec ? ` Â·${rec.recommended}` : ''}
                   </button>
                 </div>
               </div>
@@ -315,7 +315,7 @@ export function AutoApplyPanel({
                       ? 'border-amber-400/40 bg-[#D97706]/10 text-[#D97706]'
                       : 'border-[#E2E8F0] text-[#475569] hover:bg-[#F1F3F5]'
                   }`}
-                  title="Pause workflows at email verification gates using durable DBOS checkpoints"
+                  title="Pause workflows at email verification gates — progress is saved durably and resumes automatically"
                 >
                   <MailCheck size={12} />
                   Email OTP Guard {config.emailOtpGuard ? 'ON' : 'OFF'}
@@ -325,13 +325,13 @@ export function AutoApplyPanel({
           </>
         ) : (
           <div className="text-xs text-[#475569] py-3 flex items-center gap-2">
-            <span>System telemetry unavailable — is the API server running?</span>
+            <span>System telemetry unavailable â€” is the API server running?</span>
             <button onClick={onRefreshResources} className="text-[#0052CC] hover:text-[#0052CC]">retry</button>
           </div>
         )}
       </div>
 
-      {/* Interactive OTP action cards — submit / resend / restart state machine */}
+      {/* Interactive OTP action cards â€” submit / resend / restart state machine */}
       {/* Run filter bar rendered below the launch controls */}
       {renderFilterBar && renderFilterBar()}
 
@@ -365,7 +365,7 @@ export function AutoApplyPanel({
         <div className="surface-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-sm font-semibold text-[#0F172A]">Autopilot Console</h3>
-            <span className="font-mono text-[11px] tracking-widest text-[#0052CC]">{queue.length} JOBS QUEUED · MATCH ≥ {config.minMatchScore}%</span>
+            <span className="font-mono text-[11px] tracking-widest text-[#0052CC]">{queue.length} JOBS QUEUED Â· MATCH â‰¥ {config.minMatchScore}%</span>
           </div>
 
           <div className="space-y-3">
@@ -442,7 +442,7 @@ export function AutoApplyPanel({
                 className="flex-1 flex items-center justify-center gap-2 py-3 rounded-full text-white font-semibold text-sm hover:brightness-105 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ background: 'linear-gradient(135deg,#0052CC,#0747A6)', boxShadow: '0 6px 18px -4px rgba(236,0,140,0.30)' }}
               >
-                <Play size={14} /> Start Auto-Apply · {config.parallelJobs} lanes
+                <Play size={14} /> Start Auto-Apply Â· {config.parallelJobs} lanes
               </button>
             )}
             {runState.running && !runState.paused && (
@@ -470,7 +470,7 @@ export function AutoApplyPanel({
               {queue.map((j, i) => (
                 <div key={j.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs bg-[#F8FAFC]">
                   <span className="font-mono text-[11px] text-[#475569] w-5">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="flex-1 truncate text-[#0F172A]">{j.title} — {j.company}</span>
+                  <span className="flex-1 truncate text-[#0F172A]">{j.title} â€” {j.company}</span>
                   <span className="font-mono text-[11px] text-[#10B981]">{Math.round(j.matchScore)}%</span>
                 </div>
               ))}
@@ -488,7 +488,7 @@ export function AutoApplyPanel({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {lanes.length === 0 && (
                 <div className="col-span-2 text-xs text-[#475569] py-4 text-center">
-                  Lanes initialize when the engine starts — {config.parallelJobs} workers will run concurrently
+                  Lanes initialize when the engine starts â€” {config.parallelJobs} workers will run concurrently
                 </div>
               )}
               {lanes.map((lane) => (
@@ -502,7 +502,7 @@ export function AutoApplyPanel({
                   {lane.jobId ? (
                     <>
                       <div className="text-xs text-[#0F172A] font-medium truncate">{lane.jobTitle}</div>
-                      <div className="text-[11px] text-[#475569] truncate">{lane.company} · {Math.round(lane.matchScore)}% match</div>
+                      <div className="text-[11px] text-[#475569] truncate">{lane.company} Â· {Math.round(lane.matchScore)}% match</div>
                       <div className="flex items-center gap-1.5 mt-2">
                         <ProcessIcon
                           state={
@@ -552,3 +552,4 @@ export function AutoApplyPanel({
     </div>
   );
 }
+

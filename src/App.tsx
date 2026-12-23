@@ -59,6 +59,7 @@ export default function App() {
     window.addEventListener('orbit:otp-awaiting', handler);
     return () => window.removeEventListener('orbit:otp-awaiting', handler);
   }, []);
+
   const [mode, setMode] = useState<WorkspaceMode>('status');
   const [activeAccountId, setActiveAccountId] = useState(DEFAULT_ACCOUNTS[0]?.id ?? '');
   const [showAddAccount, setShowAddAccount] = useState(false);
@@ -79,6 +80,58 @@ export default function App() {
     setToasts((t) => [...t, { id, message }]);
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
   }, []);
+
+  // ---- real-time extension sync: SSE stream + pairing-device freshness ----
+  const [extensionConnected, setExtensionConnected] = useState(false);
+  useEffect(() => {
+    let es: EventSource | null = null;
+    let closed = false;
+    const connect = () => {
+      if (closed) return;
+      es = new EventSource('/api/events');
+      es.onmessage = (ev) => {
+        try {
+          const evt = JSON.parse(ev.data) as { type: string; payload?: { applicationId?: string; jobTitle?: string; company?: string } };
+          if (evt.type === 'EXTENSION_PAIRED' || evt.type === 'FILL_STARTED' || evt.type === 'FIELDS_POPULATED') {
+            setExtensionConnected(true);
+          }
+          if (evt.type === 'USER_CONFIRMED_SUBMITTED') {
+            setExtensionConnected(true);
+            // Pull the fresh state so the new application row lands in memory —
+            // critical because autosave would otherwise overwrite it on next keystroke.
+            void getState().then(({ state }) => {
+              if (state && Array.isArray(state.applications)) setApplications(state.applications);
+            });
+            notify(`Application recorded${evt.payload?.company ? ` — ${evt.payload.company}` : ''} (confirmed by you in the browser)`);
+          }
+        } catch { /* malformed frame — ignore */ }
+      };
+      es.onerror = () => {
+        es?.close();
+        es = null;
+        if (!closed) window.setTimeout(connect, 5000); // calm reconnect
+      };
+    };
+    connect();
+    // pairing freshness — the extension heartbeats every ~30s; a device seen in
+    // the last 2 minutes is live.
+    const pollDevices = async () => {
+      try {
+        const res = await fetch('/api/extension/devices');
+        const json = await res.json();
+        const devices = Array.isArray(json?.devices) ? json.devices : [];
+        const fresh = devices.some((d: { lastSeenAt?: string }) => d.lastSeenAt && Date.now() - +new Date(d.lastSeenAt) < 2 * 60 * 1000);
+        setExtensionConnected(fresh);
+      } catch { /* backend down — pill stays off */ }
+    };
+    pollDevices();
+    const interval = window.setInterval(pollDevices, 30000);
+    return () => {
+      closed = true;
+      es?.close();
+      window.clearInterval(interval);
+    };
+  }, [notify]);
 
   // Init WASM + load persisted state
   useEffect(() => {
@@ -354,6 +407,18 @@ export default function App() {
           <div className="flex-1" />
 
           <div className="flex items-center justify-end gap-1.5 shrink-0">
+            <button
+              onClick={() => setMode('ailab')}
+              data-testid="extension-status-pill"
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap border ${
+                extensionConnected
+                  ? 'bg-[#ECFDF5] text-[#065F46] border-emerald-200/60 hover:bg-emerald-50'
+                  : 'bg-white text-[#475569] border-[#E2E8F0] hover:bg-[#F8FAFC]'
+              }`}
+              title={extensionConnected ? 'Browser copilot extension connected — fills forms in your browser, you click submit' : 'Browser copilot not connected — pair it in Settings → Browser Copilot'}
+            >
+              {extensionConnected ? <><Check size={12} /> Extension Connected</> : 'Extension Offline'}
+            </button>
             <button
               onClick={() => setMode('ailab')}
               data-testid="email-status-pill"

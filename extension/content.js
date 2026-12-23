@@ -1,6 +1,6 @@
-// OrbitApply Copilot — content script.
+﻿// OrbitApply Copilot â€” content script.
 // Runs INSIDE the user's own browser tab on supported ATS application pages.
-// No automation framework, no remote control — this is the user's own session,
+// No automation framework, no remote control â€” this is the user's own session,
 // which is exactly why portals treat it as human. The user clicks the floating
 // button, fields fill, the user reviews and submits themselves. Always.
 
@@ -8,7 +8,7 @@
   if (window.__orbitCopilotLoaded) return;
   window.__orbitCopilotLoaded = true;
 
-  // ---- field classification engine — ported verbatim from the proven
+  // ---- field classification engine â€” ported verbatim from the proven
   // server-side executor (server/automation/localExecutor.mjs) ----
   const FIELD_RULES = [
     { key: 'firstName', re: /first[ _-]?name|given[ _-]?name/i },
@@ -64,7 +64,7 @@
       expectedCtc: profile?.expectedCtc ?? '',
       currentCtc: profile?.currentCtc ?? '',
       yearsExperience: profile?.yearsExperience ? String(profile.yearsExperience) : '',
-      coverLetter: profile?.__coverNote || profile?.summary ?? '',
+      coverLetter: profile?.__coverNote || (profile?.summary ?? ''),
       workAuth: profile?.workAuthorization ?? '',
       education: (() => {
         const raw = String(profile?.education ?? '');
@@ -109,10 +109,21 @@
     return rect.width > 0 && rect.height > 0 && getComputedStyle(el).visibility !== 'hidden';
   }
 
+  // ---- shadow-DOM traversal: Workday and friends hide inputs inside open
+  // shadow roots â€” querySelectorAll never sees them. Walk recursively. ----
+  function deepQueryAll(selector, root = document) {
+    const out = [...root.querySelectorAll(selector)];
+    const walkers = [...root.querySelectorAll('*')];
+    for (const el of walkers) {
+      if (el.shadowRoot) out.push(...deepQueryAll(selector, el.shadowRoot));
+    }
+    return out;
+  }
+
   // ---- the fill pass ----
   async function fillForm(profile, onProgress) {
     const filled = [];
-    const inputs = [...document.querySelectorAll('input, textarea')].filter(isVisible);
+    const inputs = deepQueryAll('input, textarea').filter(isVisible);
     for (const input of inputs) {
       const type = (input.getAttribute('type') ?? 'text').toLowerCase();
       if (['hidden', 'submit', 'button', 'checkbox', 'radio', 'file', 'password', 'image'].includes(type)) continue;
@@ -136,8 +147,8 @@
       onProgress?.(key);
     }
 
-    // selects — match by fuzzy option text
-    for (const sel of [...document.querySelectorAll('select')].filter(isVisible)) {
+    // selects â€” match by fuzzy option text
+    for (const sel of [...deepQueryAll('select')].filter(isVisible)) {
       if (sel.value && sel.value.trim().length > 0 && !/select|choose/i.test(sel.selectedOptions?.[0]?.innerText ?? '')) continue;
       const key = classifyField({
         name: sel.getAttribute('name') ?? '',
@@ -163,7 +174,7 @@
   }
 
   // ---- resume upload: the DataTransfer technique. Content scripts cannot use
-  // file paths, but they CAN construct a File and assign input.files — the same
+  // file paths, but they CAN construct a File and assign input.files â€” the same
   // mechanism drag-and-drop uses, and the only correct in-browser way. ----
   function base64ToFile(base64, fileName) {
     const bin = atob(base64);
@@ -177,7 +188,7 @@
     const b64 = prepared?.pdfBase64 ?? res?.base64;
     const fileName = prepared?.fileName ?? res?.fileName ?? 'Resume.pdf';
     if (!b64) return { ok: false, error: res?.error ?? 'resume unavailable' };
-    const fileInputs = [...document.querySelectorAll('input[type="file"]')];
+    const fileInputs = [...deepQueryAll('input[type="file"]')];
     if (fileInputs.length === 0) return { ok: false, error: 'no upload field on this page' };
     const file = base64ToFile(b64, fileName);
     const dt = new DataTransfer();
@@ -195,7 +206,7 @@
 
   // ---- job description extraction: read what the page shows about the role.
   // ATS posting pages carry the JD in predictable containers; fall back to the
-  // largest text block. The backend tailors against this — evidence in, truth out.
+  // largest text block. The backend tailors against this â€” evidence in, truth out.
   function extractJobDescriptionText() {
     const selectors = [
       '.posting-page', '.posting', '#content', '.job-description', '#job-description',
@@ -209,10 +220,75 @@
     return (document.body.innerText ?? '').trim().slice(0, 8000);
   }
 
+  // ---- company hint extraction: ATS pages carry the employer in predictable
+  // places — og:site_name, known headline containers, or the page title tail ----
+  function extractCompanyHint() {
+    const og = document.querySelector('meta[property="og:site_name"]')?.getAttribute('content')?.trim();
+    if (og && og.length > 1 && og.length < 60) return og;
+    const selectors = ['.posting-company', '[class*="company-name"]', '[class*="companyName"]', '.posting-headline h2', 'header h2'];
+    for (const sel of selectors) {
+      const text = document.querySelector(sel)?.innerText?.trim() ?? '';
+      if (text.length > 1 && text.length < 60 && !/apply|job/i.test(text)) return text;
+    }
+    // Lever titles are usually "Role at Company" or "Company — Role"
+    const t = document.title;
+    const atMatch = t.match(/\bat\s+([A-Z0-9][A-Za-z0-9&]{1,40})\s*$/);
+    if (atMatch) return atMatch[1].trim();
+    const dashMatch = t.match(/^([A-Z0-9][A-Za-z0-9&]{1,40})\s*[—–-]\s*/);
+    if (dashMatch && !/jobs|careers|apply/i.test(dashMatch[1])) return dashMatch[1].trim();
+    return '';
+  }
+
   // ---- floating copilot button ----
   function formPresent() {
-    return [...document.querySelectorAll('input[type="email"], input[name*="email" i], input[id*="email" i]')].some(isVisible)
-      || [...document.querySelectorAll('input[type="file"]')].length > 0;
+    return deepQueryAll('input[type="email"], input[name*="email" i], input[id*="email" i]').some(isVisible)
+      || deepQueryAll('input[type="file"]').length > 0;
+  }
+
+  // ---- save-to-memory: when the user manually answers a novel screening
+  // field we could not classify, offer an inline chip to remember it. ----
+  function watchForMemoryCapture() {
+    const inputs = deepQueryAll('input, textarea').filter(isVisible);
+    for (const input of inputs) {
+      if (input.__orbitMemoryWatched) continue;
+      input.__orbitMemoryWatched = true;
+      const type = (input.getAttribute('type') ?? 'text').toLowerCase();
+      if (['hidden', 'submit', 'button', 'checkbox', 'radio', 'file', 'password', 'image'].includes(type)) continue;
+      input.addEventListener('blur', () => {
+        const value = input.value?.trim() ?? '';
+        if (value.length < 2) return;
+        const key = classifyField({
+          name: input.getAttribute('name') ?? '',
+          id: input.getAttribute('id') ?? '',
+          placeholder: input.getAttribute('placeholder') ?? '',
+          label: labelFor(input),
+          type,
+        });
+        if (key) return; // already handled by the engine — memory is for NOVEL fields
+        const label = labelFor(input).trim().replace(/\s+/g, ' ').slice(0, 200);
+        if (label.length < 4) return;
+        document.getElementById('orbit-memory-chip')?.remove();
+        const chip = document.createElement('button');
+        chip.id = 'orbit-memory-chip';
+        chip.type = 'button';
+        chip.className = 'orbit-memory-chip';
+        chip.textContent = '+ Save to OrbitApply Memory';
+        const rect = input.getBoundingClientRect();
+        chip.style.position = 'absolute';
+        chip.style.top = (window.scrollY + rect.bottom + 4) + 'px';
+        chip.style.left = (window.scrollX + rect.left) + 'px';
+        chip.style.zIndex = '2147483647';
+        chip.addEventListener('click', async (ev) => {
+          ev.preventDefault();
+          chip.textContent = 'Saving…';
+          const res = await chrome.runtime.sendMessage({ type: 'orbit-save-memory', question: label, answer: value });
+          chip.textContent = res?.ok ? '✓ Remembered' : 'Save failed';
+          setTimeout(() => chip.remove(), 1600);
+        });
+        document.body.appendChild(chip);
+        setTimeout(() => { if (chip.isConnected) chip.remove(); }, 9000);
+      });
+    }
   }
 
   function mountButton() {
@@ -220,35 +296,71 @@
     const fab = document.createElement('div');
     fab.id = 'orbit-copilot-fab';
     fab.innerHTML = `
-      <div class="orbit-fab-main">
+      <div class="orbit-fab-main" title="Drag to move · click to fill">
         <span class="orbit-fab-logo">O</span>
         <span class="orbit-fab-label">Fill with OrbitApply</span>
       </div>
+      <button class="orbit-fab-applied" type="button" style="display:none">✓ Mark Applied</button>
+      <button class="orbit-fab-close" type="button" title="Dismiss">×</button>
       <div class="orbit-fab-status" style="display:none"></div>`;
     document.body.appendChild(fab);
 
-    fab.querySelector('.orbit-fab-main').addEventListener('click', async () => {
+    fab.querySelector('.orbit-fab-close').addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      fab.remove();
+    });
+
+    // draggable — press-and-move on the main area; a click without drag still fills
+    let dragState = null;
+    const main = fab.querySelector('.orbit-fab-main');
+    main.addEventListener('pointerdown', (ev) => {
+      dragState = { x: ev.clientX, y: ev.clientY, moved: false };
+    });
+    window.addEventListener('pointermove', (ev) => {
+      if (!dragState) return;
+      const dx = ev.clientX - dragState.x;
+      const dy = ev.clientY - dragState.y;
+      if (!dragState.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+      dragState.moved = true;
+      const rect = fab.getBoundingClientRect();
+      fab.style.right = 'auto';
+      fab.style.left = Math.max(0, Math.min(window.innerWidth - rect.width, rect.left + dx)) + 'px';
+      fab.style.bottom = 'auto';
+      fab.style.top = Math.max(0, Math.min(window.innerHeight - 40, rect.top + dy)) + 'px';
+      dragState.x = ev.clientX;
+      dragState.y = ev.clientY;
+    });
+    window.addEventListener('pointerup', () => {
+      setTimeout(() => { dragState = null; }, 0);
+    });
+
+    let lastCoverNote = '';
+    let preparedJobId = null;
+    let lastCompany = '';
+
+    main.addEventListener('click', async () => {
+      if (dragState?.moved) return; // that was a drag, not a click
       const status = fab.querySelector('.orbit-fab-status');
       const label = fab.querySelector('.orbit-fab-label');
       status.style.display = 'block';
 
       const auth = await chrome.runtime.sendMessage({ type: 'orbit-status' });
       if (!auth?.paired) {
-        label.textContent = 'Not paired';
-        status.textContent = 'Open the extension popup and pair with your dashboard first.';
+        label.textContent = auth?.online === false ? 'OrbitApply offline' : 'Not paired';
+        status.textContent = auth?.online === false
+          ? 'OrbitApply Desktop/Server offline — launch the app to sync.'
+          : 'Open the extension popup and pair with your dashboard first.';
         return;
       }
 
       label.textContent = 'Tailoring…';
-      // Broker flow: the extension reads the job context visible in this page —
-      // the backend does ALL the heavy lifting (JD analysis against the profile
-      // knowledge graph, resume re-ordering, evidence-bound cover note, tailored
-      // PDF bytes) and returns one prepared payload.
+      chrome.runtime.sendMessage({ type: 'orbit-fill-report', url: location.href, fieldsFilled: [], phase: 'started' });
       const jdText = extractJobDescriptionText();
       const prepared = await chrome.runtime.sendMessage({
         type: 'orbit-prepare',
         jobUrl: location.href,
         jobTitle: document.title.slice(0, 120),
+        company: (lastCompany = extractCompanyHint()),
         jdText,
       });
       let profile;
@@ -259,6 +371,8 @@
         profile.__coverNote = prepared.coverNote ?? '';
         coverNote = prepared.coverNote ?? '';
         tailored = Boolean(prepared.tailored);
+        preparedJobId = prepared.jobId ?? null;
+        lastCoverNote = coverNote;
       } else {
         const profileRes = await chrome.runtime.sendMessage({ type: 'orbit-get-profile' });
         if (!profileRes?.ok) {
@@ -276,6 +390,7 @@
         label.textContent = `Filling… ${keys.length}`;
       });
       const resume = await attachResume(prepared?.ok ? prepared : null);
+      watchForMemoryCapture();
 
       const parts = [];
       if (filled.length > 0) parts.push(filled.length + ' fields filled');
@@ -288,12 +403,34 @@
         'You click submit — always.',
       ].filter(Boolean).join(' ');
       fab.classList.add('orbit-fab-done');
+      if (filled.length > 0) fab.querySelector('.orbit-fab-applied').style.display = 'inline-block';
 
       chrome.runtime.sendMessage({
         type: 'orbit-fill-report',
         url: location.href,
         fieldsFilled: filled,
+        jobId: preparedJobId,
       });
+    });
+
+    fab.querySelector('.orbit-fab-applied').addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const btn = ev.currentTarget;
+      btn.textContent = 'Recording…';
+      const res = await chrome.runtime.sendMessage({
+        type: 'orbit-confirm-submitted',
+        jobUrl: location.href,
+        jobTitle: document.title.slice(0, 120),
+        coverNote: lastCoverNote,
+        company: lastCompany,
+      });
+      if (res?.ok) {
+        btn.textContent = '✓ Recorded in dashboard';
+        btn.disabled = true;
+        fab.classList.add('orbit-fab-recorded');
+      } else {
+        btn.textContent = res?.error ?? 'Record failed';
+      }
     });
   }
 
@@ -302,3 +439,5 @@
   observer.observe(document.documentElement, { childList: true, subtree: true });
   mountButton();
 })();
+
+

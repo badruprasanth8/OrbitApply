@@ -7,15 +7,24 @@ function show(card) {
 }
 
 async function refresh() {
-  const res = await chrome.runtime.sendMessage({ type: 'orbit-status' });
+  let res = null;
+  try {
+    res = await chrome.runtime.sendMessage({ type: 'orbit-status' });
+  } catch {
+    res = null;
+  }
+  // Calm offline state — never raw fetch errors. The backend being down is a
+  // normal, expected situation (the user hasn't launched the desktop app yet).
+  if (!res || res.error === 'backend-offline' || res.online === false) {
+    show('offlineCard');
+    return;
+  }
   if (!res?.paired) {
-    // distinguish never-paired from backend-offline
-    if (res?.error && /unreachable/i.test(res.error)) show('offlineCard');
-    else show('pairCard');
+    show('pairCard');
     return;
   }
   show('statusCard');
-  $('statusText').textContent = 'Connected to dashboard';
+  $('statusText').textContent = 'Connected to OrbitApply';
   $('profileHint').innerHTML = res.profile
     ? 'Filling as <span class="profile-name">' + escapeHtml(res.profile) + '</span>' + (res.email ? ' &middot; ' + escapeHtml(res.email) : '')
     : 'No active profile — set one in the dashboard.';

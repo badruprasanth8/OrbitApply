@@ -137,7 +137,7 @@ export function AnalyticsDashboard({
           <span className="text-[10px] font-mono text-[#475569]">{activeLanes.length} active · {lanes.length} total</span>
         </div>
         {lanes.length === 0 ? (
-          <div className="text-xs text-[#475569] py-3 text-center">No workers launched yet — start Auto-Apply to watch DBOS lanes execute here in real time</div>
+          <div className="text-xs text-[#475569] py-3 text-center">No workers launched yet — start Auto-Apply to watch live application lanes execute here in real time</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5" data-testid="analytics-lanes">
             {lanes.map((l) => (<LaneCard key={l.laneId} lane={l} />))}

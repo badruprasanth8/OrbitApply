@@ -298,13 +298,17 @@ export async function analyzeJdAgainstProfile({ jdText = '', jdUrl = '', profile
   const allJd = [...jd.mustHaveSkills, ...jd.niceToHaveSkills];
   const matchedGraphSkills = [];
   const missingSkills = [];
+  const matchedNorms = new Set();
   for (const skill of allJd) {
     const n = normSkill(skill);
+    // dedupe substring overlaps — "SAP SuccessFactors" already covers "SuccessFactors"
+    if ([...matchedNorms].some((m) => m.includes(n) || n.includes(m))) continue;
     if (userSkills.has(n) || corpus.includes(n)) {
       const evidence = collectSkillEvidence(profile, skill);
       // map to the user's own skill casing when declared
       const declared = (profile.skills || []).find((s) => normSkill(s) === n) || skill;
       matchedGraphSkills.push({ skill: declared, evidence });
+      matchedNorms.add(n);
     } else {
       missingSkills.push(skill);
     }

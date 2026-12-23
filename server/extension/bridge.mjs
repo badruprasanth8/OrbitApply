@@ -11,10 +11,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { emitEvent } from '../services/eventBus.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.join(HERE, '..', '..', 'data');
+const DATA_DIR = process.env.ORBIT_DATA_DIR
+  ? path.resolve(process.env.ORBIT_DATA_DIR)
+  : path.join(HERE, '..', '..', 'data');
 const PAIRING_FILE = path.join(DATA_DIR, 'extension-pairing.json');
+const TAILORED_DIR = path.join(DATA_DIR, 'tailored');
+
+// Origins the extension bridge will serve. Extension service-worker fetches
+// carry `Origin: chrome-extension://<id>`; the local dashboard carries its
+// localhost origin. Anything else is refused. Requests with no Origin header
+// at all (same-machine CLI probes/tests) are allowed through token auth anyway.
+const ALLOWED_ORIGIN = /^chrome-extension:\/\/[a-z]{32}$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 function loadPairing() {
   try {
@@ -96,7 +106,16 @@ export function revokeDevice(tokenSuffix) {
  * getActiveProfile: () => profile object — injected by the server so the bridge
  * never reaches into state internals directly.
  */
-export function mountExtensionBridge(app, { getActiveProfile }) {
+export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted = null }) {
+  // Strict origin gate on every extension-bridge route.
+  app.use('/api/extension', (req, res, next) => {
+    const origin = String(req.headers.origin ?? '');
+    if (origin && !ALLOWED_ORIGIN.test(origin)) {
+      return res.status(403).json({ ok: false, error: 'origin-not-allowed' });
+    }
+    next();
+  });
+
   const authed = (req, res) => {
     const header = String(req.headers.authorization ?? '');
     const token = header.startsWith('Bearer ') ? header.slice(7) : null;
@@ -114,6 +133,7 @@ export function mountExtensionBridge(app, { getActiveProfile }) {
     const { code, deviceName } = req.body ?? {};
     const result = exchangeCode(code, deviceName);
     if (result.error) return res.status(403).json({ ok: false, error: result.error });
+    emitEvent('EXTENSION_PAIRED', { device: deviceName ?? 'chrome-extension' });
     res.json({ ok: true, token: result.token });
   });
 
@@ -205,7 +225,7 @@ export function mountExtensionBridge(app, { getActiveProfile }) {
   // fills cost nothing. The extension stays a thin broker; all intelligence
   // lives here.
   const prepareCache = new Map(); // key -> { at, payload }
-  app.post('/api/extension/prepare', async (req, res) => {
+  const prepareHandler = async (req, res) => {
     const device = authed(req, res);
     if (!device) return;
     const profile = getActiveProfile();
@@ -233,8 +253,11 @@ export function mountExtensionBridge(app, { getActiveProfile }) {
           // URL-slug fallbacks can degrade to hex ids on Lever-style urls
           if (cleanTitle.length > 4 && !/^\d+$/.test(cleanTitle)) jdAnalysis.title = cleanTitle;
         }
-        if (company && (!jdAnalysis.company || /unknown/i.test(jdAnalysis.company))) {
-          jdAnalysis.company = String(company).trim().slice(0, 60);
+        if (company) {
+          const cleanCompany = String(company).trim().slice(0, 60);
+          // caller truth wins — the extension reads the real employer name in-page,
+          // while extraction can truncate ("Acme" for "Acme Corp") or guess garbage
+          if (cleanCompany.length > 1) jdAnalysis.company = cleanCompany;
         }
         const result = curateResumeFromGraph({ profile, jdAnalysis });
         curatedProfile = result.curatedProfile ?? profile;
@@ -246,12 +269,23 @@ export function mountExtensionBridge(app, { getActiveProfile }) {
         profile: curatedProfile,
         tailoredCoverNote,
       });
+      // Content-addressed dedupe: identical tailoring output shares one file.
+      const pdfHash = crypto.createHash('sha256').update(Buffer.from(artifact.pdfBase64, 'base64')).digest('hex');
+      try {
+        fs.mkdirSync(TAILORED_DIR, { recursive: true });
+        const hashPath = path.join(TAILORED_DIR, `${pdfHash}.pdf`);
+        if (!fs.existsSync(hashPath)) fs.writeFileSync(hashPath, Buffer.from(artifact.pdfBase64, 'base64'));
+      } catch { /* dedupe write is best-effort */ }
+      const jobId = crypto.createHash('sha256').update(String(jobUrl || jobTitle || 'job')).digest('hex').slice(0, 16);
       const safeName = String(profile.fullName ?? 'resume').trim().replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '') || 'resume';
       const payload = {
+        jobId,
+        pdfHash,
         fileName: safeName + '_Resume.pdf',
         pdfBase64: artifact.pdfBase64,
         byteLength: artifact.byteLength,
         coverNote: tailoredCoverNote,
+        coverNoteChars: tailoredCoverNote.length,
         matchedSkills,
         tailored: Boolean(tailoredCoverNote),
         profile: {
@@ -275,27 +309,107 @@ export function mountExtensionBridge(app, { getActiveProfile }) {
           })),
         },
       };
+      // Honesty floor: a cover note must never ship empty. If curation produced
+      // nothing (thin JD, extraction gaps), synthesize a minimal evidence-bound
+      // note from the profile's real experience rather than sending whitespace.
+      if (!payload.coverNote || payload.coverNote.trim().length < 20) {
+        const role = String(jobTitle || 'this role').split(/[|—–-]/)[0].trim().slice(0, 80) || 'this role';
+        const org = String(company || '').trim().slice(0, 60);
+        const exp = (Array.isArray(profile.experience) ? profile.experience : [])[0];
+        const years = profile.yearsExperience ? `${profile.yearsExperience}+ years of` : '';
+        const evidence = exp?.role && exp?.company ? `, most recently as ${exp.role} at ${exp.company}` : '';
+        const identity = String(profile.headline ?? exp?.role ?? 'professional').split(/[|—–,]/)[0].trim().slice(0, 60) || 'professional';
+        const topSkills = (Array.isArray(profile.skills) ? profile.skills : []).slice(0, 4).join(', ');
+        payload.coverNote = `Dear ${org || 'Hiring'} Team,\n\nAs a ${identity} with ${years} verified experience${evidence}, I am excited to apply for the ${role} position${org ? ` at ${org}` : ''}. My background in ${topSkills || 'my core discipline'} aligns directly with what this role requires, and I would welcome the chance to discuss how I can contribute to your team.\n\nWarm regards,\n${profile.fullName ?? ''}`.trim();
+        payload.coverNoteChars = payload.coverNote.length;
+        payload.tailored = true;
+      }
       prepareCache.set(cacheKey, { at: Date.now(), payload });
       res.json({ ok: true, cached: false, ...payload });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err?.message ?? err).slice(0, 200) });
     }
-  });
+  };
+  app.post('/api/extension/prepare', prepareHandler);
+  app.post('/api/extension/prepare-fill', prepareHandler); // spec alias — same broker pipeline
 
   // Extension-side: fill evidence comes back to the dashboard audit trail.
   app.post('/api/extension/fill-report', (req, res) => {
     const device = authed(req, res);
     if (!device) return;
-    const { url, fieldsFilled, timestamp } = req.body ?? {};
+    const { url, fieldsFilled, timestamp, jobId, phase } = req.body ?? {};
     const dir = path.join(DATA_DIR, 'extension-fills');
     fs.mkdirSync(dir, { recursive: true });
     const entry = {
       device: device.name,
       url: String(url ?? '').slice(0, 500),
+      jobId: jobId ?? null,
       fieldsFilled: Array.isArray(fieldsFilled) ? fieldsFilled.slice(0, 60) : [],
       timestamp: timestamp ?? new Date().toISOString(),
     };
     fs.appendFileSync(path.join(dir, 'fill-log.jsonl'), JSON.stringify(entry) + '\n');
+    const count = entry.fieldsFilled.length;
+    emitEvent(phase === 'started' ? 'FILL_STARTED' : 'FIELDS_POPULATED', {
+      url: entry.url, jobId: entry.jobId, fieldsFilled: count, device: device.name,
+    });
+    if (count > 0) {
+      emitEvent('AWAITING_USER_SUBMIT', { url: entry.url, jobId: entry.jobId });
+    }
     res.json({ ok: true });
+  });
+
+  // The honesty gate's other half: an application row is written ONLY when the
+  // human explicitly confirms they clicked submit and saw the outcome. Never
+  // before. This is the copilot-path equivalent of the executor's success-page
+  // detection — user attestation instead of DOM detection.
+  app.post('/api/extension/confirm-submitted', (req, res) => {
+    const device = authed(req, res);
+    if (!device) return;
+    const { jobUrl = '', jobTitle = '', company = '', coverNote = '', matchScore = null } = req.body ?? {};
+    if (!jobUrl && !jobTitle) {
+      return res.status(400).json({ ok: false, error: 'jobUrl or jobTitle required — refusing to record an application with no target' });
+    }
+    // Practice targets are never real applications. Sandbox portals and
+    // example.com must not pollute the honest ledger even when confirmed.
+    const urlStr = String(jobUrl);
+    if (urlStr.includes('/api/test-ats') || /\bexample\.(com|org|net)\b/.test(urlStr) || urlStr.includes('127.0.0.1') || urlStr.includes('localhost')) {
+      emitEvent('PRACTICE_FILL_CONFIRMED', { url: urlStr.slice(0, 200) });
+      return res.json({ ok: true, practice: true, application: null });
+    }
+    const profile = getActiveProfile();
+    const record = typeof onConfirmSubmitted === 'function'
+      ? onConfirmSubmitted({ jobUrl, jobTitle, company, coverNote, matchScore, device: device.name, profile })
+      : null;
+    emitEvent('USER_CONFIRMED_SUBMITTED', { url: String(jobUrl).slice(0, 500), jobTitle, company, applicationId: record?.id ?? null });
+    res.json({ ok: true, application: record ?? null });
+  });
+
+  // Save-to-memory: novel screening answers captured inline by the user are
+  // stored in the QA memory bank with embedding normalization, so the next
+  // fill auto-answers at >= 0.84 similarity.
+  app.post('/api/qa-memory/save', async (req, res) => {
+    const device = authed(req, res);
+    if (!device) return;
+    const { question = '', answer = '', category = null } = req.body ?? {};
+    if (!question.trim() || !answer.trim()) {
+      return res.status(400).json({ ok: false, error: 'question and answer both required' });
+    }
+    try {
+      const { saveAnswer } = await import('../services/qaMemoryBank.mjs');
+      const saved = await saveAnswer(String(question).slice(0, 500), String(answer).slice(0, 2000), { category });
+      emitEvent('QA_MEMORY_SAVED', { question: String(question).slice(0, 120) });
+      res.json({ ok: true, saved: Boolean(saved) });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err).slice(0, 200) });
+    }
+  });
+
+  // Live event feed for the popup — lightweight polling alternative for the
+  // extension (which can't hold SSE across service-worker suspensions).
+  app.get('/api/extension/events/recent', async (req, res) => {
+    const device = authed(req, res);
+    if (!device) return;
+    const { recentEventList } = await import('../services/eventBus.mjs');
+    res.json({ ok: true, events: recentEventList() });
   });
 }

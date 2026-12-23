@@ -1,13 +1,31 @@
-// OrbitApply Copilot — background service worker.
+// OrbitApply Copilot — background service worker (MV3).
 // Owns the localhost bridge: pairing token storage, profile fetching,
 // fill-report posting. Content scripts never talk to the backend directly —
 // every call is relayed through here so the token lives in exactly one place.
+//
+// MV3 resilience: service workers are suspended after ~30s idle. We use
+// chrome.alarms (minimum granularity ~30s in practice) as a heartbeat that
+// re-verifies backend reachability and keeps a cached connection state in
+// chrome.storage so the popup/content scripts render instantly even while
+// the worker was asleep. Exponential backoff on failure, fast recovery on
+// success — the user sees a calm offline state, never errors.
 
-const BACKEND = 'http://localhost:4177';
+const DEFAULT_BACKEND = 'http://127.0.0.1:4177';
+const HEARTBEAT_ALARM = 'orbit-heartbeat';
+
+async function getBackend() {
+  const { orbitBackendUrl } = await chrome.storage.local.get('orbitBackendUrl');
+  return orbitBackendUrl || DEFAULT_BACKEND;
+}
 
 async function getToken() {
   const { orbitToken } = await chrome.storage.local.get('orbitToken');
   return orbitToken ?? null;
+}
+
+async function setConnState(patch) {
+  const { orbitConn } = await chrome.storage.local.get('orbitConn');
+  await chrome.storage.local.set({ orbitConn: { ...(orbitConn ?? {}), ...patch, checkedAt: Date.now() } });
 }
 
 async function apiFetch(path, { method = 'GET', body = null, auth = true } = {}) {
@@ -18,16 +36,79 @@ async function apiFetch(path, { method = 'GET', body = null, auth = true } = {})
     headers.Authorization = 'Bearer ' + token;
   }
   try {
-    const res = await fetch(BACKEND + path, {
+    const backend = await getBackend();
+    const res = await fetch(backend + path, {
       method,
       headers,
       body: body ? JSON.stringify(body) : null,
     });
-    return await res.json();
+    const json = await res.json();
+    if (json?.ok !== false) {
+      await setConnState({ online: true });
+    }
+    return json;
   } catch (err) {
-    return { ok: false, error: 'backend-unreachable — is OrbitApply running? (' + String(err?.message ?? err).slice(0, 80) + ')' };
+    await setConnState({ online: false });
+    return { ok: false, error: 'backend-offline' };
   }
 }
+
+// ---- per-tab job correlation: opening 3 job links in 3 tabs must attach
+// each company's own tailored PDF, never a mixup. The content script keys
+// its prepare call by tabId; prepared payloads are cached per tab here. ----
+const tabJobs = new Map(); // tabId -> { jobId, applyUrl, pdfHash, jobTitle, company, at }
+
+async function saveTabJob(tabId, info) {
+  tabJobs.set(tabId, { ...info, at: Date.now() });
+  // persist so a suspended worker restart doesn't lose correlation
+  const { orbitTabJobs } = await chrome.storage.local.get('orbitTabJobs');
+  const all = { ...(orbitTabJobs ?? {}), [tabId]: { ...info, at: Date.now() } };
+  // prune entries older than 2h
+  const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+  for (const k of Object.keys(all)) if ((all[k].at ?? 0) < cutoff) delete all[k];
+  await chrome.storage.local.set({ orbitTabJobs: all });
+}
+
+async function loadTabJob(tabId) {
+  if (tabJobs.has(tabId)) return tabJobs.get(tabId);
+  const { orbitTabJobs } = await chrome.storage.local.get('orbitTabJobs');
+  return orbitTabJobs?.[tabId] ?? null;
+}
+
+chrome.tabs?.onRemoved?.addListener((tabId) => {
+  tabJobs.delete(tabId);
+  chrome.storage.local.get('orbitTabJobs').then(({ orbitTabJobs }) => {
+    if (orbitTabJobs?.[tabId]) {
+      delete orbitTabJobs[tabId];
+      chrome.storage.local.set({ orbitTabJobs });
+    }
+  });
+});
+
+// ---- MV3 heartbeat: alarms survive service-worker suspension. ----
+async function heartbeat() {
+  const token = await getToken();
+  if (!token) return; // unpaired — nothing to keep alive
+  const result = await apiFetch('/api/extension/status');
+  await setConnState({
+    online: Boolean(result?.ok),
+    paired: Boolean(result?.ok),
+    profileName: result?.activeProfileName ?? null,
+  });
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.alarms?.create(HEARTBEAT_ALARM, { periodInMinutes: 0.5 });
+});
+chrome.runtime.onStartup?.addListener(() => {
+  chrome.alarms?.create(HEARTBEAT_ALARM, { periodInMinutes: 0.5 });
+  heartbeat();
+});
+chrome.alarms?.onAlarm.addListener((alarm) => {
+  if (alarm.name === HEARTBEAT_ALARM) heartbeat();
+});
+// immediate check when the worker spins up for any reason
+heartbeat();
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
@@ -40,6 +121,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         });
         if (result.ok && result.token) {
           await chrome.storage.local.set({ orbitToken: result.token });
+          await setConnState({ online: true, paired: true });
           sendResponse({ ok: true });
         } else {
           sendResponse({ ok: false, error: result.error ?? 'pairing failed' });
@@ -48,6 +130,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       }
       case 'orbit-unpair': {
         await chrome.storage.local.remove('orbitToken');
+        await setConnState({ online: false, paired: false });
         sendResponse({ ok: true });
         break;
       }
@@ -58,7 +141,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           break;
         }
         const result = await apiFetch('/api/extension/status');
-        sendResponse({ ok: true, paired: Boolean(result.ok), profile: result.activeProfileName ?? null, email: result.activeProfileEmail ?? null, error: result.error ?? null });
+        sendResponse({
+          ok: true,
+          paired: Boolean(result.ok),
+          online: result.error !== 'backend-offline',
+          profile: result.activeProfileName ?? null,
+          email: result.activeProfileEmail ?? null,
+          error: result.error ?? null,
+        });
         break;
       }
       case 'orbit-get-profile': {
@@ -75,19 +165,64 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         // The broker relay: page context up, tailored payload down. All heavy
         // lifting (JD analysis, resume curation, cover note, PDF generation)
         // happens server-side — this worker is a dumb pipe with a token.
-        const result = await apiFetch('/api/extension/prepare', {
+        const tabId = sender?.tab?.id ?? msg.tabId ?? null;
+        const result = await apiFetch('/api/extension/prepare-fill', {
           method: 'POST',
-          body: { jobUrl: msg.jobUrl, jobTitle: msg.jobTitle, jdText: msg.jdText },
+          body: { jobUrl: msg.jobUrl, jobTitle: msg.jobTitle, company: msg.company, jdText: msg.jdText },
         });
+        if (result?.ok && tabId != null) {
+          await saveTabJob(tabId, {
+            jobId: result.jobId ?? null,
+            applyUrl: msg.jobUrl,
+            pdfHash: result.pdfHash ?? null,
+            jobTitle: msg.jobTitle ?? '',
+            company: msg.company ?? '',
+          });
+        }
         sendResponse(result);
+        break;
+      }
+      case 'orbit-tab-context': {
+        const tabId = sender?.tab?.id ?? msg.tabId ?? null;
+        sendResponse({ ok: true, context: tabId != null ? await loadTabJob(tabId) : null });
         break;
       }
       case 'orbit-fill-report': {
         await apiFetch('/api/extension/fill-report', {
           method: 'POST',
-          body: { url: msg.url, fieldsFilled: msg.fieldsFilled, timestamp: new Date().toISOString() },
+          body: {
+            url: msg.url,
+            fieldsFilled: msg.fieldsFilled,
+            jobId: msg.jobId ?? null,
+            phase: msg.phase ?? 'completed',
+            timestamp: new Date().toISOString(),
+          },
         });
         sendResponse({ ok: true });
+        break;
+      }
+      case 'orbit-confirm-submitted': {
+        const tabId = sender?.tab?.id ?? msg.tabId ?? null;
+        const ctx = tabId != null ? await loadTabJob(tabId) : null;
+        const result = await apiFetch('/api/extension/confirm-submitted', {
+          method: 'POST',
+          body: {
+            jobUrl: msg.jobUrl ?? ctx?.applyUrl ?? '',
+            jobTitle: msg.jobTitle ?? ctx?.jobTitle ?? '',
+            company: msg.company ?? ctx?.company ?? '',
+            coverNote: msg.coverNote ?? '',
+            matchScore: msg.matchScore ?? null,
+          },
+        });
+        sendResponse(result);
+        break;
+      }
+      case 'orbit-save-memory': {
+        const result = await apiFetch('/api/qa-memory/save', {
+          method: 'POST',
+          body: { question: msg.question, answer: msg.answer, category: msg.category ?? 'screening' },
+        });
+        sendResponse(result);
         break;
       }
       default:

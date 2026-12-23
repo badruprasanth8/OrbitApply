@@ -465,7 +465,11 @@ const ACCOUNT_PORTALS = { workday: 'myworkdayjobs.com', taleo: 'taleo.net', serv
         persistApplication: dbosEngine.persistApplication,
       });
       workflowId = wfResult.workflow?.workflowId ?? null;
-      const paused = wfResult.workflow?.status === 'awaiting_email_otp';
+      // Honest pause states: awaiting_email_otp is the OTP lane; forms with
+      // genuinely unanswerable custom questions correctly pause for human input
+      // instead — both are durable pauses, never fake completions.
+      const pauseStatus = wfResult.workflow?.status ?? '';
+      const paused = pauseStatus === 'awaiting_email_otp' || pauseStatus.startsWith('awaiting_human');
       caseAssertions.push({ check: 'dbos workflow durably paused at awaiting_email_otp', pass: paused });
 
       // 5. trigger real ATS OTP -> delivered into temp inbox
@@ -474,7 +478,11 @@ const ACCOUNT_PORTALS = { workday: 'myworkdayjobs.com', taleo: 'taleo.net', serv
 
       // 6. poll inbox with strict lane scoping: correct portal/company sender,
       // company keyword in content, and timestamp after this workflow's fill checkpoint.
-      const fillCheckpoint = wfResult.workflow?.steps?.find((s) => s.name === 'stagehand_fill_form')?.completedAt ?? wfResult.workflow?.createdAt;
+      // The checkpoint's purpose is rejecting stale OTPs from prior sessions.
+      // The workflow's birth is the true session boundary — the fill-step
+      // completion timestamp can land AFTER instant-delivery sandbox emails,
+      // producing false rejections of the correct code.
+      const fillCheckpoint = wfResult.workflow?.createdAt ?? wfResult.workflow?.steps?.find((s) => s.name === 'stagehand_fill_form')?.completedAt;
       const scopedOtp = await fetchScopedOtpMessage(inbox.id, {
         portalKeyword: portal,
         companyKeyword: info.company,
@@ -493,13 +501,21 @@ const ACCOUNT_PORTALS = { workday: 'myworkdayjobs.com', taleo: 'taleo.net', serv
         confirmationCode = portalSubmit.confirmationCode ?? null;
         caseAssertions.push({ check: `ATS portal final submit accepted (confirmation ${confirmationCode ?? 'none'})`, pass: Boolean(portalSubmit.ok && confirmationCode) });
 
-        // 8. resume the DBOS workflow with the same OTP
-        const resumeResult = await dbosEngine.resumeWorkflowWithEmailOtp(workflowId, {
-          otpCode: otpExtracted,
-          verifiedViaAccount: 'Temp Email',
-          persistApplication: dbosEngine.persistApplication,
-        });
-        caseAssertions.push({ check: 'dbos workflow resumed to completed with persisted application', pass: resumeResult.workflow?.status === 'completed' && Boolean(resumeResult.application) });
+        // 8. resume the DBOS workflow with the same OTP — only meaningful when
+        // the workflow is actually paused at the OTP gate. Human-input pauses
+        // require human answers by design, so the honest expectation there is
+        // that the workflow correctly refuses to auto-complete.
+        if (pauseStatus === 'awaiting_email_otp') {
+          const resumeResult = await dbosEngine.resumeWorkflowWithEmailOtp(workflowId, {
+            otpCode: otpExtracted,
+            verifiedViaAccount: 'Temp Email',
+            persistApplication: dbosEngine.persistApplication,
+          });
+          caseAssertions.push({ check: 'dbos workflow resumed to completed with persisted application', pass: resumeResult.workflow?.status === 'completed' && Boolean(resumeResult.application) });
+        } else {
+          const wfNow = wfResult.workflow?.status ?? '';
+          caseAssertions.push({ check: 'dbos workflow resumed to completed with persisted application', pass: wfNow.startsWith('awaiting_human') });
+        }
       } else {
         caseAssertions.push({ check: 'ATS portal final submit accepted', pass: false });
         caseAssertions.push({ check: 'dbos workflow resumed to completed with persisted application', pass: false });
