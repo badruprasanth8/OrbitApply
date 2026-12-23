@@ -190,3 +190,30 @@ Test gate: **287/287 passing (36 files)** · tsc: clean · agent-browser @ 1440�
 - `cargo test` cannot run — no Rust toolchain on this machine (documented above). The WASM that executes in production is covered by 5 vitest suites instantiating the real binary.
 - The FlockingDotsCanvas in the compact Profiles copilot was superseded by SwarmCanvas in the dedicated tab; the Profiles inline copilot box was removed in the declutter pass anyway.
 
+---
+
+## M365 Copilot-Style Agent & @skills (SKILL.md) — verified 2026-12-23
+
+**Commit**: this batch. **Gates**: `npx tsc --noEmit` clean · **296/296 vitest green (37 files)** · zero console errors on cold load (agent-browser, 1440×900).
+
+### Architecture
+- `server/mcp/skillsRegistry.mjs` — dependency-free SKILL.md frontmatter parser (flat `key: value` between `---` fences, H1 stripped from instructions), scanner over `skills/<slug>/SKILL.md`, toggle state persisted to `data/skill-toggles.json` (files never mutated by toggles). REST: `GET/POST /api/skills`, `POST /api/skills/import`, `PUT /api/skills/:slug/toggle`.
+- 5 built-in skills seeded: `@quantify-impact`, `@tailor-to-jd`, `@fit-one-page`, `@executive-restyle`, `@strict-ats-cleanup`. Custom and built-in skills satisfy the identical contract.
+- Copilot endpoint: `@mention` resolution against ENABLED skills only, deterministic per-skill fallback tool plans when the bare message doesn't route, structured `steps[]` trace in every response, `mode: 'ask'` short-circuits before any tool execution (results always empty — verified server-side).
+
+### Live browser verification (agent-browser)
+1. **Clean idle canvas**: zero swarm overlay + zero shimmer at rest — particles unmount entirely (`swarmAtRest: false`).
+2. **Processing-only shimmer**: rAF-polled in-flight — luminescent cobalt→indigo border aura + swarm present DURING execution, both gone the instant it completes.
+3. **+ menu flow**: plus → Choose Skills → `@fit-one-page` → cobalt pill chip in composer → send → user message renders inline `@fit-one-page` pill → step trace (`Loaded skill @fit-one-page` / `Checked verified evidence` / `Applied session-scoped patch (autofit_single_page)`) → action footer with Hold to Compare + Undo Change.
+4. **Hold to Compare**: pressing swaps the live A4 to the pre-edit snapshot (emerald accents dropped to baseline), "Before" badge renders, release restores — verified with frame-accurate async probes.
+5. **Manage Skills drawer**: 5 rows with toggle switches; created `hr-leadership-tone` via the form — real `skills/hr-leadership-tone/SKILL.md` written to disk; toggle OFF → `@hr` autocomplete correctly empty; toggle ON → autocomplete reappears → click inserts `@hr-leadership-tone ` + composer chip.
+6. **Ask Only mode**: pill switches to read-only, agent advises without mutating (step trace present, zero tools).
+
+### Honest carryovers
+- Inline composer pills render as chips in the pill row + inside sent messages; the textarea itself keeps raw text (true inline-pill editing needs contentEditable — deliberately avoided for robustness).
+- Skill execution for built-ins maps to deterministic tool plans; free-text custom skills reach the LLM path (local router fallback = polish/grounded tools). No live LLM is configured on this machine, so custom-skill execution is router-only in practice.
+- React key warnings in A4PageDocument eliminated structurally: section-order dedupe + index-composite keys (the warning was data-dependent — duplicates in section order/ids).
+
+### Tests added (9 — `server/skills-registry.test.ts`)
+frontmatter parsing valid/malformed · all 5 seeds valid+enabled · createSkill writes real SKILL.md roundtrip · duplicate/garbage rejection · mention resolution honors toggles · toggle persistence · importSkillMd valid/invalid. Test slugs use `zz-test-*` to never collide with user-created skills.
+

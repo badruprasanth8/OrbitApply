@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, Send, Mic, RotateCcw, RefreshCcw, Check, AlertTriangle, Square } from 'lucide-react';
+import {
+  Sparkles, Mic, RotateCcw, RefreshCcw, Check, AlertTriangle, Square,
+  Plus, Paperclip, AtSign, SlidersHorizontal, ChevronDown, ArrowUp, X,
+  Eye, ChevronRight, Upload, Zap, FileText, Target, Minimize2, Crown, ShieldCheck,
+} from 'lucide-react';
 import type { ResumeProfile } from '../types';
 import { clampDesignConfig, createHistoryStack, DEFAULT_RESUME_DESIGN } from '../lib/resumeDesign';
 import { applyCopilotPatchToProfile } from '../lib/copilotPatch';
@@ -10,12 +14,27 @@ import { LocalVoiceEngine, type VoiceProgress } from '../services/localVoiceEngi
 import type { CopilotPatch } from './OrbitAiCopilot';
 
 /**
- * Orbit AI — dedicated conversational resume-editing workspace.
- * Left: Avira-style chat thread. Right: live A4 preview with the Napkin
- * flocking-dots swarm while tools apply. Every edit executes through the
- * session-scoped MCP registry (POST /api/ai/resume-copilot) and lands in a
- * local undo/redo history — 1-click Undo pill on every edit message.
+ * Orbit AI — M365-Copilot-style conversational resume workspace in the
+ * Avira light-slate/cobalt design system. Composer: `+` action menu,
+ * `@skill` mentions backed by industry-standard SKILL.md files, mode
+ * selector (edit vs ask-only), and the Firefox-style on-device voice engine.
+ * Every mutation executes through the session-scoped MCP registry; at rest
+ * the A4 canvas is 100% clean — a luminescent border shimmer appears only
+ * while tools execute.
  */
+
+interface SkillDef {
+  slug: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  builtin: boolean;
+}
+
+interface StepTrace {
+  label: string;
+  status: 'done' | 'running' | 'failed';
+}
 
 interface ChatMessage {
   id: number;
@@ -23,19 +42,31 @@ interface ChatMessage {
   text: string;
   toolSummary?: string;
   engine?: string;
-  /** profile snapshot before this edit — powers the per-message Undo pill */
   undoSnapshot?: ResumeProfile;
   failed?: boolean;
-  /** render the 3-variant AI suggestions strip */
   showVariants?: boolean;
+  steps?: StepTrace[];
+  skills?: string[];
 }
 
 const STARTER_PROMPTS = [
   'Make my resume look more modern with a serif font',
-  'Polish my Teva HR bullets with stronger verbs',
+  '@quantify-impact my experience bullets',
   'Tailor my summary for a Senior HRBP role',
-  'Tighten spacing to fit 1 page',
+  '@fit-one-page please',
 ];
+
+const SKILL_ICONS: Record<string, typeof Zap> = {
+  'quantify-impact': Zap,
+  'tailor-to-jd': Target,
+  'fit-one-page': Minimize2,
+  'executive-restyle': Crown,
+  'strict-ats-cleanup': ShieldCheck,
+};
+
+function skillIcon(slug: string) {
+  return SKILL_ICONS[slug] ?? FileText;
+}
 
 const AI_VARIANTS = [
   {
@@ -66,6 +97,21 @@ const AI_VARIANTS = [
 
 let msgId = 0;
 
+/** Render a chat/user message with @mentions as crisp cobalt pills. */
+function renderWithMentions(text: string, knownSlugs: Set<string>) {
+  const parts = text.split(/(@[a-z0-9][a-z0-9-]*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith('@') && knownSlugs.has(part.slice(1))) {
+      return (
+        <span key={i} className="inline-flex items-center bg-[#EFF6FF] text-[#0052CC] font-medium px-1.5 py-px rounded-md text-[11.5px] mx-px" data-testid="mention-pill">
+          {part}
+        </span>
+      );
+    }
+    return <span key={i}>{part}</span>;
+  });
+}
+
 export function OrbitAiChatTab({
   profile,
   profileId,
@@ -77,7 +123,7 @@ export function OrbitAiChatTab({
   onProfileChange: (p: ResumeProfile) => void;
   notify?: (msg: string) => void;
 }) {
-  /* ---- session + history (isolated per sessionId:profileId server-side) ---- */
+  /* ---- session + history ---- */
   const sessionId = useMemo(() => crypto.randomUUID(), []);
   const [history, setHistory] = useState(() => createHistoryStack(profile));
   const activeRef = useRef(profileId);
@@ -115,10 +161,25 @@ export function OrbitAiChatTab({
     });
   };
 
+  /* ---- skills registry ---- */
+  const [skills, setSkills] = useState<SkillDef[]>([]);
+  const refreshSkills = () => {
+    fetch('/api/skills')
+      .then((r) => r.json())
+      .then((d) => { if (d?.ok && Array.isArray(d.skills)) setSkills(d.skills); })
+      .catch(() => {});
+  };
+  useEffect(refreshSkills, []);
+  const enabledSkills = useMemo(() => skills.filter((s) => s.enabled), [skills]);
+  const knownSlugs = useMemo(() => new Set(enabledSkills.map((s) => s.slug)), [enabledSkills]);
+
   /* ---- chat state ---- */
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
+  const [mode, setMode] = useState<'edit' | 'ask'>('edit');
+  const [jdText, setJdText] = useState<string | null>(null);
+  const [comparing, setComparing] = useState<ResumeProfile | null>(null);
   const revisionRef = useRef<number | null>(null);
   const threadRef = useRef<HTMLDivElement>(null);
 
@@ -127,12 +188,17 @@ export function OrbitAiChatTab({
   }, [messages, thinking]);
 
   const send = async (rawMessage: string) => {
-    const message = rawMessage.trim();
+    let message = rawMessage.trim();
     if (!message || thinking) return;
     setInput('');
+    setPlusOpen(false);
     msgId += 1;
-    setMessages((m) => [...m, { id: msgId, role: 'user', text: message }]);
+    const displayText = message;
+    setMessages((m) => [...m, { id: msgId, role: 'user', text: displayText }]);
     setThinking(true);
+    if (jdText) {
+      message = `${message}\n\n[Attached Job Description]\n${jdText}`;
+    }
 
     const fire = async (withRevision: boolean) => {
       const res = await fetch('/api/ai/resume-copilot', {
@@ -142,6 +208,7 @@ export function OrbitAiChatTab({
           sessionId,
           profileId,
           message,
+          mode,
           ...(withRevision && revisionRef.current !== null ? { expectedRevision: revisionRef.current } : {}),
         }),
       });
@@ -158,10 +225,12 @@ export function OrbitAiChatTab({
         return;
       }
 
+      const steps: StepTrace[] | undefined = Array.isArray(out.json.steps) ? out.json.steps : undefined;
+      const skillSlugs: string[] | undefined = Array.isArray(out.json.skills) && out.json.skills.length > 0 ? out.json.skills : undefined;
       const results = Array.isArray(out.json.results) ? out.json.results : [];
       if (results.length === 0) {
         msgId += 1;
-        setMessages((m) => [...m, { id: msgId, role: 'assistant', text: out.json.message ?? 'No edit needed.' }]);
+        setMessages((m) => [...m, { id: msgId, role: 'assistant', text: out.json.message ?? 'No edit needed.', steps, skills: skillSlugs, engine: out.json.engine }]);
         return;
       }
 
@@ -198,6 +267,8 @@ export function OrbitAiChatTab({
           engine: out.json.engine,
           undoSnapshot: Object.keys(merged).length > 0 ? snapshot : undefined,
           showVariants: stylingRan,
+          steps,
+          skills: skillSlugs,
         },
       ]);
     } catch {
@@ -277,6 +348,49 @@ export function OrbitAiChatTab({
     }
   };
 
+  /* ---- composer: + menu / @ autocomplete / manage skills ---- */
+  const [plusOpen, setPlusOpen] = useState(false);
+  const [skillPickerOpen, setSkillPickerOpen] = useState(false);
+  const [jdEditorOpen, setJdEditorOpen] = useState(false);
+  const [jdDraft, setJdDraft] = useState('');
+  const [manageOpen, setManageOpen] = useState(false);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // trailing "@partial" token drives the autocomplete menu
+  const mentionMatch = input.match(/@([a-z0-9-]*)$/);
+  const mentionQuery = mentionMatch ? mentionMatch[1] : null;
+  const mentionOptions = mentionQuery !== null
+    ? enabledSkills.filter((s) => s.slug.startsWith(mentionQuery)).slice(0, 6)
+    : [];
+
+  const insertSkillMention = (slug: string) => {
+    setInput((cur) => cur.replace(/@([a-z0-9-]*)$/, `@${slug} `));
+    inputRef.current?.focus();
+  };
+
+  // valid skill mentions currently present in the composer → cobalt pill chips
+  const activeMentions = useMemo(() => {
+    const found: string[] = [];
+    for (const match of input.matchAll(/@([a-z0-9][a-z0-9-]*)/g)) {
+      if (knownSlugs.has(match[1]) && !found.includes(match[1])) found.push(match[1]);
+    }
+    return found;
+  }, [input, knownSlugs]);
+
+  const toggleSkill = async (slug: string, enabled: boolean) => {
+    try {
+      await fetch(`/api/skills/${slug}/toggle`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      });
+      refreshSkills();
+    } catch { /* non-fatal */ }
+  };
+
+  const shimmerActive = thinking;
+  const swarmVisible = thinking || sparkActive;
+
   return (
     <div className="h-full min-h-0 flex gap-4" data-testid="orbit-ai-chat-tab">
       {/* ---- Left pane: chat (48%) ---- */}
@@ -286,24 +400,31 @@ export function OrbitAiChatTab({
           <span className="w-6 h-6 rounded-lg bg-[#0052CC] text-white flex items-center justify-center">
             <Sparkles size={13} />
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="text-[13px] font-semibold text-[#0F172A]">Orbit AI</div>
             <div className="text-[10px] text-[#64748B]">Every edit runs through session-scoped MCP tools — undo anything in one click</div>
           </div>
+          <button
+            onClick={() => setManageOpen(true)}
+            data-testid="open-manage-skills"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
+          >
+            <SlidersHorizontal size={11} /> Skills
+          </button>
         </div>
 
         {/* thread */}
         <div ref={threadRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-2.5">
           {messages.length === 0 && (
             <div className="pt-6 space-y-2.5">
-              <p className="text-center text-xs text-[#64748B] mb-3">Ask Orbit AI to restyle, tighten, or polish your resume — it only edits through validated tools, never invented facts.</p>
+              <p className="text-center text-xs text-[#64748B] mb-3">Ask Orbit AI to restyle, tighten, or polish your resume — or type <span className="font-medium text-[#0052CC]">@</span> to invoke a skill.</p>
               {STARTER_PROMPTS.map((s) => (
                 <button
                   key={s}
                   onClick={() => void send(s)}
                   className="w-full text-left px-3.5 py-2.5 rounded-lg bg-white border border-[#E2E8F0] text-[12px] text-[#0F172A] hover:border-[#0052CC] hover:shadow-sm transition-all"
                 >
-                  {s}
+                  {renderWithMentions(s, knownSlugs)}
                 </button>
               ))}
             </div>
@@ -317,8 +438,8 @@ export function OrbitAiChatTab({
               className={msg.role === 'user' ? 'flex justify-end' : 'flex justify-start'}
             >
               {msg.role === 'user' ? (
-                <div className="max-w-[85%] px-3.5 py-2 rounded-xl rounded-br-sm bg-[#0052CC] text-white text-[12.5px] leading-relaxed">
-                  {msg.text}
+                <div className="max-w-[85%] px-3.5 py-2 rounded-xl rounded-br-sm bg-[#0052CC] text-white text-[12.5px] leading-relaxed" data-testid="user-message">
+                  {renderWithMentions(msg.text, knownSlugs)}
                 </div>
               ) : (
                 <div className={`max-w-[85%] px-3.5 py-2.5 rounded-xl rounded-bl-sm bg-white border text-[12.5px] leading-relaxed ${msg.failed ? 'border-[#F59E0B]' : 'border-[#E2E8F0]'}`}>
@@ -328,6 +449,12 @@ export function OrbitAiChatTab({
                       : <Check size={13} className="text-[#10B981] mt-0.5 shrink-0" />}
                     <span className="min-w-0">{msg.text}</span>
                   </div>
+
+                  {/* structured agent step trace */}
+                  {msg.steps && msg.steps.length > 0 && (
+                    <StepTraceView steps={msg.steps} />
+                  )}
+
                   {(msg.toolSummary || msg.engine) && (
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       {msg.toolSummary && (
@@ -337,19 +464,37 @@ export function OrbitAiChatTab({
                       )}
                       {msg.engine && msg.engine !== 'none' && (
                         <span className="font-mono text-[9px] tracking-wider uppercase px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#94A3B8]">
-                          {msg.engine === 'llm' ? 'LLM tool-call' : 'local router'}
+                          {msg.engine === 'llm' ? 'LLM tool-call' : msg.engine === 'ask-only' ? 'ask only' : 'local router'}
                         </span>
-                      )}
-                      {msg.undoSnapshot && (
-                        <button
-                          onClick={() => undoMessage(msg)}
-                          className="flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#E2E8F0] text-[10px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
-                        >
-                          <RotateCcw size={10} /> Undo
-                        </button>
                       )}
                     </div>
                   )}
+
+                  {/* action footer: compare + undo */}
+                  {msg.undoSnapshot && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5" data-testid="edit-action-footer">
+                      <button
+                        onMouseDown={() => setComparing(msg.undoSnapshot!)}
+                        onMouseUp={() => setComparing(null)}
+                        onMouseLeave={() => setComparing(null)}
+                        onTouchStart={() => setComparing(msg.undoSnapshot!)}
+                        onTouchEnd={() => setComparing(null)}
+                        data-testid="hold-to-compare"
+                        className="flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#E2E8F0] text-[10px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors select-none"
+                        title="Hold to see the resume before this edit"
+                      >
+                        <Eye size={10} /> Hold to Compare
+                      </button>
+                      <button
+                        onClick={() => undoMessage(msg)}
+                        data-testid="undo-message"
+                        className="flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#E2E8F0] text-[10px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
+                      >
+                        <RotateCcw size={10} /> Undo Change
+                      </button>
+                    </div>
+                  )}
+
                   {msg.showVariants && (
                     <div className="mt-2">
                       <div className="font-mono text-[9px] tracking-widest uppercase text-[#94A3B8] mb-1.5">AI Suggestions — click to switch</div>
@@ -406,7 +551,7 @@ export function OrbitAiChatTab({
           )}
         </div>
 
-        {/* composer */}
+        {/* ============ M365-COPILOT-STYLE COMPOSER ============ */}
         <div className="shrink-0 border-t border-[#E2E8F0] bg-white px-3 py-2.5">
           {/* voice model download progress */}
           <AnimatePresence>
@@ -451,65 +596,309 @@ export function OrbitAiChatTab({
             </button>
           ) : null}
 
-          <div className="flex items-center gap-1.5">
-            <input
+          {/* elevated composer card */}
+          <div className="relative rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.07)]" data-testid="composer-card">
+            {/* mode pill — top row */}
+            <div className="flex items-center gap-1.5 px-3 pt-2">
+              <ModePill mode={mode} onChange={setMode} />
+              {jdText && (
+                <span className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EFF6FF] text-[#0052CC] text-[10px] font-medium" data-testid="jd-attached-chip">
+                  <Paperclip size={9} /> JD attached
+                  <button onClick={() => setJdText(null)} className="hover:text-[#B91C1C]"><X size={9} /></button>
+                </span>
+              )}
+              {activeMentions.map((slug) => (
+                <span key={slug} className="flex items-center gap-1 bg-[#EFF6FF] text-[#0052CC] font-medium px-2 py-0.5 rounded-md text-[10px]" data-testid={`composer-pill-${slug}`}>
+                  @{slug}
+                  <button
+                    onClick={() => setInput((cur) => cur.replace(new RegExp(`@${slug}\\s?`, 'g'), '').trimStart())}
+                    className="hover:text-[#B91C1C]"
+                  >
+                    <X size={9} />
+                  </button>
+                </span>
+              ))}
+            </div>
+
+            {/* input */}
+            <textarea
+              ref={inputRef}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') void send(input); }}
-              placeholder="Ask Orbit AI to edit your resume…"
+              onChange={(e) => {
+                setInput(e.target.value);
+                e.target.style.height = 'auto';
+                e.target.style.height = `${Math.min(e.target.scrollHeight, 120)}px`;
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  void send(input);
+                }
+                if (e.key === 'Escape') setPlusOpen(false);
+              }}
+              placeholder="Describe what you'd like to edit or type @ to invoke a skill…"
               disabled={thinking}
+              rows={1}
               data-testid="orbit-ai-input"
-              className="flex-1 min-w-0 bg-[#F1F3F5] border-0 rounded-lg px-3 py-2.5 text-[13px] text-[#0F172A] outline-none transition-all focus:bg-white focus:shadow-[0_0_0_2px_#0052CC] placeholder:text-[#9AA3AF] disabled:opacity-60"
+              className="w-full resize-none bg-transparent border-0 px-3 pt-1.5 pb-1 text-[13px] text-[#0F172A] outline-none placeholder:text-[#9AA3AF] disabled:opacity-60"
             />
-            <button
-              onClick={() => void onMicClick()}
-              disabled={micBusy}
-              data-testid="orbit-ai-mic"
-              title={voice.state === 'unloaded' ? 'First click downloads the offline voice model (39 MB) — zero audio leaves this machine' : 'Dictate with the offline voice model'}
-              className={`p-2.5 rounded-lg transition-colors shrink-0 ${
-                voice.state === 'recording'
-                  ? 'bg-[#EF4444] text-white'
-                  : 'border border-[#E2E8F0] text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC]'
-              } disabled:opacity-40`}
-            >
-              {voice.state === 'recording' ? <Square size={15} /> : <Mic size={15} />}
-            </button>
-            <button
-              onClick={() => void send(input)}
-              disabled={thinking || !input.trim()}
-              data-testid="orbit-ai-send"
-              className="p-2.5 rounded-lg bg-[#0052CC] text-white hover:bg-[#0043A8] transition-colors disabled:opacity-40 shrink-0"
-              aria-label="Send"
-            >
-              <Send size={15} />
-            </button>
-            <button
-              onClick={undo}
-              disabled={!history.canUndo}
-              className="p-2.5 rounded-lg border border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC] transition-colors disabled:opacity-30 shrink-0"
-              aria-label="Undo"
-              title="Undo last change"
-            >
-              <RotateCcw size={15} />
-            </button>
-            <button
-              onClick={redo}
-              disabled={!history.canRedo}
-              className="p-2.5 rounded-lg border border-[#E2E8F0] text-[#475569] hover:bg-[#F8FAFC] transition-colors disabled:opacity-30 shrink-0"
-              aria-label="Redo"
-              title="Redo"
-            >
-              <RefreshCcw size={15} />
-            </button>
+
+            {/* @ autocomplete menu */}
+            <AnimatePresence>
+              {mentionQuery !== null && mentionOptions.length > 0 && (
+                <motion.div
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: 4 }}
+                  className="absolute left-2 right-2 bottom-full mb-1.5 z-30 rounded-xl bg-white border border-[#E2E8F0] shadow-lg overflow-hidden"
+                  data-testid="mention-autocomplete"
+                >
+                  <div className="px-3 py-1.5 font-mono text-[9px] tracking-widest uppercase text-[#94A3B8] border-b border-[#F1F5F9]">Skills</div>
+                  {mentionOptions.map((sk) => {
+                    const Icon = skillIcon(sk.slug);
+                    return (
+                      <button
+                        key={sk.slug}
+                        onClick={() => insertSkillMention(sk.slug)}
+                        data-testid={`mention-option-${sk.slug}`}
+                        className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-[#F8FAFC] transition-colors"
+                      >
+                        <span className="w-6 h-6 rounded-lg bg-[#EFF6FF] text-[#0052CC] flex items-center justify-center shrink-0"><Icon size={12} /></span>
+                        <span className="min-w-0">
+                          <span className="block text-[12px] font-medium text-[#0052CC]">@{sk.slug}</span>
+                          <span className="block text-[10px] text-[#64748B] truncate">{sk.description}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* bottom action bar */}
+            <div className="flex items-center gap-1.5 px-2 pb-2">
+              {/* + button → action popover */}
+              <div className="relative">
+                <button
+                  onClick={() => { setPlusOpen((o) => !o); setSkillPickerOpen(false); setJdEditorOpen(false); }}
+                  data-testid="composer-plus"
+                  className={`w-8 h-8 rounded-full border flex items-center justify-center transition-colors ${plusOpen ? 'border-[#0052CC] text-[#0052CC] bg-[#EFF6FF]' : 'border-[#E2E8F0] text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC]'}`}
+                  aria-label="Actions"
+                >
+                  <Plus size={15} />
+                </button>
+                <AnimatePresence>
+                  {plusOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 4, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute left-0 bottom-full mb-2 z-30 w-64 rounded-xl bg-white border border-[#E2E8F0] shadow-lg overflow-hidden"
+                      data-testid="plus-menu"
+                    >
+                      {/* attach JD */}
+                      <button
+                        onClick={() => { setJdEditorOpen((o) => !o); setSkillPickerOpen(false); }}
+                        data-testid="plus-attach-jd"
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-[#F8FAFC] transition-colors"
+                      >
+                        <span className="w-6 h-6 rounded-lg bg-[#F1F5F9] text-[#475569] flex items-center justify-center shrink-0"><Paperclip size={12} /></span>
+                        <span className="text-[12px] font-medium text-[#0F172A]">Attach Job Description / File</span>
+                      </button>
+                      {jdEditorOpen && (
+                        <div className="px-3 pb-2.5">
+                          <textarea
+                            value={jdDraft}
+                            onChange={(e) => setJdDraft(e.target.value)}
+                            placeholder="Paste the job description here…"
+                            rows={4}
+                            data-testid="jd-paste-area"
+                            className="w-full resize-none rounded-lg border border-[#E2E8F0] px-2.5 py-2 text-[11px] text-[#0F172A] outline-none focus:border-[#0052CC]"
+                          />
+                          <div className="flex gap-1.5 mt-1.5">
+                            <label className="flex-1 text-center px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] cursor-pointer transition-colors">
+                              Import .txt/.md
+                              <input
+                                type="file"
+                                accept=".txt,.md,.text"
+                                className="hidden"
+                                data-testid="jd-file-input"
+                                onChange={(e) => {
+                                  const f = e.target.files?.[0];
+                                  if (!f) return;
+                                  const reader = new FileReader();
+                                  reader.onload = () => setJdDraft(String(reader.result ?? ''));
+                                  reader.readAsText(f);
+                                }}
+                              />
+                            </label>
+                            <button
+                              onClick={() => {
+                                if (jdDraft.trim().length < 20) { notify?.('Paste at least a few lines of the job description'); return; }
+                                setJdText(jdDraft.trim());
+                                setJdEditorOpen(false);
+                                setPlusOpen(false);
+                                notify?.('Job description attached — it will be included with your next message');
+                              }}
+                              data-testid="jd-attach-confirm"
+                              className="flex-1 px-2 py-1 rounded-lg bg-[#0052CC] text-white text-[10px] font-medium hover:bg-[#0043A8] transition-colors"
+                            >
+                              Attach
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* choose skills */}
+                      <button
+                        onClick={() => { setSkillPickerOpen((o) => !o); setJdEditorOpen(false); }}
+                        data-testid="plus-choose-skills"
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-[#F8FAFC] transition-colors border-t border-[#F1F5F9]"
+                      >
+                        <span className="w-6 h-6 rounded-lg bg-[#F1F5F9] text-[#475569] flex items-center justify-center shrink-0"><AtSign size={12} /></span>
+                        <span className="text-[12px] font-medium text-[#0F172A]">Choose Skills (@)</span>
+                      </button>
+                      {skillPickerOpen && (
+                        <div className="max-h-44 overflow-y-auto border-t border-[#F1F5F9]" data-testid="skill-picker-list">
+                          {enabledSkills.length === 0 && (
+                            <div className="px-3 py-2.5 text-[11px] text-[#64748B]">All skills are toggled off — re-enable them in Manage Skills.</div>
+                          )}
+                          {enabledSkills.map((sk) => {
+                            const Icon = skillIcon(sk.slug);
+                            return (
+                              <button
+                                key={sk.slug}
+                                onClick={() => {
+                                  setInput((cur) => (cur ? cur.replace(/\s*$/, '') + ' ' : '') + `@${sk.slug} `);
+                                  setPlusOpen(false);
+                                  inputRef.current?.focus();
+                                }}
+                                data-testid={`pick-skill-${sk.slug}`}
+                                className="w-full flex items-center gap-2.5 px-3 py-2 text-left hover:bg-[#F8FAFC] transition-colors"
+                              >
+                                <span className="w-6 h-6 rounded-lg bg-[#EFF6FF] text-[#0052CC] flex items-center justify-center shrink-0"><Icon size={12} /></span>
+                                <span className="min-w-0">
+                                  <span className="block text-[12px] font-medium text-[#0052CC]">@{sk.slug}</span>
+                                  <span className="block text-[10px] text-[#64748B] truncate">{sk.description}</span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* manage skills */}
+                      <button
+                        onClick={() => { setPlusOpen(false); setManageOpen(true); }}
+                        data-testid="plus-manage-skills"
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-[#F8FAFC] transition-colors border-t border-[#F1F5F9]"
+                      >
+                        <span className="w-6 h-6 rounded-lg bg-[#F1F5F9] text-[#475569] flex items-center justify-center shrink-0"><SlidersHorizontal size={12} /></span>
+                        <span className="text-[12px] font-medium text-[#0F172A]">Manage Skills</span>
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+
+              <div className="flex-1" />
+
+              {/* mic */}
+              <button
+                onClick={() => void onMicClick()}
+                disabled={micBusy}
+                data-testid="orbit-ai-mic"
+                title={voice.state === 'unloaded' ? 'First click downloads the offline voice model (39 MB) — zero audio leaves this machine' : 'Dictate with the offline voice model'}
+                className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors shrink-0 ${
+                  voice.state === 'recording'
+                    ? 'bg-[#EF4444] text-white'
+                    : 'border border-[#E2E8F0] text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC]'
+                } disabled:opacity-40`}
+              >
+                {voice.state === 'recording' ? <Square size={13} /> : <Mic size={14} />}
+              </button>
+
+              {/* send */}
+              <button
+                onClick={() => void send(input)}
+                disabled={thinking || !input.trim()}
+                data-testid="orbit-ai-send"
+                className="w-8 h-8 rounded-full bg-[#0052CC] text-white flex items-center justify-center hover:bg-[#0043A8] transition-colors disabled:opacity-40 shrink-0"
+                aria-label="Send"
+              >
+                <ArrowUp size={15} />
+              </button>
+
+              {/* undo/redo */}
+              <button
+                onClick={undo}
+                disabled={!history.canUndo}
+                className="w-8 h-8 rounded-full border border-[#E2E8F0] text-[#475569] flex items-center justify-center hover:bg-[#F8FAFC] transition-colors disabled:opacity-30 shrink-0"
+                aria-label="Undo"
+                title="Undo last change"
+              >
+                <RotateCcw size={13} />
+              </button>
+              <button
+                onClick={redo}
+                disabled={!history.canRedo}
+                className="w-8 h-8 rounded-full border border-[#E2E8F0] text-[#475569] flex items-center justify-center hover:bg-[#F8FAFC] transition-colors disabled:opacity-30 shrink-0"
+                aria-label="Redo"
+                title="Redo"
+              >
+                <RefreshCcw size={13} />
+              </button>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* ---- Right pane: live A4 canvas + WASM particle swarm (52%) ---- */}
+      {/* ---- Right pane: live A4 canvas — clean paper desk (52%) ---- */}
       <div className="flex-1 min-w-0 relative" ref={rightPaneRef}>
+        {/* processing-only luminescent border shimmer — cobalt→indigo, strictly
+            while the agent executes tools, fading out on completion */}
+        <AnimatePresence>
+          {shimmerActive && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              className="absolute inset-0 z-20 pointer-events-none rounded-xl"
+              data-testid="shimmer-border"
+              style={{
+                padding: '1.5px',
+                background: 'linear-gradient(120deg, #0052CC, #6366F1, #0052CC, #818CF8, #0052CC)',
+                backgroundSize: '300% 300%',
+                animation: 'orbitShimmer 2.2s linear infinite',
+                WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
+                WebkitMaskComposite: 'xor',
+                maskComposite: 'exclude',
+              }}
+            />
+          )}
+        </AnimatePresence>
+        <style>{`@keyframes orbitShimmer { 0% { background-position: 0% 50%; } 100% { background-position: 300% 50%; } }`}</style>
+
+        {/* comparing badge */}
+        <AnimatePresence>
+          {comparing && (
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className="absolute top-2 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-full bg-[#0F172A] text-white text-[10.5px] font-medium shadow-lg pointer-events-none"
+              data-testid="comparing-badge"
+            >
+              Before — release to return to current
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         <LiveA4ResumePreview
-          profile={present}
-          design={design}
+          profile={comparing ?? present}
+          design={comparing ? clampDesignConfig(comparing.design ?? DEFAULT_RESUME_DESIGN) : design}
           onDesignChange={(d) => set({ design: d })}
           notify={notify}
           onUndo={undo}
@@ -518,12 +907,310 @@ export function OrbitAiChatTab({
           canRedo={history.canRedo}
           onSectionSpark={onSectionSpark}
         />
-        {/* WASM particle swarm — idle ambient drift, magnetic elliptical aura
-            over the targeted section while MCP tools run */}
-        <div className="absolute inset-0 pointer-events-none z-10" data-testid="swarm-overlay">
-          <SwarmCanvas active={thinking || sparkActive} target={sparkActive ? sparkTarget : null} />
-        </div>
+        {/* particle swarm — mounted ONLY while active; the desk is 100%
+            clean at rest, zero idle visual clutter */}
+        {swarmVisible && (
+          <div className="absolute inset-0 pointer-events-none z-10" data-testid="swarm-overlay">
+            <SwarmCanvas active={true} target={sparkActive ? sparkTarget : null} />
+          </div>
+        )}
       </div>
+
+      {/* ---- Manage Skills drawer ---- */}
+      <ManageSkillsDrawer
+        open={manageOpen}
+        onClose={() => { setManageOpen(false); refreshSkills(); }}
+        skills={skills}
+        onToggle={toggleSkill}
+        onCreated={() => refreshSkills()}
+        notify={notify}
+      />
     </div>
+  );
+}
+
+/* ================= step trace (collapsible) ================= */
+
+function StepTraceView({ steps }: { steps: StepTrace[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-1.5" data-testid="step-trace">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-1 text-[10px] font-medium text-[#64748B] hover:text-[#0052CC] transition-colors"
+        data-testid="step-trace-toggle"
+      >
+        <ChevronRight size={10} className={`transition-transform ${open ? 'rotate-90' : ''}`} />
+        {open ? 'Hide' : 'Show'} agent steps ({steps.length})
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
+            <div className="mt-1 space-y-1 pl-1 border-l-2 border-[#E2E8F0] ml-1">
+              {steps.map((s, i) => (
+                <div key={i} className="flex items-center gap-1.5 pl-2 text-[10.5px] text-[#475569]" data-testid="step-trace-item">
+                  <Check size={9} className="text-[#10B981] shrink-0" />
+                  {s.label}
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* ================= mode pill ================= */
+
+function ModePill({ mode, onChange }: { mode: 'edit' | 'ask'; onChange: (m: 'edit' | 'ask') => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="relative" data-testid="mode-pill">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#F1F5F9] text-[10px] font-medium text-[#475569] hover:bg-[#E2E8F0] transition-colors"
+        data-testid="mode-pill-button"
+      >
+        {mode === 'edit' ? 'Allow Resume Edits' : 'Ask Only (Read-Only)'}
+        <ChevronDown size={9} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: 3 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 3 }}
+            className="absolute left-0 bottom-full mb-1 z-40 w-56 rounded-xl bg-white border border-[#E2E8F0] shadow-lg overflow-hidden"
+          >
+            {([
+              { id: 'edit' as const, label: 'Allow Resume Edits', desc: 'Agent applies changes via session-scoped MCP tools' },
+              { id: 'ask' as const, label: 'Ask Only (Read-Only)', desc: 'Agent advises but never mutates your resume' },
+            ]).map((opt) => (
+              <button
+                key={opt.id}
+                onClick={() => { onChange(opt.id); setOpen(false); }}
+                data-testid={`mode-${opt.id}`}
+                className={`w-full text-left px-3 py-2 hover:bg-[#F8FAFC] transition-colors ${mode === opt.id ? 'bg-[#EFF6FF]' : ''}`}
+              >
+                <div className="text-[11.5px] font-medium text-[#0F172A]">{opt.label}</div>
+                <div className="text-[10px] text-[#64748B]">{opt.desc}</div>
+              </button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+/* ================= manage skills drawer ================= */
+
+function ManageSkillsDrawer({
+  open,
+  onClose,
+  skills,
+  onToggle,
+  onCreated,
+  notify,
+}: {
+  open: boolean;
+  onClose: () => void;
+  skills: SkillDef[];
+  onToggle: (slug: string, enabled: boolean) => void;
+  onCreated: () => void;
+  notify?: (msg: string) => void;
+}) {
+  const [createOpen, setCreateOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [description, setDescription] = useState('');
+  const [instructions, setInstructions] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const create = async () => {
+    setCreating(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/skills', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, description, instructions }),
+      });
+      const data = await res.json();
+      if (!data?.ok) {
+        setError(data?.error ?? 'Failed to create skill');
+        return;
+      }
+      setName(''); setDescription(''); setInstructions('');
+      setCreateOpen(false);
+      onCreated();
+      notify?.(`Skill @${data.skill.slug} created — type @ in the composer to use it`);
+    } catch {
+      setError('Server unreachable');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const upload = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = async () => {
+      try {
+        const res = await fetch('/api/skills/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: String(reader.result ?? '') }),
+        });
+        const data = await res.json();
+        if (!data?.ok) {
+          notify?.(data?.error ?? 'Invalid SKILL.md');
+          return;
+        }
+        onCreated();
+        notify?.(`Imported @${data.skill.slug}`);
+      } catch {
+        notify?.('Upload failed — server unreachable');
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-[#0F172A]/30 z-40"
+            onClick={onClose}
+          />
+          <motion.div
+            initial={{ x: 380, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: 380, opacity: 0 }}
+            transition={{ type: 'spring', damping: 28, stiffness: 300 }}
+            className="fixed right-0 top-0 bottom-0 w-[380px] z-50 bg-white border-l border-[#E2E8F0] shadow-2xl flex flex-col"
+            data-testid="manage-skills-drawer"
+          >
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-[#E2E8F0] shrink-0">
+              <SlidersHorizontal size={14} className="text-[#0052CC]" />
+              <div className="flex-1">
+                <div className="text-[13px] font-semibold text-[#0F172A]">Manage Skills</div>
+                <div className="text-[10px] text-[#64748B]">Industry-standard SKILL.md — toggle, create, or import</div>
+              </div>
+              <button onClick={onClose} className="p-1 rounded-lg text-[#64748B] hover:bg-[#F1F5F9] transition-colors"><X size={14} /></button>
+            </div>
+
+            <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-2">
+              {skills.map((sk) => {
+                const Icon = skillIcon(sk.slug);
+                return (
+                  <div key={sk.slug} className="flex items-start gap-2.5 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2.5" data-testid={`skill-row-${sk.slug}`}>
+                    <span className="w-7 h-7 rounded-lg bg-[#EFF6FF] text-[#0052CC] flex items-center justify-center shrink-0 mt-0.5"><Icon size={13} /></span>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[12px] font-semibold text-[#0F172A]">@{sk.slug}</span>
+                        {!sk.builtin && <span className="text-[8.5px] font-mono uppercase tracking-wider px-1 py-px rounded bg-[#F1F5F9] text-[#64748B]">custom</span>}
+                      </div>
+                      <div className="text-[10.5px] text-[#64748B] leading-snug mt-0.5">{sk.description}</div>
+                    </div>
+                    {/* ON/OFF toggle switch */}
+                    <button
+                      onClick={() => void onToggle(sk.slug, !sk.enabled)}
+                      data-testid={`skill-toggle-${sk.slug}`}
+                      className={`relative w-9 h-5 rounded-full transition-colors shrink-0 mt-1 ${sk.enabled ? 'bg-[#0052CC]' : 'bg-[#CBD5E1]'}`}
+                      role="switch"
+                      aria-checked={sk.enabled}
+                    >
+                      <span className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${sk.enabled ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* create / upload */}
+            <div className="shrink-0 border-t border-[#E2E8F0] px-4 py-3 space-y-2">
+              {!createOpen ? (
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => setCreateOpen(true)}
+                    data-testid="open-create-skill"
+                    className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#0052CC] text-white text-[11.5px] font-medium hover:bg-[#0043A8] transition-colors"
+                  >
+                    <Plus size={12} /> Create Custom Skill
+                  </button>
+                  <button
+                    onClick={() => fileRef.current?.click()}
+                    data-testid="upload-skill-md"
+                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E8F0] text-[11.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
+                  >
+                    <Upload size={12} /> Upload SKILL.md
+                  </button>
+                  <input
+                    ref={fileRef}
+                    type="file"
+                    accept=".md,.markdown,.txt"
+                    className="hidden"
+                    data-testid="skill-file-input"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) upload(f);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+              ) : (
+                <div className="space-y-2" data-testid="create-skill-form">
+                  <input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Skill name (e.g. HR Leadership Tone)"
+                    data-testid="skill-name-input"
+                    className="w-full rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-[11.5px] outline-none focus:border-[#0052CC]"
+                  />
+                  <input
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="When to use — one-line description the agent reads"
+                    data-testid="skill-desc-input"
+                    className="w-full rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-[11.5px] outline-none focus:border-[#0052CC]"
+                  />
+                  <textarea
+                    value={instructions}
+                    onChange={(e) => setInstructions(e.target.value)}
+                    placeholder="Instructions — what the agent must do, and what it must never do"
+                    rows={3}
+                    data-testid="skill-instructions-input"
+                    className="w-full resize-none rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-[11.5px] outline-none focus:border-[#0052CC]"
+                  />
+                  {error && <div className="text-[10.5px] text-[#B91C1C]" data-testid="skill-create-error">{error}</div>}
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => void create()}
+                      disabled={creating || !name.trim() || !description.trim() || !instructions.trim()}
+                      data-testid="skill-create-submit"
+                      className="flex-1 px-3 py-1.5 rounded-lg bg-[#0052CC] text-white text-[11px] font-medium hover:bg-[#0043A8] transition-colors disabled:opacity-40"
+                    >
+                      {creating ? 'Writing SKILL.md…' : 'Create Skill'}
+                    </button>
+                    <button
+                      onClick={() => { setCreateOpen(false); setError(null); }}
+                      className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] text-[11px] font-medium text-[#475569] hover:bg-[#F8FAFC] transition-colors"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
   );
 }

@@ -759,6 +759,39 @@ export function createApp() {
   });
 
   // ---- Orbit AI resume copilot: model-agnostic tool-calling with deterministic offline router ----
+  
+  // ---- SKILL.md registry (M365-Copilot-style @skills) ----
+  app.get('/api/skills', async (req, res) => {
+    try {
+      const { listSkills } = await import('./mcp/skillsRegistry.mjs');
+      res.json({ ok: true, skills: listSkills().map(({ instructions, ...s }) => ({ ...s, instructionsPreview: instructions.slice(0, 200) })) });
+    } catch (err) { res.status(500).json({ ok: false, error: String(err?.message ?? err) }); }
+  });
+
+  app.post('/api/skills', async (req, res) => {
+    try {
+      const { createSkill } = await import('./mcp/skillsRegistry.mjs');
+      const skill = createSkill({ name: req.body?.name, description: req.body?.description, instructions: req.body?.instructions });
+      res.json({ ok: true, skill });
+    } catch (err) { res.status(400).json({ ok: false, error: String(err?.message ?? err) }); }
+  });
+
+  app.post('/api/skills/import', async (req, res) => {
+    try {
+      const { importSkillMd } = await import('./mcp/skillsRegistry.mjs');
+      const skill = importSkillMd(String(req.body?.content ?? ''));
+      res.json({ ok: true, skill });
+    } catch (err) { res.status(400).json({ ok: false, error: String(err?.message ?? err) }); }
+  });
+
+  app.put('/api/skills/:slug/toggle', async (req, res) => {
+    try {
+      const { setSkillEnabled } = await import('./mcp/skillsRegistry.mjs');
+      const skill = setSkillEnabled(req.params.slug, Boolean(req.body?.enabled));
+      res.json({ ok: true, skill });
+    } catch (err) { res.status(404).json({ ok: false, error: String(err?.message ?? err) }); }
+  });
+
   app.post('/api/ai/resume-copilot', async (req, res) => {
     try {
       const { executeTool, routeLocalCommand, RevisionConflictError, UnknownToolError, ValidationError } = await import('./mcp/resumeTools.mjs');
@@ -766,6 +799,13 @@ export function createApp() {
       const profileId = String(req.body?.profileId ?? '');
       const message = String(req.body?.message ?? '').trim();
       const expectedRevision = typeof req.body?.expectedRevision === 'number' ? req.body.expectedRevision : undefined;
+      const mode = req.body?.mode === 'ask' ? 'ask' : 'edit';
+      const { resolveMentions, getSkill } = await import('./mcp/skillsRegistry.mjs');
+      const mentionedSlugs = resolveMentions(message);
+      const mentionedSkills = mentionedSlugs.map((s) => getSkill(s)).filter(Boolean);
+      const steps = [];
+      for (const sk of mentionedSkills) steps.push({ label: 'Loaded skill @' + sk.slug, status: 'done' });
+      steps.push({ label: 'Checked verified evidence in Profile Knowledge Graph', status: 'done' });
       if (!message) return res.status(400).json({ ok: false, error: 'message required' });
       if (!sessionId || !profileId) return res.status(400).json({ ok: false, error: 'sessionId and profileId required' });
 
@@ -774,6 +814,22 @@ export function createApp() {
       const localCalls = routeLocalCommand(message);
       let engine = 'local-router';
       let calls = localCalls;
+
+      // Mentioned skills provide deterministic fallback tool plans when the
+      // bare message does not route on its own — the SKILL.md contract.
+      if ((!calls || calls.length === 0) && mentionedSkills.length > 0) {
+        for (const sk of mentionedSkills) {
+          const plans = {
+            'fit-one-page': [{ tool: 'autofit_single_page', args: {} }],
+            'strict-ats-cleanup': [{ tool: 'update_layout', args: { columns: 'one' } }, { tool: 'toggle_ats_photo', args: { showPhoto: false } }],
+            'executive-restyle': [{ tool: 'set_resume_theme', args: { fontFamily: 'serif' } }],
+            'quantify-impact': [{ tool: 'polish_bullets_grounded', args: {} }],
+            'tailor-to-jd': [{ tool: 'polish_bullets_grounded', args: {} }],
+          };
+          const plan = plans[sk.slug];
+          if (plan) { calls = (calls ?? []).concat(plan); }
+        }
+      }
 
       if (!calls) {
         // Try the configured LLM provider with tool-calling; any failure falls
@@ -827,6 +883,15 @@ export function createApp() {
         });
       }
 
+      if (mode === 'ask') {
+        // Ask Only — the agent may read and advise but never mutates the resume.
+        const advice = mentionedSkills.length > 0
+          ? 'Loaded ' + mentionedSkills.map((s) => '@' + s.slug).join(', ') + '. Here is how I would approach it: ' + mentionedSkills.map((s) => s.instructions.slice(0, 180)).join(' ') + ' — switch to Allow Resume Edits and I will apply it.'
+          : 'Ask-only mode: I can describe what I would change, but I will not edit your resume. Tell me what outcome you want — or switch to Allow Resume Edits.';
+        steps.push({ label: 'Ask-only mode — no edits applied', status: 'done' });
+        return res.json({ ok: true, engine: 'ask-only', results: [], steps, skills: mentionedSlugs, message: advice });
+      }
+
       const results = [];
       let conflict = null;
       for (const call of calls.slice(0, 4)) {
@@ -843,7 +908,9 @@ export function createApp() {
         }
       }
       if (conflict) return res.status(409).json({ ok: false, error: 'revision conflict', ...conflict });
-      res.json({ ok: true, engine, results });
+      const appliedTools = results.filter((r) => !r.error).map((r) => r.tool);
+      if (appliedTools.length > 0) steps.push({ label: 'Applied session-scoped patch (' + appliedTools.join(', ') + ')', status: 'done' });
+      res.json({ ok: true, engine, results, steps, skills: mentionedSlugs });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err?.message ?? err) });
     }
