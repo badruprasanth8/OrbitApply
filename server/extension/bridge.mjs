@@ -196,6 +196,92 @@ export function mountExtensionBridge(app, { getActiveProfile }) {
     }
   });
 
+  // Extension-side: the broker endpoint — the heavy lifter. The content script
+  // posts the job context it can see in the page (url, title, company, and the
+  // job description text); the backend runs the full tailoring pipeline
+  // (JD analysis against the knowledge graph → curated resume ordering →
+  // evidence-bound cover note → tailored PDF bytes) and returns everything the
+  // fill needs in one shot. Results are cached per job-url+profile so repeated
+  // fills cost nothing. The extension stays a thin broker; all intelligence
+  // lives here.
+  const prepareCache = new Map(); // key -> { at, payload }
+  app.post('/api/extension/prepare', async (req, res) => {
+    const device = authed(req, res);
+    if (!device) return;
+    const profile = getActiveProfile();
+    if (!profile) return res.status(404).json({ ok: false, error: 'no active profile' });
+    const { jobUrl = '', jobTitle = '', company = '', jdText = '' } = req.body ?? {};
+    const cacheKey = `${profile.fullName}|${jobUrl}|${jdText.length}`;
+    const hit = prepareCache.get(cacheKey);
+    if (hit && Date.now() - hit.at < 30 * 60 * 1000) {
+      return res.json({ ok: true, cached: true, ...hit.payload });
+    }
+    try {
+      const { analyzeJdAgainstProfile, curateResumeFromGraph } = await import('../ai/jdCurator.mjs');
+      const { persistTailoredResumePdf } = await import('../workflows/recovery.mjs');
+
+      let tailoredCoverNote = '';
+      let curatedProfile = profile;
+      let matchedSkills = [];
+      if (jdText.trim().length > 80 || jobUrl) {
+        const jdAnalysis = await analyzeJdAgainstProfile({ jdText, jdUrl: jobUrl, profile });
+        // Caller-supplied truth wins over extraction guesses — the extension reads
+        // the actual posting title in-page, while URL-derived guesses can be garbage.
+        if (jobTitle) {
+          const cleanTitle = String(jobTitle).split(/[|—–-]/)[0].trim().slice(0, 90);
+          // caller truth (the title rendered in the page) always beats extraction —
+          // URL-slug fallbacks can degrade to hex ids on Lever-style urls
+          if (cleanTitle.length > 4 && !/^\d+$/.test(cleanTitle)) jdAnalysis.title = cleanTitle;
+        }
+        if (company && (!jdAnalysis.company || /unknown/i.test(jdAnalysis.company))) {
+          jdAnalysis.company = String(company).trim().slice(0, 60);
+        }
+        const result = curateResumeFromGraph({ profile, jdAnalysis });
+        curatedProfile = result.curatedProfile ?? profile;
+        tailoredCoverNote = result.tailoredCoverNote ?? '';
+        matchedSkills = (jdAnalysis?.matchedGraphSkills ?? []).map((m) => m.skill ?? m).slice(0, 12);
+      }
+      const artifact = persistTailoredResumePdf({
+        workflowId: 'copilot-' + crypto.randomBytes(4).toString('hex'),
+        profile: curatedProfile,
+        tailoredCoverNote,
+      });
+      const safeName = String(profile.fullName ?? 'resume').trim().replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '') || 'resume';
+      const payload = {
+        fileName: safeName + '_Resume.pdf',
+        pdfBase64: artifact.pdfBase64,
+        byteLength: artifact.byteLength,
+        coverNote: tailoredCoverNote,
+        matchedSkills,
+        tailored: Boolean(tailoredCoverNote),
+        profile: {
+          fullName: profile.fullName ?? '',
+          headline: curatedProfile.headline ?? profile.headline ?? '',
+          email: profile.email ?? '',
+          phone: profile.phone ?? '',
+          location: profile.location ?? '',
+          linkedInUrl: profile.linkedInUrl ?? '',
+          portfolioUrl: profile.portfolioUrl ?? '',
+          yearsExperience: profile.yearsExperience ?? null,
+          noticePeriod: profile.noticePeriod ?? '',
+          currentCtc: profile.currentCtc ?? '',
+          expectedCtc: profile.expectedCtc ?? '',
+          workAuthorization: profile.workAuthorization ?? '',
+          education: profile.education ?? '',
+          summary: curatedProfile.summary ?? profile.summary ?? '',
+          skills: Array.isArray(curatedProfile.skills) ? curatedProfile.skills : [],
+          experience: (Array.isArray(profile.experience) ? profile.experience : []).map((e) => ({
+            role: e.role ?? '', company: e.company ?? '', duration: e.duration ?? '',
+          })),
+        },
+      };
+      prepareCache.set(cacheKey, { at: Date.now(), payload });
+      res.json({ ok: true, cached: false, ...payload });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err).slice(0, 200) });
+    }
+  });
+
   // Extension-side: fill evidence comes back to the dashboard audit trail.
   app.post('/api/extension/fill-report', (req, res) => {
     const device = authed(req, res);

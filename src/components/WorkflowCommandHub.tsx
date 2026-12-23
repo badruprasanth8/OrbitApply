@@ -185,7 +185,7 @@ export function WorkflowCommandHub({
   const [activeSample, setActiveSample] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<JdAnalysisResult | null>(null);
   const [curated, setCurated] = useState<CuratedResumeResult | null>(null);
-  const [scanSummary, setScanSummary] = useState<{ total: number; portals: Array<{ name: string; count: number }>; topJobs: Array<{ id: string; title: string; company: string; source: string; matchScore?: number }> } | null>(null);
+  const [scanSummary, setScanSummary] = useState<{ total: number; portals: Array<{ name: string; count: number }>; topJobs: Array<{ id: string; title: string; company: string; source: string; url?: string; matchScore?: number }> } | null>(null);
   const [autopilotLog, setAutopilotLog] = useState<Array<{ step: number; message: string }>>([]);
   const [appliedResult, setAppliedResult] = useState<{ company: string; jobTitle: string; confirmationCode: string } | null>(null);
 
@@ -264,7 +264,7 @@ export function WorkflowCommandHub({
         minSalary: scanProfile.minSalary,
       });
       const portals = (res.sourcesScanned || []).map((s) => ({ name: s.name, count: s.count }));
-      const topJobs = (res.jobs || []).slice(0, 6).map((j) => ({ id: j.id, title: j.title, company: j.company, source: j.source, matchScore: (j as { matchScore?: number }).matchScore }));
+      const topJobs = (res.jobs || []).slice(0, 6).map((j) => ({ id: j.id, title: j.title, company: j.company, source: j.source, url: (j as { url?: string }).url ?? '', matchScore: (j as { matchScore?: number }).matchScore }));
       const summary = { total: res.totalScanned ?? res.jobs.length, portals, topJobs };
       setScanSummary(summary);
       completeStep();
@@ -282,13 +282,30 @@ export function WorkflowCommandHub({
     setStepState('running');
     try {
       const jobs = scanSummary?.topJobs ?? [];
-      const target = jobs[0] ?? {
-        id: `autopilot-${Date.now().toString(36)}`,
-        title: analysis?.title ?? 'Software Engineer',
-        company: analysis?.company ?? 'Target Co',
-        source: analysis?.portalType ?? 'Direct ATS',
-        matchScore: curated?.matchAfter ?? 80,
-      };
+      // A pasted posting URL is the user's explicit intent — it must outrank
+      // market-scan noise. Direct ATS postings (lever/greenhouse/workday/ashby…)
+      // from the scan also outrank aggregator links.
+      const DIRECT_ATS = /\b(jobs\.lever\.co|boards\.greenhouse\.io|ashbyhq\.com|myworkdayjobs\.com|smartrecruiters\.com|workable\.com)\b/i;
+      const pastedUrl = jdUrl.trim();
+      const pastedIsDirect = pastedUrl && DIRECT_ATS.test(pastedUrl);
+      const scanDirectHit = jobs.find((j) => j.url && DIRECT_ATS.test(j.url));
+      const target = pastedIsDirect
+        ? {
+            id: `pasted-${Date.now().toString(36)}`,
+            title: analysis?.title ?? 'Target Role',
+            company: analysis?.company ?? 'Target Co',
+            source: analysis?.portalType ?? 'Direct ATS',
+            url: pastedUrl,
+            matchScore: curated?.matchAfter ?? 80,
+          }
+        : scanDirectHit ?? jobs[0] ?? {
+            id: `autopilot-${Date.now().toString(36)}`,
+            title: analysis?.title ?? 'Software Engineer',
+            company: analysis?.company ?? 'Target Co',
+            source: analysis?.portalType ?? 'Direct ATS',
+            url: '',
+            matchScore: curated?.matchAfter ?? 80,
+          };
       const account = accounts.find((a) => a.status === 'connected') ?? accounts[0] ?? { id: 'acct-demo', label: 'Demo Account', email: 'demo@orbitapply.dev' };
       const startRes = await startDurableWorkflow({
         job: {
@@ -296,7 +313,7 @@ export function WorkflowCommandHub({
           title: target.title,
           company: target.company,
           source: target.source,
-          url: '',
+          url: target.url ?? '',
           matchScore: target.matchScore ?? 80,
         },
         profile: curated?.curatedProfile ?? profile,

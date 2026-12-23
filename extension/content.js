@@ -64,7 +64,7 @@
       expectedCtc: profile?.expectedCtc ?? '',
       currentCtc: profile?.currentCtc ?? '',
       yearsExperience: profile?.yearsExperience ? String(profile.yearsExperience) : '',
-      coverLetter: profile?.summary ?? '',
+      coverLetter: profile?.__coverNote || profile?.summary ?? '',
       workAuth: profile?.workAuthorization ?? '',
       education: (() => {
         const raw = String(profile?.education ?? '');
@@ -172,12 +172,14 @@
     return new File([bytes], fileName, { type: 'application/pdf' });
   }
 
-  async function attachResume() {
-    const res = await chrome.runtime.sendMessage({ type: 'orbit-get-resume' });
-    if (!res?.ok || !res.base64) return { ok: false, error: res?.error ?? 'resume unavailable' };
+  async function attachResume(prepared) {
+    const res = prepared?.pdfBase64 ? prepared : await chrome.runtime.sendMessage({ type: 'orbit-get-resume' });
+    const b64 = prepared?.pdfBase64 ?? res?.base64;
+    const fileName = prepared?.fileName ?? res?.fileName ?? 'Resume.pdf';
+    if (!b64) return { ok: false, error: res?.error ?? 'resume unavailable' };
     const fileInputs = [...document.querySelectorAll('input[type="file"]')];
     if (fileInputs.length === 0) return { ok: false, error: 'no upload field on this page' };
-    const file = base64ToFile(res.base64, res.fileName ?? 'Resume.pdf');
+    const file = base64ToFile(b64, fileName);
     const dt = new DataTransfer();
     dt.items.add(file);
     for (const fi of fileInputs) {
@@ -189,6 +191,22 @@
       } catch { /* try next input */ }
     }
     return { ok: false, error: 'upload field rejected the file' };
+  }
+
+  // ---- job description extraction: read what the page shows about the role.
+  // ATS posting pages carry the JD in predictable containers; fall back to the
+  // largest text block. The backend tailors against this — evidence in, truth out.
+  function extractJobDescriptionText() {
+    const selectors = [
+      '.posting-page', '.posting', '#content', '.job-description', '#job-description',
+      '[class*="jobDescription"]', '[class*="job-description"]', 'main', 'article',
+    ];
+    for (const sel of selectors) {
+      const el = document.querySelector(sel);
+      const text = el?.innerText?.trim() ?? '';
+      if (text.length > 200) return text.slice(0, 8000);
+    }
+    return (document.body.innerText ?? '').trim().slice(0, 8000);
   }
 
   // ---- floating copilot button ----
@@ -221,27 +239,51 @@
         return;
       }
 
-      label.textContent = 'Filling…';
-      const profileRes = await chrome.runtime.sendMessage({ type: 'orbit-get-profile' });
-      if (!profileRes?.ok) {
-        label.textContent = 'Fill with OrbitApply';
-        status.textContent = profileRes?.error ?? 'Could not load profile';
-        return;
+      label.textContent = 'Tailoring…';
+      // Broker flow: the extension reads the job context visible in this page —
+      // the backend does ALL the heavy lifting (JD analysis against the profile
+      // knowledge graph, resume re-ordering, evidence-bound cover note, tailored
+      // PDF bytes) and returns one prepared payload.
+      const jdText = extractJobDescriptionText();
+      const prepared = await chrome.runtime.sendMessage({
+        type: 'orbit-prepare',
+        jobUrl: location.href,
+        jobTitle: document.title.slice(0, 120),
+        jdText,
+      });
+      let profile;
+      let coverNote = '';
+      let tailored = false;
+      if (prepared?.ok && prepared.profile) {
+        profile = prepared.profile;
+        profile.__coverNote = prepared.coverNote ?? '';
+        coverNote = prepared.coverNote ?? '';
+        tailored = Boolean(prepared.tailored);
+      } else {
+        const profileRes = await chrome.runtime.sendMessage({ type: 'orbit-get-profile' });
+        if (!profileRes?.ok) {
+          label.textContent = 'Fill with OrbitApply';
+          status.textContent = prepared?.error ?? profileRes?.error ?? 'Could not load profile';
+          return;
+        }
+        profile = profileRes.profile;
       }
 
+      label.textContent = 'Filling…';
       const keys = [];
-      const filled = await fillForm(profileRes.profile, (key) => {
+      const filled = await fillForm(profile, (key) => {
         keys.push(key);
         label.textContent = `Filling… ${keys.length}`;
       });
-      const resume = await attachResume();
+      const resume = await attachResume(prepared?.ok ? prepared : null);
 
       const parts = [];
       if (filled.length > 0) parts.push(filled.length + ' fields filled');
-      if (resume.ok) parts.push('resume attached');
+      if (resume.ok) parts.push(tailored ? 'tailored resume attached' : 'resume attached');
       label.textContent = parts.length > 0 ? 'Done — review & submit' : 'Nothing matched';
       status.textContent = [
         parts.join(' · ') || 'No empty fields matched your profile.',
+        tailored && coverNote ? 'Cover note tailored to this exact job.' : '',
         resume.ok ? '' : (resume.error && filled.length > 0 ? 'Resume: ' + resume.error + ' — attach manually.' : ''),
         'You click submit — always.',
       ].filter(Boolean).join(' ');

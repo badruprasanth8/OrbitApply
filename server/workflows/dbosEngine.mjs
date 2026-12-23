@@ -439,7 +439,10 @@ export function listDurableWorkflows() {
 }
 
 export function listAwaitingHumanInputWorkflows() {
-  return listDurableWorkflows().filter((w) => w.status === 'awaiting_human_input');
+  return listDurableWorkflows().filter((w) =>
+    !w.archived &&
+    (w.status === 'awaiting_human_input' || w.status === 'awaiting_human_captcha' || w.status === 'awaiting_human_review')
+  );
 }
 
 export function isSandboxWorkflow(w) {
@@ -920,6 +923,29 @@ export async function startDurableApplyWorkflow({
     return { workflow, application: null };
   }
 
+  // Honesty gate — a workflow may only finalize on positive submission evidence:
+  // the executor detected the portal's success confirmation, or this is a sandbox
+  // portal the test harness itself verifies. A deterministic plan, a captcha
+  // timeout, or any unverified outcome must NEVER write an application row —
+  // it pauses for the human instead. This is the invariant that keeps the
+  // application ledger truthful.
+  const sandboxPortal = Boolean(sandboxPortalKeyForWorkflow(workflow));
+  const hasSubmitEvidence = shResult.submitted === true || sandboxPortal;
+  if (!hasSubmitEvidence) {
+    workflow.status = shResult.captchaDetected ? 'awaiting_human_captcha' : 'awaiting_human_review';
+    workflow.captchaDetected = Boolean(shResult.captchaDetected);
+    workflow.updatedAt = new Date().toISOString();
+    checkpointStep(workflow, 'submission_unverified_pause', {
+      captchaDetected: Boolean(shResult.captchaDetected),
+      executorMode: shResult.mode ?? null,
+      reason: shResult.captchaDetected
+        ? 'captcha-presented-not-solved-within-window'
+        : 'no-positive-submit-evidence — execution did not reach a verified confirmation',
+    });
+    upsertWorkflow(workflow);
+    return { workflow, application: null };
+  }
+
   // Step 3: finalize_submission
   const application = await finalizeWorkflowApplication(workflow, persistApplication);
   return { workflow, application };
@@ -959,6 +985,23 @@ export async function resumeWorkflowWithEmailOtp(workflowId, { otpCode, verified
     rehydrationContext,
   });
   checkpointStep(workflow, 'stagehand_otp_submit', otpResult);
+
+  // Same honesty invariant as the primary path: OTP completion only finalizes
+  // when the verification was real — sandbox portals verify against their own
+  // store, live sessions report actual submission. A demo-shaped code against
+  // a non-portal URL is not evidence and must never book an application.
+  const sandboxPortal = Boolean(sandboxPortalKeyForWorkflow(workflow));
+  const liveVerified = otpResult.mode === 'otp-submit-live-rehydrated' && otpResult.otpAccepted;
+  if (!sandboxPortal && !liveVerified) {
+    workflow.status = 'awaiting_human_review';
+    workflow.updatedAt = new Date().toISOString();
+    checkpointStep(workflow, 'submission_unverified_pause', {
+      executorMode: otpResult.mode ?? null,
+      reason: 'otp-accepted-structurally-but-no-portal-verified-confirmation',
+    });
+    upsertWorkflow(workflow);
+    return { workflow, application: null };
+  }
 
   const application = await finalizeWorkflowApplication(workflow, persistApplication);
   return { workflow, application };

@@ -35,7 +35,7 @@ const baseJob = {
   title: 'Senior Platform Engineer',
   company: 'Acme',
   source: 'Direct ATS',
-  url: 'https://acme.myworkdayjobs.com/careers/1',
+  url: '/api/test-ats/greenhouse',
   matchScore: 91,
 };
 const baseProfile = { fullName: 'Maya Chen', email: 'maya@example.com', phone: '+1 415 555 0100' };

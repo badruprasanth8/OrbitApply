@@ -14,6 +14,9 @@ interface AwaitingWorkflow {
   workflowId: string;
   jobTitle: string;
   company: string;
+  status?: string;
+  jobUrl?: string;
+  captchaDetected?: boolean;
   humanInputChallenge: {
     questions: HumanInputQuestion[];
     hint: string;
@@ -67,17 +70,49 @@ export function HumanInputBanner({ notify }: { notify?: (msg: string) => void })
         </div>
       </div>
 
-      {workflows.map((wf) => (
-        <NeedsHumanInputCard
-          key={wf.workflowId}
-          workflowId={wf.workflowId}
-          company={wf.company}
-          jobTitle={wf.jobTitle}
-          questions={wf.humanInputChallenge?.questions ?? []}
-          onSubmitted={() => void refresh()}
-          notify={notify}
-        />
-      ))}
+      {workflows.map((wf) => {
+        // Captcha / unverified-submission pauses are not question sets — the
+        // human action is in the browser, not in this dashboard. Surface them
+        // loudly with a direct link to the posting so the user can finish what
+        // the automation honestly could not.
+        if (wf.status === 'awaiting_human_captcha' || wf.status === 'awaiting_human_review') {
+          return (
+            <div key={wf.workflowId} className="rounded-xl border border-[#F59E0B]/40 bg-white px-4 py-3 shadow-sm">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="text-sm font-semibold text-[#0F172A]">
+                    {wf.captchaDetected || wf.status === 'awaiting_human_captcha' ? 'Human verification wall — browser is waiting for you' : 'Application needs your review'}
+                  </div>
+                  <div className="text-xs text-[#475569] mt-1">
+                    {wf.jobTitle} · {wf.company} — everything fillable was filled; the portal asked for a human before it would accept the submission. Nothing was booked as applied — the ledger stays honest.
+                  </div>
+                </div>
+                {wf.jobUrl && /^https?:\/\//.test(wf.jobUrl) ? (
+                  <a
+                    href={wf.jobUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="shrink-0 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                  >
+                    Open posting →
+                  </a>
+                ) : null}
+              </div>
+            </div>
+          );
+        }
+        return (
+          <NeedsHumanInputCard
+            key={wf.workflowId}
+            workflowId={wf.workflowId}
+            company={wf.company}
+            jobTitle={wf.jobTitle}
+            questions={wf.humanInputChallenge?.questions ?? []}
+            onSubmitted={() => void refresh()}
+            notify={notify}
+          />
+        );
+      })}
     </div>
   );
 }

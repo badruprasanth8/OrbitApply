@@ -1,4 +1,14 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+// Isolate the workflow journal — the dev data dir carries the full production
+// journal and suite-parallel runs otherwise contended on it, which made these
+// timing-sensitive OTP tests flaky exactly when the journal was large.
+const otpTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-otp-test-'));
+process.env.ORBIT_DATA_DIR = otpTmpDir;
+
 import {
   startDurableApplyWorkflow,
   submitOtpCodeAction,
@@ -8,6 +18,14 @@ import {
 } from './workflows/dbosEngine.mjs';
 import { sendPortalOtp, portalJobInfo } from './test-ats/portals.mjs';
 import { createTempEmail, getTempInbox } from './email/tempEmail.mjs';
+
+beforeAll(() => {
+  process.env.ORBIT_DATA_DIR = otpTmpDir;
+});
+afterAll(() => {
+  try { fs.rmSync(otpTmpDir, { recursive: true, force: true }); } catch { /* windows locks — best effort */ }
+  delete process.env.ORBIT_DATA_DIR;
+});
 
 function persistStub(args: Record<string, unknown>) {
   return { id: 'app-test', confirmationCode: 'WD-TEST1', ...args } as never;

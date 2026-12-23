@@ -257,12 +257,18 @@ Nice to have: redis, aws`;
     expect(sourceNames).toContain('LinkedIn Index');
     expect(scan.body.jobs.length).toBeGreaterThan(0);
 
-    // 4. apply with OTP guard — pauses at gate
+    // 4. apply against the sandbox portal — the honest completion path: the OTP
+    // is really issued by the portal, really delivered to the candidate inbox,
+    // and verification is against the portal's own store. Nothing simulated.
+    const inbox = await post('/api/temp-email/create', { sandbox: true });
+    expect(inbox.body.ok ?? true).toBe(true);
+    const inboxAddress = inbox.body.address ?? inbox.body.email;
+    const inboxId = inbox.body.id;
     const topJob = scan.body.jobs[0];
     const apply = await post('/api/workflows/apply', {
-      job: { id: topJob.id, title: topJob.title, company: topJob.company, source: topJob.source, url: topJob.url || 'https://x.com', matchScore: 88 },
-      profile: { fullName: curatedProfile.fullName, email: curatedProfile.email },
-      account: { id: 'acct-google-1', label: 'Google / Gmail', email: 'maya@gmail.com' },
+      job: { id: topJob.id, title: topJob.title, company: topJob.company, source: 'Direct ATS', url: '/api/test-ats/greenhouse', matchScore: 88 },
+      profile: { fullName: curatedProfile.fullName, email: inboxAddress },
+      account: { id: 'acct-google-1', label: 'Google / Gmail', email: inboxAddress },
       mode: 'smart-auto',
       tailoredCoverNote: curate.body.result.tailoredCoverNote,
       emailOtpGuard: true,
@@ -271,10 +277,14 @@ Nice to have: redis, aws`;
 
     let application = apply.body.application;
     if (!application && apply.body.workflow.status === 'awaiting_email_otp') {
-      // 5. verify OTP resume
+      // 5. portal issues the OTP to the candidate inbox; verify with the REAL code
+      await post('/api/test-ats/greenhouse/send-otp', { email: inboxAddress });
+      const msgs = await (await fetch(`${base}/api/temp-email/${inboxId}/messages`)).json();
+      const otp = (msgs.localMessages ?? msgs.messages ?? []).filter((m: { otpCode?: string }) => m.otpCode).pop()?.otpCode;
+      expect(otp).toMatch(/^\d{6}$/);
       const wfId = apply.body.workflow.workflowId;
       const verify = await post(`/api/workflows/${wfId}/verify-email`, {
-        otpCode: apply.body.workflow.otpChallenge.demoCode,
+        otpCode: otp,
         verifiedViaAccount: 'Google / Gmail',
       });
       expect(verify.body.ok).toBe(true);

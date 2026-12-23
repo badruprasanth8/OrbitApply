@@ -71,6 +71,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse(result);
         break;
       }
+      case 'orbit-prepare': {
+        // The broker relay: page context up, tailored payload down. All heavy
+        // lifting (JD analysis, resume curation, cover note, PDF generation)
+        // happens server-side — this worker is a dumb pipe with a token.
+        const result = await apiFetch('/api/extension/prepare', {
+          method: 'POST',
+          body: { jobUrl: msg.jobUrl, jobTitle: msg.jobTitle, jdText: msg.jdText },
+        });
+        sendResponse(result);
+        break;
+      }
       case 'orbit-fill-report': {
         await apiFetch('/api/extension/fill-report', {
           method: 'POST',

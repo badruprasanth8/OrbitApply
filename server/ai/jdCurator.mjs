@@ -14,6 +14,15 @@ const SKILL_DICTIONARY = [
   'testing', 'jest', 'vitest', 'playwright', 'cypress', 'selenium', 'observability', 'grafana', 'prometheus',
   'security', 'oauth', 'saml', 'penetration testing', 'fintech', 'payments', 'stripe', 'e-commerce', 'saas',
   'performance optimization', 'caching', 'scalability', 'high availability', 'event-driven', 'webassembly', 'wasm',
+  // HR / people-operations domain — the dictionary was engineer-only, which made
+  // HR roles invisible to analysis, matching, and tailoring.
+  'hr operations', 'hris', 'sap successfactors', 'successfactors', 'workday hcm', 'servicenow', 'hire-to-retire', 'h2r',
+  'onboarding', 'offboarding', 'employee lifecycle', 'background verification', 'bgv', 'payroll', 'compensation',
+  'leave management', 'hr shared services', 'hrss', 'case management', 'sla management', 'visa processing', 'immigration',
+  'hr analytics', 'talent acquisition', 'recruiting', 'recruitment', 'people operations', 'employee relations',
+  'performance management', 'workforce planning', 'hr compliance', 'posh', 'grievance', 'engagement surveys',
+  'sap hr', 'invoicing', 'vendor management', 'sop documentation', 'process improvement', 'stakeholder management',
+  'ats management', 'offer management', 'induction', 'exit formalities', 'data reconciliation', 'hr audit',
 ];
 
 const SENIORITY_ORDER = ['intern', 'junior', 'mid', 'senior', 'staff', 'principal', 'distinguished', 'vp', 'head', 'director'];
@@ -88,7 +97,7 @@ function extractTitle(text, lines) {
   // heuristic: first short line that looks like a role
   for (const line of lines.slice(0, 8)) {
     const clean = line.trim();
-    if (clean.length > 8 && clean.length < 90 && /engineer|developer|architect|manager|designer|scientist|analyst|lead|director/i.test(clean) && !/apply|posted|share/i.test(clean)) {
+    if (clean.length > 8 && clean.length < 90 && /engineer|developer|architect|manager|designer|scientist|analyst|lead|director|partner|specialist|recruiter|coordinator|talent|people|hr\b|operations/i.test(clean) && !/apply|posted|share/i.test(clean)) {
       return clean;
     }
   }
@@ -98,9 +107,12 @@ function extractTitle(text, lines) {
 function extractCompany(text, lines) {
   const m = text.match(COMPANY_RE);
   if (m) return m[1].trim().slice(0, 60);
-  const atMatch = text.match(/(?:^|\n)\s*at\s+([A-Z][A-Za-z0-9&., ]{2,40})\s*(?:\n|$)/);
+  const atMatch = text.match(/(?:^|\n)\s*at\s+([A-Z0-9][A-Za-z0-9&., ]{1,40}?)(?:\s*(?:\n|$|[.,]))/i);
   if (atMatch) return atMatch[1].trim();
-  const about = text.match(/(?:about|join)\s+([A-Z][A-Za-z0-9&]{2,30})\b/);
+  // inline "Title at Company" — the most common posting line shape
+  const inlineAt = text.match(/\bat\s+([A-Z0-9][A-Za-z0-9&]{1,30})\b/);
+  if (inlineAt) return inlineAt[1].trim();
+  const about = text.match(/(?:about|join)\s+([A-Z0-9][A-Za-z0-9&]{1,30})\b/);
   if (about) return about[1].trim();
   return '';
 }
