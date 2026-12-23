@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ShieldCheck, Target, Send, CalendarClock, Clock, ChevronRight, Check, Sparkles, X } from 'lucide-react';
+import { ShieldCheck, Target, Send, CalendarClock, Clock, ChevronRight, Check, Sparkles, X, AlertTriangle } from 'lucide-react';
 import type { ApplicationRecord, ResumeProfile } from '../types';
 import { computeFollowUpNudges, draftFollowUpNote, type FollowUpNudge } from '../lib/followUpNudges';
 
@@ -23,6 +23,10 @@ type Props = {
   onOpenApply: () => void;
   onOpenProfiles: () => void;
   onOpenActivity: () => void;
+  emailConnected?: boolean;
+  extensionConnected?: boolean;
+  onConnectEmail?: () => void;
+  onGetPlugin?: () => void;
   notify: (msg: string) => void;
 };
 
@@ -57,6 +61,10 @@ export function OverviewCommandCenter({
   onOpenApply,
   onOpenProfiles,
   onOpenActivity,
+  emailConnected,
+  extensionConnected,
+  onConnectEmail,
+  onGetPlugin,
   notify,
 }: Props) {
   const [tipsOpen, setTipsOpen] = useState(false);
@@ -106,6 +114,40 @@ export function OverviewCommandCenter({
   return (
     <div className="h-full overflow-y-auto">
       <div className="max-w-[1100px] mx-auto px-6 py-6 space-y-5" data-testid="overview-command-center">
+        {/* 0. Connection warning strip — only when something the workflow depends on is missing */}
+        {(emailConnected === false || extensionConnected === false) && (
+          <div
+            className="rounded-xl border border-[#F59E0B]/40 bg-[#FFFBEB] px-5 py-3.5 flex flex-wrap items-center gap-3"
+            data-testid="connection-warning-strip"
+          >
+            <div className="flex items-center gap-2 flex-1 min-w-[260px]">
+              <AlertTriangle size={15} className="text-[#B45309] shrink-0" />
+              <span className="text-[13px] text-[#92400E] leading-snug">
+                <span className="font-semibold">Action needed:</span> Connect your email for OTPs and install the Chrome Plugin to fill applications in 1 click
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {emailConnected === false && onConnectEmail && (
+                <button
+                  onClick={onConnectEmail}
+                  data-testid="strip-connect-email"
+                  className="px-3 py-1.5 rounded-md border border-[#F59E0B]/50 bg-white text-[#B45309] text-xs font-semibold hover:bg-amber-50 transition-colors"
+                >
+                  Connect Email
+                </button>
+              )}
+              {extensionConnected === false && onGetPlugin && (
+                <button
+                  onClick={onGetPlugin}
+                  data-testid="strip-get-plugin"
+                  className="px-3 py-1.5 rounded-md bg-[#0052CC] text-white text-xs font-semibold hover:bg-[#0747A6] transition-colors"
+                >
+                  Get Plugin
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {/* 1. Top action & privacy governance bar */}
         <div className="surface-card px-5 py-4 flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2.5">

@@ -685,6 +685,35 @@ export function createApp() {
     }
   });
 
+  // ---- 1-click Chrome extension download: zip the extension/ folder on demand ----
+  app.get('/api/extension/download', async (req, res) => {
+    try {
+      const { default: archiver } = await import('archiver');
+      const extDir = path.join(__dirname, '..', 'extension');
+      if (!fs.existsSync(path.join(extDir, 'manifest.json'))) {
+        return res.status(404).json({ ok: false, error: 'extension folder not found on this installation' });
+      }
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', 'attachment; filename="orbitapply-chrome-extension.zip"');
+      const archive = archiver('zip', { zlib: { level: 6 } });
+      archive.on('error', (err) => {
+        if (!res.headersSent) res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+      });
+      archive.pipe(res);
+      // Only the runtime artifacts a user needs to load unpacked — never dev/test debris.
+      const INCLUDE = ['manifest.json', 'background.js', 'content.js', 'content.css', 'popup.html', 'popup.js', 'popup.css', 'icons'];
+      for (const entry of INCLUDE) {
+        const p = path.join(extDir, entry);
+        if (!fs.existsSync(p)) continue;
+        if (fs.statSync(p).isDirectory()) archive.directory(p, entry);
+        else archive.file(p, { name: entry });
+      }
+      await archive.finalize();
+    } catch (err) {
+      if (!res.headersSent) res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
   app.get('/api/services/status', async (req, res) => {
     const { config } = loadPlatformConfig();
     const probe = async (url, timeoutMs = 2500) => {

@@ -23,6 +23,7 @@
     "@dbos-inc/dbos-sdk": "5.7.0",
     "@huggingface/transformers": "4.3.2",
     "@remotion/player": "4.0.280",
+    "archiver": "^7.0.1",
     "better-sqlite3": "^12.11.1",
     "cobe": "^0.6.3",
     "cors": "2.8.5",

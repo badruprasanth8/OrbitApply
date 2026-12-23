@@ -62,6 +62,9 @@ export function ScannerWorkspace({
   activeProfileId,
   tabOps,
   onTelemetryChange,
+  extensionConnected,
+  onConnectEmail,
+  onGetPlugin,
 }: {
   mode: WorkspaceMode;
   onModeChange: (mode: WorkspaceMode) => void;
@@ -81,6 +84,9 @@ export function ScannerWorkspace({
   activeProfileId: string;
   tabOps: ProfileTabOps;
   onTelemetryChange?: (props: ScannerStageCompositionProps) => void;
+  extensionConnected?: boolean;
+  onConnectEmail?: () => void;
+  onGetPlugin?: () => void;
 }) {
   const [jobs, setJobs] = useState<JobListing[]>(() => {
     // Jobs survive backend/browser restarts — scans and .hbs imports are real user work.
@@ -744,6 +750,10 @@ export function ScannerWorkspace({
           onOpenApply={() => onModeChange('autopilot')}
           onOpenProfiles={() => onModeChange('studio')}
           onOpenActivity={() => onModeChange('analytics')}
+          emailConnected={accounts.some((a) => a.status === 'connected' && ['google', 'hotmail', 'outlook', 'email'].includes(a.provider))}
+          extensionConnected={extensionConnected}
+          onConnectEmail={onConnectEmail}
+          onGetPlugin={onGetPlugin}
           notify={notify}
         />
       )}

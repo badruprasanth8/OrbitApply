@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Orbit, FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus } from 'lucide-react';
+import { Orbit, FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus, AlertTriangle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { AccountItem, ApplicationRecord, AutoApplyConfig, NamedProfile, ResumeProfile, ScannerStage, WorkspaceMode } from './types';
 import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB_COLORS, buildPresetProfiles } from './data/defaults';
@@ -10,6 +10,7 @@ import { ScannerWorkspace } from './components/ScannerWorkspace';
 import { AddAccountModal } from './components/AddAccountModal';
 import { ApplicationsDrawer } from './components/ApplicationsDrawer';
 import { SettingsPage } from './components/SettingsPage';
+import { PluginSetupModal } from './components/PluginSetupModal';
 import type { ScannerStageCompositionProps } from './motion/ScannerStageComposition';
 
 const MotionBanner = lazy(() =>
@@ -65,6 +66,8 @@ export default function App() {
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [showApplications, setShowApplications] = useState(false);
   const [reelOpen, setReelOpen] = useState(false);
+  const [pluginSetupOpen, setPluginSetupOpen] = useState(false);
+  const [settingsDeepLink, setSettingsDeepLink] = useState<'email' | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [wasmReady, setWasmReady] = useState<'wasm' | 'js-fallback' | null>(null);
@@ -408,28 +411,31 @@ export default function App() {
 
           <div className="flex items-center justify-end gap-1.5 shrink-0">
             <button
-              onClick={() => setMode('ailab')}
+              onClick={() => setPluginSetupOpen(true)}
               data-testid="extension-status-pill"
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap border ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-300 whitespace-nowrap border ${
                 extensionConnected
                   ? 'bg-[#ECFDF5] text-[#065F46] border-emerald-200/60 hover:bg-emerald-50'
-                  : 'bg-white text-[#475569] border-[#E2E8F0] hover:bg-[#F8FAFC]'
+                  : 'bg-[#FFFBEB] text-[#B45309] border-[#F59E0B]/60 hover:bg-amber-50'
               }`}
-              title={extensionConnected ? 'Browser copilot extension connected — fills forms in your browser, you click submit' : 'Browser copilot not connected — pair it in Settings → Browser Copilot'}
+              title={extensionConnected ? 'Browser copilot extension connected — fills forms in your browser, you click submit' : 'Chrome plugin not connected — click to download and install'}
             >
-              {extensionConnected ? <><Check size={12} /> Extension Connected</> : 'Extension Offline'}
+              {extensionConnected ? <><Check size={12} /> Plugin Connected</> : <><AlertTriangle size={12} /> Plugin Not Connected</>}
             </button>
             <button
-              onClick={() => setMode('ailab')}
+              onClick={() => {
+                if (!emailConnected) setSettingsDeepLink('email');
+                setMode('ailab');
+              }}
               data-testid="email-status-pill"
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap border ${
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all duration-300 whitespace-nowrap border ${
                 emailConnected
                   ? 'bg-[#ECFDF5] text-[#065F46] border-emerald-200/60 hover:bg-emerald-50'
-                  : 'bg-white text-[#475569] border-[#E2E8F0] hover:bg-[#F8FAFC]'
+                  : 'bg-[#FFFBEB] text-[#B45309] border-[#F59E0B]/60 hover:bg-amber-50'
               }`}
-              title={emailConnected ? `${emailLabel} connected — verification codes arrive here` : 'Connect your email so verification codes reach you'}
+              title={emailConnected ? `${emailLabel} connected — verification codes arrive here` : 'Email not connected — click to set up so verification codes reach you'}
             >
-              {emailConnected ? <><Check size={12} /> {emailLabel} Connected</> : 'Connect Email'}
+              {emailConnected ? <><Check size={12} /> {emailLabel} Connected</> : <><AlertTriangle size={12} /> Email Not Connected</>}
             </button>
             <button
               onClick={() => setShowApplications(true)}
@@ -516,6 +522,12 @@ export default function App() {
               activeProfileId={activeProfileId}
               tabOps={profileTabOps}
               onTelemetryChange={setTelemetry}
+              extensionConnected={extensionConnected}
+              onConnectEmail={() => {
+                setSettingsDeepLink('email');
+                setMode('ailab');
+              }}
+              onGetPlugin={() => setPluginSetupOpen(true)}
             />
             <SettingsPage
               visible={mode === 'ailab'}
@@ -527,6 +539,8 @@ export default function App() {
               onSyncToProfile={syncToProfile}
               profile={profile}
               onUseTempEmailInProfile={(email) => setActiveProfileData({ ...profile, email, approved: false })}
+              requestedSection={settingsDeepLink}
+              onConsumeRequestedSection={() => setSettingsDeepLink(null)}
               notify={notify}
             />
           </main>
@@ -589,6 +603,11 @@ export default function App() {
 
       {showAddAccount && <AddAccountModal onAdd={addAccount} onClose={() => setShowAddAccount(false)} />}
       <ApplicationsDrawer applications={applications} open={showApplications} onClose={() => setShowApplications(false)} />
+      <PluginSetupModal
+        open={pluginSetupOpen}
+        onClose={() => setPluginSetupOpen(false)}
+        notify={notify}
+      />
       <span className="hidden">{isDesktop ? 'desktop' : 'cloud'}</span>
     </div>
   );

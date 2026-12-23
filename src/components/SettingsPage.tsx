@@ -7,6 +7,7 @@ import { CredentialVaultCard } from './CredentialVaultCard';
 import { ServiceTopologyPanel } from './ServiceTopologyPanel';
 import { QaMemoryBankPanel } from './QaMemoryBankPanel';
 import { DataPurgeControls } from './DataPurgeControls';
+import { PluginSetupModal } from './PluginSetupModal';
 import { ProviderIcon } from './ProviderIcon';
 
 type SectionId = 'email' | 'ai' | 'pace' | 'answers' | 'privacy' | 'diagnostics' | 'copilot';
@@ -44,6 +45,8 @@ export function SettingsPage({
   onSyncToProfile,
   profile,
   onUseTempEmailInProfile,
+  requestedSection,
+  onConsumeRequestedSection,
   notify,
 }: {
   visible: boolean;
@@ -55,6 +58,8 @@ export function SettingsPage({
   onSyncToProfile: (patch: Partial<ResumeProfile>) => void;
   profile: ResumeProfile;
   onUseTempEmailInProfile: (email: string) => void;
+  requestedSection?: SectionId | null;
+  onConsumeRequestedSection?: () => void;
   notify: (msg: string) => void;
 }) {
   const [section, setSection] = useState<SectionId | null>(null);
@@ -63,6 +68,15 @@ export function SettingsPage({
   useEffect(() => {
     if (!visible) setSection(null);
   }, [visible]);
+
+  // Deep-link support: warning badges elsewhere in the app can land the user
+  // directly inside the right settings section (e.g. Email & OTP Setup).
+  useEffect(() => {
+    if (visible && requestedSection) {
+      setSection(requestedSection);
+      onConsumeRequestedSection?.();
+    }
+  }, [visible, requestedSection, onConsumeRequestedSection]);
 
   const meta = SECTIONS.find((s) => s.id === section);
 
@@ -209,6 +223,7 @@ export function SettingsPage({
 function CopilotDetail({ notify }: { notify: (msg: string) => void }) {
   const [pairing, setPairing] = useState<{ code: string; expiresAt: number } | null>(null);
   const [devices, setDevices] = useState<Array<{ name: string; pairedAt: string; lastSeenAt: string | null; tokenSuffix: string }>>([]);
+  const [setupOpen, setSetupOpen] = useState(false);
 
   const refresh = async () => {
     try {
@@ -251,6 +266,14 @@ function CopilotDetail({ notify }: { notify: (msg: string) => void }) {
           The OrbitApply Copilot extension fills application forms inside your own Chrome — using your real browser sessions,
           so portals see you, not an automation framework. You always review and click submit yourself.
         </p>
+        <button
+          onClick={() => setSetupOpen(true)}
+          data-testid="copilot-download-btn"
+          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0052CC] text-white text-sm font-semibold shadow-[0_4px_14px_rgba(0,82,204,0.25)] hover:bg-[#0747A6] transition-colors mb-5"
+        >
+          <Puzzle size={15} /> Download Chrome Plugin (.zip)
+        </button>
+        <PluginSetupModal open={setupOpen} onClose={() => setSetupOpen(false)} notify={notify} />
         <ol className="text-[13px] text-[#334155] leading-relaxed space-y-1.5 mb-5 list-decimal list-inside">
           <li>In Chrome, open <span className="font-mono text-xs bg-[#F1F5F9] px-1.5 py-0.5 rounded">chrome://extensions</span> and enable Developer mode</li>
           <li>Click <b>Load unpacked</b> and choose the <span className="font-mono text-xs bg-[#F1F5F9] px-1.5 py-0.5 rounded">extension/</span> folder inside OrbitApply</li>
