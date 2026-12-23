@@ -406,7 +406,7 @@ export function AutoApplyPanel({
                   disabled={runState.running}
                 >
                   <option value="smart-auto">Smart Auto</option>
-                  <option value="stagehand-live">Stagehand Live Browser</option>
+                  <option value="stagehand-live">Guided Browser Fill</option>
                   <option value="desktop-assisted">Desktop Assisted</option>
                   <option value="dry-run">Dry Run</option>
                 </select>

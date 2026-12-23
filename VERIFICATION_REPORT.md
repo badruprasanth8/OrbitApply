@@ -270,3 +270,15 @@ PDF magic bytes + headers + size · selectable-text proof via zlib-inflated cont
 - In-place print output can't be screenshot-verified in headless Chrome (no print pipeline) — the CSS rules are probe-verified present and correct, and the previous broken-popup path is gone.
 - Playwright uses the machine's cached Chromium build; if absent it falls back to the system Chrome channel.
 
+---
+
+## P0/P1 Audit-Fix Pass (current HEAD)
+
+Red-team audit fixes — all browser-verified at 1440×900 AND 1280×800, 311/311 vitest green, tsc clean:
+
+- **P0-1 A4 toolbar overflow**: dual root cause fixed (ProfileStage max-w-1720 inside max-w-1400 parent + transform-scale phantom layout width). Page scrollWidth == viewport at both resolutions; every toolbar button inside viewport-16px.
+- **P0-2 bell popover**: capture-phase click dismissal added; verified closes on tab switch + Escape.
+- **P0-3 Applications button**: RETRACTED as false positive — drawer always worked; audit probe was confounded by the stuck popover.
+- **P1 jargon sweep**: 13 leaks scrubbed across 11 files incl. server resources copy; zero jargon in rendered DOM on all 6 primary tabs + System Diagnostics. FormIntelligencePanel collapsed behind Developer tooling disclosure.
+- **P1 domain-aware roles**: 30+ non-tech patterns + honest per-title fallback; HR profile now clusters HR Generalist/HR Operations (avg 71%) — zero Software Engineer fallback. Locked by new unit test.
+- **P2 electron-builder**: electron-builder.yml + dist:win/mac/linux scripts; --dir dry-run succeeded (release/win-unpacked/OrbitApply.exe). npmRebuild false (Node-API better-sqlite3); winCodeSign cache pre-seeded for symlink-less Windows.

@@ -247,7 +247,7 @@ export function ScannerWorkspace({
       window.setTimeout(() => {
         onStageChange('results');
         setScanning(false);
-        notify(`Scan complete — ${total} jobs ranked by WASM engine in ${computeTimeUs} μs`);
+        notify(`Scan complete — ${total} jobs matched against your profile`);
       }, 450);
     } catch (err) {
       window.clearInterval(ticker);
@@ -490,7 +490,7 @@ export function ScannerWorkspace({
               step: `awaiting email otp — ${res.workflow.otpChallenge?.targetEmail ?? 'inbox'}`,
             });
             log(
-              `[lane ${laneId + 1}] ⏸ ${job.company} — EMAIL OTP GATE hit, dbos checkpoint ${res.workflow.workflowId}`,
+              `[lane ${laneId + 1}] ⏸ ${job.company} — email verification pause — workflow ${res.workflow.workflowId}`,
               'info'
             );
             setAwaitingWorkflows((aws) => {

@@ -40,9 +40,23 @@ describe('clusterJobsByRole', () => {
     expect(c.verifiedOverlap).not.toContain('kubernetes');
   });
 
-  it('falls back to General Software Engineer for unmatched titles', () => {
+  it('falls back to the job\'s own title for unmatched titles — never a hardcoded tech label', () => {
     const [c] = clusterJobsByRole([job({ title: 'Wizard of Things' })], []);
-    expect(c.title).toBe('General Software Engineer');
+    expect(c.title).toBe('Wizard of Things');
+  });
+
+  it('clusters HR roles into HR domains for non-tech profiles', () => {
+    const hrJobs = [
+      job({ title: 'HR Business Partner' }),
+      job({ title: 'Talent Acquisition Specialist' }),
+      job({ title: 'HR Operations Manager' }),
+    ];
+    const clusters = clusterJobsByRole(hrJobs, ['hr operations']);
+    const titles = clusters.map((c) => c.title);
+    expect(titles).toContain('HR Business Partner');
+    expect(titles).toContain('Talent Acquisition Specialist');
+    expect(titles).toContain('HR Generalist / HR Operations');
+    expect(titles.some((t) => t.includes('Software Engineer'))).toBe(false);
   });
 });
 

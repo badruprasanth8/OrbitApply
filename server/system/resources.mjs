@@ -94,7 +94,7 @@ export function recommendParallelJobs({ cpuCores, totalRamGb, freeRamGb }) {
 
   const rationale =
     `${cpuCores} cores: reserve ${sh.reservedCores} for OS/Electron/WebGL -> ${sh.usableCores} usable; ` +
-    `each Stagehand browser worker needs ~1.5 cores -> ${sh.byCores} workers by CPU. ` +
+    `each browser worker needs ~1.5 cores -> ${sh.byCores} workers by CPU. ` +
     `RAM pool ${sh.ramPool.toFixed(1)} GB (max(78% of ${freeRamGb.toFixed(1)} GB free, 35% of ${totalRamGb.toFixed(1)} GB total)); ` +
     `~0.75 GB per browser worker -> ${sh.byRam} workers by RAM. ` +
     `Recommended = min(CPU, RAM) clamped 1..12 = ${recommended} (${tier}).`;

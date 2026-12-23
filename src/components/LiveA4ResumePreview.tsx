@@ -550,6 +550,7 @@ export function LiveA4ResumePreview({
   onSectionSpark?: (sectionKey: string) => void;
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [fitScale, setFitScale] = useState(0.6);
   const [zoomPct, setZoomPct] = useState<number | null>(null); // null = fit-to-pane
   const [hoveredSparkSection, setHoveredSparkSection] = useState<string | null>(null);
@@ -582,11 +583,11 @@ export function LiveA4ResumePreview({
   const zoomFit = () => setZoomPct(null);
 
   useEffect(() => {
-    const el = wrapRef.current;
+    const el = scrollRef.current;
     if (!el) return;
     const obs = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        setFitScale(Math.min(1, entry.contentRect.width / 794));
+        setFitScale(Math.min(1, (entry.contentRect.width - 4) / 794));
       }
     });
     obs.observe(el);
@@ -808,12 +809,21 @@ export function LiveA4ResumePreview({
         </div>
       </div>
 
-      {/* Scaled A4 surface on warm stationery desk */}
-      <div className="p-4 pb-2 overflow-auto">
+      {/* Scaled A4 surface on warm stationery desk — bounding box carries the
+          exact scaled pixel dimensions + overflow hidden so the unscaled 794px
+          layout width never inflates ancestor flex/grid min-content (the root
+          cause of the page-level horizontal overflow). transform: scale() only
+          affects paint, never layout — the wrapper is the layout truth. */}
+      <div ref={scrollRef} className="p-4 pb-2 overflow-auto">
         <div
           ref={wrapRef}
-          className={zoomPct === null ? 'w-full' : ''}
-          style={{ height: Math.round(1123 * scale) + 16, width: zoomPct === null ? undefined : Math.round(794 * scale) + 16 }}
+          className="overflow-hidden mx-auto"
+          style={{
+            height: Math.round(1123 * scale),
+            width: Math.round(794 * scale),
+            boxShadow: '0 20px 50px rgba(16,24,40,0.12)',
+            borderRadius: '2px',
+          }}
         >
           <div
             className="resume-a4-page relative"
@@ -827,8 +837,6 @@ export function LiveA4ResumePreview({
               color: '#0f172a',
               fontSize: pt(d.baseFontPt),
               lineHeight: d.lineHeight,
-              boxShadow: '0 20px 50px rgba(16,24,40,0.12)',
-              borderRadius: '2px',
               overflow: 'hidden',
             }}
           >

@@ -339,6 +339,7 @@ function DiagnosticsDetail({
   notify: (msg: string) => void;
 }) {
   const [resources, setResources] = useState<{ cpu?: { cores?: number; model?: string }; ram?: { totalGb?: number; freeGb?: number }; platform?: string } | null>(null);
+  const [devToolsOpen, setDevToolsOpen] = useState(false);
   const [services, setServices] = useState<Array<{ id: string; status: string; detail?: string }>>([]);
 
   useEffect(() => {
@@ -368,19 +369,28 @@ function DiagnosticsDetail({
             <div key={svc.id} className="flex items-center gap-2 text-[13px] text-[#334155]">
               <span className={`w-1.5 h-1.5 rounded-full ${svc.status === 'online' ? 'bg-emerald-500' : 'bg-[#D97706]'}`} />
               <span className="font-medium">{svc.id}</span>
-              <span className="text-xs text-[#64748B]">{svc.status}{svc.detail ? ` — ${svc.detail}` : ''}</span>
+              <span className="text-xs text-[#64748B]">{svc.status}{svc.detail ? ` — ${svc.detail.replace(/fetch failed|TypeError[^,;]*/gi, 'not reachable')}` : ''}</span>
             </div>
           ))}
         </div>
       </div>
       <DataPurgeControls notify={notify} />
       <div className="border-t border-[#E2E8F0] pt-4">
-        <p className="text-[11px] font-medium text-[#64748B] uppercase tracking-wider mb-3">Developer tooling — form-mapping engines and end-to-end test harness</p>
-        <FormIntelligencePanel
-          profile={profile}
-          onUseTempEmailInProfile={onUseTempEmailInProfile}
-          notify={notify}
-        />
+        <button
+          onClick={() => setDevToolsOpen((v) => !v)}
+          className="flex items-center gap-2 text-[11px] font-medium text-[#64748B] uppercase tracking-wider mb-3 hover:text-[#0F172A] transition-colors"
+          data-testid="dev-tools-toggle"
+        >
+          <span className={`inline-block transition-transform ${devToolsOpen ? 'rotate-90' : ''}`}>▸</span>
+          Developer tooling — form-mapping engines and end-to-end test harness
+        </button>
+        {devToolsOpen && (
+          <FormIntelligencePanel
+            profile={profile}
+            onUseTempEmailInProfile={onUseTempEmailInProfile}
+            notify={notify}
+          />
+        )}
       </div>
     </div>
   );

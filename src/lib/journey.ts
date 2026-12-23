@@ -3,6 +3,7 @@ import type { AccountItem, ApplicationRecord, JobListing, ResumeProfile } from '
 /* ---------- Step 4: role-cluster prediction ---------- */
 
 const ROLE_PATTERNS: Array<{ re: RegExp; cluster: string }> = [
+  // --- technology ---
   { re: /\b(full[\s-]?stack).*(ai|ml|machine learning)|\b(ai|ml|machine learning).*(full[\s-]?stack)/i, cluster: 'Senior Full-Stack AI Engineer' },
   { re: /\bfull[\s-]?stack\b/i, cluster: 'Full-Stack Engineer' },
   { re: /\bfront[\s-]?end\b|\breact\b.*\bengineer\b/i, cluster: 'Frontend Engineer' },
@@ -14,8 +15,34 @@ const ROLE_PATTERNS: Array<{ re: RegExp; cluster: string }> = [
   { re: /\bmobile\b|\bios\b|\bandroid\b/i, cluster: 'Mobile Engineer' },
   { re: /\bsecurity\b/i, cluster: 'Security Engineer' },
   { re: /\bqa\b|quality assurance|test engineer/i, cluster: 'QA / Test Engineer' },
+  // --- human resources & people ---
+  { re: /\bhrbp\b|human resources business partner|hr business partner/i, cluster: 'HR Business Partner' },
+  { re: /talent acquisition|\brecruiter\b|\brecruitment\b|\bstaffing\b/i, cluster: 'Talent Acquisition Specialist' },
+  { re: /people operations|people ops|people & culture|people partner/i, cluster: 'People Operations Manager' },
+  { re: /\bhr\b.*\b(generalist|operations|specialist|coordinator|admin|manager|lead|head|director)\b|human resources|\bhr\b/i, cluster: 'HR Generalist / HR Operations' },
+  { re: /learning and development|\bl&d\b|training (manager|specialist|coordinator)/i, cluster: 'Learning & Development Specialist' },
+  { re: /compensation|\bpayroll\b|benefits administrator|total rewards/i, cluster: 'Compensation & Benefits Specialist' },
+  // --- business, finance & operations ---
+  { re: /\baccountant\b|\baccounting\b|\baudit(or)?\b|\btax\b/i, cluster: 'Accountant / Auditor' },
+  { re: /financial analyst|\bfinance\b|\bfp&a\b|\binvestment\b|\bbanker\b/i, cluster: 'Finance Analyst / Manager' },
+  { re: /business analyst|\bba\b.*analyst/i, cluster: 'Business Analyst' },
+  { re: /\bdata\b.*\banalyst|\banalytics\b/i, cluster: 'Data Analyst' },
+  { re: /\boperations\b|\bops\b|supply chain|\blogistics\b|\bprocurement\b/i, cluster: 'Operations / Supply Chain' },
+  { re: /project manager|program manager|\bpmo\b|delivery manager/i, cluster: 'Project / Program Manager' },
+  // --- go-to-market ---
+  { re: /\bmarketing\b|\bseo\b|\bsem\b|growth|brand manager|performance market/i, cluster: 'Marketing / Growth' },
+  { re: /\bsales\b|account executive|\bsdr\b|\bbdr\b|business development/i, cluster: 'Sales / Business Development' },
+  { re: /customer success|customer support|client service|\bsupport specialist\b/i, cluster: 'Customer Success / Support' },
+  { re: /\bcontent\b.*\b(writer|strategist|creator)|\bcopywriter\b|technical writer/i, cluster: 'Content / Copywriting' },
+  // --- product & design ---
   { re: /\bproduct\b.*\bmanager|\bpm\b/i, cluster: 'Product Manager' },
   { re: /\bdesigner\b|\bux\b|\bui\b/i, cluster: 'Product Designer' },
+  // --- other professional domains ---
+  { re: /\bnurse\b|\bphysician\b|\bdoctor\b|\bclinical\b|\bhealthcare\b|\bmedical\b/i, cluster: 'Healthcare / Clinical' },
+  { re: /\blegal\b|\blawyer\b|\battorney\b|\bparalegal\b|\bcompliance officer\b/i, cluster: 'Legal / Compliance' },
+  { re: /\bteacher\b|\beducator\b|\bprofessor\b|\bfaculty\b|\bacademic\b/i, cluster: 'Education / Teaching' },
+  { re: /executive assistant|\badmin\b|office manager|\breceptionist\b/i, cluster: 'Administration / Office Management' },
+  { re: /\bconsultant\b|\bconsulting\b/i, cluster: 'Consultant' },
 ];
 
 export interface RoleCluster {
@@ -32,7 +59,10 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
   const groups = new Map<string, JobListing[]>();
   for (const job of jobs) {
     const hay = `${job.title} ${job.description ?? ''}`.slice(0, 400);
-    const cluster = ROLE_PATTERNS.find((p) => p.re.test(hay))?.cluster ?? 'General Software Engineer';
+    const matched = ROLE_PATTERNS.find((p) => p.re.test(hay))?.cluster;
+    // honest fallback — bucket by the job's own title rather than a hardcoded
+    // tech label, so non-tech profiles never see phantom 'Software Engineer' clusters
+    const cluster = matched ?? (job.title?.trim().replace(/\s+/g, ' ').slice(0, 60) || 'Other Roles');
     const list = groups.get(cluster) ?? [];
     list.push(job);
     groups.set(cluster, list);
@@ -146,7 +176,7 @@ export function preflightChecks(accounts: AccountItem[], profile: ResumeProfile)
       ok: Boolean(emailAcct),
       detail: emailAcct
         ? `${emailAcct.label} connected — OTP codes will be fetched automatically`
-        : 'Connect Gmail or Outlook so OTP verification codes can be fetched automatically (mail.tm is sandbox-only)',
+        : 'Connect Gmail or Outlook so OTP verification codes can be fetched automatically (the sandbox inbox is for testing only)',
     },
     {
       key: 'phone',

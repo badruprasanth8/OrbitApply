@@ -104,7 +104,7 @@ export function NeedsHumanInputCard({
             )}
           </div>
         ))}
-        <div className="text-[11px] text-[#475569]">Questions below the ONNX similarity threshold (&lt; 0.84) always pause — genuinely new answers only.</div>
+        <div className="text-[11px] text-[#475569]">Questions your saved answers can't confidently match always pause — genuinely new answers only.</div>
       </div>
 
       {/* footer */}

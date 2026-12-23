@@ -129,7 +129,7 @@ const WORKFLOWS: WorkflowDef[] = [
     blurb: 'Multi-portal market scan across Workday, Greenhouse, Lever, LinkedIn Index, Direct ATS + live remote APIs',
     icon: <ScanSearch size={15} />,
     accent: 'emerald',
-    steps: ['Confirm scan targets from profile', 'Run multi-portal scan', 'WASM rank & match scoring', 'Review top matches'],
+    steps: ['Confirm scan targets from profile', 'Run multi-portal scan', 'Local rank & match scoring', 'Review top matches'],
   },
   {
     id: 'full-autopilot',

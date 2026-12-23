@@ -429,7 +429,7 @@ export function OrbitAiChatTab({
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[13px] font-semibold text-[#0F172A]">Orbit AI</div>
-            <div className="text-[10px] text-[#64748B]">Every edit runs through session-scoped MCP tools — undo anything in one click</div>
+            <div className="text-[10px] text-[#64748B]">Every edit is applied session-scoped — undo anything in one click</div>
           </div>
           <button
             onClick={() => setManageOpen(true)}
@@ -486,7 +486,7 @@ export function OrbitAiChatTab({
                     <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                       {msg.toolSummary && (
                         <span className="font-mono text-[9px] tracking-wider uppercase px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">
-                          MCP: {msg.toolSummary}
+                          {msg.toolSummary}
                         </span>
                       )}
                       {msg.engine && msg.engine !== 'none' && (
@@ -572,7 +572,7 @@ export function OrbitAiChatTab({
                   <span className="w-1.5 h-1.5 rounded-full bg-[#0052CC] animate-bounce" style={{ animationDelay: '120ms' }} />
                   <span className="w-1.5 h-1.5 rounded-full bg-[#0052CC] animate-bounce" style={{ animationDelay: '240ms' }} />
                 </span>
-                Applying via MCP tools…
+                Applying updates…
               </div>
             </motion.div>
           )}
@@ -1043,7 +1043,7 @@ function ModePill({ mode, onChange }: { mode: 'edit' | 'ask'; onChange: (m: 'edi
             className="absolute left-0 bottom-full mb-1 z-40 w-56 rounded-xl bg-white border border-[#E2E8F0] shadow-lg overflow-hidden"
           >
             {([
-              { id: 'edit' as const, label: 'Allow Resume Edits', desc: 'Agent applies changes via session-scoped MCP tools' },
+              { id: 'edit' as const, label: 'Allow Resume Edits', desc: 'Agent applies changes directly to your resume' },
               { id: 'ask' as const, label: 'Ask Only (Read-Only)', desc: 'Agent advises but never mutates your resume' },
             ]).map((opt) => (
               <button

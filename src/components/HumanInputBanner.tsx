@@ -65,7 +65,7 @@ export function HumanInputBanner({ notify }: { notify?: (msg: string) => void })
         <div>
           <div className="text-sm font-semibold text-[#0F172A]">Needs Human Input</div>
           <div className="text-xs text-[#475569]">
-            {workflows.length} application{workflows.length > 1 ? 's' : ''} paused on questions the ONNX memory bank has never seen
+            {workflows.length} application{workflows.length > 1 ? 's' : ''} paused on questions your saved answers have never covered
           </div>
         </div>
       </div>

@@ -1,0 +1,69 @@
+# OrbitApply desktop installer packaging — electron-builder
+# Heavy runtime assets (Playwright Chromium, ONNX weights) are NOT bundled here:
+# electron/assetDownloader.cjs fetches them into app.getPath('userData')/orbit-assets
+# on first run, keeping the installer small and the app self-updating for models.
+
+appId: ai.orbitapply.desktop
+productName: OrbitApply
+copyright: Copyright © 2026 OrbitApply
+
+directories:
+  output: release
+  buildResources: electron
+
+# everything the production runtime needs — the backend server runs as a
+# spawned node child (ELECTRON_RUN_AS_NODE), so server/ must be unpacked
+# from the asar archive or node cannot resolve it as a real file path
+files:
+  - electron/**/*
+  - server/**/*
+  - skills/**/*
+  - employers/**/*
+  - extension/**/*
+  - dist/**/*
+  - orbitapply.config.toml
+  - package.json
+
+asarUnpack:
+  - server/**/*
+  - skills/**/*
+  - employers/**/*
+  - extension/**/*
+
+# skip electron download reuse concerns; npm electron dep already present
+electronDownload:
+  cache: null
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  artifactName: ${productName}-Setup-${version}-x64.${ext}
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: OrbitApply
+
+mac:
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  category: public.app-category.productivity
+  artifactName: ${productName}-Setup-${version}-mac-${arch}.${ext}
+
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+  category: Office
+  artifactName: ${productName}-Setup-${version}-x64.${ext}
+
+# better-sqlite3 is built against Node-API (ABI-stable) — no per-electron
+# rebuild needed, and skipping it avoids node-gyp toolchain requirements
+npmRebuild: false
+
+# publishing is manual — never auto-publish from a build machine
+publish: null

@@ -96,7 +96,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
       <div className="flex items-center justify-between mb-3">
         <div>
           <h3 className="text-sm font-bold text-[#0F172A]">Platform Services</h3>
-          <p className="text-[11px] text-[#475569]">Open-core 4-service topology — low-spec hosts run frontend + backend only</p>
+          <p className="text-[11px] text-[#475569]">Local & cloud setup — lightweight devices run the essentials only</p>
         </div>
         <button onClick={() => void refresh()} className="text-[11px] text-[#0052CC] hover:underline">Refresh</button>
       </div>
@@ -123,7 +123,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
               </div>
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-semibold text-[#0F172A] truncate">{svc.label}</div>
-                <div className="text-[10px] text-[#98A2B3] truncate">{svc.url ?? svc.detail ?? 'in-process'}</div>
+                <div className="text-[10px] text-[#98A2B3] truncate">{svc.url ?? (svc.detail ? svc.detail.replace(/fetch failed|TypeError|ECONNREFUSED.*/gi, 'not reachable — start it or connect a cloud provider in Settings') : 'in-process')}</div>
               </div>
               <span className={`flex items-center gap-1 text-[10px] font-medium ${online ? 'text-emerald-600' : svc.status === 'disabled' ? 'text-[#98A2B3]' : 'text-[#B45309]'}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${online ? 'bg-emerald-500' : svc.status === 'disabled' ? 'bg-[#CBD5E1]' : 'bg-[#F59E0B]'}`} />

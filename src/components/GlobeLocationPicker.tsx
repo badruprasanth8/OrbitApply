@@ -346,9 +346,6 @@ export function GlobeLocationPicker({
             </button>
           );
         })}
-        {workModes.length > 0 && (
-          <span className="text-[10px] font-mono text-[#10B981] ml-auto" data-testid="workmode-count">{workModes.join(' + ')}</span>
-        )}
       </div>
     </div>
   );

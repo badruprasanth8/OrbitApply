@@ -79,7 +79,7 @@ export function HbsMarketEngine({
 
       {/* editable template */}
       <div>
-        <div className="text-[11px] font-medium text-[#475569] mb-1">1 · Edit the Handlebars template (optional)</div>
+        <div className="text-[11px] font-medium text-[#475569] mb-1">1 · Edit the import template (optional)</div>
         <textarea
           data-testid="hbs-template-editor"
           rows={6}

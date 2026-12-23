@@ -589,7 +589,7 @@ export function ProfileStage({
   const scanCtaState = scanning ? 'scanning' : hasMarketResults ? 'results' : analysis.readyToScan ? 'ready' : 'disabled';
 
   return (
-    <div className="flex items-start gap-5 max-w-[1720px] mx-auto pb-8">
+    <div className="flex items-start gap-5 w-full pb-8">
       {/* Left editor column — 44% */}
       <div className="w-[44%] min-w-[430px] shrink-0 space-y-3">
 

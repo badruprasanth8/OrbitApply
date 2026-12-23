@@ -57,10 +57,18 @@ export function NotificationBellCenter({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setOpen(false);
     };
+    // capture-phase click listener in addition to mousedown: covers tab/rail
+    // navigation clicks, synthetic .click() activations, and any path where
+    // a mousedown target gets re-targed before reaching the document
+    const onClickOutside = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
     document.addEventListener('mousedown', onDown);
+    document.addEventListener('click', onClickOutside, true);
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('click', onClickOutside, true);
       document.removeEventListener('keydown', onKey);
     };
   }, [open]);

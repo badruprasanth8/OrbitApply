@@ -16,7 +16,11 @@
     "build:vite": "npm run build:wasm && tsc --noEmit && vite build",
     "build:wasm:rust": "wasm-pack build rust-wasm --target web --out-dir ../public/wasm-rust",
     "build": "npm run build:rust",
-    "test": "vitest run"
+    "test": "vitest run",
+    "dist:win": "npm run build:vite && electron-builder --win",
+    "dist:mac": "npm run build:vite && electron-builder --mac",
+    "dist:linux": "npm run build:vite && electron-builder --linux",
+    "dist:dir": "npm run build:vite && electron-builder --dir"
   },
   "dependencies": {
     "@browserbasehq/stagehand": "3.7.5",
@@ -55,6 +59,7 @@
     "autoprefixer": "10.4.21",
     "concurrently": "9.1.2",
     "electron": "35.1.5",
+    "electron-builder": "^25.1.8",
     "lightningcss": "1.33.0",
     "postcss": "8.5.3",
     "tailwindcss": "3.4.17",
@@ -62,5 +67,7 @@
     "vite": "6.2.5",
     "vitest": "3.0.9",
     "wait-on": "8.0.3"
-  }
+  },
+  "description": "Local-first job-search automation platform \u2014 tailored resumes, honest application autopilot, zero data leaves your machine without approval.",
+  "author": "OrbitApply"
 }

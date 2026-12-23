@@ -68,7 +68,7 @@ export function AccountsWorkspace({
       return;
     }
     onSyncToProfile(patch);
-    notify(`Synced ${account.label} into Scanner profile`);
+    notify(`Saved ${account.label} details to your active profile`);
   };
 
   const clearSession = async () => {
@@ -129,7 +129,7 @@ export function AccountsWorkspace({
           className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[#EEEDFE] text-[#0052CC] text-xs font-semibold hover:bg-[#E4E0FC] transition-colors"
         >
           <RefreshCcw size={12} />
-          Sync to Scanner Profile
+          Save to Active Profile
         </button>
         {isDesktop && (
           <button

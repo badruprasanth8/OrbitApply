@@ -153,7 +153,7 @@ export function CompanyDirectoryTable({
         </span>
         <div className="flex-1 min-w-0">
           <div className="text-sm font-semibold text-[#0F172A]">Company Directory</div>
-          <div className="text-[11px] text-[#475569]">{facets.count} companies · ONNX semantic affinity vs your verified graph</div>
+          <div className="text-[11px] text-[#475569]">{facets.count} companies · matched to your skills & experience</div>
         </div>
         <button
           data-testid="queue-selected-companies"

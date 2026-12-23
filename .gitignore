@@ -12,3 +12,6 @@ data/
 *.log
 .vite
 .rsbuild-cache
+
+# electron-builder packaging output
+release/
