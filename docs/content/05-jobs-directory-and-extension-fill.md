@@ -45,6 +45,10 @@ One click on **Pin to Jobs Board** posts the posting to POST /api/jobs/pin, dedu
 
 **Walk Through Form Fill** starts a transparent checklist the user watches live: step 1 populates profile fields and links; step 2 attaches the tailored PDF through the native DataTransfer file channel; step 3 applies remembered screening answers from the memory bank — novel questions still offer inline save; step 4 is the amber human gate: the extension pauses, you review everything, and you press submit yourself. Always. The milestone for every step streams from the content script into the panel in real time.
 
+### Canonical Indian & global screening fields
+
+The semantic form mapper carries dedicated slots for the fields Indian and global portals ask most: **Current CTC** and **Expected CTC** map to distinct compensation slots (never conflated), **Notice Period** resolves select/radio/text variants, and **Work Authorization** understands radio-button phrasing. Values come from the canonical answers you save once in Profiles → Email & Answers. When a required field maps confidently but you have not saved a canonical answer yet, the pipeline refuses to submit empty — it surfaces the gap at the amber human gate, and the answer you type joins the memory bank for every future application.
+
 ## Session activity timeline
 
 Every milestone — page scanned, job pinned, draft tailored, fill paused for review, submission confirmed — is written durably to the SQLite activity log and merged into the dashboard Activity timeline, so the complete audit of every copilot session survives restarts and is inspectable in one place.

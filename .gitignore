@@ -41,3 +41,8 @@ tests/load/bench-data/
 _gauntlet-backup-*/
 _*.log
 _*.txt
+# transient mission artifacts ? user-data backups & runner logs
+_master-backup*/
+_gauntlet-backup*/
+_*.log
+_*.err

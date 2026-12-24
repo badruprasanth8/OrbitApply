@@ -15,10 +15,12 @@ const CANONICAL_SLOTS = [
   { slot: 'portfolioUrl', desc: 'portfolio website personal site url github', priors: ['portfolio', 'website', 'personal site', 'github', 'url', 'site', 'uri'], types: ['url', 'text'] },
   { slot: 'headline', desc: 'professional headline current job title role', priors: ['headline', 'current title', 'job title', 'current role', 'position title'], types: ['text'] },
   { slot: 'yearsExperience', desc: 'total years of professional work experience', priors: ['years', 'experience', 'years of experience', 'total years', 'yoe', 'how many years', 'shipped production', 'enterprise engineering experience'], types: ['number', 'text', 'select'] },
-  { slot: 'desiredSalary', desc: 'desired target annual compensation salary expectation usd', priors: ['salary', 'compensation', 'comp', 'pay', 'ctc', 'expectation', 'target annual', 'annual salary', 'compensation range', 'targeting'], types: ['number', 'text'] },
-  { slot: 'workMode', desc: 'preferred work arrangement remote hybrid onsite', priors: ['remote', 'hybrid', 'onsite', 'on-site', 'work arrangement', 'work mode', 'work preference', 'arrangement'], types: ['select', 'text'] },
-  { slot: 'workAuthorization', desc: 'are you legally authorized to work in this country yes or no', priors: ['authorized', 'authorization', 'work auth', 'legally authorized', 'eligible to work', 'right to work'], types: ['select', 'text'] },
-  { slot: 'sponsorship', desc: 'will you now or in the future require visa sponsorship', priors: ['sponsorship', 'sponsor', 'visa', 'h1b', 'immigration'], types: ['select', 'text'] },
+  { slot: 'desiredSalary', desc: 'desired target expected annual compensation salary expectation ctc', priors: ['salary', 'compensation', 'comp', 'pay', 'expectation', 'target annual', 'annual salary', 'compensation range', 'targeting', 'expected ctc', 'expected salary', 'expected compensation', 'desired salary'], types: ['number', 'text'] },
+  { slot: 'currentSalary', desc: 'current present annual compensation salary ctc earnings today', priors: ['current ctc', 'current salary', 'present ctc', 'current compensation', 'present salary', 'current annual', 'existing ctc', 'current pay'], types: ['number', 'text'] },
+  { slot: 'noticePeriod', desc: 'notice period how soon can you join earliest start joining availability', priors: ['notice period', 'notice days', 'notice in days', 'how soon can you join', 'earliest joining', 'when can you start', 'availability to start', 'joining time', 'able to join', 'joining date', 'start date availability'], types: ['select', 'text', 'number', 'radio'] },
+  { slot: 'workMode', desc: 'preferred work arrangement remote hybrid onsite', priors: ['remote', 'hybrid', 'onsite', 'on-site', 'work arrangement', 'work mode', 'work preference', 'arrangement'], types: ['select', 'text', 'radio'] },
+  { slot: 'workAuthorization', desc: 'are you legally authorized to work in this country yes or no', priors: ['authorized', 'authorization', 'work auth', 'legally authorized', 'eligible to work', 'right to work'], types: ['select', 'text', 'radio'] },
+  { slot: 'sponsorship', desc: 'will you now or in the future require visa sponsorship', priors: ['sponsorship', 'sponsor', 'visa', 'h1b', 'immigration'], types: ['select', 'text', 'radio'] },
   { slot: 'education', desc: 'education background degree university school', priors: ['education', 'degree', 'university', 'school', 'college', 'academic'], types: ['text', 'textarea'] },
   { slot: 'skills', desc: 'core skills technologies tech stack expertise', priors: ['skills', 'technologies', 'tech stack', 'core skills', 'expertise', 'competencies', 'stack'], types: ['text', 'textarea'] },
   { slot: 'coverNote', desc: 'cover letter note message to the hiring team', priors: ['cover letter', 'cover note', 'message', 'additional information', 'anything else', 'blurb', 'pitch'], types: ['textarea'] },
@@ -307,12 +309,14 @@ function resolveSlotValue(slot, profile, job) {
     case 'portfolioUrl': return p.portfolioUrl ?? '';
     case 'headline': return p.headline ?? '';
     case 'yearsExperience': return p.yearsExperience ? String(p.yearsExperience) : '';
-    case 'desiredSalary': return p.minSalary ? String(p.minSalary) : '';
+    case 'desiredSalary': return p.expectedCtc ?? (p.minSalary ? String(p.minSalary) : '');
+    case 'currentSalary': return p.currentCtc ?? '';
+    case 'noticePeriod': return p.noticePeriod ?? '';
     case 'workMode': {
       const wm = p.workMode ?? 'any';
       return wm === 'any' ? 'Remote' : wm.charAt(0).toUpperCase() + wm.slice(1);
     }
-    case 'workAuthorization': return 'Yes';
+    case 'workAuthorization': return p.workAuthorization ?? 'Yes';
     case 'sponsorship': return 'No';
     case 'education': return p.education ?? '';
     case 'skills': return (p.skills ?? []).slice(0, 10).join(', ');
@@ -520,6 +524,18 @@ export async function analyzeAndMapForm({ fields, html, profile, job }) {
         kind: 'low-confidence-required',
         confidence: mapping?.confidence ?? 0,
         inputType: field.inputType,
+      });
+    } else if (mapping?.matchedSlot && mapping.matchedSlot !== 'humanMemory' && field.required && !mapping.valueToFill) {
+      // honest gap: we KNOW what the field asks (high-confidence slot) but the
+      // profile carries no canonical answer — never silently submit empty;
+      // surface it at the human gate so the saved answer enriches memory.
+      humanInputRequired.push({
+        fieldId: field.fieldId,
+        label,
+        kind: 'missing-canonical-value',
+        confidence: mapping.confidence,
+        inputType: field.inputType,
+        matchedSlot: mapping.matchedSlot,
       });
     } else if (!mapping?.matchedSlot && isQuestionLikeFreeText(field)) {
       humanInputRequired.push({

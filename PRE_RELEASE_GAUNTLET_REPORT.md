@@ -89,3 +89,42 @@ npx tsc --noEmit                           # clean
 npx vitest run                             # 356/356
 node scripts/run-bdd-e2e.mjs               # 92/92 at both viewports
 ```
+
+---
+
+# Master Pre-Release Validation Cycle — 2027–2028 Market Survival Benchmark
+
+**Method:** full self-healing loop — tsc, vitest, BDD at both viewports, 120-resume chaos gauntlet, pillar benchmark (`scripts/pillar-benchmark.mjs`), visual audit, packaging dry-run.
+**Data safety:** fresh backup `_master-backup-20261224-201556/`; gauntlet isolation unchanged (isolated `:4277` + own `ORBIT_DATA_DIR`); master profile verified pristine after every mutating gate.
+
+## Market Survival Pillar benchmark — 22/22 probes green
+
+| Pillar | Evidence |
+|---|---|
+| **P1 — Ghost defense & early-bird** | `45 days`→ghost-warning, `30+ days`→ghost-warning, repost→repost-warning, `6h`/`1d`→early-bird, `5d`→active — all correct bands in 8–20ms |
+| **P1 — Directory speed** | company directory median **1.5ms**, p95 **2.8ms** (live 1,021 employers; gauntlet certified p95 **4ms** at 10,000-row scale) |
+| **P2 — Zero hallucination** | impossible-skill JD (Rust/Kubernetes/eBPF/blockchain) tailors with **zero invented skills**; low-fit JD never inflates match score |
+| **P3 — Canonical Indian/global fields** | Current CTC→`currentSalary` (80%), Expected CTC→`desiredSalary` (80%), Notice Period→`noticePeriod` (82%), work-auth radio→`workAuthorization` (80%) — all autofill canonical answers |
+| **P3 — Honest gaps** | required field with no canonical answer surfaces at the human gate (`missing-canonical-value`) — never silently submits empty |
+| **P4 — Interview defense** | BDD live-qwen scenarios green: STAR-story prep mentions real profile facts (verified company names/metrics); subagent registry serves all 5 lanes |
+| **P5 — Speed & local control** | form-mapper analyze 22ms; guided-fill BDD scenarios green; tray control center manages all services with zero subscription dependency |
+| **/docs portal** | 67KB html, zero external metaphors, tray module present, Try-in-Orbit-AI deep links present |
+
+## Defects healed in this cycle
+
+1. **Missing canonical slots (real product gap)** — the semantic form mapper had no `currentSalary` or `noticePeriod` slots: "Current CTC" weakly mismapped to `desiredSalary` (41%, wrong semantic — current ≠ expected), notice-period fields didn't map at all, and radio-button inputs were excluded from type priors. Added both slots with Indian-vocabulary priors, `radio` type support, and canonical value resolution from the profile's Email & Answers fields (`currentCtc`/`expectedCtc`/`noticePeriod`/`workAuthorization`).
+2. **Silent-empty hazard** — required fields mapping confidently but lacking canonical answers would have submitted empty. They now surface at the human gate with kind `missing-canonical-value`.
+3. **Near-miss data-safety catch** — the first benchmark draft used the qa-memory save+clear cycle for a probe; `/api/qa-memory/clear` purges the ENTIRE bank unfiltered. Probe removed before execution; similarity contract remains validated by the live BDD scenario.
+
+## Gate results — final iteration
+
+| Gate | Result |
+|---|---|
+| tsc `--noEmit` | clean, exit 0 |
+| vitest | **389/389** (46 files, incl. 14/14 form-intelligence e2e) exit 0 |
+| BDD 1440×900 | **106/106** |
+| BDD 1280×800 | **106/106** |
+| Chaos gauntlet | **151/151 — ALL GREEN** (Suite A ingestion, A2 LLM accuracy, B export load, C query load p95 8ms, D injection defense 5/5, E unicode/voice/zero-resume, F extension stress 0 dupes RSS 515→515MB) |
+| Pillar benchmark | **22/22** |
+| Visual audit | **zero defects both viewports** (tray, gallery, palettes, multipage, mirror slider) |
+| `npm run pack` | exit 0 — OrbitApply.exe + all electron files in app.asar |

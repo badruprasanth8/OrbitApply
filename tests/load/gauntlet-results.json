@@ -1,19 +1,19 @@
 {
-  "when": "2026-12-24T12:10:14.369Z",
+  "when": "2026-12-24T15:07:55.560Z",
   "summary": {
     "ingestion": {
-      "p50": 18,
-      "p95": 5146,
+      "p50": 19,
+      "p95": 5690,
       "failures": []
     },
     "llm": {
       "correct": 12,
       "total": 12,
-      "p50": 12783,
-      "p95": 20235
+      "p50": 12422,
+      "p95": 19344
     },
     "export": {
-      "wallMs": 17113,
+      "wallMs": 16568,
       "pdfOk": 25,
       "docxOk": 25,
       "parityOk": 25,
@@ -29,126 +29,126 @@
       "name": "extract vector-01-fin-hi.pdf",
       "pass": true,
       "detail": "",
-      "ms": 447
+      "ms": 373
     },
     {
       "suite": "A",
       "name": "extract vector-02-pm-ta.pdf",
       "pass": true,
       "detail": "",
-      "ms": 431
+      "ms": 362
     },
     {
       "suite": "A",
       "name": "extract vector-03-swe-de.pdf",
       "pass": true,
       "detail": "",
-      "ms": 416
+      "ms": 349
     },
     {
       "suite": "A",
       "name": "extract vector-04-swe-es.pdf",
       "pass": true,
       "detail": "",
-      "ms": 415
+      "ms": 354
     },
     {
       "suite": "A",
       "name": "extract vector-05-fin-fr.pdf",
       "pass": true,
       "detail": "",
-      "ms": 45
+      "ms": 40
     },
     {
       "suite": "A",
       "name": "extract vector-06-swe.pdf",
       "pass": true,
       "detail": "",
-      "ms": 54
+      "ms": 51
     },
     {
       "suite": "A",
       "name": "extract vector-07-swe.pdf",
       "pass": true,
       "detail": "",
-      "ms": 61
+      "ms": 59
     },
     {
       "suite": "A",
       "name": "extract vector-08-health.pdf",
       "pass": true,
       "detail": "",
-      "ms": 350
+      "ms": 384
     },
     {
       "suite": "A",
       "name": "extract vector-09-swe.pdf",
       "pass": true,
       "detail": "",
-      "ms": 332
+      "ms": 373
     },
     {
       "suite": "A",
       "name": "extract vector-10-fin.pdf",
       "pass": true,
       "detail": "",
-      "ms": 29
+      "ms": 26
     },
     {
       "suite": "A",
       "name": "extract vector-11-pm.pdf",
       "pass": true,
       "detail": "",
-      "ms": 26
+      "ms": 29
     },
     {
       "suite": "A",
       "name": "extract vector-12-ops.pdf",
       "pass": true,
       "detail": "",
-      "ms": 24
+      "ms": 22
     },
     {
       "suite": "A",
       "name": "extract vector-13-ops.pdf",
       "pass": true,
       "detail": "",
-      "ms": 36
+      "ms": 21
     },
     {
       "suite": "A",
       "name": "extract vector-14-pm.pdf",
       "pass": true,
       "detail": "",
-      "ms": 36
+      "ms": 23
     },
     {
       "suite": "A",
       "name": "extract vector-15-pm.pdf",
       "pass": true,
       "detail": "",
-      "ms": 29
+      "ms": 27
     },
     {
       "suite": "A",
       "name": "extract vector-16-sales.pdf",
       "pass": true,
       "detail": "",
-      "ms": 24
+      "ms": 29
     },
     {
       "suite": "A",
       "name": "extract vector-17-sales.pdf",
       "pass": true,
       "detail": "",
-      "ms": 20
+      "ms": 27
     },
     {
       "suite": "A",
       "name": "extract vector-18-pm.pdf",
       "pass": true,
       "detail": "",
-      "ms": 22
+      "ms": 23
     },
     {
       "suite": "A",
@@ -162,14 +162,14 @@
       "name": "extract vector-20-data.pdf",
       "pass": true,
       "detail": "",
-      "ms": 21
+      "ms": 25
     },
     {
       "suite": "A",
       "name": "extract vector-21-data.pdf",
       "pass": true,
       "detail": "",
-      "ms": 23
+      "ms": 26
     },
     {
       "suite": "A",
@@ -190,63 +190,63 @@
       "name": "extract vector-24-pm.pdf",
       "pass": true,
       "detail": "",
-      "ms": 16
+      "ms": 18
     },
     {
       "suite": "A",
       "name": "extract vector-25-fin.pdf",
       "pass": true,
       "detail": "",
-      "ms": 21
+      "ms": 19
     },
     {
       "suite": "A",
       "name": "extract vector-26-pm.pdf",
       "pass": true,
       "detail": "",
-      "ms": 19
+      "ms": 17
     },
     {
       "suite": "A",
       "name": "extract vector-27-swe.pdf",
       "pass": true,
       "detail": "",
-      "ms": 14
+      "ms": 17
     },
     {
       "suite": "A",
       "name": "extract vector-28-fin.pdf",
       "pass": true,
       "detail": "",
-      "ms": 16
+      "ms": 18
     },
     {
       "suite": "A",
       "name": "extract vector-29-fin.pdf",
       "pass": true,
       "detail": "",
-      "ms": 14
+      "ms": 13
     },
     {
       "suite": "A",
       "name": "extract vector-30-ops.pdf",
       "pass": true,
       "detail": "",
-      "ms": 19
+      "ms": 25
     },
     {
       "suite": "A",
       "name": "extract vector-31-pm.pdf",
       "pass": true,
       "detail": "",
-      "ms": 24
+      "ms": 28
     },
     {
       "suite": "A",
       "name": "extract vector-32-pm.pdf",
       "pass": true,
       "detail": "",
-      "ms": 19
+      "ms": 16
     },
     {
       "suite": "A",
@@ -260,378 +260,378 @@
       "name": "extract vector-34-health.pdf",
       "pass": true,
       "detail": "",
-      "ms": 13
+      "ms": 15
     },
     {
       "suite": "A",
       "name": "extract vector-35-swe.pdf",
       "pass": true,
       "detail": "",
-      "ms": 14
+      "ms": 30
     },
     {
       "suite": "A",
       "name": "extract vector-36-health.pdf",
       "pass": true,
       "detail": "",
-      "ms": 15
+      "ms": 40
     },
     {
       "suite": "A",
       "name": "extract vector-37-fin.pdf",
       "pass": true,
       "detail": "",
-      "ms": 30
+      "ms": 53
     },
     {
       "suite": "A",
       "name": "extract vector-38-sales.pdf",
       "pass": true,
       "detail": "",
-      "ms": 32
+      "ms": 45
     },
     {
       "suite": "A",
       "name": "extract vector-39-pm.pdf",
       "pass": true,
       "detail": "",
-      "ms": 33
+      "ms": 43
     },
     {
       "suite": "A",
       "name": "extract vector-40-hr.pdf",
       "pass": true,
       "detail": "",
-      "ms": 36
+      "ms": 43
     },
     {
       "suite": "A",
       "name": "ocr image-01.jpg",
       "pass": true,
       "detail": "",
-      "ms": 2162
+      "ms": 2936
     },
     {
       "suite": "A",
       "name": "raster honesty raster-01.pdf",
       "pass": true,
       "detail": "",
-      "ms": 25
+      "ms": 31
     },
     {
       "suite": "A",
       "name": "ocr image-02.png",
       "pass": true,
       "detail": "",
-      "ms": 2191
+      "ms": 2836
     },
     {
       "suite": "A",
       "name": "raster honesty raster-02.pdf",
       "pass": true,
       "detail": "",
-      "ms": 8
+      "ms": 9
     },
     {
       "suite": "A",
       "name": "ocr image-03.webp",
       "pass": true,
       "detail": "",
-      "ms": 1962
+      "ms": 2751
     },
     {
       "suite": "A",
       "name": "raster honesty raster-03.pdf",
       "pass": true,
       "detail": "",
-      "ms": 41
+      "ms": 127
     },
     {
       "suite": "A",
       "name": "ocr image-04.jpg",
       "pass": true,
       "detail": "",
-      "ms": 1953
+      "ms": 2569
     },
     {
       "suite": "A",
       "name": "raster honesty raster-04.pdf",
       "pass": true,
       "detail": "",
-      "ms": 9
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "ocr image-05.png",
       "pass": true,
       "detail": "",
-      "ms": 1184
+      "ms": 1356
     },
     {
       "suite": "A",
       "name": "raster honesty raster-05.pdf",
       "pass": true,
       "detail": "",
-      "ms": 12
+      "ms": 7
     },
     {
       "suite": "A",
       "name": "ocr image-06.webp",
       "pass": true,
       "detail": "",
-      "ms": 2833
+      "ms": 4023
     },
     {
       "suite": "A",
       "name": "raster honesty raster-06.pdf",
       "pass": true,
       "detail": "",
-      "ms": 12
+      "ms": 8
     },
     {
       "suite": "A",
       "name": "ocr image-07.jpg",
       "pass": true,
       "detail": "",
-      "ms": 4413
+      "ms": 6334
     },
     {
       "suite": "A",
       "name": "raster honesty raster-07.pdf",
       "pass": true,
       "detail": "",
-      "ms": 14
+      "ms": 5
     },
     {
       "suite": "A",
       "name": "ocr image-08.png",
       "pass": true,
       "detail": "",
-      "ms": 5360
+      "ms": 7691
     },
     {
       "suite": "A",
       "name": "raster honesty raster-08.pdf",
       "pass": true,
       "detail": "",
-      "ms": 16
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "ocr image-09.webp",
       "pass": true,
       "detail": "",
-      "ms": 6241
+      "ms": 8771
     },
     {
       "suite": "A",
       "name": "raster honesty raster-09.pdf",
       "pass": true,
       "detail": "",
-      "ms": 7
+      "ms": 30
     },
     {
       "suite": "A",
       "name": "ocr image-10.jpg",
       "pass": true,
       "detail": "",
-      "ms": 6008
+      "ms": 7288
     },
     {
       "suite": "A",
       "name": "raster honesty raster-10.pdf",
       "pass": true,
       "detail": "",
-      "ms": 7
+      "ms": 9
     },
     {
       "suite": "A",
       "name": "extract word-01-ops-hi.docx",
       "pass": true,
       "detail": "",
-      "ms": 4
+      "ms": 32
     },
     {
       "suite": "A",
       "name": "extract word-02-data-ta.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "extract word-03-health-de.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 5
     },
     {
       "suite": "A",
       "name": "extract word-04-hr-es.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "extract word-05-health.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 8
     },
     {
       "suite": "A",
       "name": "extract word-06-ops.docx",
       "pass": true,
       "detail": "",
-      "ms": 2
+      "ms": 5
     },
     {
       "suite": "A",
       "name": "extract word-07-ops.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 7
     },
     {
       "suite": "A",
       "name": "extract word-08-swe.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "extract word-09-swe.docx",
       "pass": true,
       "detail": "",
-      "ms": 2
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "extract word-10-fin.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "extract word-11-sales.docx",
       "pass": true,
       "detail": "",
-      "ms": 2
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "extract word-12-ops.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 5
     },
     {
       "suite": "A",
       "name": "extract word-13-data.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 5
     },
     {
       "suite": "A",
       "name": "extract word-14-ops.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 33
     },
     {
       "suite": "A",
       "name": "extract word-15-sales.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 18
     },
     {
       "suite": "A",
       "name": "extract word-16-hr.docx",
       "pass": true,
       "detail": "",
-      "ms": 4
+      "ms": 13
     },
     {
       "suite": "A",
       "name": "extract word-17-fin.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 19
     },
     {
       "suite": "A",
       "name": "extract word-18-pm.docx",
       "pass": true,
       "detail": "",
-      "ms": 2
+      "ms": 20
     },
     {
       "suite": "A",
       "name": "extract word-19-swe.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "extract word-20-data.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "unicode ml-01-hi.pdf",
       "pass": true,
       "detail": "",
-      "ms": 31
+      "ms": 40
     },
     {
       "suite": "A",
       "name": "unicode ml-02-ta.docx",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 5
     },
     {
       "suite": "A",
       "name": "multilingual ocr ml-03-de.png",
       "pass": true,
       "detail": "",
-      "ms": 6044
+      "ms": 6095
     },
     {
       "suite": "A",
       "name": "unicode ml-04-es.pdf",
       "pass": true,
       "detail": "",
-      "ms": 23
+      "ms": 29
     },
     {
       "suite": "A",
       "name": "unicode ml-05-fr.docx",
       "pass": true,
       "detail": "",
-      "ms": 6
+      "ms": 5
     },
     {
       "suite": "A",
       "name": "multilingual ocr ml-06-hi.png (indic script — eng model limitation honest)",
       "pass": true,
       "detail": "indic-script-ocr-limited",
-      "ms": 6164
+      "ms": 5690
     },
     {
       "suite": "A",
       "name": "unicode ml-07-ta.pdf",
       "pass": true,
       "detail": "",
-      "ms": 30
+      "ms": 27
     },
     {
       "suite": "A",
@@ -645,84 +645,84 @@
       "name": "multilingual ocr ml-09-es.png",
       "pass": true,
       "detail": "",
-      "ms": 5146
+      "ms": 4556
     },
     {
       "suite": "A",
       "name": "unicode ml-10-fr.pdf",
       "pass": true,
       "detail": "",
-      "ms": 22
+      "ms": 26
     },
     {
       "suite": "A",
       "name": "unicode ml-11-hi.docx",
       "pass": true,
       "detail": "",
-      "ms": 4
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "multilingual ocr ml-12-ta.png (indic script — eng model limitation honest)",
       "pass": true,
       "detail": "indic-script-ocr-limited",
-      "ms": 4587
+      "ms": 4088
     },
     {
       "suite": "A",
       "name": "unicode ml-13-de.pdf",
       "pass": true,
       "detail": "",
-      "ms": 28
+      "ms": 16
     },
     {
       "suite": "A",
       "name": "unicode ml-14-es.docx",
       "pass": true,
       "detail": "",
-      "ms": 5
+      "ms": 4
     },
     {
       "suite": "A",
       "name": "multilingual ocr ml-15-fr.png",
       "pass": true,
       "detail": "",
-      "ms": 4745
+      "ms": 4264
     },
     {
       "suite": "A",
       "name": "audio honest refusal voice-01.wav",
       "pass": true,
       "detail": "",
-      "ms": 3
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "audio honest refusal voice-02.wav",
       "pass": true,
       "detail": "",
-      "ms": 20
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "audio honest refusal voice-03.wav",
       "pass": true,
       "detail": "",
-      "ms": 5
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "audio honest refusal voice-04.wav",
       "pass": true,
       "detail": "",
-      "ms": 4
+      "ms": 6
     },
     {
       "suite": "A",
       "name": "audio honest refusal voice-05.wav",
       "pass": true,
       "detail": "",
-      "ms": 4
+      "ms": 6
     },
     {
       "suite": "A",
@@ -736,21 +736,21 @@
       "name": "audio honest refusal voice-07.wav",
       "pass": true,
       "detail": "",
-      "ms": 27
+      "ms": 5
     },
     {
       "suite": "A",
       "name": "audio honest refusal voice-08.wav",
       "pass": true,
       "detail": "",
-      "ms": 5
+      "ms": 3
     },
     {
       "suite": "A",
       "name": "audio honest refusal voice-09.wav",
       "pass": true,
       "detail": "",
-      "ms": 6
+      "ms": 8
     },
     {
       "suite": "A",
@@ -764,14 +764,14 @@
       "name": "edge zero-byte",
       "pass": true,
       "detail": "",
-      "ms": 2
+      "ms": 3
     },
     {
       "suite": "A",
       "name": "edge exe-renamed",
       "pass": true,
       "detail": "",
-      "ms": 2
+      "ms": 4
     },
     {
       "suite": "A",
@@ -785,28 +785,28 @@
       "name": "edge oversized-15mb",
       "pass": true,
       "detail": "",
-      "ms": 195
+      "ms": 193
     },
     {
       "suite": "A",
       "name": "edge xss-in-bullets",
       "pass": true,
       "detail": "",
-      "ms": 18
+      "ms": 23
     },
     {
       "suite": "A",
       "name": "edge prompt-injection",
       "pass": true,
       "detail": "",
-      "ms": 17
+      "ms": 18
     },
     {
       "suite": "A",
       "name": "edge encrypted-corrupt",
       "pass": true,
       "detail": "",
-      "ms": 4
+      "ms": 5
     },
     {
       "suite": "A",
@@ -820,32 +820,32 @@
       "name": "edge blank-page",
       "pass": true,
       "detail": "",
-      "ms": 4
+      "ms": 3
     },
     {
       "suite": "A",
       "name": "edge unicode-stress",
       "pass": true,
       "detail": "",
-      "ms": 151
+      "ms": 282
     },
     {
       "suite": "A",
       "name": "edge whitespace-docx",
       "pass": true,
       "detail": "",
-      "ms": 4
+      "ms": 8
     },
     {
       "suite": "A",
-      "name": "ingestion throughput p50/p95 measured (18/5146ms)",
+      "name": "ingestion throughput p50/p95 measured (19/5690ms)",
       "pass": true,
       "detail": "",
       "ms": 0
     },
     {
       "suite": "A",
-      "name": "memory ceiling steady-state < 600MB (peak 428MB)",
+      "name": "memory ceiling steady-state < 600MB (peak 394MB)",
       "pass": true,
       "detail": "",
       "ms": 0
@@ -855,84 +855,84 @@
       "name": "llm profile vector-01-fin-hi.pdf",
       "pass": true,
       "detail": "",
-      "ms": 19322
+      "ms": 18837
     },
     {
       "suite": "A2",
       "name": "llm profile vector-02-pm-ta.pdf",
       "pass": true,
       "detail": "",
-      "ms": 6906
+      "ms": 7226
     },
     {
       "suite": "A2",
       "name": "llm profile vector-03-swe-de.pdf",
       "pass": true,
       "detail": "",
-      "ms": 6955
+      "ms": 5872
     },
     {
       "suite": "A2",
       "name": "llm profile vector-04-swe-es.pdf",
       "pass": true,
       "detail": "",
-      "ms": 16493
+      "ms": 16319
     },
     {
       "suite": "A2",
       "name": "llm profile word-01-ops-hi.docx",
       "pass": true,
       "detail": "",
-      "ms": 12783
+      "ms": 12422
     },
     {
       "suite": "A2",
       "name": "llm profile word-02-data-ta.docx",
       "pass": true,
       "detail": "",
-      "ms": 6772
+      "ms": 7411
     },
     {
       "suite": "A2",
       "name": "llm profile word-03-health-de.docx",
       "pass": true,
       "detail": "",
-      "ms": 13875
+      "ms": 12716
     },
     {
       "suite": "A2",
       "name": "llm profile word-04-hr-es.docx",
       "pass": true,
       "detail": "",
-      "ms": 7251
+      "ms": 7157
     },
     {
       "suite": "A2",
       "name": "llm profile ml-01-hi.pdf",
       "pass": true,
       "detail": "",
-      "ms": 14426
+      "ms": 15792
     },
     {
       "suite": "A2",
       "name": "llm profile ml-02-ta.docx",
       "pass": true,
       "detail": "",
-      "ms": 6462
+      "ms": 6126
     },
     {
       "suite": "A2",
       "name": "llm profile ml-03-de.png",
       "pass": true,
       "detail": "",
-      "ms": 20235
+      "ms": 19344
     },
     {
       "suite": "A2",
       "name": "llm profile ml-04-es.pdf",
       "pass": true,
       "detail": "",
-      "ms": 19115
+      "ms": 16287
     },
     {
       "suite": "B",
@@ -950,35 +950,35 @@
     },
     {
       "suite": "C",
-      "name": "companies page 1 < 25ms (min 3ms p95 4ms @10k/5k rows)",
+      "name": "companies page 1 < 25ms (min 3ms p95 6ms @10k/5k rows)",
       "pass": true,
       "detail": "",
       "ms": 0
     },
     {
       "suite": "C",
-      "name": "companies search < 25ms (min 2ms p95 5ms @10k/5k rows)",
+      "name": "companies search < 25ms (min 3ms p95 5ms @10k/5k rows)",
       "pass": true,
       "detail": "",
       "ms": 0
     },
     {
       "suite": "C",
-      "name": "companies filtered < 25ms (min 2ms p95 4ms @10k/5k rows)",
+      "name": "companies filtered < 25ms (min 2ms p95 6ms @10k/5k rows)",
       "pass": true,
       "detail": "",
       "ms": 0
     },
     {
       "suite": "C",
-      "name": "activity timeline < 25ms (min 7ms p95 9ms @10k/5k rows)",
+      "name": "activity timeline < 25ms (min 5ms p95 8ms @10k/5k rows)",
       "pass": true,
       "detail": "",
       "ms": 0
     },
     {
       "suite": "C",
-      "name": "session events < 25ms (min 4ms p95 7ms @10k/5k rows)",
+      "name": "session events < 25ms (min 4ms p95 6ms @10k/5k rows)",
       "pass": true,
       "detail": "",
       "ms": 0
@@ -1076,7 +1076,7 @@
     },
     {
       "suite": "F",
-      "name": "backend RSS stable through extension stress (513→513MB)",
+      "name": "backend RSS stable through extension stress (515→515MB)",
       "pass": true,
       "detail": "",
       "ms": 0

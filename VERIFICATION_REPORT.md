@@ -1,6 +1,20 @@
 ﻿# Verification Report — Persistent Browser Side Panel & Live Job Session Walkthrough
 
-Date: 2026-12-24 · Branch: master · Test gate: **356/356 passing (44 files)** · tsc: clean · Live BDD: **92/92 at 1440×900 and 1280×800**
+Date: 2026-12-24 · Branch: master · Test gate: **389/389 passing (46 files)** · tsc: clean · Live BDD: **106/106 at 1440×900 and 1280×800**
+
+## -1. Latest cycle — Master Pre-Release Validation (tray control center, design studio, pillar benchmark)
+
+| Gate | Result |
+|---|---|
+| BDD both viewports, final code | 106/106 + 106/106 |
+| Chaos gauntlet (120 corpus, 151 scenarios) | 151/151 ALL GREEN |
+| Market-survival pillar benchmark | 22/22 probes green |
+| Visual audit (tray, gallery, palettes, multipage, mirror slider) | zero defects both viewports |
+| `npm run pack` | exit 0, all 7 electron artifacts in app.asar |
+
+Healed: templates-tab blind fine-tuning (live A4 preview mounted), stale-palette accent veto (staleness gate), missing Current-CTC/Notice-Period form slots (canonical Indian/global vocabulary + radio priors), silent-empty required fields (human-gated). Data-safety catch: removed a benchmark probe that would have purged the QA-memory bank. Full detail: `PRE_RELEASE_GAUNTLET_REPORT.md`.
+
+---
 
 ## 0. Current cycle — chrome.sidePanel copilot, ambient detection, guided human-in-the-loop fill
 

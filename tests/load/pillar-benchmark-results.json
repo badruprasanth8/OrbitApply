@@ -1,0 +1,159 @@
+{
+  "at": "2026-12-24T15:03:17.031Z",
+  "results": [
+    {
+      "pillar": 1,
+      "name": "postedAge \"45 days ago\" -> ghost-warning",
+      "pass": true,
+      "detail": "got ghost-warning",
+      "ms": 11
+    },
+    {
+      "pillar": 1,
+      "name": "postedAge \"30+ days ago\" -> ghost-warning",
+      "pass": true,
+      "detail": "got ghost-warning",
+      "ms": 10
+    },
+    {
+      "pillar": 1,
+      "name": "postedAge \"Reposted 2 weeks ago\" -> repost-warning",
+      "pass": true,
+      "detail": "got repost-warning",
+      "ms": 7
+    },
+    {
+      "pillar": 1,
+      "name": "postedAge \"6 hours ago\" -> early-bird",
+      "pass": true,
+      "detail": "got early-bird",
+      "ms": 8
+    },
+    {
+      "pillar": 1,
+      "name": "postedAge \"1 day ago\" -> early-bird",
+      "pass": true,
+      "detail": "got early-bird",
+      "ms": 7
+    },
+    {
+      "pillar": 1,
+      "name": "postedAge \"5 days ago\" -> active",
+      "pass": true,
+      "detail": "got active",
+      "ms": 8
+    },
+    {
+      "pillar": 1,
+      "name": "company directory query latency < 25ms (median)",
+      "pass": true,
+      "detail": "median 1.9ms",
+      "ms": 0
+    },
+    {
+      "pillar": 1,
+      "name": "company directory query latency < 25ms (p95)",
+      "pass": true,
+      "detail": "p95 2.8ms",
+      "ms": 0
+    },
+    {
+      "pillar": 1,
+      "name": "direct company directory holds 1000+ employers",
+      "pass": true,
+      "detail": "total 1021",
+      "ms": 0
+    },
+    {
+      "pillar": 2,
+      "name": "tailoring invents zero unverified skills",
+      "pass": true,
+      "detail": "no invented skills",
+      "ms": 4
+    },
+    {
+      "pillar": 2,
+      "name": "low-fit JD honestly scores low (no inflation)",
+      "pass": true,
+      "detail": "score null",
+      "ms": 0
+    },
+    {
+      "pillar": 3,
+      "name": "Current CTC maps currentSalary + autofills canonical answer",
+      "pass": true,
+      "detail": "currentSalary/80% val=6,00,000",
+      "ms": 0
+    },
+    {
+      "pillar": 3,
+      "name": "Expected CTC maps desiredSalary + autofills canonical answer",
+      "pass": true,
+      "detail": "desiredSalary/80% val=9,00,000",
+      "ms": 0
+    },
+    {
+      "pillar": 3,
+      "name": "Notice Period maps noticePeriod + autofills select option",
+      "pass": true,
+      "detail": "noticePeriod/82% val=30 days",
+      "ms": 0
+    },
+    {
+      "pillar": 3,
+      "name": "Work authorization radio maps + autofills canonical answer",
+      "pass": true,
+      "detail": "workAuthorization/80% val=Yes - Indian citizen",
+      "ms": 0
+    },
+    {
+      "pillar": 3,
+      "name": "missing canonical answers surface at the human gate (never silent empty)",
+      "pass": true,
+      "detail": "1 gap(s)",
+      "ms": 0
+    },
+    {
+      "pillar": 5,
+      "name": "form-mapper analyze responds within guided-fill budget",
+      "pass": true,
+      "detail": "29ms status 200",
+      "ms": 0
+    },
+    {
+      "pillar": 5,
+      "name": "service status endpoint exposes core/model health",
+      "pass": true,
+      "detail": "ok,services,lowSpec,automation",
+      "ms": 0
+    },
+    {
+      "pillar": "docs",
+      "name": "docs portal serves html",
+      "pass": true,
+      "detail": "67244 bytes",
+      "ms": 0
+    },
+    {
+      "pillar": "docs",
+      "name": "zero external product metaphors",
+      "pass": true,
+      "detail": "clean",
+      "ms": 0
+    },
+    {
+      "pillar": "docs",
+      "name": "tray module section present",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "pillar": "docs",
+      "name": "try-in-orbit-ai deep links present",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    }
+  ]
+}
