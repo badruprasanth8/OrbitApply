@@ -38,8 +38,19 @@ export function renderMarkdown(md) {
       continue;
     }
     if (inCode) { codeBuf.push(line); continue; }
-    if (/^### /.test(line)) { flushList(); out.push('<h3>' + inline(line.slice(4)) + '</h3>'); continue; }
+    if (/^### /.test(line)) { flushList(); out.push('<h4>' + inline(line.slice(4)) + '</h4>'); continue; }
     if (/^## /.test(line)) { flushList(); out.push('<h3>' + inline(line.slice(3)) + '</h3>'); continue; }
+    // single-# headings must render as headings — leaking the raw '#' into
+    // user-facing copy was the visible parser bug
+    if (/^# /.test(line)) { flushList(); out.push('<h3 class="md-h1">' + inline(line.slice(2)) + '</h3>'); continue; }
+    // blockquotes render as callout boxes — > **Note:** … / > **Warning:** …
+    if (/^> ?/.test(line)) {
+      flushList();
+      const body = line.replace(/^> ?/, '');
+      const kind = /warning|caution/i.test(body) ? 'warn' : /tip/i.test(body) ? 'tip' : 'note';
+      out.push(`<div class="callout callout-${kind}">${inline(body)}</div>`);
+      continue;
+    }
     if (/^- /.test(line)) { listBuf.push(line.slice(2)); continue; }
     if (!line.trim()) { flushList(); continue; }
     flushList();
@@ -72,40 +83,52 @@ export const DIAGRAMS = {
       { label: 'Human Reviews & Submits', detail: 'Nothing auto-submits. You review every field on the real portal, fix anything odd, and press the submit button yourself. The robot types; the human decides.' },
     ],
   },
-  agentforce: {
-    title: '5-Stage Agentforce Pipeline',
+  pipeline: {
+    title: 'The 5-Stage Guardrail Pipeline',
     subtitle: 'Every Orbit AI turn passes five deterministic gates — the model is one stage of the machine, never the machine itself.',
     steps: [
       { label: 'Trust Shield', detail: 'Before any model executes, a pre-LLM classifier blocks prompt injection and career fabrication in under 10ms — and politely redirects off-topic turns back to career work. Blocked turns never touch inference at all.' },
-      { label: 'Subagent Router', detail: 'The turn is classified into exactly one specialist subagent. Explicit tab choice wins; in Auto-Route mode the router decides per-turn and pivots seamlessly mid-conversation — design in one turn, job tailoring in the next.' },
+      { label: 'Subagent Router', detail: 'The turn is classified into exactly one specialist subagent. Explicit mode choice wins; in Auto-Route mode the router decides per-turn and pivots seamlessly mid-conversation — design in one turn, job tailoring in the next.' },
       { label: 'Knowledge Graph Hydrator', detail: 'Your draft profile, verified evidence links, the matching domain role pack (hr-operations, software-engineering…) and multi-turn constraints are assembled into focused context.' },
-      { label: 'LLM Reasoning', detail: 'Only the active subagent’s plain-English guardrails and its 2-4 allowed actions reach the model — at temperature 0, so even a 1.5B local model produces reliable JSON tool calls.' },
+      { label: 'Model Gateway', detail: 'Only the active subagent’s plain-English guardrails and its 2-4 allowed actions reach the model — local Docker qwen or your cloud key, at temperature 0 for reliable JSON tool calls.' },
       { label: 'Hard Rule Engine', detail: 'Programmatic invariants no prompt can override: invented numbers are stripped by the digit gate, unverified employers rejected, outreach capped at 300 characters, and mutations land in draft only — never the master profile.' },
     ],
   },
   opencore: {
-    title: '4-Service Open-Core & Local Model Gateway',
+    title: '4-Module Open-Core & Local Model Gateway',
     subtitle: 'Free offline AI by default — cloud keys optional. Every inference returns validated structure or an honest error.',
     steps: [
       { label: 'Frontend + WASM Scorer', detail: 'The React workspace scores resumes in-process through a WASM engine — microsecond analysis, zero network. The UI never waits on a server for local truth.' },
       { label: 'Backend Config Router', detail: 'orbitapply.config.toml decides where inference goes. The router probes the active provider honestly — the UI badge reflects real connectivity, never assumed health.' },
-      { label: 'Local Docker Qwen / Cloud', detail: 'qwen2.5:1.5b in Docker on :8000 handles rewriting free and offline; Azure/OpenAI keys plug into the same OpenAI-compatible interface when you want a bigger brain.' },
+      { label: 'Local Docker Qwen / Cloud', detail: 'qwen2.5:1.5b in Docker on :8000 handles rewriting free and offline; OpenAI, Azure or Anthropic keys plug into the same OpenAI-compatible interface when you want a bigger brain.' },
       { label: 'Validated JSON Patch', detail: 'Model output is parsed, count-checked, digit-gated, and dropped back to deterministic fallback when malformed. You see real inference — or an honest fallback label, never a silent fake.' },
     ],
   },
 };
 
-/* ---- the 8 product pillars — the authoritative feature specification ---- */
-export const PILLARS = [
-  { file: '01-onboarding-and-profiles', anchor: 'onboarding', title: 'Onboarding & Profiles', diagram: 'curation', deep: { href: '/?mode=studio', label: 'Open Profiles →' } },
-  { file: '02-resume-studio-and-exports', anchor: 'studio', title: 'Resume Studio & Exports', deep: { href: '/?mode=studio', label: 'Open Studio →' } },
-  { file: '03-orbit-ai-and-m365-skills', anchor: 'orbitai', title: 'Orbit AI & Skills', diagram: 'curation', deep: { href: '/?mode=orbitai', label: 'Try in Orbit AI →' } },
-  { file: '04-jobs-globe-and-company-directory', anchor: 'jobs', title: 'Jobs Globe & Company Directory', deep: { href: '/?mode=market', label: 'Open Jobs →' } },
-  { file: '05-chrome-extension-broker', anchor: 'extension', title: 'Chrome Extension Broker', diagram: 'extension', deep: { href: '/?mode=autopilot', label: 'Open Extension →' } },
-  { file: '06-apply-workflows-otp-and-vault', anchor: 'workflows', title: 'Apply Workflows, OTP & Vault', deep: { href: '/?mode=autopilot', label: 'Open AutoPilot →' } },
-  { file: '07-activity-interview-and-offer', anchor: 'interview', title: 'Activity, Interview & Offer', deep: { href: '/?mode=orbitai&cat=interview', label: 'Open Interview Prep →' } },
-  { file: '08-overview-notifications-and-settings', anchor: 'settings', title: 'Overview, Notifications & Settings', diagram: 'opencore', deep: { href: '/?mode=ailab', label: 'Open Settings →' } },
-  { file: '09-agentforce-subagents-and-guardrails', anchor: 'agentforce', title: 'Agentforce Subagents & Guardrails', diagram: 'agentforce', deep: { href: '/?mode=orbitai', label: 'Open Orbit AI →' } },
+/* ---- module-segregated manual: 4 modules, 6 core guides ---- */
+const MODULES = [
+  {
+    group: 'Getting Started',
+    docs: [
+      { file: '01-first-time-setup', anchor: 'setup', title: 'First-Time Setup', sub: 'Install, import your resume, pair the extension, connect AI', deep: { href: '/?mode=studio', label: 'Open the App →' } },
+    ],
+  },
+  {
+    group: 'System Architecture',
+    docs: [
+      { file: '02-system-architecture', anchor: 'architecture', title: 'Architecture & Extensions', sub: 'The 4 modules, and how to extend every one of them', diagram: 'pipeline', deep: { href: '/?mode=ailab', label: 'Open Settings →' } },
+    ],
+  },
+  {
+    group: 'Core Modules',
+    docs: [
+      { file: '03-profiles-and-resume-studio', anchor: 'studio', title: 'Profiles & Resume Studio', sub: 'Master profile, evidence cards, 24 templates, exports', diagram: 'curation', deep: { href: '/?mode=studio', label: 'Open Studio →' } },
+      { file: '04-orbit-ai-subagents-and-skills', anchor: 'orbitai', title: 'Orbit AI — Subagents & Skills', sub: 'Auto-Route, insight cards, guardrails, @skills, voice', deep: { href: '/?mode=orbitai', label: 'Try in Orbit AI →' } },
+      { file: '05-jobs-directory-and-extension-fill', anchor: 'jobs', title: 'Jobs Directory & Extension Fill', sub: '3D region map, 1,000+ companies, human-confirmed fill', diagram: 'extension', deep: { href: '/?mode=market', label: 'Open Jobs →' } },
+      { file: '06-activity-vault-and-settings', anchor: 'settings', title: 'Activity, Vault & Settings', sub: 'Timeline, follow-ups, AES-256 vault, purge controls', diagram: 'opencore', deep: { href: '/?mode=ailab', label: 'Open Settings →' } },
+    ],
+  },
 ];
 
 const CATEGORY_ORDER = ['design', 'content', 'profile', 'tailor', 'interview'];
@@ -113,49 +136,52 @@ const CATEGORY_TITLES = {
   design: 'Design & UI', content: 'Resume Content', profile: 'Profile & Data',
   tailor: 'Job Tailor & Cover', interview: 'Interview & Offer',
 };
-const CATEGORY_DIAGRAM_INTRO = {
-  design: 'curation', content: 'curation', profile: 'curation', tailor: 'curation', interview: 'curation',
-};
 
 function escHtml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/** Compile the full docs page HTML. appOrigin = where deep-links should target. */
 export function compileDocsPage(appOrigin) {
   const examples = JSON.parse(readFileSync(join(DOCS_DIR, 'examples.json'), 'utf8'));
   const layout = Handlebars.compile(readFileSync(join(DOCS_DIR, 'templates', 'layout.hbs'), 'utf8'));
 
-  const sections = [];
+  const navGroups = [];
   let html = '';
   let secNum = 0;
 
-  // ---- pillar sections: the complete product specification ----
-  for (const pillar of PILLARS) {
-    secNum += 1;
-    const md = readFileSync(join(DOCS_DIR, 'content', `${pillar.file}.md`), 'utf8');
-    sections.push({ anchor: pillar.anchor, title: pillar.title });
-    html += `<section class="doc-section" id="${pillar.anchor}">`;
-    html += `<h2><span class="secnum">${String(secNum).padStart(2, '0')}</span>${escHtml(pillar.title)}</h2>`;
-    html += `<div class="doc-body">${renderMarkdown(md)}</div>`;
-    if (pillar.diagram) html += `<div class="diagram" data-diagram="${pillar.diagram}"></div>`;
-    if (pillar.deep) html += `<div style="margin-top:14px"><a class="btn-mini primary" href="${appOrigin}${escHtml(pillar.deep.href)}" target="_blank" rel="noopener">${escHtml(pillar.deep.label)}</a></div>`;
-    html += `</section>`;
+  // ---- modules 1-3: the product manual ----
+  for (const mod of MODULES) {
+    const navItems = [];
+    for (const doc of mod.docs) {
+      secNum += 1;
+      const md = readFileSync(join(DOCS_DIR, 'content', `${doc.file}.md`), 'utf8');
+      navItems.push({ anchor: doc.anchor, title: doc.title });
+      html += `<section class="doc-section" id="${doc.anchor}">`;
+      html += `<div class="modcrumb">${escHtml(mod.group)}</div>`;
+      html += `<h2><span class="secnum">${String(secNum).padStart(2, '0')}</span>${escHtml(doc.title)}</h2>`;
+      html += `<div class="secsub">${escHtml(doc.sub)}</div>`;
+      html += `<div class="doc-body">${renderMarkdown(md)}</div>`;
+      if (doc.diagram) html += `<div class="diagram" data-diagram="${doc.diagram}"></div>`;
+      if (doc.deep) html += `<div style="margin-top:14px"><a class="btn-mini primary" href="${appOrigin}${escHtml(doc.deep.href)}" target="_blank" rel="noopener">${escHtml(doc.deep.label)}</a></div>`;
+      html += `</section>`;
+    }
+    navGroups.push({ group: mod.group, items: navItems });
   }
 
-  // ---- workflow sections: prose + prompt library per category ----
+  // ---- module 4: interactive workflow diagrams + prompt library ----
+  const libItems = [];
   for (const catId of CATEGORY_ORDER) {
-    secNum += 1;
     const cat = examples[catId];
-    const md = readFileSync(join(DOCS_DIR, 'content', `${catId}.md`), 'utf8');
-    sections.push({ anchor: catId, title: CATEGORY_TITLES[catId] });
-    html += `<section class="doc-section" id="${catId}">`;
-    html += `<h2><span class="secnum">${String(secNum).padStart(2, '0')}</span>${escHtml(CATEGORY_TITLES[catId])}</h2>`;
+    if (!cat) continue;
+    secNum += 1;
+    const anchor = `prompts-${catId}`;
+    libItems.push({ anchor, title: CATEGORY_TITLES[catId] });
+    html += `<section class="doc-section" id="${anchor}">`;
+    html += `<div class="modcrumb">Prompt Library</div>`;
+    html += `<h2><span class="secnum">${String(secNum).padStart(2, '0')}</span>${escHtml(CATEGORY_TITLES[catId])} — Example Prompts</h2>`;
     html += `<div class="secsub">${escHtml(cat.focus)}</div>`;
-    html += `<div class="doc-body">${renderMarkdown(md)}</div>`;
-    html += `<h3 style="margin-top:22px">Example prompts</h3>`;
     for (const chip of cat.chips) {
-      const prompt = chip.prompt || '(opens the job-description editor)';
+      const prompt = chip.prompt || '';
       html += `<div class="prompt-card">`;
       html += `<span class="prompt-behavior">${chip.behavior === 'send' ? 'auto-send' : 'compose'}</span>`;
       html += `<span class="prompt-text" title="${escHtml(prompt)}">${escHtml(chip.label)}</span>`;
@@ -166,15 +192,16 @@ export function compileDocsPage(appOrigin) {
     html += `</section>`;
   }
 
-  // ---- agentforce prompt library: auto-route pivots & guardrail blocks ----
-  if (examples.agentforce) {
+  // guardrail examples — auto-route pivots, multi-constraint turns, shield verdicts
+  if (examples.guardrails) {
     secNum += 1;
-    sections.push({ anchor: 'agentforce-examples', title: 'Auto-Route & Guardrail Examples' });
-    html += `<section class="doc-section" id="agentforce-examples">`;
-    html += `<h2><span class="secnum">${String(secNum).padStart(2, '0')}</span>Auto-Route & Guardrail Examples</h2>`;
-    html += `<div class="secsub">${escHtml(examples.agentforce.focus)}</div>`;
-    html += `<div class="doc-body"><p>These prompts exercise the Agentforce pipeline directly — auto-route pivoting across subagents in a single turn, multi-constraint instructions, and the Trust Shield verdicts for fabrication, injection and off-topic asks. Each opens Orbit AI in <strong>Auto-Route</strong> mode.</p></div>`;
-    for (const chip of examples.agentforce.chips) {
+    libItems.push({ anchor: 'prompts-guardrails', title: 'Auto-Route & Guardrails' });
+    html += `<section class="doc-section" id="prompts-guardrails">`;
+    html += `<div class="modcrumb">Prompt Library</div>`;
+    html += `<h2><span class="secnum">${String(secNum).padStart(2, '0')}</span>Auto-Route &amp; Guardrail Examples</h2>`;
+    html += `<div class="secsub">${escHtml(examples.guardrails.focus)}</div>`;
+    html += `<div class="doc-body"><p>These prompts exercise the guardrail pipeline directly — auto-route pivoting across subagents in a single turn, multi-constraint instructions, and the Trust Shield verdicts for fabrication, injection and off-topic asks. Each opens Orbit AI in <strong>Auto-Route</strong> mode.</p></div>`;
+    for (const chip of examples.guardrails.chips) {
       html += `<div class="prompt-card">`;
       html += `<span class="prompt-behavior">${chip.behavior === 'send' ? 'auto-send' : 'compose'}</span>`;
       html += `<span class="prompt-text" title="${escHtml(chip.prompt)}">${escHtml(chip.label)}</span>`;
@@ -184,23 +211,13 @@ export function compileDocsPage(appOrigin) {
     }
     html += `</section>`;
   }
+  navGroups.push({ group: 'Diagrams & Prompt Library', items: libItems });
 
-  // diagram anchors for nav — the widgets live embedded inside pillar sections
-  const diagramSections = [
-    { anchor: 'onboarding', title: 'Diagram: Curation', key: 'curation' },
-    { anchor: 'extension', title: 'Diagram: Fill-Broker', key: 'extension' },
-    { anchor: 'settings', title: 'Diagram: Open-Core', key: 'opencore' },
-    { anchor: 'agentforce', title: 'Diagram: Agentforce Pipeline', key: 'agentforce' },
-  ];
-
-  const sectionsAll = sections;
   return layout({
-    sections: sectionsAll,
-    diagramSections,
+    navGroups,
     content: new Handlebars.SafeString(html),
     appOrigin,
     appOriginJson: JSON.stringify(appOrigin),
-    diagramsJson: undefined, // diagrams injected below via placeholder replace
   }).replace('<script>window.DOCS_APP_ORIGIN', `<script>window.DOCS_DIAGRAMS = ${JSON.stringify(DIAGRAMS)};</script>\n<script>window.DOCS_APP_ORIGIN`);
 }
 

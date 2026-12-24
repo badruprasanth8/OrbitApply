@@ -10,7 +10,7 @@ export interface HumanInputQuestionItem {
 }
 
 /**
- * Avira-styled pause card for genuinely novel screening questions (ONNX bank miss
+ * Pause card for genuinely novel screening questions (answer-bank miss
  * below the 0.84 cosine threshold). Answers are submitted with labels so the
  * server can persist them into the screening memory bank for future applications.
  */

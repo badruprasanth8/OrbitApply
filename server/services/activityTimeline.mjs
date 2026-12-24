@@ -1,5 +1,5 @@
 /**
- * Profile Activity Timeline — GitLens-style chronological event feed.
+ * Profile Activity Timeline — chronological event feed.
  *
  * Aggregates application records into timeline events with faceted filtering
  * (status / portal / location / target-mode / date-range), instant search and

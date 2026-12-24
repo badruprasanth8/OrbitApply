@@ -1,5 +1,5 @@
 /**
- * Agent Orchestrator — Stages 2+3 of the Agentforce pipeline:
+ * Agent Orchestrator — Stages 2+3 of the guardrail pipeline:
  *   Stage 2 — Dynamic subagent routing (Auto-Route classification + pivot)
  *   Stage 3 — Context hydration (draft + role pack + multi-turn constraints)
  * Stages 1 (trustShield) and 5 (ruleEngine) are sibling modules; the copilot

@@ -167,9 +167,9 @@
       }
     ]
   },
-  "agentforce": {
+  "guardrails": {
     "label": "Auto-Route & Guardrails",
-    "focus": "Agentforce routing, multi-constraint turns & Trust Shield blocks",
+    "focus": "Auto-route pivoting, multi-constraint turns & Trust Shield blocks",
     "tools": [],
     "chips": [
       {

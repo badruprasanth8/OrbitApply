@@ -399,7 +399,7 @@ export function WorkflowCommandHub({
 
   return (
     <div className="space-y-4">
-      {/* 4 goal cards — Avira flat feature tiles */}
+      {/* 4 goal cards — flat feature tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {WORKFLOWS.map((wf) => {
           const active = selected === wf.id;

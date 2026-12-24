@@ -67,9 +67,110 @@
   .sidebar .side-headline { opacity: 0.85; font-weight: 600; margin-top: 2pt; }
   .main-col { flex: 1; padding: 24pt 18pt; }
   .skill-line { margin-bottom: 1pt; }
+
+  /* ---------- editorial masthead family (columns: mix) ---------- */
+  .masthead {
+    background: {{mastheadBg}};
+    color: {{mastheadInk}};
+    padding: 26pt 24pt 16pt 24pt;
+    border-top: 5pt solid {{accent}};
+  }
+  .masthead .name { color: {{mastheadInk}}; }
+  .masthead .headline { color: {{mastheadSubInk}}; font-weight: 600; }
+  .masthead .contact { color: {{mastheadSubInk}}; }
+  .mix-body { display: flex; align-items: stretch; }
+  .mix-side {
+    width: {{leftPct}}%;
+    background: {{mixSidebarBg}};
+    padding: 16pt 12pt 16pt 16pt;
+  }
+  .mix-side .side-block { margin-bottom: 10pt; }
+  .mix-main { flex: 1; padding: 16pt 20pt 16pt 14pt; }
+  .mix-main .section {
+    margin-bottom: 9pt;
+    background: #FFFFFF;
+    border: 0.6pt solid #E6E9EF;
+    border-radius: 6pt;
+    padding: 8pt 10pt;
+  }
+  .mix-side h2.sec, .mix-main h2.sec { border-bottom-width: 1.2pt; }
+  .tag.pill {
+    display: inline-block;
+    padding: 1.5pt 7pt;
+    border-radius: 999px;
+    border: 0.8pt solid {{accent}};
+    color: {{accent}};
+    background: #FFFFFF;
+    font-size: {{smallPt}}pt;
+    font-weight: 600;
+    margin: 0 2pt 3pt 0;
+  }
 </style>
 </head>
 <body>
+{{#if mixLayout}}
+<div class="sheet">
+  <div class="masthead">
+    <div class="name">{{fullName}}</div>
+    {{#if headline}}<div class="headline">{{headline}}</div>{{/if}}
+    <div class="contact">{{#each contactParts}}<span>{{this}}</span>{{/each}}</div>
+  </div>
+  <div class="mix-body">
+    <div class="mix-side">
+      <div class="side-block">
+        <h2 class="sec">Contact</h2>
+        <div class="contact" style="margin-top: 0;">
+          {{#each contactParts}}<div>{{this}}</div>{{/each}}
+        </div>
+      </div>
+      {{#if skills.length}}
+      <div class="side-block">
+        <h2 class="sec">Skills</h2>
+        <div>{{#each skills}}<span class="tag pill">{{this}}</span>{{/each}}</div>
+      </div>
+      {{/if}}
+      {{#if education}}
+      <div class="side-block">
+        <h2 class="sec">Education</h2>
+        <p>{{education}}</p>
+      </div>
+      {{/if}}
+      {{#each extraSections}}
+      <div class="side-block">
+        <h2 class="sec">{{title}}</h2>
+        {{#each items}}
+        <div class="exp">
+          <div class="exp-role">{{heading}}{{#if subheading}} — {{subheading}}{{/if}}</div>
+          {{#if description}}<div>{{description}}</div>{{/if}}
+        </div>
+        {{/each}}
+      </div>
+      {{/each}}
+    </div>
+    <div class="mix-main">
+      {{#if summary}}
+      <div class="section">
+        <h2 class="sec">Summary</h2>
+        <p>{{summary}}</p>
+      </div>
+      {{/if}}
+      {{#if experience.length}}
+      <div class="section">
+        <h2 class="sec">Experience</h2>
+        {{#each experience}}
+        <div class="exp">
+          <div class="exp-role">{{role}}{{#if company}} — {{company}}{{/if}} <span class="exp-date">{{duration}}</span></div>
+          <div style="margin-top: 2pt;">
+            {{#each highlights}}<div class="bullet">• {{this}}</div>{{/each}}
+          </div>
+        </div>
+        {{/each}}
+      </div>
+      {{/if}}
+    </div>
+  </div>
+</div>
+{{else}}
 {{#if twoColumn}}
 <div class="sheet cols{{#if sidebarRight}} reverse{{/if}}">
   <div class="sidebar">
@@ -179,6 +280,7 @@
   </div>
   {{/each}}
 </div>
+{{/if}}
 {{/if}}
 </body>
 </html>

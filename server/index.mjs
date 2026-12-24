@@ -916,7 +916,7 @@ export function createApp() {
     }
   });
 
-  // ---- SKILL.md registry (M365-Copilot-style @skills) ----
+  // ---- SKILL.md registry (@skills) ----
   app.get('/api/skills', async (req, res) => {
     try {
       const { listSkills } = await import('./mcp/skillsRegistry.mjs');
@@ -1206,13 +1206,24 @@ export function createApp() {
           const { GENERATION_TOOLS, runGenerationTool, computeTailorAlignment, extractAttachedJd } = await import('./ai/copilotGenerators.mjs');
           if (GENERATION_TOOLS.has(call.tool)) {
             const text = runGenerationTool(call.tool, req.body?.profile ?? {}, message);
-            results.push({ tool: call.tool, noOp: true, patch: {}, summary: text ?? 'Nothing to generate yet.' });
+            // structured insight payload powers the interactive card in chat —
+            // same verified facts, UI-shaped
+            const { interviewPrepInsight } = await import('./ai/copilotGenerators.mjs');
+            const insight = call.tool === 'generate_interview_prep'
+              ? interviewPrepInsight(req.body?.profile ?? {}, extractAttachedJd(message))
+              : null;
+            results.push({ tool: call.tool, noOp: true, patch: {}, summary: text ?? 'Nothing to generate yet.', ...(insight ? { insight } : {}) });
             steps.push({ label: 'Generated from verified profile facts only — zero invention', status: 'done' });
             continue;
           }
           if (call.tool === 'tailor_to_jd' && !call.args?.orderedSkills) {
             const jd = extractAttachedJd(message);
             const alignment = computeTailorAlignment(req.body?.profile ?? {}, jd);
+            if (alignment) {
+              const { tailorGapInsight } = await import('./ai/copilotGenerators.mjs');
+              const gi = tailorGapInsight(alignment);
+              if (gi) call._gapInsight = gi;
+            }
             if (!alignment) {
               results.push({ tool: call.tool, noOp: true, patch: {}, summary: jd ? 'Could not extract enough keywords from the job description to tailor against.' : 'Attach or paste a job description first — I tailor strictly against real JD text, never a guessed one.' });
               continue;
@@ -1220,7 +1231,7 @@ export function createApp() {
             call = { ...call, args: { ...call.args, orderedSkills: alignment.orderedSkills, emphasized: alignment.emphasized, missing: alignment.missing } };
           }
           const out = executeTool({ sessionId, profileId, expectedRevision, tool: call.tool, args: call.args });
-          results.push({ tool: call.tool, ...out });
+          results.push({ tool: call.tool, ...out, ...(call._gapInsight ? { insight: call._gapInsight } : {}) });
         } catch (err) {
           if (err instanceof RevisionConflictError) { conflict = { expected: err.expected, actual: err.actual }; break; }
           if (err instanceof UnknownToolError || err instanceof ValidationError) {
@@ -1715,7 +1726,7 @@ export function createApp() {
     }
   });
 
-  // ---- Profile activity timeline (GitLens-style) ----
+  // ---- Profile activity timeline ----
   app.get('/api/activity', async (req, res) => {
     try {
       const { queryActivity } = await import('./services/activityTimeline.mjs');

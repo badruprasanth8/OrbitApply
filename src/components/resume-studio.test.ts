@@ -73,12 +73,12 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
   });
 
   it('renders the isolated iframe A4 surface across all 24 templates and all 3 icon styles', () => {
-    // FlowCV architecture: the preview surface is an isolated <iframe srcDoc>
+    // single-source-of-truth renderer: the preview surface is an isolated <iframe srcDoc>
     // whose document is compiled server-side from the SAME .hbs pipeline that
     // print and PDF use — static markup cannot contain the compiled document
     // (no effects run server-side), so this test asserts the surface contract:
     // iframe isolation, exact A4 dimensions, per-template telemetry. Content
-    // parity itself is proven live by the BDD FlowCV-parity scenarios.
+    // parity itself is proven live by the BDD renderer-parity scenarios.
     for (const template of RESUME_TEMPLATES) {
       for (const iconStyle of ['none', 'outline', 'filled'] as const) {
         const design: ResumeDesignConfig = clampDesignConfig({ ...template.config, headingIconStyle: iconStyle });

@@ -1,0 +1,93 @@
+Feature: Profiles & Resume Studio
+  Spec: docs/content/03-profiles-and-resume-studio.md
+
+  Scenario: Import control accepts PDF files
+    Given the backend is healthy
+    And the app is open in mode "studio"
+    Then the file import input accepts ".pdf"
+
+  Scenario: Chat edits never leak into the master profile
+    Given the app is open in mode "orbitai"
+    When I send the copilot prompt "change the accent color to crimson"
+    And the draft bar appears
+    And I reload the page
+    Then the draft bar is absent
+    And the master profile accent is unchanged
+
+  Scenario: Completion ring and missing-field alerts are implemented
+    Given the backend is healthy
+    Then the onboarding implements the completion ring and missing-field alerts
+
+  Scenario: Headshot upload and ATS photo toggle are supported
+    Given the backend is healthy
+    Then the profile model supports headshot upload and the ATS photo toggle
+
+  Scenario: Explicit save persists the draft
+    Given the app is open in mode "orbitai"
+    When I send the copilot prompt "change the accent color to crimson"
+    And the draft bar appears
+    And I click "Save to Active Profile"
+    And I reload the page
+    Then the master profile accent is "#BE123C"
+
+  Scenario: Template gallery renders the full collection
+    Given the app is open in mode "studio"
+    Then the template gallery shows at least 20 templates
+
+  Scenario: A4 preview honors true paper proportions
+    Given the app is open in mode "studio"
+    Then the A4 preview has 794x1123 proportions
+
+  Scenario: Editorial masthead layout is dramatically distinct from single-column
+    Given the backend is healthy
+    When I POST a preview-html request for the editorial masthead family with accent "#0052CC"
+    Then the compiled HTML renders the editorial masthead family
+    And the compiled HTML differs structurally from the single-column family
+
+  Scenario: Dark sidebar layout renders white sidebar typography
+    Given the backend is healthy
+    When I POST a preview-html sidebar request with accent "#0F172A"
+    Then the compiled HTML renders a full-height dark sidebar
+
+  Scenario: Switching templates in the studio visibly transforms the preview document
+    Given the app is open in mode "studio"
+    When I capture the preview document structure
+    And I switch to a different template family in the gallery
+    Then the preview document structure transforms visibly
+
+  Scenario: Renderer parity - live preview renders the compiled document in an isolated iframe
+    Given the app is open in mode "studio"
+    Then the live preview is an iframe whose srcDoc carries the compiled A4 document
+
+  Scenario: Renderer parity - print targets only the pristine A4 document
+    Given the app is open in mode "studio"
+    Then the print control prints the preview iframe content window
+
+  Scenario: Edit feedback flash and confirmation pill surface on AI edits
+    Given the app is open in mode "orbitai"
+    When I send the copilot prompt "change the accent color to crimson"
+    Then the edit confirmation pill appears
+
+  Scenario: Undo redo and mirror compare are wired to the revision stack
+    Given the backend is healthy
+    Then the copilot source implements undo redo and the mirror compare slider
+
+  Scenario: PDF export returns real selectable document bytes
+    Given the backend is healthy
+    When I request a PDF export
+    Then the response is a valid PDF document
+
+  Scenario: Word export returns a valid OOXML archive
+    Given the backend is healthy
+    When I request a docx export
+    Then the response is a valid zip archive
+
+  Scenario: Zoom controls fit within the viewport at 1280x800
+    Given the viewport is 1280x800
+    And the app is open in mode "studio"
+    Then there is no horizontal overflow
+    And there are zero console errors
+
+  Scenario: Verified career evidence cards surface in the knowledge graph panel
+    Given the backend is healthy
+    Then the knowledge graph panel renders evidence-backed skill cards

@@ -98,7 +98,7 @@ webview.orbit-webview {
   background: #F8FAFC;
 }
 
-/* ---------- Design system: FlowCV floating stationery surfaces ---------- */
+/* ---------- Design system: floating stationery surfaces ---------- */
 .surface-shell {
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(12px);
@@ -116,7 +116,7 @@ webview.orbit-webview {
   box-shadow: 0 1px 3px rgba(16, 24, 40, 0.06), 0 12px 32px -8px rgba(16, 24, 40, 0.10);
 }
 
-/* ---------- FlowCV utility primitives ---------- */
+/* ---------- stationery utility primitives ---------- */
 .flow-cta {
   background: #0052CC;
   color: #fff;

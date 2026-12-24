@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { RESUME_TEMPLATES, initialsFor, templateArchetypeTags, templateIsPhotoCapable, CURATED_ACCENT_SWATCHES } from './resumeDesign';
 
-describe('FlowCV editorial template system', () => {
+describe('editorial template system', () => {
   it('all 24 templates use curated matte editorial accent colors', () => {
     const matte = new Set(CURATED_ACCENT_SWATCHES.map((s) => s.hex.toLowerCase()));
     for (const tpl of RESUME_TEMPLATES) {

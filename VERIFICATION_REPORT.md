@@ -1,4 +1,32 @@
-# Verification Report — Extension ↔ Backend Sync, MV3 Hardening & Screen Validation
+# Verification Report — Visual Feedback, Module-Segregated Docs & Metaphor Scrub
+
+Date: 2026-12-24 · Branch: master · Test gate: **356/356 passing (44 files)** · tsc: clean · Live BDD: **80/80 at 1440×900 and 1280×800**
+
+## 0. Current cycle — unmistakable UI feedback + docs portal rebuild
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Editorial Slate dramatically distinct in compiled `.hbs` | ✅ | `columns: 'mix'` masthead family implemented in `server/templates/resume.hbs` + view model; structural divergence proven by BDD compiled-document comparison |
+| Dark sidebar family renders white-on-accent typography | ✅ | banner colorMode + two-column compile verified live |
+| Template switching visibly transforms live preview | ✅ | full user-flow BDD scenario: Templates tab → card → confirm → iframe `srcDoc` structure transforms |
+| Structured insight cards for read-only generations | ✅ | `InsightCard.tsx` — sections, verified-metric badges, Copy Talking Points; live DOM assertion in interview-prep scenario |
+| Edit confirmation toast + A4 flash | ✅ | `edit-confirmation-pill` testid asserted in live DOM after copilot edits |
+| Zero external product metaphors repo-wide | ✅ | scrubbed from UI/docs/README/CSS; regression-proofed by BDD DOM assertion + vitest compile assertion on every run |
+| `/docs` rebuilt into 4-module manual | ✅ | Getting Started / System Architecture / Core Modules (3-6) / Diagrams & Prompt Library; 6 new content guides; grouped sidebar nav |
+| Markdown `#` heading leak fixed | ✅ | single-# renders as `<h3 class="md-h1">`; vitest + BDD double-assert zero leakage |
+| Callout boxes | ✅ | blockquotes render as note/warn/tip callout divs |
+| Features reorganized to module docs | ✅ | 9 legacy feature files consolidated into 6 module-aligned features; doc-to-BDD coverage gate updated and green |
+| Interactive diagrams preserved | ✅ | all 4 (`curation`, `extension`, `pipeline`, `opencore`) embedded with correct anchors |
+
+## 0.1 Bugs caught this cycle
+
+1. **`columns: 'mix'` templates silently degraded to single-column** in the server renderer — the root cause of "Editorial Slate looks like plain text." Fixed in the view model + template; this affected preview, print AND pdf simultaneously (one renderer).
+2. **`compileDocsPage` export dropped in the portal rewrite** — entire docsPortal suite silently failed at collection. Restored and rewritten (16 tests).
+
+---
+
+
+## Archive — Extension ↔ Backend Sync, MV3 Hardening & Screen Validation
 
 Date: 2026-12-23 · Branch: master · Test gate: **251/251 passing (30 files)** · tsc: clean
 

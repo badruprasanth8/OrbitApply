@@ -1,5 +1,5 @@
 /**
- * Trust & Guardrail Shield — Stage 1 of the Agentforce pipeline. Runs BEFORE
+ * Trust & Guardrail Shield — Stage 1 of the guardrail pipeline. Runs BEFORE
  * any LLM execution in pure regex time (< 10ms, no inference). Three honest
  * verdicts: block (injection/fabrication), redirect (off-topic), allow.
  * Never silent: every intervention tells the user exactly what happened.

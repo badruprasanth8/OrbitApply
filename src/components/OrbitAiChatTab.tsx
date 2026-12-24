@@ -11,14 +11,15 @@ import { applyCopilotPatchToProfile } from '../lib/copilotPatch';
 import { COPILOT_CATEGORY_LIST, DEFAULT_CATEGORY, getCategory, type CopilotCategoryId } from '../lib/copilotCategories';
 import { deepLink } from '../lib/deepLink';
 import { SubagentManagerModal } from './SubagentManagerModal';
+import { InsightCard, type InsightPayload } from './InsightCard';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { SwarmCanvas, type SwarmTarget } from './SwarmCanvas';
 import { LocalVoiceEngine, type VoiceProgress } from '../services/localVoiceEngine';
 import type { CopilotPatch } from './OrbitAiCopilot';
 
 /**
- * Orbit AI — M365-Copilot-style conversational resume workspace in the
- * Avira light-slate/cobalt design system. Composer: `+` action menu,
+ * Orbit AI — conversational resume workspace in the
+ * Executive Light slate/cobalt design system. Composer: `+` action menu,
  * `@skill` mentions backed by industry-standard SKILL.md files, mode
  * selector (edit vs ask-only), and the Firefox-style on-device voice engine.
  * Every mutation executes through the session-scoped MCP registry; at rest
@@ -52,6 +53,7 @@ interface ChatMessage {
   skills?: string[];
   subagent?: { slug: string; title: string };
   shield?: { kind: string };
+  insights?: InsightPayload[];
 }
 
 const SKILL_ICONS: Record<string, typeof Zap> = {
@@ -329,7 +331,13 @@ export function OrbitAiChatTab({
       }
       if (latestRevision !== null) revisionRef.current = latestRevision;
 
-      if (Object.keys(merged).length > 0) set(merged);
+      if (Object.keys(merged).length > 0) {
+        set(merged);
+        // tangible feedback: the A4 preview flashes the update and raises a
+        // confirmation pill — users must never wonder whether anything happened
+        const summaryText = summaries.join(' · ') || 'Resume updated';
+        window.dispatchEvent(new CustomEvent('orbit-edit-applied', { detail: { summary: summaryText } }));
+      }
 
       msgId += 1;
       const stylingRan = results.some((r: { tool?: string }) =>
@@ -344,6 +352,7 @@ export function OrbitAiChatTab({
           toolSummary: results.map((r: { tool?: string }) => r.tool).filter(Boolean).join(', '),
           engine: out.json.engine,
           subagent: out.json.subagent ?? undefined,
+          insights: results.map((r: { insight?: InsightPayload }) => r.insight).filter(Boolean) as InsightPayload[],
           undoSnapshot: Object.keys(merged).length > 0 ? snapshot : undefined,
           showVariants: stylingRan,
           steps,
@@ -541,7 +550,7 @@ export function OrbitAiChatTab({
           <button
             onClick={() => setCategory('auto' as CopilotCategoryId)}
             data-testid="copilot-cat-auto"
-            title="Auto-Route (Agentforce) — every turn is classified into the right subagent automatically, pivoting mid-conversation"
+            title="Auto-Route — every turn is classified into the right subagent automatically, pivoting mid-conversation"
             className={`relative px-3 pb-2 pt-1 text-[11.5px] font-medium whitespace-nowrap transition-colors ${category === ('auto' as CopilotCategoryId) ? 'text-[#0052CC]' : 'text-[#64748B] hover:text-[#0F172A]'}`}
           >
             Auto-Route
@@ -647,6 +656,13 @@ export function OrbitAiChatTab({
                       : <Check size={13} className="text-[#10B981] mt-0.5 shrink-0" />}
                     <span className="min-w-0">{msg.text}</span>
                   </div>
+
+                  {/* structured interactive insight cards — tangible output for read-only turns */}
+                  {msg.insights && msg.insights.length > 0 && (
+                    <div className="mt-1.5 space-y-2">
+                      {msg.insights.map((ins, i) => <InsightCard key={i} insight={ins} />)}
+                    </div>
+                  )}
 
                   {/* structured agent step trace */}
                   {msg.steps && msg.steps.length > 0 && (
@@ -759,7 +775,7 @@ export function OrbitAiChatTab({
           )}
         </div>
 
-        {/* ============ M365-COPILOT-STYLE COMPOSER ============ */}
+        {/* ============ COMPOSER ============ */}
         <div className="shrink-0 border-t border-[#E2E8F0] bg-white px-3 py-2.5">
           {/* honest provider gate — never fake edits without a live model */}
           <AnimatePresence>

@@ -68,6 +68,61 @@ export function computeTailorAlignment(profile, jdText) {
   };
 }
 
+/**
+ * Structured insight payloads for interactive chat cards — the SAME verified
+ * facts the text renderers use, shaped for the UI: section headers, evidence
+ * lines and metric badges, plus a copy-ready talking-points serialization.
+ */
+export function interviewPrepInsight(profile, jdText) {
+  const experiences = Array.isArray(profile?.experience) ? profile.experience : [];
+  const stories = [];
+  for (const exp of experiences) {
+    for (const bullet of (exp.highlights ?? [])) {
+      if (stories.length >= 3) break;
+      if (ACTION_VERBS.test(bullet.trim()) || /\d/.test(bullet)) {
+        const metrics = (bullet.match(/\d[\d,.%xk+]*/g) ?? []).slice(0, 3);
+        stories.push({
+          title: `${exp.role}${exp.company ? ' · ' + exp.company : ''}`,
+          situation: `During your time as ${exp.role}${exp.company ? ' at ' + exp.company : ''}`,
+          action: bullet.trim().replace(/\.$/, ''),
+          result: 'Speak to the outcome stated in your bullet — do not claim numbers beyond what is written',
+          evidence: bullet.trim(),
+          metrics,
+        });
+      }
+    }
+    if (stories.length >= 3) break;
+  }
+  let gapDefense = null;
+  if (jdText) {
+    const aligned = computeTailorAlignment(profile, jdText);
+    if (aligned && aligned.missing.length > 0) {
+      gapDefense = {
+        gaps: aligned.missing.slice(0, 3),
+        script: 'Acknowledge the gap directly, then pivot to adjacent verified experience and your ability to ramp quickly. Never claim experience you do not have.',
+      };
+    }
+  }
+  if (stories.length === 0 && !gapDefense) return null;
+  return { kind: 'interview-prep', title: 'Interview Prep — Verified STAR Stories', stories, gapDefense };
+}
+
+export function tailorGapInsight(alignment) {
+  if (!alignment) return null;
+  const missing = (alignment.missing ?? []).slice(0, 8);
+  const emphasized = (alignment.emphasized ?? []).slice(0, 8);
+  if (missing.length === 0 && emphasized.length === 0) return null;
+  return {
+    kind: 'skill-gap',
+    title: 'Skill-Gap Diff — Honest Alignment',
+    emphasized,
+    missing,
+    script: missing.length > 0
+      ? 'Your verified skills were moved forward in the resume. The missing keywords are honest gaps — prepare a ramp-up narrative rather than claiming them.'
+      : 'Full keyword coverage from verified skills — no gaps to defend.',
+  };
+}
+
 const firstName = (profile) => (norm(profile?.fullName).split(' ')[0] || '').replace(/^./, (c) => c.toUpperCase()) || 'there';
 
 function currentRole(profile) {

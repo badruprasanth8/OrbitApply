@@ -83,7 +83,7 @@ export function AddSectionModal({
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0]">
               <div>
                 <h3 className="font-display text-sm font-semibold text-[#0F172A]">Add Section</h3>
-                <p className="text-[11px] text-[#475569]">FlowCV-style extra resume blocks — click to add instantly</p>
+                <p className="text-[11px] text-[#475569]">Extra resume blocks — click to add instantly</p>
               </div>
               <button onClick={onClose} className="p-1.5 rounded-lg text-[#475569] hover:text-[#0F172A] hover:bg-[#F1F3F5] transition-colors">
                 <X size={15} />

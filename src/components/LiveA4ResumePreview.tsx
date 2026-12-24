@@ -554,9 +554,25 @@ export function LiveA4ResumePreview({
   const [zoomPct, setZoomPct] = useState<number | null>(null); // null = fit-to-pane
   // section-spark hover relied on React-DOM internals; iframe truth-rendering supersedes it
   const [pulseKey, setPulseKey] = useState(0);
+  const [editToast, setEditToast] = useState<string | null>(null);
+
+  // edit confirmation: Orbit AI dispatches orbit-edit-applied whenever the
+  // draft mutates — flash the paper and surface an unmistakable pill
+  useEffect(() => {
+    let timer: number | null = null;
+    const onEdit = (e: Event) => {
+      const summary = (e as CustomEvent).detail?.summary ?? 'Resume updated';
+      setEditToast(summary);
+      setFlashKey((k) => k + 1);
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => setEditToast(null), 5200);
+    };
+    window.addEventListener('orbit-edit-applied', onEdit);
+    return () => { window.removeEventListener('orbit-edit-applied', onEdit); if (timer) window.clearTimeout(timer); };
+  }, []);
   const [compareOn, setCompareOn] = useState(false);
 
-  /* ---- FlowCV single-source-of-truth: the preview renders the SAME compiled
+  /* ---- single source of truth: the preview renders the SAME compiled
      .hbs A4 document that direct-print and the downloaded PDF use. Zero drift
      by construction — there is one renderer, not three. ---- */
   const [compiledHtml, setCompiledHtml] = useState<string | null>(null);
@@ -564,6 +580,7 @@ export function LiveA4ResumePreview({
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const beforeIframeRef = useRef<HTMLIFrameElement>(null);
   const [compareSplit, setCompareSplit] = useState(50);
+  const [flashKey, setFlashKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -852,7 +869,20 @@ export function LiveA4ResumePreview({
           layout width never inflates ancestor flex/grid min-content (the root
           cause of the page-level horizontal overflow). transform: scale() only
           affects paint, never layout — the wrapper is the layout truth. */}
-      <div ref={scrollRef} className="p-4 pb-2 overflow-auto">
+      <div ref={scrollRef} className="p-4 pb-2 overflow-auto relative">
+        {editToast && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            data-testid="edit-confirmation-pill"
+            className="sticky top-2 z-20 mx-auto w-fit flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0F172A] text-white text-[11px] font-medium shadow-lg"
+          >
+            <span className="w-3.5 h-3.5 rounded-full bg-[#10B981] flex items-center justify-center text-[9px] font-bold shrink-0">✓</span>
+            <span className="max-w-[340px] truncate">{editToast}</span>
+            <span className="text-[#94A3B8] text-[10px] shrink-0">· Click Compare to inspect</span>
+          </motion.div>
+        )}
         <div
           ref={wrapRef}
           className="overflow-hidden mx-auto"
@@ -914,6 +944,22 @@ export function LiveA4ResumePreview({
                 title="resume-preview"
                 data-testid="preview-iframe"
                 style={{ width: '794px', height: '1123px', border: 'none', background: paper, display: 'block' }}
+              />
+            )}
+            {flashKey > 0 && (
+              <motion.div
+                key={`flash-${flashKey}`}
+                initial={{ opacity: 0.28 }}
+                animate={{ opacity: 0 }}
+                transition={{ duration: 1.4, ease: 'easeOut' }}
+                data-testid="edit-highlight-flash"
+                style={{
+                  position: 'absolute', inset: 0, zIndex: 5,
+                  background: `linear-gradient(135deg, ${design.accentColor}22, ${design.accentColor}08)`,
+                  border: `2px solid ${design.accentColor}`,
+                  borderRadius: 2,
+                  pointerEvents: 'none',
+                }}
               />
             )}
             {pulseKey > 0 && (

@@ -1,0 +1,48 @@
+# First-Time Setup
+
+Everything here runs on your machine. This guide takes you from download to a fully working workspace in about ten minutes.
+
+## 1. Launch the app
+
+**Desktop (recommended):** download the installer for your platform from Releases — `OrbitApply-Setup.exe` on Windows, `.dmg` on macOS, `.AppImage` on Linux — and launch OrbitApply. The embedded backend starts automatically; heavy assets (browser automation engine, voice model weights) download to your user-data folder on first run.
+
+> **Note:** macOS builds are unsigned open-core artifacts — right-click the app and choose **Open** on first launch.
+
+**From source:**
+
+```bash
+npm install
+npm run build          # frontend → dist/
+node server/index.mjs  # backend → http://127.0.0.1:4177
+npm run dev            # frontend dev server → http://localhost:5173
+```
+
+## 2. Create your Master Profile
+
+Open the **Profiles** workspace and import your existing resume PDF. Extraction runs locally with `pdfjs-dist` binary parsing — multi-role experience, education and skills are structured automatically, deterministically always and AI-assisted when a model is connected. Review the parsed fields, correct anything the parser misread, and save: this becomes your **master profile**, the single source every tailored copy branches from.
+
+The dotted completion ring shows profile completeness at a glance, and missing critical fields surface as amber alerts — a complete profile is what makes every downstream feature (tailoring, extension fill, interview prep) honest and useful.
+
+## 3. Install & pair the Chrome Extension
+
+1. Open `chrome://extensions` in Chrome or Edge and enable **Developer mode**.
+2. Either click **Load unpacked** and select the `extension/` folder, or use the 1-click `.zip` downloader in the app's AutoPilot workspace.
+3. Open the extension popup — it shows a **pairing code**. Enter that code in the app when prompted (or approve the pairing banner that appears automatically).
+4. The dashboard's extension pill turns green: the fill broker is live, synchronized in real time.
+
+## 4. Connect an AI provider
+
+OrbitApply works offline-first. The free local path:
+
+```bash
+docker compose up -d model-server          # model server on :8000
+docker exec orbit-apply-model-server-1 ollama pull qwen2.5:1.5b   # one-time ~1 GB
+```
+
+Once the container is healthy, bullet polishing, resume extraction assistance and copilot reasoning run entirely offline — no GPU needed. Cloud providers (OpenAI, Azure, Anthropic) are drop-in alternatives: edit `orbitapply.config.toml` or use **Settings → AI Provider Config** and paste a key.
+
+> **Tip:** With no provider connected, Orbit AI honestly disables model-backed editing with a calm banner — deterministic commands (colors, layout, page-fit) keep working regardless, because they need no model.
+
+## 5. Email & OTP readiness
+
+Application workflows pause for human input whenever a portal asks for OTP or CAPTCHA — nothing ever fails silently. If you want email notifications for follow-up nudges, configure your SMTP or inbox-forwarding in **Settings**. The first time a workflow hits an OTP wall you will see the action card with **Submit**, **Resend** and **Restart Step** controls — you stay in the loop by design.

@@ -1,5 +1,5 @@
 /**
- * Hard Rule Engine — Stage 5 of the Agentforce pipeline. Deterministic
+ * Hard Rule Engine — Stage 5 of the guardrail pipeline. Deterministic
  * invariants enforced AFTER model reasoning and BEFORE any mutation touches
  * the session draft. Programmatic, fast, never negotiable — the model may
  * propose, but only verified structure disposes.

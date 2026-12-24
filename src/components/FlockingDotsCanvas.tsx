@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Napkin AI-inspired flocking dots — Craig Reynolds' Boids on a lightweight
+ * Flocking dots — Craig Reynolds' Boids on a lightweight
  * 60fps canvas. 45 tiny dots (cobalt + slate). In idle they wander gently and
  * organically; in thinking mode they flock together into a cohesive swirling
  * cluster, then disperse when the work completes.

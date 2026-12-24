@@ -1,5 +1,5 @@
 /**
- * Manage Subagents — Avira-styled studio for the declarative Agentforce
+ * Manage Subagents — studio for the declarative subagent
  * registry. Inspect classification scope, plain-English guardrails and
  * assigned actions; toggle subagents ON/OFF; edit guardrails live; create
  * new subagents (written to subagents/<slug>.md with server hot-reload).
@@ -123,7 +123,7 @@ export function SubagentManagerModal({ open, onClose, notify }: {
           <span className="w-7 h-7 rounded-lg bg-[#0052CC] text-white flex items-center justify-center"><Bot size={14} /></span>
           <div className="flex-1 min-w-0">
             <div className="text-[14px] font-semibold text-[#0F172A]">Manage Subagents</div>
-            <div className="text-[10.5px] text-[#64748B]">Declarative Agentforce registry — plain-English guardrails, hot-reloaded from subagents/*.md</div>
+            <div className="text-[10.5px] text-[#64748B]">Declarative subagent registry — plain-English guardrails, hot-reloaded from subagents/*.md</div>
           </div>
           <button onClick={() => setCreating((c) => !c)} data-testid="create-subagent-toggle" className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#0052CC] text-white text-[11px] font-medium hover:bg-[#0043A6] transition-colors">
             <Plus size={12} /> Create New Subagent

@@ -65,6 +65,10 @@ export function buildViewModel(profile, design = {}) {
   const sidebarBg = d.colorMode === 'soft-tint' ? hexAlpha(accent, 10) : d.colorMode === 'accent' ? '#FFFFFF' : accent;
   const sidebarInk = d.colorMode === 'banner' ? ink : '#0F172A';
   const twoColumn = d.columns === 'two';
+  // 'mix' = masthead band across the full width + 2-column body beneath it —
+  // the editorial family. Previously these fell through to single-column,
+  // which is why Editorial Slate rendered nearly identical to plain text.
+  const mixLayout = d.columns === 'mix';
 
   const contactParts = [profile.email, profile.phone, profile.location, profile.linkedInUrl, profile.githubUrl, profile.portfolioUrl].filter(Boolean);
 
@@ -92,6 +96,14 @@ export function buildViewModel(profile, design = {}) {
     })),
     contactParts,
     twoColumn,
+    mixLayout,
+    // editorial masthead band: rich accent fill when banner mode, clean white
+    // with a thick top rule otherwise — either way unmistakably distinct
+    mastheadBg: d.colorMode === 'banner' ? accent : '#FFFFFF',
+    mastheadInk: d.colorMode === 'banner' ? ink : '#0F172A',
+    mastheadSubInk: d.colorMode === 'banner' ? (ink === '#FFFFFF' ? 'rgba(255,255,255,0.82)' : 'rgba(15,23,42,0.7)') : '#4B5563',
+    // editorial body sidebar is a light tint card, never the heavy banner fill
+    mixSidebarBg: hexAlpha(accent, 7),
     sidebarRight: d.sidebarSide === 'right',
     leftPct: d.leftColumnPct,
     sidebarBg,

@@ -115,6 +115,13 @@
 
   .backlinks { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; }
   .backlinks a { color: var(--cobalt); text-decoration: none; }
+  /* callout boxes — rendered from markdown blockquotes */
+  .callout { border-radius: 10px; padding: 11px 14px; margin: 12px 0; font-size: 12.5px; line-height: 1.6; border: 1px solid; }
+  .callout-note { background: var(--cobalt-soft); border-color: #BFDBFE; color: #1E3A8A; }
+  .callout-tip { background: #ECFDF5; border-color: #A7F3D0; color: #065F46; }
+  .callout-warn { background: #FFFBEB; border-color: #FDE68A; color: #92400E; }
+  .doc-body h4 { font-size: 12.5px; margin: 16px 0 5px; color: var(--ink); }
+  .modcrumb { font-size: 10px; text-transform: uppercase; letter-spacing: .09em; color: var(--cobalt); font-weight: 700; margin-bottom: 2px; }
   @media (max-width: 900px) {
     nav.side { display: none; }
     main { padding: 24px 18px 60px; }
@@ -128,18 +135,16 @@
       <span class="brand-dot">O</span>
       <div><b>OrbitApply</b><span>Docs &amp; Guides</span></div>
     </div>
-    <div class="navhead">Workflows</div>
-    {{#each sections}}
+    {{#each navGroups}}
+    <div class="navhead">{{group}}</div>
+    {{#each items}}
     <a class="navlink" href="#{{anchor}}">{{title}}</a>
     {{/each}}
-    <div class="navhead">Architecture</div>
-    {{#each diagramSections}}
-    <a class="navlink" href="#{{anchor}}">{{title}}</a>
     {{/each}}
   </nav>
   <main>
     <h1>Docs &amp; Guides</h1>
-    <p class="lede">Every Orbit AI workflow, with copy-ready example prompts and interactive step-by-step diagrams of how the machine actually works — no marketing abstractions.</p>
+    <p class="lede">The complete product manual — first-time setup, architecture, module-by-module user guides, interactive workflow diagrams, and a copy-ready prompt library generated from the same registry the app uses.</p>
 
     {{{content}}}
 

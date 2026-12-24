@@ -50,7 +50,7 @@ function fmtDate(ts: string) {
 }
 
 /**
- * GitLens-style profile activity timeline — vertical branch line with color-coded
+ * Profile activity timeline — vertical branch line with color-coded
  * status nodes, instant search, faceted filters, expandable immutable-snapshot
  * drawers and server-backed pagination.
  */

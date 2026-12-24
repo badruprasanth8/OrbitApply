@@ -23,7 +23,7 @@
 └───────────────────────┘   └────────────────────────┘  └────────────────────┘
 ```
 
-### Agentforce declarative agent layer
+### Declarative subagent layer
 
 Orbit AI is a declarative multi-agent system: five specialized **subagents** (`subagents/*.md` — YAML frontmatter + plain-English guardrails, hot-reloaded) and five domain **role packs** (`roles/*.yaml` — keywords, scoring weights, section expectations) plug in without code changes. Every chat turn runs a strict 5-stage pipeline:
 
@@ -36,7 +36,7 @@ Trust Shield → Subagent Router → Knowledge Graph Hydrator → LLM Reasoning 
 - **Hard Rule Engine** — deterministic invariants on every mutation: no invented numbers, no unverified employers/skills, 300-char outreach cap, strict draft-only isolation.
 - **Manage Subagents studio** — inspect, toggle, edit guardrails live, or create new subagents from the Orbit AI header; the server hot-reloads `subagents/` and `roles/` with no restart.
 
-### FlowCV single-source-of-truth renderer
+### Single-source-of-truth renderer
 
 Live Preview, Direct Print and Downloaded PDF all render from **one compiled `.hbs` A4 document** (794×1123 px) driven by the active theme config — zero visual drift. The preview is an isolated `<iframe srcDoc>`; printing calls `iframe.contentWindow.print()` so only the pristine A4 page reaches the printer.
 

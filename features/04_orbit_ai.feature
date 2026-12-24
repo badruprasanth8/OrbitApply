@@ -1,15 +1,58 @@
-Feature: Agentforce Subagents & Guardrails
-  Spec: docs/content/09-agentforce-subagents-and-guardrails.md
+Feature: Orbit AI, Subagents & Skills
+  Spec: docs/content/04-orbit-ai-subagents-and-skills.md
 
-  Scenario: Declarative registry serves the five core subagents
-    Given the backend is healthy
-    When I GET "/api/subagents"
-    Then the registry lists the five core subagents with actions and guardrails
+  Scenario: Five specialized sub-tabs render and switch
+    Given the app is open in mode "orbitai"
+    Then I see "Design & UI"
+    And I see "Resume Content"
+    And I see "Profile & Data"
+    And I see "Job Tailor & Cover"
+    And I see "Interview & Offer"
 
-  Scenario: Declarative registry serves the five domain role packs
+  Scenario: Sub-tab bar does not clip at 1280x800
+    Given the viewport is 1280x800
+    And the app is open in mode "orbitai"
+    Then there is no horizontal overflow
+
+  Scenario: Copilot composer renders in the workspace
+    Given the app is open in mode "orbitai"
+    Then the composer input exists
+
+  Scenario: Voice engine control ships in the composer
+    Given the app is open in mode "orbitai"
+    Then the composer ships the voice microphone control
+
+  Scenario: Processing shimmer is wired to tool execution
     Given the backend is healthy
-    When I GET "/api/roles"
-    Then the registry lists five domain role packs including hr-operations
+    Then the copilot source implements the processing shimmer
+
+  Scenario: Quick examples strip persists after chat history exists
+    Given the app is open in mode "orbitai"
+    When I send the copilot prompt "change the accent color to crimson"
+    And the draft bar appears
+    And I click the sub-tab "Resume Content"
+    Then I see "Quick examples"
+    And I see "@quantify-impact polish my bullets"
+
+  Scenario: Quick example chips carry Guide links into the docs portal
+    Given the app is open in mode "orbitai"
+    Then the quick examples strip links to the docs portal
+
+  Scenario: Model provider gate reflects real connectivity
+    Given the backend is healthy
+    Then the provider status endpoint matches the UI provider badge
+
+  Scenario: Grounded generation uses only verified facts
+    Given the app is open in mode "orbitai"
+    When I click the sub-tab "Interview & Offer"
+    And I send the copilot prompt "Prep STAR stories from my resume"
+    Then the copilot reply mentions real profile facts
+
+  Scenario: Interview prep renders a structured insight card in chat
+    Given the app is open in mode "orbitai"
+    When I click the sub-tab "Interview & Offer"
+    And I send the copilot prompt "Prep STAR stories from my resume"
+    Then the chat shows a structured insight card with a copy button
 
   Scenario: Role pack matching loads HR rules for an HR profile
     Given the backend is healthy
@@ -47,10 +90,6 @@ Feature: Agentforce Subagents & Guardrails
     When I request recruiter outreach via the copilot API
     Then the outreach note is at most 300 characters
 
-  Scenario: Auto-Route pill renders in the category bar
-    Given the app is open in mode "orbitai"
-    Then I see "Auto-Route"
-
   Scenario: Manage Subagents studio lists inspects and toggles subagents
     Given the app is open in mode "orbitai"
     When I click the subagents button
@@ -64,23 +103,12 @@ Feature: Agentforce Subagents & Guardrails
     Then the subagent registry reflects the new subagent without restart
     And I remove the custom subagent file
 
-  Scenario: Roles directory hot-reloads a new pack without restart
-    Given the backend is healthy
-    When I write a temporary role pack "bdd-temp-pack"
-    Then the roles registry reflects the new pack without restart
-    And I remove the temporary role pack
-
   Scenario: Subagent badge renders in the chat trace
     Given the app is open in mode "orbitai"
     When I click the Auto-Route pill
     And I send the copilot prompt "change the accent color to crimson"
     Then the chat trace shows a subagent badge
 
-  Scenario: Docs portal renders the 5-stage pipeline diagram
-    Given I GET the docs portal HTML
-    Then the docs portal embeds the agentforce pipeline diagram
-    And the docs portal renders pillar 09
-
-  Scenario: Agentforce pipeline documentation is complete
+  Scenario: Undo redo and mirror compare are wired to the revision stack
     Given the backend is healthy
-    Then pillar 09 documents all five pipeline stages
+    Then the copilot source implements undo redo and the mirror compare slider

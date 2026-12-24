@@ -31,7 +31,7 @@ const SECTIONS: SectionMeta[] = [
 ];
 
 /**
- * Settings — full-page Avira-style 3×2 card grid. Replaces the legacy
+ * Settings — full-page 3×2 card grid in the Executive Light system. Replaces the legacy
  * slide-over drawer. IMPORTANT: this page is never unmounted while hidden
  * because Electron webview partitions inside AccountsWorkspace must survive.
  */

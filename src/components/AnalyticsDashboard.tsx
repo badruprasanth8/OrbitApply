@@ -89,7 +89,7 @@ export function AnalyticsDashboard({
         <div className="surface-card px-4 py-4">
           <div className="flex items-center gap-2 mb-3">
             <span className="text-sm font-semibold text-[#0F172A]">Profile Activity</span>
-            <span className="text-[10px] font-mono text-[#475569]">GitLens-style immutable application timeline</span>
+            <span className="text-[10px] font-mono text-[#475569]">Immutable application timeline</span>
           </div>
           <ProfileActivityTab />
         </div>

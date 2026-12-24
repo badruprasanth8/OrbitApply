@@ -1,5 +1,5 @@
 /**
- * Particle swarm engine — Napkin-style spring-boids, 240 particles.
+ * Particle swarm engine — spring-boids, 240 particles.
  *
  * Physics executes inside real WASM (compiled from AssemblyScript mirror of
  * rust-wasm/src/swarm.rs — byte-identical math) whenever the binary loads;
