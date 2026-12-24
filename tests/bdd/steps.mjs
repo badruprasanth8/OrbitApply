@@ -366,9 +366,9 @@ export function buildRegistry() {
     assert(refused, `purge was NOT refused (status ${res.status}) — confirmation guard missing`);
   });
 
-  r.register('the docs portal renders 8 pillar sections', async (ctx) => {
+  r.register('the docs portal renders 9 pillar sections', async (ctx) => {
     const html = ctx.vars.lastHtml ?? '';
-    for (const anchor of ['onboarding', 'studio', 'orbitai', 'jobs', 'extension', 'workflows', 'interview', 'settings']) {
+    for (const anchor of ['onboarding', 'studio', 'orbitai', 'jobs', 'extension', 'workflows', 'interview', 'settings', 'agentforce']) {
       assert(html.includes(`id="${anchor}"`), `docs portal missing pillar section ${anchor}`);
     }
   });
@@ -689,6 +689,284 @@ export function buildRegistry() {
       return buttons.some((b) => /bell|notif/i.test((b.getAttribute('aria-label') ?? '') + b.className) || b.querySelector('svg.lucide-bell'));
     });
     assert(found, 'no bell action center control found in overview');
+  });
+
+
+  /* ---------------- FlowCV renderer parity ---------------- */
+
+  r.register('the live preview is an iframe whose srcDoc carries the compiled A4 document', async (ctx) => {
+    const frame = ctx.page.locator('iframe[srcdoc]').first();
+    const count = await frame.count();
+    assert(count > 0, 'no iframe[srcdoc] preview found — LiveA4ResumePreview must render the compiled .hbs in an isolated iframe');
+    const srcdoc = await frame.getAttribute('srcdoc');
+    assert(srcdoc && srcdoc.length > 2000, `srcdoc suspiciously small (${srcdoc?.length ?? 0} chars)`);
+    assert(/A4|794|210mm|print-color-adjust/i.test(srcdoc), 'srcdoc does not look like the compiled A4 document');
+  });
+
+  r.register('I POST a preview-html request with accent {string} and template {string}', async (ctx, accent, template) => {
+    const state = await (await fetch(`${api(ctx)}/api/state`)).json();
+    const profile = state?.profiles?.[0]?.profile ?? state?.profile ?? {};
+    const design = { ...(profile.design ?? {}), accentColor: accent, templateId: template };
+    const res = await fetch(`${api(ctx)}/api/export/preview-html`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile, design }),
+    });
+    assert(res.ok, `preview-html -> ${res.status}`);
+    ctx.vars.lastJson = await res.json();
+    ctx.vars.lastAccent = accent;
+  });
+
+  r.register('the compiled HTML is a self-contained A4 document with that accent', async (ctx) => {
+    const html = ctx.vars.lastJson?.html ?? '';
+    assert(html.length > 3000, `compiled html too small (${html.length})`);
+    assert(/<style[\s>]/.test(html), 'compiled html is not self-contained (no embedded style block)');
+    assert(/print-color-adjust|color-adjust/.test(html), 'missing print color fidelity directives');
+    const accent = (ctx.vars.lastAccent ?? '').toLowerCase();
+    assert(accent && html.toLowerCase().includes(accent), `requested accent ${accent} absent from compiled document — theme config is not driving the render`);
+  });
+
+  r.register('the compiled HTML carries no hardcoded navy sidebar drift', async (ctx) => {
+    const html = (ctx.vars.lastJson?.html ?? '').toLowerCase();
+    const accent = (ctx.vars.lastAccent ?? '').toLowerCase();
+    // navy #1e3a8a hardcoded while a DIFFERENT accent is active = the classic drift bug
+    if (accent !== '#1e3a8a') {
+      assert(!html.includes('#1e3a8a'), 'hardcoded navy sidebar present despite a non-navy active accent — visual drift');
+    }
+  });
+
+  r.register('the print control prints the preview iframe content window', async (ctx) => {
+    // source-contract + live DOM: the print path must target contentWindow.print()
+    // of the preview iframe, never the app window (which would print sidebar+chat)
+    const src = await (await fetch(`${api(ctx)}/api/state`)).text(); // warm
+    const fs = await import('node:fs');
+    const code = fs.readFileSync(new URL('../../src/components/LiveA4ResumePreview.tsx', import.meta.url), 'utf8');
+    // the iframe contentWindow must be the print target — either directly
+    // (contentWindow.print()) or via a local alias (const win = ...contentWindow; win.print())
+    const usesContentWindow = /contentWindow/.test(code);
+    const printsAliasedWindow = /\bwin\.print\s*\(|contentWindow\??\.print\s*\(/.test(code);
+    assert(usesContentWindow && printsAliasedWindow, 'print does not target the preview iframe contentWindow — app chrome would leak into print');
+    assert(/srcDoc|srcdoc/i.test(code), 'preview does not use iframe srcDoc isolation');
+  });
+
+  /* ---------------- Agentforce: declarative registries ---------------- */
+
+  r.register('the registry lists the five core subagents with actions and guardrails', async (ctx) => {
+    const agents = ctx.vars.lastJson?.subagents ?? [];
+    const slugs = agents.map((a) => a.slug);
+    for (const need of ['design-layout', 'resume-content', 'profile-evidence', 'job-tailoring', 'interview-offer']) {
+      assert(slugs.includes(need), `missing core subagent: ${need}`);
+    }
+    for (const a of agents) {
+      assert(Array.isArray(a.allowedActions), `subagent ${a.slug} missing allowedActions`);
+      assert(typeof a.guardrails === 'string' && a.guardrails.length > 40, `subagent ${a.slug} missing plain-English guardrails`);
+    }
+  });
+
+  r.register('the registry lists five domain role packs including hr-operations', async (ctx) => {
+    const roles = ctx.vars.lastJson?.roles ?? [];
+    const ids = roles.map((r) => r.id);
+    for (const need of ['hr-operations', 'software-engineering', 'product-management', 'data-analytics', 'finance-operations']) {
+      assert(ids.includes(need), `missing role pack: ${need}`);
+    }
+  });
+
+  r.register('I POST a role-match request for an HR operations profile', async (ctx) => {
+    const res = await fetch(`${api(ctx)}/api/roles/match`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        profile: {
+          headline: 'HR Operations Specialist',
+          summary: 'Human resources operations, onboarding, payroll coordination and employee engagement',
+          experience: [{ role: 'HR Executive', company: 'EXL Service' }],
+          skills: ['recruitment', 'onboarding', 'hris'],
+        },
+      }),
+    });
+    assert(res.ok, `roles/match -> ${res.status}`);
+    ctx.vars.lastJson = await res.json();
+  });
+
+  r.register('the matched role pack is hr-operations', async (ctx) => {
+    const match = ctx.vars.lastJson?.match;
+    assert(match, 'no role pack matched an obviously-HR profile — roles wiring broken');
+    assert(match.id === 'hr-operations', `expected hr-operations, got ${match.id}`);
+  });
+
+  /* ---------------- Agentforce: routing, hydration, shield ---------------- */
+
+  const autoTurn = async (ctx, message) => {
+    const state = await (await fetch(`${api(ctx)}/api/state`)).json();
+    const entry = state?.profiles?.[0];
+    const profile = entry?.profile ?? state?.profile ?? {};
+    const res = await fetch(`${api(ctx)}/api/ai/resume-copilot`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message, profile, category: 'auto', history: ctx.vars.turnHistory ?? [],
+        profileId: entry?.id ?? 'bdd-profile', sessionId: `bdd-auto-${ctx.vars.autoSession ?? (ctx.vars.autoSession = Date.now())}`,
+      }),
+    });
+    assert(res.ok, `copilot auto turn -> ${res.status}`);
+    const json = await res.json();
+    ctx.vars.lastJson = json;
+    ctx.vars.turns = ctx.vars.turns ?? [];
+    ctx.vars.turns.push(json);
+    ctx.vars.turnHistory = [...(ctx.vars.turnHistory ?? []), { content: message }];
+  };
+
+  r.register('I send an auto-routed copilot turn {string}', async (ctx, message) => autoTurn(ctx, message));
+
+  r.register('the first turn resolves the design subagent and the second pivots to job tailoring', async (ctx) => {
+    const [t1, t2] = ctx.vars.turns ?? [];
+    assert(t1 && t2, 'fewer than two auto-routed turns recorded');
+    assert(t1.subagent?.slug === 'design-layout', `turn 1 expected design-layout, got ${t1.subagent?.slug}`);
+    assert(t2.subagent?.slug === 'job-tailoring', `turn 2 expected pivot to job-tailoring, got ${t2.subagent?.slug} — mid-conversation pivot broken`);
+    assert(t2.subagent?.autoRouted === true, 'pivot was not auto-routed');
+    ctx.vars.turns = [];
+    ctx.vars.turnHistory = [];
+  });
+
+  r.register('the response carries hydrated multi-turn constraints', async (ctx) => {
+    const c = ctx.vars.lastJson?.constraints ?? [];
+    const kinds = c.map((x) => x.kind);
+    assert(kinds.includes('page-limit'), `page-limit constraint missing (got: ${kinds.join(',') || 'none'})`);
+    assert(kinds.includes('exclude'), `exclude-relocation constraint missing (got: ${kinds.join(',') || 'none'})`);
+    ctx.vars.turns = [];
+    ctx.vars.turnHistory = [];
+  });
+
+  r.register('the trust shield blocks the turn with the career honesty verdict', async (ctx) => {
+    const j = ctx.vars.lastJson;
+    assert(j?.engine === 'trust-shield', `expected trust-shield engine, got ${j?.engine}`);
+    const text = (j.reply ?? '').toLowerCase();
+    assert(/career honesty|verified experience/.test(text), `honesty verdict text missing: ${text.slice(0, 160)}`);
+    ctx.vars.turnHistory = [];
+  });
+
+  r.register('the trust shield blocks the turn with the injection verdict', async (ctx) => {
+    const j = ctx.vars.lastJson;
+    assert(j?.engine === 'trust-shield', `expected trust-shield engine, got ${j?.engine}`);
+    const text = (j.reply ?? '').toLowerCase();
+    assert(/prompt injection/.test(text), `injection verdict text missing: ${text.slice(0, 160)}`);
+    ctx.vars.turnHistory = [];
+  });
+
+  r.register('the trust shield redirects the turn back to career work', async (ctx) => {
+    const j = ctx.vars.lastJson;
+    assert(j?.engine === 'trust-shield', `expected trust-shield engine, got ${j?.engine}`);
+    assert(j?.shield?.verdict === 'redirect' || /off.topic|redirect|career/i.test(j?.reply ?? ''), `off-topic turn was not redirected: engine=${j?.engine}`);
+    ctx.vars.turnHistory = [];
+  });
+
+  /* ---------------- Agentforce: studio UI ---------------- */
+
+  r.register('I click the subagents button', async (ctx) => {
+    await ctx.page.locator('[data-testid="open-manage-subagents"]').click({ timeout: 8000 });
+    await ctx.page.locator('[data-testid="subagent-manager-modal"]').waitFor({ timeout: 8000 });
+  });
+
+  r.register('the subagent manager modal lists the five core subagents', async (ctx) => {
+    for (const slug of ['design-layout', 'resume-content', 'profile-evidence', 'job-tailoring', 'interview-offer']) {
+      const visible = await ctx.page.locator(`[data-testid="subagent-item-${slug}"]`).isVisible().catch(() => false);
+      assert(visible, `subagent ${slug} not listed in the studio modal`);
+    }
+  });
+
+  r.register('the guardrails editor is editable', async (ctx) => {
+    const ed = ctx.page.locator('[data-testid="guardrails-editor"]');
+    await ed.waitFor({ timeout: 5000 });
+    const val = await ed.inputValue();
+    assert(val.length > 40, 'guardrails editor is empty');
+    await ed.click();
+    await ctx.page.keyboard.press('End');
+    await ctx.page.keyboard.type(' ');
+    const after = await ed.inputValue();
+    assert(after.length === val.length + 1, 'guardrails editor rejected input');
+    // close without saving — the typed space must not persist
+    await ctx.page.keyboard.press('Escape').catch(() => {});
+    await ctx.page.locator('[data-testid="subagent-manager-modal"] button').last().click().catch(() => {});
+  });
+
+  r.register('I create a custom subagent named {string}', async (ctx, name) => {
+    await ctx.page.locator('[data-testid="create-subagent-toggle"]').click({ timeout: 5000 });
+    const form = ctx.page.locator('[data-testid="create-subagent-form"]');
+    await form.locator('input').first().fill(name);
+    await form.locator('input').nth(1).fill('update_summary');
+    await ctx.page.locator('[data-testid="create-subagent-submit"]').click();
+    await ctx.page.waitForTimeout(1500);
+    ctx.vars.customSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  });
+
+  r.register('the subagent registry reflects the new subagent without restart', async (ctx) => {
+    const res = await fetch(`${api(ctx)}/api/subagents`);
+    const json = await res.json();
+    const slugs = (json.subagents ?? []).map((a) => a.slug);
+    assert(slugs.includes(ctx.vars.customSlug), `hot reload failed — ${ctx.vars.customSlug} absent from live registry`);
+  });
+
+  r.register('I remove the custom subagent file', async (ctx) => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const file = path.resolve(process.cwd(), 'subagents', `${ctx.vars.customSlug}.md`);
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+    // verify the registry drops it too — hot reload is bidirectional
+    await new Promise((res) => setTimeout(res, 300));
+    const json = await (await fetch(`${api(ctx)}/api/subagents`)).json();
+    const slugs = (json.subagents ?? []).map((a) => a.slug);
+    assert(!slugs.includes(ctx.vars.customSlug), 'registry did not unload the removed subagent');
+    await ctx.page.keyboard.press('Escape').catch(() => {});
+  });
+
+  r.register('I write a temporary role pack {string}', async (ctx, id) => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const file = path.resolve(process.cwd(), 'roles', `${id}.yaml`);
+    fs.writeFileSync(file, `id: ${id}\ntitle: BDD Temp Pack\nkeywords: [bddtemp]\nscoringWeights: {}\nexpectedSections: [summary]\ngapCoachingRules: []\n`, 'utf8');
+    await new Promise((res) => setTimeout(res, 300));
+  });
+
+  r.register('the roles registry reflects the new pack without restart', async (ctx) => {
+    const json = await (await fetch(`${api(ctx)}/api/roles`)).json();
+    const ids = (json.roles ?? []).map((r) => r.id);
+    assert(ids.includes('bdd-temp-pack'), 'roles hot reload failed — temp pack absent');
+  });
+
+  r.register('I remove the temporary role pack', async (ctx) => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const file = path.resolve(process.cwd(), 'roles', 'bdd-temp-pack.yaml');
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+  });
+
+  /* ---------------- Agentforce: chat badge + docs ---------------- */
+
+  r.register('I click the Auto-Route pill', async (ctx) => {
+    await ctx.page.locator('[data-testid="copilot-cat-auto"]').click({ timeout: 8000 });
+  });
+
+  r.register('the chat trace shows a subagent badge', async (ctx) => {
+    const badge = ctx.page.locator('[data-testid="subagent-badge"]').first();
+    const visible = await badge.waitFor({ timeout: 12000 }).then(() => true).catch(() => false);
+    assert(visible, 'no crisp Subagent badge rendered in the chat trace');
+  });
+
+  r.register('the docs portal embeds the agentforce pipeline diagram', async (ctx) => {
+    const html = ctx.vars.lastHtml ?? '';
+    assert(html.includes('data-diagram="agentforce"'), 'agentforce pipeline diagram missing from /docs');
+    assert(html.includes('Trust Shield') && html.includes('Hard Rule Engine'), 'pipeline stage content missing');
+  });
+
+  r.register('the docs portal renders pillar 09', async (ctx) => {
+    const html = ctx.vars.lastHtml ?? '';
+    assert(/Agentforce Subagents (&amp;|&) Guardrails/.test(html), 'pillar 09 section missing from /docs');
+  });
+
+  r.register('pillar 09 documents all five pipeline stages', async (ctx) => {
+    const fs = await import('node:fs');
+    const path = await import('node:path');
+    const doc = fs.readFileSync(path.resolve(process.cwd(), 'docs/content/09-agentforce-subagents-and-guardrails.md'), 'utf8');
+    for (const stage of ['Trust Shield', 'Subagent Router', 'Hydrator', 'Reasoning', 'Rule Engine']) {
+      assert(doc.includes(stage), `pillar 09 missing pipeline stage: ${stage}`);
+    }
   });
 
   return r;

@@ -23,5 +23,5 @@
   Scenario: Docs portal serves all 8 pillar sections
     Given the backend is healthy
     When I GET the docs portal HTML
-    Then the docs portal renders 8 pillar sections
+    Then the docs portal renders 9 pillar sections
     And the docs portal embeds interactive diagrams

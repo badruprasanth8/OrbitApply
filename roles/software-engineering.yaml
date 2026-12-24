@@ -1,0 +1,26 @@
+﻿id: software-engineering
+title: Software Engineering
+keywords:
+  - software engineer
+  - developer
+  - backend
+  - frontend
+  - fullstack
+  - devops
+  - sde
+  - python
+  - java
+  - react
+scoringWeights:
+  system design: 3
+  coding: 3
+  ci/cd: 2
+  testing: 2
+  cloud: 2
+expectedSections:
+  - experience
+  - skills
+  - projects
+gapCoachingRules:
+  - Never inflate seniority — ownership evidence beats title claims
+  - Missing cloud or scale exposure is positioned as learning trajectory, never faked

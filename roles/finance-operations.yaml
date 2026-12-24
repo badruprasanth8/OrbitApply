@@ -1,0 +1,24 @@
+﻿id: finance-operations
+title: Finance Operations
+keywords:
+  - finance
+  - accounting
+  - audit
+  - fp&a
+  - controllership
+  - reconciliation
+  - gst
+  - tally
+scoringWeights:
+  reconciliation: 3
+  reporting: 3
+  compliance: 2
+  audit: 2
+  erp: 2
+expectedSections:
+  - experience
+  - skills
+  - education
+gapCoachingRules:
+  - Compliance exposure must be evidenced — never implied from adjacent work
+  - Frame operational finance depth as controllership readiness honestly

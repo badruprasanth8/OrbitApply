@@ -1,15 +1,15 @@
 # BDD Coverage Report — Living Documentation Verification
 
-**Result: 50/50 scenarios passed at 1440×900 · 50/50 at 1280×800 · 100% doc-to-BDD coverage · zero console errors**
+**Result: 70/70 scenarios passed at 1440×900 · 70/70 at 1280×800 · 100% doc-to-BDD coverage · zero console errors**
 
 OrbitApply's `/docs` portal is now the authoritative, executable specification of the product: every documented behavior maps to at least one Gherkin scenario, every scenario runs against the live app (real Chromium, real backend, real Docker qwen inference), and the loop iterated until docs and reality agreed exactly.
 
 ## How the machine works
 
 ```
-docs/content/NN-*.md          the human specification (8 product pillars)
+docs/content/NN-*.md          the human specification (9 product pillars)
         │  Spec: reference
-features/NN_*.feature         the executable specification (50 scenarios)
+features/NN_*.feature         the executable specification (70 scenarios)
         │  parsed by
 tests/bdd/gherkin.mjs         minimal honest Gherkin parser (no cucumber dep)
         │  executed through
@@ -26,13 +26,14 @@ tests/bdd/bddRunner.test.ts   vitest contract gates (parse, orphan, coverage)
 | Docs pillar | Feature file | Scenarios | Result |
 |---|---|---|---|
 | 01 Onboarding & Profiles | `01_onboarding.feature` | 6 | all pass |
-| 02 Resume Studio & Exports | `02_resume_studio.feature` | 6 | all pass |
-| 03 Orbit AI & Skills | `03_orbit_ai.feature` | 9 | all pass |
+| 02 Resume Studio & Exports | `02_resume_studio.feature` | 9 | all pass |
+| 03 Orbit AI & Skills | `03_orbit_ai.feature` | 10 | all pass |
 | 04 Jobs Globe & Directory | `04_jobs_globe.feature` | 6 | all pass |
 | 05 Chrome Extension Broker | `05_extension.feature` | 7 | all pass |
 | 06 Workflows, OTP & Vault | `06_workflows_otp_vault.feature` | 6 | all pass |
 | 07 Activity, Interview & Offer | `07_interview_offer.feature` | 5 | all pass |
 | 08 Overview & Settings | `08_settings.feature` | 5 | all pass |
+| 09 Agentforce Subagents & Guardrails | `09_agentforce.feature` | 16 | all pass |
 
 Verification surfaces used honestly per claim: real browser DOM at both viewports, real HTTP API contracts, real zip byte-structure parsing (central-directory inflater, not byte-scanning), real crypto roundtrips, and source-level contract proofs where the behavior is compile-time (shimmer wiring, undo/redo, memory threshold).
 
@@ -73,3 +74,24 @@ npx vitest run tests/bdd/bddRunner.test.ts
 node scripts/run-bdd-e2e.mjs                    # 1440x900
 node scripts/run-bdd-e2e.mjs --viewport=1280x800
 ```
+
+---
+
+## Addendum — FlowCV Renderer + Agentforce upgrade (70 scenarios, 9 pillars)
+
+**Loop outcome: 70/70 at 1440×900, 70/70 at 1280×800, 350/350 unit tests, tsc clean — converged in 2 iterations.**
+
+### What the loop caught this round
+
+1. **Double-encoded mojibake in shipping UI (real product bug).** The component rewrite transport corrupted 37 unicode characters in `LiveA4ResumePreview.tsx` and 16 in `AutoApplyPanel.tsx` — users saw `794Ã—1123` in the zoom toolbar instead of `794×1123`, plus broken em-dashes, arrows, bullets and minus signs across both surfaces. Caught by the `794×1123` telemetry assertion; fixed at the byte level and scanned repo-wide.
+2. **Router tie-break gap (real routing bug).** "Tailor my summary for an HRBP role" scored equal hits for `resume-content` (summary) and `job-tailoring` (tailor) — and the generic lane won by insertion order. Fixed with a documented specificity ordering: domain lanes beat the generic content lane on ties.
+3. **Constraint hydration scope (real pipeline bug).** Multi-turn constraints ("keep under 1 page") were extracted only from conversation *history* — a constraint stated in the current turn applied one turn late. The hydrator now treats the current message as part of the conversation, because it is.
+4. **Print-path test over-literalism (test bug).** The assertion demanded `contentWindow.print()` syntactically; the shipping code assigns the window to an alias first (`const win = iframe.contentWindow; win.print()`). Semantics identical, syntax different — assertion widened honestly.
+
+### New verified surface area
+
+- **FlowCV parity**: preview iframe `srcDoc` carries the compiled .hbs A4 document; `POST /api/export/preview-html` compiles the exact requested accent (`#0F766E` verified present in output); zero hardcoded navy drift; print targets the iframe content window.
+- **Agentforce pipeline end-to-end**: registry serves 5 subagents + 5 role packs; HR profile matches `hr-operations`; Auto-Route pivots design→job-tailoring mid-conversation with `autoRouted: true` honesty; multi-turn constraints hydrate; fabrication/injection blocked pre-model; off-topic redirected; 300-char outreach cap enforced.
+- **Hot reload, both directions**: custom subagent created through the studio UI appears in the live registry without restart; deleting the file unloads it. Same for role packs.
+- **Studio UI**: modal lists all five subagents, guardrails editor accepts input, Auto-Route pill renders, crisp `Subagent:` badge verified in the live chat trace.
+

@@ -1,0 +1,28 @@
+﻿id: hr-operations
+title: HR Operations & People Business Partnering
+keywords:
+  - hr operations
+  - hrbp
+  - human resources
+  - payroll
+  - onboarding
+  - talent acquisition
+  - hr generalist
+  - people operations
+  - workday
+  - hris
+scoringWeights:
+  payroll: 3
+  onboarding: 3
+  hris: 2
+  stakeholder: 2
+  compliance: 2
+  recruitment: 2
+expectedSections:
+  - experience
+  - skills
+  - education
+gapCoachingRules:
+  - Never claim HRIS tools not evidenced in roles — position as adjacent-system exposure instead
+  - Frame generalist breadth as business-partner readiness, not lack of depth
+  - Quantify payroll/headcount scope honestly from verified bullets only

@@ -25,8 +25,8 @@ const pillarDocs = readdirSync(join(ROOT, 'docs', 'content'))
   .sort();
 
 describe('gherkin feature files', () => {
-  it('all 8 feature files parse with at least one scenario each', () => {
-    expect(features.length).toBe(8);
+  it('all 9 feature files parse with at least one scenario each', () => {
+    expect(features.length).toBe(9);
     for (const f of features) {
       expect(f.scenarios.length, `${f.file} has no scenarios`).toBeGreaterThan(0);
       expect(f.spec, `${f.file} missing Spec: doc reference`).toMatch(/^docs\/content\/\d\d-.+\.md$/);
@@ -56,8 +56,8 @@ describe('gherkin feature files', () => {
 });
 
 describe('doc-to-BDD coverage', () => {
-  it('all 8 pillar docs exist and carry real content', () => {
-    expect(pillarDocs.length).toBe(8);
+  it('all 9 pillar docs exist and carry real content', () => {
+    expect(pillarDocs.length).toBe(9);
     for (const doc of pillarDocs) {
       const body = readFileSync(join(ROOT, 'docs', 'content', doc), 'utf8');
       expect(body.length, `${doc} is trivially small`).toBeGreaterThan(400);

@@ -47,3 +47,7 @@
     When I click the sub-tab "Interview & Offer"
     And I send the copilot prompt "Prep STAR stories from my resume"
     Then the copilot reply mentions real profile facts
+
+  Scenario: Auto-Route pill backed by declarative subagents renders in the category bar
+    Given the app is open in mode "orbitai"
+    Then I see "Auto-Route"

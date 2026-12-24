@@ -28,3 +28,17 @@
     Given the backend is healthy
     When I request a docx export
     Then the response is a valid zip archive
+
+  Scenario: FlowCV parity - live preview renders the compiled hbs in an isolated iframe
+    Given the app is open in mode "studio"
+    Then the live preview is an iframe whose srcDoc carries the compiled A4 document
+
+  Scenario: FlowCV parity - preview-html endpoint compiles the exact theme config
+    Given the backend is healthy
+    When I POST a preview-html request with accent "#0F766E" and template "classic-ats"
+    Then the compiled HTML is a self-contained A4 document with that accent
+    And the compiled HTML carries no hardcoded navy sidebar drift
+
+  Scenario: FlowCV parity - print targets only the pristine A4 document
+    Given the app is open in mode "studio"
+    Then the print control prints the preview iframe content window

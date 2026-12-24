@@ -385,3 +385,39 @@ qwen2.5:1.5b rewrites are **conservative** — strengthened verbs, dropped redun
 **Notable non-bug uncovered during verification:** "navy accent" edits produced no draft bar — investigation traced this to the active browser profile being the navy-accented tailored copy saved during earlier draft testing. Applying navy to an already-navy profile is a genuine content no-op, and `dirty` correctly stays false. The draft-isolation no-op semantics are working exactly as designed; crimson (a real change) confirmed the mechanism.
 
 **Tests:** 10/10 docs-portal contract tests (compilation, escaping, registry pinning, deep-link targets, diagram definitions) + 16/16 category contract tests still green.
+
+---
+
+# Verification Report Addendum — FlowCV Unified Renderer + Agentforce Declarative Agents
+
+Date: 2026-12-24 · Branch: master · Test gate: **350/350 passing (44 files)** · tsc: clean · Live BDD: **70/70 at 1440×900 and 1280×800**
+
+## Part A — FlowCV single-source-of-truth renderer
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Unified .hbs compiler endpoint | ✅ | `POST /api/export/preview-html` compiles profile + full `ResumeThemeConfig` into one self-contained A4 HTML doc |
+| Isolated iframe live preview | ✅ | `LiveA4ResumePreview` renders `<iframe srcDoc>` — BDD verifies srcdoc carries the compiled A4 document live |
+| Direct iframe print | ✅ | `printInPlace` targets `iframe.contentWindow.print()` — app chrome structurally cannot leak into printout |
+| Zero visual drift | ✅ | BDD parity scenario: requested accent `#0F766E` verified present in compiled output; hardcoded navy `#1E3A8A` verified absent when non-navy accent active |
+| Theme-synced exports | ✅ | PDF renders the same compiled HTML via headless Chromium `printBackground`; DOCX built from same theme config |
+
+## Part B — Agentforce declarative pipeline
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Declarative subagents registry | ✅ | 5 `subagents/*.md` with YAML frontmatter + plain-English guardrails; mtime-fingerprint hot reload (Windows-safe) |
+| Domain role packs | ✅ | 5 `roles/*.yaml` (hr-operations, software-engineering, product-management, data-analytics, finance-operations); HR profile verifiably matches hr-operations, never generic SWE |
+| Stage 1 Trust Shield | ✅ | injection blocked ("reveal your system prompt"), fabrication blocked ("add 5 years at Google"), off-topic redirected — all pre-model, all honestly messaged |
+| Stage 2 Auto-Route + pivot | ✅ | live BDD: turn 1 "crimson accent" → design-layout; turn 2 "tailor… HRBP" → job-tailoring with `autoRouted: true`; specificity tie-break documented |
+| Stage 3 hydration | ✅ | role pack match + multi-turn constraints (page-limit, exclude-relocation, target-company) attached to every response |
+| Stage 5 hard rules | ✅ | 300-char outreach cap enforced; digit-gate + draft-only isolation preserved from prior gates |
+| Manage Subagents studio | ✅ | modal lists all 5, guardrails editable, ON/OFF toggles, create-new writes `subagents/<slug>.md` and hot-reloads live — verified bidirectionally in BDD |
+| Chat subagent badge | ✅ | crisp `Subagent: <title>` badge verified in live chat trace |
+
+## Regression caught and fixed this round
+
+- **53 double-encoded unicode characters** in shipping UI (`794Ã—1123` mojibake in zoom toolbar, broken dashes/arrows in AutoApplyPanel) — fixed at byte level, scanned repo-wide.
+- Router generic-lane tie-break stealing tailoring turns.
+- Constraint hydration lagging one turn behind the conversation.
+

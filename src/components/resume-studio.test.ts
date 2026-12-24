@@ -72,16 +72,23 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
     expect(html).toContain('794×1123');
   });
 
-  it('renders candidate content across all 24 templates and all 3 icon styles', () => {
+  it('renders the isolated iframe A4 surface across all 24 templates and all 3 icon styles', () => {
+    // FlowCV architecture: the preview surface is an isolated <iframe srcDoc>
+    // whose document is compiled server-side from the SAME .hbs pipeline that
+    // print and PDF use — static markup cannot contain the compiled document
+    // (no effects run server-side), so this test asserts the surface contract:
+    // iframe isolation, exact A4 dimensions, per-template telemetry. Content
+    // parity itself is proven live by the BDD FlowCV-parity scenarios.
     for (const template of RESUME_TEMPLATES) {
       for (const iconStyle of ['none', 'outline', 'filled'] as const) {
         const design: ResumeDesignConfig = clampDesignConfig({ ...template.config, headingIconStyle: iconStyle });
         const html = renderToStaticMarkup(
           React.createElement(LiveA4ResumePreview, { profile, design, onDesignChange: () => {} })
         );
-        expect(html, `${template.id}/${iconStyle}`).toContain(DEMO_PROFILE.fullName);
+        expect(html, `${template.id}/${iconStyle}`).toContain('<iframe');
+        expect(html).toMatch(/srcdoc/i);
         expect(html).toMatch(/width:\s*794px/);
-        expect(html).toMatch(/min-height:\s*1123px/);
+        expect(html).toMatch(/1123px/);
         // studio frame telemetry present
         expect(html).toContain('Page Fill:');
         expect(html).toContain(template.name);

@@ -772,6 +772,63 @@ export function createApp() {
   // ---- Orbit AI resume copilot: model-agnostic tool-calling with deterministic offline router ----
   
   // ---- Document export — .hbs-compiled PDF (selectable text) + editable .docx ----
+  // ---- declarative registries: subagents + role packs (hot-reloaded) ----
+  app.get('/api/subagents', async (req, res) => {
+    try {
+      const { listSubagents } = await import('./mcp/declarativeRegistry.mjs');
+      res.json({ ok: true, subagents: listSubagents() });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
+  app.post('/api/subagents', async (req, res) => {
+    try {
+      const { writeSubagent } = await import('./mcp/declarativeRegistry.mjs');
+      const { slug, name, title, description, allowedActions, enabled, guardrails } = req.body ?? {};
+      if (!slug || !name) return res.status(400).json({ ok: false, error: 'slug and name required' });
+      const written = writeSubagent(slug, { name, title, description, allowedActions, enabled, guardrails });
+      res.json({ ok: true, slug: written });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
+  app.get('/api/roles', async (req, res) => {
+    try {
+      const { listRoles, matchRolePack } = await import('./mcp/declarativeRegistry.mjs');
+      const roles = listRoles();
+      const match = req.query.profile === 'active' ? matchRolePack(req.body?.profile ?? {}) : null;
+      res.json({ ok: true, roles, match });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
+  app.post('/api/roles/match', async (req, res) => {
+    try {
+      const { matchRolePack } = await import('./mcp/declarativeRegistry.mjs');
+      const match = matchRolePack(req.body?.profile ?? {});
+      res.json({ ok: true, match: match ? { id: match.pack.id, title: match.pack.title, score: match.score, gapCoachingRules: match.pack.gapCoachingRules } : null });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
+  app.post('/api/export/preview-html', express.json({ limit: '2mb' }), async (req, res) => {
+    try {
+      // single source of truth: the SAME compiled .hbs A4 document powers the
+      // live preview iframe, direct print, and the downloaded PDF — zero drift
+      const { renderResumeHtml } = await import('./services/documentExporter.mjs');
+      const profile = req.body?.profile;
+      if (!profile || typeof profile !== 'object') return res.status(400).json({ ok: false, error: 'profile object required' });
+      const html = renderResumeHtml(profile, req.body?.design ?? profile.design ?? {});
+      res.json({ ok: true, html });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
   app.post('/api/export/pdf', express.json({ limit: '2mb' }), async (req, res) => {
     try {
       const { exportPdfBuffer, resumeFilename } = await import('./services/documentExporter.mjs');
@@ -902,8 +959,8 @@ export function createApp() {
       // Category-scoped workflows (Orbit AI sub-tabs): the LLM is offered only
       // the tool subset relevant to the active workflow — small local models
       // pick the right tool far more reliably from a focused schema.
-      const category = typeof req.body?.category === 'string' ? req.body.category : null;
-      const allowedTools = toolsForCategory(category);
+      let category = typeof req.body?.category === 'string' ? req.body.category : null;
+      let allowedTools = toolsForCategory(category);
       const { resolveMentions, getSkill } = await import('./mcp/skillsRegistry.mjs');
       const mentionedSlugs = resolveMentions(message);
       const mentionedSkills = mentionedSlugs.map((s) => getSkill(s)).filter(Boolean);
@@ -912,6 +969,62 @@ export function createApp() {
       steps.push({ label: 'Checked verified evidence in Profile Knowledge Graph', status: 'done' });
       if (!message) return res.status(400).json({ ok: false, error: 'message required' });
       if (!sessionId || !profileId) return res.status(400).json({ ok: false, error: 'sessionId and profileId required' });
+
+      /* ============ AGENTFORCE 5-STAGE PIPELINE ============
+         Stage 1 — Trust Shield: pure-regex, pre-LLM, never silent */
+      const { shieldClassify } = await import('./mcp/trustShield.mjs');
+      const shield = shieldClassify(message);
+      if (shield.verdict !== 'allow') {
+        return res.json({
+          ok: true,
+          engine: 'trust-shield',
+          shield,
+          results: [],
+          steps: [{ label: shield.verdict === 'block' ? 'Trust Shield intervened before any model execution' : 'Trust Shield redirected an off-topic turn', status: 'done' }],
+          reply: shield.message,
+        });
+      }
+
+      /* Stage 2 — Dynamic subagent routing: explicit tab wins, otherwise
+         Auto-Route classifies the turn (mid-conversation pivoting) */
+      const { resolveSubagent, hydrateContext } = await import('./mcp/agentOrchestrator.mjs');
+      const routed = resolveSubagent({ message, category });
+      const effectiveCategory = routed.category ?? category;
+      const subagentMeta = routed.subagent
+        ? { slug: routed.subagent.slug, title: routed.subagent.title, autoRouted: routed.autoRouted }
+        : null;
+
+      /* Stage 3 — hydrate draft + role pack + multi-turn constraints */
+      const hydration = hydrateContext({ profile: req.body?.profile, history: req.body?.history, message });
+      if (subagentMeta) steps.push({ label: `Subagent: ${subagentMeta.title}${subagentMeta.autoRouted ? ' (auto-routed)' : ''}`, status: 'done' });
+      if (hydration.roleMatch) steps.push({ label: `Role pack: ${hydration.roleMatch.pack.title}`, status: 'done' });
+
+      // response interceptor: attach pipeline metadata + Stage-5 validation
+      const { validateMutation } = await import('./mcp/ruleEngine.mjs');
+      const jsonOriginal = res.json.bind(res);
+      res.json = (payload) => {
+        if (payload && typeof payload === 'object' && payload.ok) {
+          payload.subagent = subagentMeta;
+          payload.rolePack = hydration.roleMatch ? { id: hydration.roleMatch.pack.id, title: hydration.roleMatch.pack.title } : null;
+          payload.constraints = hydration.constraints;
+          // Stage 5 — hard rule validation on any proposed mutation patch
+          const ruleFindings = [];
+          for (const result of payload.results ?? []) {
+            if (result?.patch && Object.keys(result.patch).length > 0) {
+              const check = validateMutation({ profile: req.body?.profile, patch: result.patch });
+              if (!check.ok) ruleFindings.push(...check.findings);
+            }
+          }
+          if (ruleFindings.length > 0) payload.ruleEngine = { enforced: true, findings: ruleFindings };
+        }
+        return jsonOriginal(payload);
+      };
+      // effective category replaces the raw one for downstream scoping —
+      // tool schema and system prompt narrow to the routed subagent
+      if (effectiveCategory && effectiveCategory !== category) {
+        category = effectiveCategory;
+        allowedTools = toolsForCategory(category);
+      }
 
       // Deterministic local router first — styling/layout commands resolve
       // instantaneously even fully offline, and never hallucinate.

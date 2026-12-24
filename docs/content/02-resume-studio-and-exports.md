@@ -1,17 +1,20 @@
-﻿## FlowCV-style template gallery
+## FlowCV Single-Source-of-Truth Renderer Guarantee
 
-The resume studio ships a masonry gallery of 24 templates — serif executives, modern two-column, compact ATS — each rendering a live miniature of your real resume data, never a static stock screenshot.
+**Live Preview === Direct Print === Downloaded PDF.** All three render from the exact same compiled `.hbs` A4 HTML document (794×1123 px) — one template, one theme config, zero visual drift. The server compiles your active profile plus the exact `ResumeThemeConfig` (template, accent color, font, columns, spacing, photo) into a single self-contained HTML document; there is no separate preview-only rendering path that can diverge from what prints.
 
-## Live A4 preview with real zoom
+## Isolated iframe preview & true print
 
-The preview renders at true A4 proportions (794×1123 px) with interactive zoom controls: `−`, `+`, percentage readout, and **Fit**. Scaling is visual only — the layout never breaks or clips at any zoom level, and the toolbar stays fully inside the viewport at both 1440×900 and 1280×800.
+The live preview renders the compiled document inside an isolated `<iframe srcDoc>` — fully insulated from app CSS, with interactive zoom (`−`, `+`, percentage, **Fit**) preserved as pure visual scaling. Clicking **Print** calls `iframe.contentWindow.print()` directly: the browser prints only the pristine 794px-wide A4 document at 100% scale — no sidebar, no chat pane, no grid interference, no clipped right column.
+
+## FlowCV-style template gallery
+
+The resume studio ships a masonry gallery of 24 templates — serif executives, modern two-column, compact ATS — each rendering a live miniature of your real resume data, never a static stock screenshot. Switching templates (e.g. `editorial-slate`, `classic-ats`) re-compiles the same `.hbs` pipeline, so the preview, print output and PDF all move together.
 
 ## Export pipeline — bytes, not screenshots
 
-- **Download PDF** — compiled from real Handlebars (`.hbs`) templates with embedded text objects. Open the result in any reader: text is selectable and copyable, because it is a real document — never a flat screenshot.
-- **Download Word (.docx)** — a valid OOXML zip archive containing editable candidate content. Open it in Word or LibreOffice and keep editing.
+- **Download PDF** — the same compiled HTML rendered through headless Chromium with `printBackground` enabled: selectable vector text, exact color fidelity, byte-level A4 structure. Never a hardcoded navy sidebar when Editorial Slate or single-column is active.
+- **Download Word (.docx)** — a valid OOXML zip archive built from the same theme config (accent color, fonts), editable in Word or LibreOffice.
 - **Copy Text** — the full resume as plain text, ready for paste-in portals.
-- **Print** — direct in-place printing via `@media print` rules that strip chrome and keep the A4 pristine.
 
 ## Undo / Redo & mirror compare
 

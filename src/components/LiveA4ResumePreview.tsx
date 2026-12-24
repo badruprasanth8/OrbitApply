@@ -1,11 +1,10 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+﻿import { Fragment, useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { motion } from 'framer-motion';
 import { Printer, FileDown, Copy, Wand2, Undo2, Redo2, Loader2, Columns2 } from 'lucide-react';
 import type { ResumeProfile, ResumeDesignConfig, ResumeSectionKey } from '../types';
 import { RESUME_TEMPLATES, estimateA4PageFillPct, getAutoContrastInk, clampDesignConfig, computeAutoFitConfig, initialsFor, DEFAULT_RESUME_DESIGN } from '../lib/resumeDesign';
 import { ResumeIcon, type ResumeIconName } from './ResumeIcons';
-import { ResumeCompareSlider } from './ResumeCompareSlider';
 
 const SECTION_ICONS: Record<ResumeSectionKey, ResumeIconName> = {
   summary: 'summary',
@@ -532,7 +531,7 @@ export function LiveA4ResumePreview({
   canUndo,
   canRedo,
   compareBefore,
-  onSectionSpark,
+  onSectionSpark: _onSectionSpark,
 }: {
   profile: ResumeProfile;
   design: ResumeDesignConfig;
@@ -553,9 +552,43 @@ export function LiveA4ResumePreview({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [fitScale, setFitScale] = useState(0.6);
   const [zoomPct, setZoomPct] = useState<number | null>(null); // null = fit-to-pane
-  const [hoveredSparkSection, setHoveredSparkSection] = useState<string | null>(null);
+  // section-spark hover relied on React-DOM internals; iframe truth-rendering supersedes it
   const [pulseKey, setPulseKey] = useState(0);
   const [compareOn, setCompareOn] = useState(false);
+
+  /* ---- FlowCV single-source-of-truth: the preview renders the SAME compiled
+     .hbs A4 document that direct-print and the downloaded PDF use. Zero drift
+     by construction — there is one renderer, not three. ---- */
+  const [compiledHtml, setCompiledHtml] = useState<string | null>(null);
+  const [beforeHtml, setBeforeHtml] = useState<string | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const beforeIframeRef = useRef<HTMLIFrameElement>(null);
+  const [compareSplit, setCompareSplit] = useState(50);
+
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      const compile = (prof: ResumeProfile, dsgn: ResumeDesignConfig) =>
+        fetch('/api/export/preview-html', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ profile: prof, design: dsgn }),
+        }).then((r) => r.json()).then((d) => (d?.ok ? d.html : null)).catch(() => null);
+      void compile(profile, design).then((html) => { if (!cancelled && html) setCompiledHtml(html); });
+    }, 350);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [profile, design]);
+
+  useEffect(() => {
+    if (!compareOn || !compareBefore) return;
+    let cancelled = false;
+    void fetch('/api/export/preview-html', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile: compareBefore, design: clampDesignConfig(compareBefore.design ?? DEFAULT_RESUME_DESIGN) }),
+    }).then((r) => r.json()).then((d) => { if (!cancelled && d?.ok) setBeforeHtml(d.html); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [compareOn, compareBefore]);
 
   // Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) session undo-redo — skipped while typing
   useEffect(() => {
@@ -616,6 +649,11 @@ export function LiveA4ResumePreview({
   };
 
   const printInPlace = () => {
+    // print ONLY the compiled A4 document inside the isolated iframe — the app
+    // sidebar, chat pane and grid chrome can never leak into the printout
+    const win = iframeRef.current?.contentWindow;
+    if (win) { win.focus(); win.print(); return; }
+    // fallback (html still compiling): legacy path
     // direct in-place print — print.css strips all app chrome and forces
     // clean LTR A4 output with exact background colors; zero new tabs
     window.print();
@@ -803,7 +841,7 @@ export function LiveA4ResumePreview({
               }
             >
               {scanCtaState === 'scanning' && <Loader2 size={11} className="animate-spin" />}
-              {scanCtaState === 'scanning' ? 'Scanning…' : scanCtaState === 'results' ? 'View Market Results →' : 'Looks Good → Scan Market'}
+              {scanCtaState === 'scanning' ? 'Scanning…' : scanCtaState === 'results' ? 'View Market Results â†’' : 'Looks Good â†’ Scan Market'}
             </button>
           )}
         </div>
@@ -840,25 +878,42 @@ export function LiveA4ResumePreview({
               overflow: 'hidden',
             }}
           >
-            {compareOn && compareBefore ? (
-              <ResumeCompareSlider
-                before={compareBefore}
-                after={profile}
-                beforeDesign={clampDesignConfig(compareBefore.design ?? DEFAULT_RESUME_DESIGN)}
-                afterDesign={d}
-                invScale={1 / scale}
-                paper={paper}
-              />
+            {compareOn && compareBefore && beforeHtml ? (
+              /* mirror split: BEFORE (left clip) over AFTER (full) with a draggable divider */
+              <div style={{ position: 'absolute', inset: 0 }} data-testid="compare-mirror">
+                <iframe
+                  ref={iframeRef}
+                  srcDoc={compiledHtml ?? ''}
+                  title="resume-after"
+                  style={{ position: 'absolute', inset: 0, width: '794px', height: '1123px', border: 'none', background: paper }}
+                />
+                <div style={{ position: 'absolute', inset: 0, width: `${compareSplit}%`, overflow: 'hidden', boxShadow: '3px 0 0 -1px rgba(0,82,204,0.9)' }}>
+                  <iframe
+                    ref={beforeIframeRef}
+                    srcDoc={beforeHtml}
+                    title="resume-before"
+                    style={{ width: '794px', height: '1123px', border: 'none', background: paper }}
+                  />
+                </div>
+                <input
+                  type="range"
+                  min={5}
+                  max={95}
+                  value={compareSplit}
+                  onChange={(e) => setCompareSplit(Number(e.target.value))}
+                  data-testid="compare-slider"
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'ew-resize', margin: 0 }}
+                />
+                <span style={{ position: 'absolute', top: 8, left: 8, fontSize: 10, fontWeight: 700, color: '#0052CC', background: 'rgba(255,255,255,0.92)', padding: '2px 7px', borderRadius: 6, pointerEvents: 'none' }}>BEFORE</span>
+                <span style={{ position: 'absolute', top: 8, right: 8, fontSize: 10, fontWeight: 700, color: '#0052CC', background: 'rgba(255,255,255,0.92)', padding: '2px 7px', borderRadius: 6, pointerEvents: 'none' }}>AFTER</span>
+              </div>
             ) : (
-              <A4PageDocument
-                profile={profile}
-                design={d}
-                spark={onSectionSpark ? {
-                  hovered: hoveredSparkSection,
-                  onHover: setHoveredSparkSection,
-                  onSpark: onSectionSpark,
-                  invScale: 1 / scale,
-                } : undefined}
+              <iframe
+                ref={iframeRef}
+                srcDoc={compiledHtml ?? ''}
+                title="resume-preview"
+                data-testid="preview-iframe"
+                style={{ width: '794px', height: '1123px', border: 'none', background: paper, display: 'block' }}
               />
             )}
             {pulseKey > 0 && (

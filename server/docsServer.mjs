@@ -72,6 +72,17 @@ export const DIAGRAMS = {
       { label: 'Human Reviews & Submits', detail: 'Nothing auto-submits. You review every field on the real portal, fix anything odd, and press the submit button yourself. The robot types; the human decides.' },
     ],
   },
+  agentforce: {
+    title: '5-Stage Agentforce Pipeline',
+    subtitle: 'Every Orbit AI turn passes five deterministic gates — the model is one stage of the machine, never the machine itself.',
+    steps: [
+      { label: 'Trust Shield', detail: 'Before any model executes, a pre-LLM classifier blocks prompt injection and career fabrication in under 10ms — and politely redirects off-topic turns back to career work. Blocked turns never touch inference at all.' },
+      { label: 'Subagent Router', detail: 'The turn is classified into exactly one specialist subagent. Explicit tab choice wins; in Auto-Route mode the router decides per-turn and pivots seamlessly mid-conversation — design in one turn, job tailoring in the next.' },
+      { label: 'Knowledge Graph Hydrator', detail: 'Your draft profile, verified evidence links, the matching domain role pack (hr-operations, software-engineering…) and multi-turn constraints are assembled into focused context.' },
+      { label: 'LLM Reasoning', detail: 'Only the active subagent’s plain-English guardrails and its 2-4 allowed actions reach the model — at temperature 0, so even a 1.5B local model produces reliable JSON tool calls.' },
+      { label: 'Hard Rule Engine', detail: 'Programmatic invariants no prompt can override: invented numbers are stripped by the digit gate, unverified employers rejected, outreach capped at 300 characters, and mutations land in draft only — never the master profile.' },
+    ],
+  },
   opencore: {
     title: '4-Service Open-Core & Local Model Gateway',
     subtitle: 'Free offline AI by default — cloud keys optional. Every inference returns validated structure or an honest error.',
@@ -94,6 +105,7 @@ export const PILLARS = [
   { file: '06-apply-workflows-otp-and-vault', anchor: 'workflows', title: 'Apply Workflows, OTP & Vault', deep: { href: '/?mode=autopilot', label: 'Open AutoPilot →' } },
   { file: '07-activity-interview-and-offer', anchor: 'interview', title: 'Activity, Interview & Offer', deep: { href: '/?mode=orbitai&cat=interview', label: 'Open Interview Prep →' } },
   { file: '08-overview-notifications-and-settings', anchor: 'settings', title: 'Overview, Notifications & Settings', diagram: 'opencore', deep: { href: '/?mode=ailab', label: 'Open Settings →' } },
+  { file: '09-agentforce-subagents-and-guardrails', anchor: 'agentforce', title: 'Agentforce Subagents & Guardrails', diagram: 'agentforce', deep: { href: '/?mode=orbitai', label: 'Open Orbit AI →' } },
 ];
 
 const CATEGORY_ORDER = ['design', 'content', 'profile', 'tailor', 'interview'];
@@ -154,11 +166,31 @@ export function compileDocsPage(appOrigin) {
     html += `</section>`;
   }
 
+  // ---- agentforce prompt library: auto-route pivots & guardrail blocks ----
+  if (examples.agentforce) {
+    secNum += 1;
+    sections.push({ anchor: 'agentforce-examples', title: 'Auto-Route & Guardrail Examples' });
+    html += `<section class="doc-section" id="agentforce-examples">`;
+    html += `<h2><span class="secnum">${String(secNum).padStart(2, '0')}</span>Auto-Route & Guardrail Examples</h2>`;
+    html += `<div class="secsub">${escHtml(examples.agentforce.focus)}</div>`;
+    html += `<div class="doc-body"><p>These prompts exercise the Agentforce pipeline directly — auto-route pivoting across subagents in a single turn, multi-constraint instructions, and the Trust Shield verdicts for fabrication, injection and off-topic asks. Each opens Orbit AI in <strong>Auto-Route</strong> mode.</p></div>`;
+    for (const chip of examples.agentforce.chips) {
+      html += `<div class="prompt-card">`;
+      html += `<span class="prompt-behavior">${chip.behavior === 'send' ? 'auto-send' : 'compose'}</span>`;
+      html += `<span class="prompt-text" title="${escHtml(chip.prompt)}">${escHtml(chip.label)}</span>`;
+      html += `<button class="btn-mini" data-copy="${escHtml(chip.prompt)}">Copy</button>`;
+      html += `<a class="btn-mini primary" href="${appOrigin}/?mode=orbitai&amp;cat=auto&amp;prompt=${encodeURIComponent(chip.prompt)}" target="_blank" rel="noopener">Try in Orbit AI →</a>`;
+      html += `</div>`;
+    }
+    html += `</section>`;
+  }
+
   // diagram anchors for nav — the widgets live embedded inside pillar sections
   const diagramSections = [
     { anchor: 'onboarding', title: 'Diagram: Curation', key: 'curation' },
     { anchor: 'extension', title: 'Diagram: Fill-Broker', key: 'extension' },
     { anchor: 'settings', title: 'Diagram: Open-Core', key: 'opencore' },
+    { anchor: 'agentforce', title: 'Diagram: Agentforce Pipeline', key: 'agentforce' },
   ];
 
   const sectionsAll = sections;

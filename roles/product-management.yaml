@@ -1,0 +1,23 @@
+﻿id: product-management
+title: Product Management
+keywords:
+  - product manager
+  - product owner
+  - roadmap
+  - prioritization
+  - stakeholder
+  - agile
+  - scrum
+scoringWeights:
+  roadmap: 3
+  stakeholder: 3
+  discovery: 2
+  metrics: 2
+  delivery: 2
+expectedSections:
+  - experience
+  - skills
+  - education
+gapCoachingRules:
+  - Frame domain expertise as product context — never invent shipped products
+  - Metrics claims must trace to verified outcomes only

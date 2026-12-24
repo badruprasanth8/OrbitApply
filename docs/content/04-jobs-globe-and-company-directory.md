@@ -9,7 +9,7 @@ The Jobs pillar includes a real 3D globe of hiring hubs in its target-setup step
 
 ## Domain-accurate role prediction
 
-Role predictions follow your actual domain: an HR operations profile predicts HR Generalist / HRBP / Talent Acquisition clusters — never a default "software engineer" fallback. When scan data is thin, the UI says so honestly.
+Role predictions follow your actual domain: an HR operations profile predicts HR Generalist / HRBP / Talent Acquisition clusters — never a default "software engineer" fallback. Predictions are informed by the same declarative `roles/*.yaml` domain packs (hr-operations, software-engineering, product-management, data-analytics, finance-operations) that hydrate Orbit AI context — one shared source of domain truth. When scan data is thin, the UI says so honestly.
 
 ## Affinity scoring & honest fit signals
 

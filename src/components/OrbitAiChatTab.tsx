@@ -10,6 +10,7 @@ import { clampDesignConfig, createHistoryStack, DEFAULT_RESUME_DESIGN } from '..
 import { applyCopilotPatchToProfile } from '../lib/copilotPatch';
 import { COPILOT_CATEGORY_LIST, DEFAULT_CATEGORY, getCategory, type CopilotCategoryId } from '../lib/copilotCategories';
 import { deepLink } from '../lib/deepLink';
+import { SubagentManagerModal } from './SubagentManagerModal';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { SwarmCanvas, type SwarmTarget } from './SwarmCanvas';
 import { LocalVoiceEngine, type VoiceProgress } from '../services/localVoiceEngine';
@@ -49,6 +50,8 @@ interface ChatMessage {
   showVariants?: boolean;
   steps?: StepTrace[];
   skills?: string[];
+  subagent?: { slug: string; title: string };
+  shield?: { kind: string };
 }
 
 const SKILL_ICONS: Record<string, typeof Zap> = {
@@ -305,7 +308,7 @@ export function OrbitAiChatTab({
       const results = Array.isArray(out.json.results) ? out.json.results : [];
       if (results.length === 0) {
         msgId += 1;
-        setMessages((m) => [...m, { id: msgId, role: 'assistant', text: out.json.message ?? 'No edit needed.', steps, skills: skillSlugs, engine: out.json.engine }]);
+        setMessages((m) => [...m, { id: msgId, role: 'assistant', text: out.json.reply ?? out.json.message ?? 'No edit needed.', steps, skills: skillSlugs, engine: out.json.engine, subagent: out.json.subagent ?? undefined, shield: out.json.shield ?? undefined }]);
         return;
       }
 
@@ -340,6 +343,7 @@ export function OrbitAiChatTab({
           text: summaries.join(' · ') || 'Done',
           toolSummary: results.map((r: { tool?: string }) => r.tool).filter(Boolean).join(', '),
           engine: out.json.engine,
+          subagent: out.json.subagent ?? undefined,
           undoSnapshot: Object.keys(merged).length > 0 ? snapshot : undefined,
           showVariants: stylingRan,
           steps,
@@ -429,6 +433,7 @@ export function OrbitAiChatTab({
   const [jdEditorOpen, setJdEditorOpen] = useState(false);
   const [jdDraft, setJdDraft] = useState('');
   const [manageOpen, setManageOpen] = useState(false);
+  const [subagentsOpen, setSubagentsOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // trailing "@partial" token drives the autocomplete menu
@@ -504,6 +509,13 @@ export function OrbitAiChatTab({
             <div className="text-[10px] text-[#64748B]">Edits stay in an unsaved draft until you choose to save them</div>
           </div>
           <button
+            onClick={() => setSubagentsOpen(true)}
+            data-testid="open-manage-subagents"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
+          >
+            <Sparkles size={11} /> Subagents
+          </button>
+          <button
             onClick={() => setManageOpen(true)}
             data-testid="open-manage-skills"
             className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
@@ -526,6 +538,17 @@ export function OrbitAiChatTab({
             chips and server-side tool subset; the draft, undo/redo stack and
             compare slider are shared across every tab */}
         <div className="flex items-stretch gap-0 px-2 pt-1.5 bg-white border-b border-[#E2E8F0] shrink-0 overflow-x-auto" data-testid="copilot-category-bar" style={{ scrollbarWidth: 'none' }}>
+          <button
+            onClick={() => setCategory('auto' as CopilotCategoryId)}
+            data-testid="copilot-cat-auto"
+            title="Auto-Route (Agentforce) — every turn is classified into the right subagent automatically, pivoting mid-conversation"
+            className={`relative px-3 pb-2 pt-1 text-[11.5px] font-medium whitespace-nowrap transition-colors ${category === ('auto' as CopilotCategoryId) ? 'text-[#0052CC]' : 'text-[#64748B] hover:text-[#0F172A]'}`}
+          >
+            Auto-Route
+            {category === ('auto' as CopilotCategoryId) && (
+              <motion.span layoutId="copilot-cat-indicator" className="absolute left-2 right-2 -bottom-px h-[2px] rounded-full bg-[#0052CC]" />
+            )}
+          </button>
           {COPILOT_CATEGORY_LIST.map((cat) => {
             const active = cat.id === category;
             return (
@@ -635,6 +658,16 @@ export function OrbitAiChatTab({
                       {msg.toolSummary && (
                         <span className="font-mono text-[9px] tracking-wider uppercase px-1.5 py-0.5 rounded bg-[#F1F5F9] text-[#475569]">
                           {msg.toolSummary}
+                        </span>
+                      )}
+                      {msg.subagent && (
+                        <span data-testid="subagent-badge" className="font-mono text-[9px] tracking-wider uppercase px-1.5 py-0.5 rounded bg-[#EFF6FF] text-[#0052CC] font-bold">
+                          Subagent: {msg.subagent.title}
+                        </span>
+                      )}
+                      {msg.shield && (
+                        <span data-testid="shield-badge" className="font-mono text-[9px] tracking-wider uppercase px-1.5 py-0.5 rounded bg-[#FEF2F2] text-[#B91C1C] font-bold">
+                          Trust Shield
                         </span>
                       )}
                       {msg.engine && msg.engine !== 'none' && (
@@ -1165,6 +1198,11 @@ export function OrbitAiChatTab({
       </div>
 
       {/* ---- Manage Skills drawer ---- */}
+      <SubagentManagerModal
+        open={subagentsOpen}
+        onClose={() => setSubagentsOpen(false)}
+        notify={notify}
+      />
       <ManageSkillsDrawer
         open={manageOpen}
         onClose={() => { setManageOpen(false); refreshSkills(); }}

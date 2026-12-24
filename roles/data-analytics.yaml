@@ -1,0 +1,24 @@
+﻿id: data-analytics
+title: Data & Analytics
+keywords:
+  - data analyst
+  - analytics
+  - sql
+  - power bi
+  - tableau
+  - reporting
+  - excel
+  - python
+scoringWeights:
+  sql: 3
+  visualization: 3
+  statistics: 2
+  etl: 2
+  storytelling: 2
+expectedSections:
+  - experience
+  - skills
+  - projects
+gapCoachingRules:
+  - Report scope honestly — dashboard usage is not data engineering
+  - Position Excel depth as genuine analytical leverage, never as a weakness
