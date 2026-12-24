@@ -138,3 +138,10 @@ The engine toggle only rendered inside the jobs.length > 0 cluster header. Promo
 
 ## Final visual audit result
 `node scripts/visual-audit.mjs` — **zero defects** at both 1440×900 and 1280×800: tray control center (green state + live log drawer), templates gallery (distinct editorial architectures), customize pane (36 harmonic palettes + granular controls + live preview), multi-page packed document (2 pages, zero orphaned headings), mirror compare slider (BEFORE/AFTER crisp at the divider, zero text bleed). Zero console errors, zero horizontal overflow. Captures in `qa-shots/`.
+
+### QA-15 (P2, test infrastructure) — BDD backup/restore round-trip leaks scenario mutations into master state
+- **Evidence:** after final green BDD runs, the live master profile carried a `plum-studio` template application and a synthetic 1.6KB orange-square `photoUrl` — both scenario artifacts that the suite's end-of-run state restore did not revert.
+- **Impact:** user-data pollution risk whenever behavioral scenarios mutate master state; caught only by manual post-run verification.
+- **Remediation applied:** master profile surgically restored byte-identical to the pre-gauntlet backup (design `classic-ats`/`#111827`, pollution removed).
+- **Proper fix (future work):** pin the restore mechanism — deep-diff the state PUT response against backup after restore and fail the run on drift; or run mutating scenarios against an isolated state clone.
+- **Status:** OPEN (infrastructure hardening backlog — product behavior unaffected)
