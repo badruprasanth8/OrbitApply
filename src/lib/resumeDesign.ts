@@ -688,8 +688,8 @@ function clamp(v: number, min: number, max: number, step: number): number {
   return Math.min(max, Math.max(min, Number(snapped.toFixed(2))));
 }
 
-const HEADING_FONTS = ['DM Sans', 'Playfair Display', 'Source Serif 4', 'Plus Jakarta Sans', 'Space Grotesk', 'Georgia', 'JetBrains Mono', 'IBM Plex Sans'] as const;
-const BODY_FONTS = ['DM Sans', 'Inter', 'Plus Jakarta Sans', 'IBM Plex Sans', 'Space Grotesk', 'Source Serif 4', 'Georgia', 'JetBrains Mono'] as const;
+const HEADING_FONTS = ['DM Sans', 'Playfair Display', 'Source Serif 4', 'Plus Jakarta Sans', 'Space Grotesk', 'Georgia', 'JetBrains Mono', 'IBM Plex Sans', 'Merriweather', 'Libre Baskerville', 'Inter'] as const;
+const BODY_FONTS = ['DM Sans', 'Inter', 'Plus Jakarta Sans', 'IBM Plex Sans', 'Space Grotesk', 'Source Serif 4', 'Georgia', 'JetBrains Mono', 'Source Sans 3', 'Lato', 'Merriweather', 'Libre Baskerville'] as const;
 
 export function clampDesignConfig(cfg: Partial<ResumeDesignConfig>): ResumeDesignConfig {
   const merged: ResumeDesignConfig = { ...DEFAULT_RESUME_DESIGN, ...cfg };
@@ -700,7 +700,7 @@ export function clampDesignConfig(cfg: Partial<ResumeDesignConfig>): ResumeDesig
   merged.colorMode = pick(merged.colorMode, ['accent', 'banner', 'soft-tint'] as const, 'accent');
   merged.paperTint = pick(merged.paperTint, ['pure-white', 'warm-ivory'] as const, 'pure-white');
   merged.headingStyle = pick(merged.headingStyle, ['underline', 'left-bar', 'pill', 'double-rule', 'minimal', 'boxed', 'thick-rule', 'dotted', 'none'] as const, 'underline');
-  merged.skillStyle = pick(merged.skillStyle, ['soft-pills', 'outline-tags', 'inline-dots', 'compact-list'] as const, 'soft-pills');
+  merged.skillStyle = pick(merged.skillStyle, ['soft-pills', 'outline-tags', 'inline-dots', 'compact-list', 'grid', 'bars', 'dots'] as const, 'soft-pills');
   merged.photoLayout = pick(merged.photoLayout, ['sidebar-circle', 'header-right', 'none'] as const, 'none');
   merged.bulletStyle = pick(merged.bulletStyle, ['disc', 'timeline', 'dash', 'none'] as const, 'disc');
   merged.datePosition = pick(merged.datePosition, ['right', 'below'] as const, 'right');
@@ -711,7 +711,7 @@ export function clampDesignConfig(cfg: Partial<ResumeDesignConfig>): ResumeDesig
   if (!/^#[0-9a-fA-F]{6}$/.test(merged.accentColor)) merged.accentColor = '#16324F';
   return {
     ...merged,
-    leftColumnPct: clamp(merged.leftColumnPct, 28, 48, 1),
+    leftColumnPct: clamp(merged.leftColumnPct, 25, 48, 1),
     baseFontPt: clamp(merged.baseFontPt, 8.5, 12, 0.5),
     nameOffsetPt: clamp(merged.nameOffsetPt, 8, 18, 1),
     headingOffsetPt: clamp(merged.headingOffsetPt, 0, 5, 0.5),

@@ -2,6 +2,8 @@ const { app, BrowserWindow, ipcMain, shell, session } = require('electron');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { ensureAssets, getAssetStatus } = require('./assetDownloader.cjs');
+const { initTrayControlCenter } = require('./trayControlPanel.cjs');
+const { execFile } = require('node:child_process');
 
 const DEV_SERVER_URL = 'http://localhost:5173';
 const isDev = process.argv.includes('--dev');
@@ -9,6 +11,9 @@ const isDev = process.argv.includes('--dev');
 let mainWindow = null;
 let apiProcess = null;
 let assetsDir = null;
+let trayCenter = null;
+let serviceManager = null;
+let isQuitting = false;
 const assetProgress = []; // ring buffer of recent progress events for late-joining renderers
 
 function pushAssetProgress(event) {
@@ -103,9 +108,87 @@ function createWindow() {
     tryLoad(0);
   }
 
+  // Minimize-to-tray: closing the window hides it so the backend (:4177)
+  // stays alive and the browser extension side panel remains paired while
+  // the user browses job boards. Only tray "Quit OrbitApply" exits cleanly.
+  mainWindow.on('close', (e) => {
+    if (!isQuitting) {
+      e.preventDefault();
+      mainWindow.hide();
+    }
+  });
+
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
+}
+
+function showMainWindow(hash) {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow();
+  }
+  const win = mainWindow;
+  if (!win) return;
+  if (hash) win.webContents.executeJavaScript(`location.hash = ${JSON.stringify(hash)}`).catch(() => {});
+  win.show();
+  win.focus();
+}
+
+function openDashboard() {
+  showMainWindow(null);
+}
+
+function openDesignStudio() {
+  // deep-link into the profiles studio surface
+  showMainWindow('#/profiles');
+}
+
+function execAsync(cmd, args, opts = {}) {
+  return new Promise((resolve) => {
+    execFile(cmd, args, { timeout: 15000, ...opts }, (err, stdout, stderr) => {
+      if (err) resolve({ code: typeof err.code === 'number' ? err.code : 1, stdout: String(stdout ?? ''), stderr: String(stderr ?? err.message) });
+      else resolve({ code: 0, stdout: String(stdout ?? ''), stderr: String(stderr ?? '') });
+    });
+  });
+}
+
+function spawnPipe(cmd, args, opts = {}) {
+  return spawn(cmd, args, { windowsHide: true, ...opts });
+}
+
+async function bootServiceManager() {
+  const { ServiceManager } = await import('./serviceManager.mjs');
+  serviceManager = new ServiceManager({
+    spawnFn: spawnPipe,
+    exec: execAsync,
+    fetchFn: globalThis.fetch?.bind(globalThis),
+    backendBaseUrl: 'http://127.0.0.1:4177',
+    workspaceUrl: isDev ? DEV_SERVER_URL : 'http://127.0.0.1:4177',
+    modelBaseUrl: 'http://127.0.0.1:8000',
+    composeDir: path.join(__dirname, '..'),
+    serverEntry: path.join(__dirname, '..', 'server', 'index.mjs'),
+    dataDir: path.join(app.getPath('userData'), 'orbit-data'),
+    nodeBin: process.execPath,
+    // in packaged mode the tray manager owns the core lifecycle itself,
+    // replacing the legacy fire-and-forget spawn in startApiServer()
+    ownsCore: !isDev,
+  });
+  return serviceManager;
+}
+
+function quitOrbitApply() {
+  isQuitting = true;
+  const done = () => {
+    if (trayCenter) trayCenter.destroy();
+    app.quit();
+  };
+  if (serviceManager) {
+    // hard ceiling — never hang the quit path on a wedged child
+    const timer = setTimeout(done, 4000);
+    serviceManager.shutdown().then(() => { clearTimeout(timer); done(); }).catch(() => { clearTimeout(timer); done(); });
+  } else {
+    done();
+  }
 }
 
 ipcMain.handle('orbit:open-external', async (event, url) => {
@@ -135,17 +218,41 @@ ipcMain.handle('orbit:asset-status', async () => {
   return { ...getAssetStatus(assetsDir), recentProgress: assetProgress.slice(-10) };
 });
 
-app.whenReady().then(() => {
-  startApiServer();
+app.whenReady().then(async () => {
+  await bootServiceManager();
+  // packaged mode: the tray service manager owns the core child (log capture,
+  // restart control) — no separate fire-and-forget spawn. dev mode: the dev
+  // runner owns it and the tray probes only.
+  if (!isDev) {
+    serviceManager.startCore().catch(() => {});
+  }
   createWindow();
   startAssetDownloads();
+  trayCenter = initTrayControlCenter({
+    serviceManager,
+    getMainWindow: () => mainWindow,
+    openDashboard,
+    openDesignStudio,
+    dataDir: path.join(app.getPath('userData'), 'orbit-data'),
+    onQuit: quitOrbitApply,
+  });
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.show();
+    } else if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
   });
 });
 
+// window-all-closed no longer quits — the app lives in the tray until the
+// user explicitly chooses Quit OrbitApply (keeps the extension paired).
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
+  // intentionally empty — tray-resident lifecycle
+});
+
+app.on('before-quit', () => {
+  isQuitting = true;
 });
 
 app.on('will-quit', () => {

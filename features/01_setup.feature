@@ -35,3 +35,7 @@ Feature: First-Time Setup
   Scenario: Launching the app serves the workspace shell
     Given the backend is healthy
     Then the app shell HTML loads the workspace bundle
+
+  Scenario: Desktop control center docs and tray module are part of the manual
+    Given I GET the docs portal HTML
+    Then the docs portal renders the control center module

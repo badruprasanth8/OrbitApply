@@ -565,3 +565,37 @@ Date: 2026-12-24 · Branch: master · Test gate: **350/350 passing (44 files)** 
 | User data safety | ✅ | backup taken pre-gauntlet; isolated ORBIT_DATA_DIR for all chaos; live db verified 1,021 real companies, zero synthetic pollution |
 
 Full details: `PRE_RELEASE_GAUNTLET_REPORT.md`. Bugs healed by the loop: pdfjs Buffer rejection, zero-byte guard order, oversized-upload HTML crash, image-upload UI gap, "30+ days" parse, companies endpoint quadruple defect (reseed-per-request, double scan, 100-row scoring cap, 21ms probe), blob deserialization in query path, profile-embedding recompute.
+
+---
+
+## Master Upgrade cycle — WAMP-style tray control center + editorial design studio
+
+Date: 2026-12-24 · Branch: master · Test gate: **389/389 passing (46 files), exit 0** · tsc: clean · Live BDD: **106/106 at 1440×900 AND 106/106 at 1280×800** · Visual audit: **zero defects both viewports** · Packaging: `npm run pack` exit 0, all 7 electron files verified in app.asar
+
+### Part A — system tray control panel
+| Requirement | Status | Evidence |
+|---|---|---|
+| Minimize-to-tray lifecycle (close hides, only Quit exits) | PASS | 8/8 tray BDD scenarios incl. window-close behavior |
+| Dynamic green/amber/red tray status | PASS | `trayControlPanel.cjs` + service-state machine; amber/red scenarios green |
+| 380×480 frameless control center popover | PASS | `controlPanel.html` — visual capture in `qa-shots/tray-control-center-*.png` |
+| 4 service rows, live health probes, per-service controls | PASS | core/workspace/model/bridge rows render + master controls scenario green |
+| Docker-vs-Ollama auto-detection | PASS | 23/23 `tests/electron-tray-manager.test.ts` |
+| Live log drawer streaming recent output | PASS | `qa-shots/tray-logs-*.png` — drawer renders log lines inline |
+| Launch-at-login toggle + pairing code copy | PASS | BDD scenario green |
+
+### Part B — editorial design studio
+| Requirement | Status | Evidence |
+|---|---|---|
+| Mirror slider bleed fix (opaque bg, clip-path, pointer-events, isolation) | PASS | `qa-shots/mirror-slider-*.png` — crisp BEFORE/AFTER at the divider, zero overlap |
+| 36 Sanzo Wada harmonic palettes | PASS | 10/10 palette unit tests; `customize-palettes-fixed.png` — full grid rendered |
+| Palette click recolors live preview/print/pdf/docx | PASS | BDD scenario green after QA-11/QA-12 fixes; live probe verified `#12354E`+`#F99D1B` in srcdoc |
+| Granular design control panel (layout/typography/spacing/headings/skills) | PASS | sliders, column-split 25–48%, font pairings, 5 skill display modes — all BDD green |
+| Multi-page pagination with orphan protection + Page 1 of N badge | PASS | `qa-shots/multipage-*.png` — 2 discrete sheets, zero orphaned headings; parity scenario green |
+| 24 distinct editorial templates | PASS | gallery capture — sidebar/banner/grid/mono architectures visibly distinct |
+
+### Self-healing iteration log
+1. Iteration 1: 102/106 — 4 failures in new scenarios (steps navigation + palette preview gap)
+2. Iteration 2/3: 105/106 — palette swatch recolor persistent failure → root-caused to QA-11 (no live preview in templates tab)
+3. Iteration 4: 104/106 — palette fixed, but probe-polluted state exposed QA-12 (stale palette veto) — a real product defect
+4. Iteration 5: **106/106 at 1440×900 AND 1280×800 — all green**
+5. Visual audit + mojibake repair (QA-13) + packaging gate — all green

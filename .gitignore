@@ -18,7 +18,8 @@ _*.cjs
 _*.mjs
 
 # runtime state, SQLite databases, encrypted vault key, PDF snapshots
-data/
+# (anchored — must NOT swallow src/data/ source files)
+/data/
 
 # build + local artifacts
 *.local

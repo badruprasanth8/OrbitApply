@@ -70,7 +70,7 @@ describe('TC-02 — template configs & WCAG AA auto-contrast', () => {
       expect(clamped.templateId).toBe(t.id);
       expect(clamped.baseFontPt).toBeGreaterThanOrEqual(8.5);
       expect(clamped.baseFontPt).toBeLessThanOrEqual(12);
-      expect(clamped.leftColumnPct).toBeGreaterThanOrEqual(28);
+      expect(clamped.leftColumnPct).toBeGreaterThanOrEqual(25);
       expect(clamped.leftColumnPct).toBeLessThanOrEqual(48);
       expect(clamped.marginXMm).toBeGreaterThanOrEqual(10);
       expect(clamped.lineHeight).toBeGreaterThanOrEqual(1.15);
@@ -108,7 +108,7 @@ describe('TC-03 — clampDesignConfig bounds & A4 page fill transitions', () => 
     });
     expect(clamped.baseFontPt).toBeLessThanOrEqual(12);
     expect(clamped.baseFontPt).toBeGreaterThanOrEqual(8.5);
-    expect(clamped.leftColumnPct).toBe(28);
+    expect(clamped.leftColumnPct).toBe(25);
     expect(clamped.marginXMm).toBeLessThanOrEqual(24);
     expect(clamped.marginYMm).toBe(10);
     expect(clamped.lineHeight).toBeLessThanOrEqual(1.6);

@@ -29,6 +29,7 @@ import { isProfileEmpty } from '../lib/onboarding';
 import { AnalyticsDashboard } from './AnalyticsDashboard';
 import { TemplateGallery } from './TemplateGallery';
 import { CustomizeStudio } from './CustomizeStudio';
+import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { PreFlightGate } from './PreFlightGate';
 import { HbsMarketEngine } from './HbsMarketEngine';
 import { GlobeLocationPicker } from './GlobeLocationPicker';
@@ -884,11 +885,23 @@ export function ScannerWorkspace({
               />
               <div className="surface-card p-5">
                 <h3 className="text-sm font-bold text-[#0F172A] mb-1">Fine-tune design</h3>
-                <p className="text-xs text-[#64748B] mb-3">Fonts, colors and spacing of the selected template.</p>
-                <CustomizeStudio
-                  design={clampDesignConfig(profile.design ?? DEFAULT_RESUME_DESIGN)}
-                  onChange={(d) => onProfileChange({ ...profile, design: d })}
-                />
+                <p className="text-xs text-[#64748B] mb-3">Fonts, colors and spacing of the selected template — every change renders in the live preview instantly.</p>
+                <div className="flex gap-6 items-start">
+                  <div className="flex-1 min-w-0">
+                    <CustomizeStudio
+                      design={clampDesignConfig(profile.design ?? DEFAULT_RESUME_DESIGN)}
+                      onChange={(d) => onProfileChange({ ...profile, design: d })}
+                    />
+                  </div>
+                  <div className="w-[400px] shrink-0 sticky top-2 hidden lg:block" data-testid="templates-live-preview">
+                    <LiveA4ResumePreview
+                      profile={profile}
+                      design={clampDesignConfig(profile.design ?? DEFAULT_RESUME_DESIGN)}
+                      onDesignChange={(d) => onProfileChange({ ...profile, design: d })}
+                      notify={notify}
+                    />
+                  </div>
+                </div>
               </div>
               </div>
             )}

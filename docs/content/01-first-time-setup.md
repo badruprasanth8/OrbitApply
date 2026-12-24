@@ -17,6 +17,10 @@ node server/index.mjs  # backend → http://127.0.0.1:4177
 npm run dev            # frontend dev server → http://localhost:5173
 ```
 
+## The desktop control center (Windows / macOS / Linux)
+
+If you are running the desktop app, closing the window does **not** quit OrbitApply — it hides into the system tray so the browser extension stays paired while you browse job boards. Left-click the tray icon for the **Control Center**: live status for the core engine, workspace, local AI model and extension bridge, one-click Start / Stop / Restart, a streaming log drawer, and a **Start OrbitApply when I log in** toggle. The status dot is green when everything is healthy, amber when the core is up but the optional local model is stopped, and red when the core engine is down. Full details live in **System Tray Control Center** (module 07). Only **Quit OrbitApply** in the tray menu shuts services down.
+
 ## 2. Create your Master Profile
 
 Open the **Profiles** workspace and import your existing resume — PDF, Word `.docx`, plain text, or even a **scanned image** (`.png`/`.jpg`/`.webp`). Extraction is multi-modal and honest about its limits: vector PDFs parse locally with `pdfjs-dist` binary parsing, Word documents unpack their XML directly, and images (or scans) run through local Tesseract OCR — no cloud upload, ever. Multi-role experience, education and skills are structured automatically, deterministically always and AI-assisted when a model is connected. Corrupted, encrypted, oversized or fake files (like a renamed `.exe`) produce a clear explanation of exactly what's wrong rather than a silent empty profile, and prompt-injection text hidden inside a resume is stripped before any model sees it. Review the parsed fields, correct anything the parser misread, and save: this becomes your **master profile**, the single source every tailored copy branches from.

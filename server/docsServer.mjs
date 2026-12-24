@@ -127,6 +127,7 @@ const MODULES = [
       { file: '04-orbit-ai-subagents-and-skills', anchor: 'orbitai', title: 'Orbit AI — Subagents & Skills', sub: 'Auto-Route, insight cards, guardrails, @skills, voice', deep: { href: '/?mode=orbitai', label: 'Try in Orbit AI →' } },
       { file: '05-jobs-directory-and-extension-fill', anchor: 'jobs', title: 'Jobs Directory & Extension Fill', sub: '3D region map, 1,000+ companies, human-confirmed fill', diagram: 'extension', deep: { href: '/?mode=market', label: 'Open Jobs →' } },
       { file: '06-activity-vault-and-settings', anchor: 'settings', title: 'Activity, Vault & Settings', sub: 'Timeline, follow-ups, AES-256 vault, purge controls', diagram: 'opencore', deep: { href: '/?mode=ailab', label: 'Open Settings →' } },
+      { file: '07-system-tray-control-center', anchor: 'tray', title: 'System Tray Control Center', sub: 'One-click service control, live logs, launch at login — zero terminal', deep: { href: '/?mode=ailab', label: 'Open Settings →' } },
     ],
   },
 ];

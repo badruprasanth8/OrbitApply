@@ -107,3 +107,34 @@ The engine toggle only rendered inside the jobs.length > 0 cluster header. Promo
 - **cobe light-mode recipe:** dark:0 + overbright baseColor [1.02,1.02,1.04] + mapBrightness 2.2 produces white ocean with slate continents. dark:1.1 inverts to black-ocean globe. preserveDrawingBuffer is false � post-hoc canvas pixel reads return transparent black even when visibly painted; verify via screenshots only.
 - **Transient flake:** one test failed when vitest ran concurrently with the live backend sharing the SQLite file; standalone rerun 174/174 green. Watch item � if it recurs, isolate the DB-touching test.
 - **PowerShell lesson reinforced:** agent-browser eval mangles any non-trivial quoting. Working pattern: write JS to a .cjs file, base64-encode, pass with eval -b. Unicode chars in here-strings get corrupted by Set-Content � keep scripts ASCII.
+
+---
+
+## Master Upgrade Iteration (tray control center + editorial design studio)
+
+### QA-11 (P1, product gap) — Templates tab had no live preview; palette clicks appeared dead
+- **Evidence:** BDD scenario `Clicking a palette swatch recolors the live preview document` failed across iterations 1–4; live probe showed 8 gallery-thumbnail iframes but zero user-design-driven preview in the templates customize pane.
+- **Root cause:** `ScannerWorkspace` templates tab rendered `CustomizeStudio` blind — users fine-tuned fonts/colors/spacing with no visual feedback until switching to Career & Experience.
+- **Fix:** mounted `LiveA4ResumePreview` (sticky 400px column, `hidden lg:block`) beside the granular controls; swatch clicks now recompile the live document in ~120ms debounce.
+- **Status:** FIXED — verified live (navy `#12354E` + amber `#F99D1B` both present in `resume-preview` srcdoc after tyrian-navy swatch click).
+
+### QA-12 (P1, semantic defect) — stale harmonic palette silently vetoed explicit accent overrides
+- **Evidence:** after a palette click persisted `paletteColors` into the design, subsequent compile requests posting a divergent `accentColor` (`#0f766e`, `#0052cc`) produced documents still wearing palette colors — BDD accent-compile scenarios failed in iteration 4.
+- **Root cause:** the bridge preferred `paletteColors` unconditionally once present; a later direct accent choice (curated swatch, Orbit AI edit, compile-time request) could never win.
+- **Fix:** staleness gate in `shared/customizationBridge.mjs` — palette applies only while `accentColor === paletteColors.primary` (the atomic state the swatch establishes); any divergent accent reasserts the user's most recent explicit choice. Palette object still round-trips verbatim.
+- **Status:** FIXED — all three semantics verified (active palette → palette wins; divergent accent → accent wins; no palette → legacy).
+
+### QA-13 (P2, encoding) — PowerShell file rewrite mojibake'd 58 UTF-8 sequences in ScannerWorkspace.tsx
+- **Evidence:** visual screenshot audit — "Use This Template â†'", "template â€"" rendered in the templates gallery and fine-tune card.
+- **Root cause:** `Get-Content -Raw` (ANSI) + `Out-File -Encoding utf8` round-trip double-encoded every multibyte character when patching the import line.
+- **Fix:** restored pristine file from git HEAD, reapplied both changes (import + live-preview integration) with byte-clean node writes; verified 0 mojibake sequences.
+- **Lesson:** never rewrite source files through PowerShell read/write cycles — use node or the edit tool.
+- **Status:** FIXED — verified in recaptured screenshot.
+
+### QA-14 (P3, capture fidelity) — control center popover captured at browser viewport instead of 380×480
+- **Evidence:** first-pass screenshots show the popover stretched across 1440×900.
+- **Severity:** capture artifact only — in Electron the window is frameless 380×480 by construction; content (rows, controls, log drawer) verified correct.
+- **Status:** noted; not a product defect.
+
+## Final visual audit result
+`node scripts/visual-audit.mjs` — **zero defects** at both 1440×900 and 1280×800: tray control center (green state + live log drawer), templates gallery (distinct editorial architectures), customize pane (36 harmonic palettes + granular controls + live preview), multi-page packed document (2 pages, zero orphaned headings), mirror compare slider (BEFORE/AFTER crisp at the divider, zero text bleed). Zero console errors, zero horizontal overflow. Captures in `qa-shots/`.

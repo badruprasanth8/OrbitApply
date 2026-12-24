@@ -56,6 +56,8 @@ Live Preview, Direct Print and Downloaded PDF all render from **one compiled `.h
 2. Launch OrbitApply — the embedded backend starts automatically; heavy assets (Playwright Chromium, ONNX weights) download to your user-data folder on first run.
 3. Import your resume PDF — extraction runs locally (deterministic always, AI-assisted when the model server is up).
 
+Once running, the desktop app lives in your **system tray / menu bar** — left-click the status-dot icon for the Control Center (service start/stop/restart, live logs, launch-at-login, extension pairing code). Closing the window hides it to the tray so the browser extension stays paired; only **Quit OrbitApply** stops services. See docs/content/07-system-tray-control-center.md.
+
 ### From source
 
 ```bash

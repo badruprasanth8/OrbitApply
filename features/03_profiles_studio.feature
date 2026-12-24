@@ -122,3 +122,27 @@ Feature: Profiles & Resume Studio
     Given the backend is healthy
     When I compile a resume with a page break before the skills section
     Then the skills heading starts page 2 even when page 1 has room
+
+  Scenario: Sanzo Wada harmonic palettes apply the five-role color system to the compiled document
+    Given the backend is healthy
+    When I compile a resume with the harmonic palette "tyrian-navy-amber" applied
+    Then the packed document carries the palette primary and harmonic sidebar colors
+
+  Scenario: Harmonic palette grid and curated font pairings surface in the customize studio
+    Given the app is open in mode "studio"
+    Then the harmonic palette grid surfaces in the customize studio
+    And the curated font pairing presets surface in the customize studio
+
+  Scenario: Clicking a palette swatch recolors the live preview document
+    Given the app is open in mode "studio"
+    Then clicking a palette swatch recolors the live preview document
+
+  Scenario: Five skill display modes including proficiency dots render distinctly
+    Given the app is open in mode "studio"
+    Then the skill display picker exposes five modes including dots and bars
+    Given the backend is healthy
+    Then the dots skill display mode renders proficiency dot rows in the compiled document
+
+  Scenario: Before After mirror slider layers carry zero text bleed guarantees
+    Given the backend is healthy
+    Then the mirror compare slider layers are bleed-proof

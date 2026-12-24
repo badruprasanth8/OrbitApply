@@ -94,6 +94,34 @@ export function customizationFromLegacy(design, showPhoto = false) {
   c.colors.pageBg = d.paperTint === 'warm-ivory' ? '#FDFBF7' : '#FFFFFF';
   c.sidebarFill = mode === 'banner' ? 'accent' : mode === 'soft-tint' ? 'soft-tint' : 'white';
 
+  // harmonic palette override — a Sanzo Wada palette click carries the full
+  // five-role color system verbatim through the legacy design object, the
+  // same round-trip pattern as accentTargets/footer. When present it wins
+  // over the derived single-accent colors above; tintedBg feeds soft-tint
+  // sidebar fills so the quiet ground harmonizes with the pair.
+  const pc = d.paletteColors;
+  // staleness gate — the palette swatch atomically sets accentColor =
+  // palette.primary. A DIVERGENT accentColor means the user has since
+  // overridden the accent directly (curated swatch, Orbit AI edit, or a
+  // compile-time accent request), and the most recent explicit choice must
+  // win: a stale palette never silently vetoes it.
+  const paletteActive = typeof d.accentColor === 'string'
+    && typeof pc?.primary === 'string'
+    && d.accentColor.toLowerCase() === pc.primary.toLowerCase();
+  if (pc && typeof pc === 'object' && paletteActive) {
+    const hex = (v) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : null);
+    if (hex(pc.primary)) { c.colors.primary = pc.primary; }
+    if (hex(pc.accent)) { c.colors.accent = pc.accent; }
+    if (hex(pc.sidebarBg)) {
+      c.colors.sidebarBg = pc.sidebarBg;
+      if (mode === 'banner') c.sidebarFill = 'accent';
+    }
+    if (hex(pc.sidebarText)) { c.colors.sidebarText = pc.sidebarText; }
+    if (hex(pc.tintedBg) && mode === 'soft-tint') {
+      c.colors.sidebarBg = pc.tintedBg;
+    }
+  }
+
   c.headingStyle = d.headingStyle ?? 'underline';
   c.bulletStyle = d.bulletStyle ?? 'disc';
   c.datePosition = d.datePosition ?? 'right';
@@ -105,10 +133,18 @@ export function customizationFromLegacy(design, showPhoto = false) {
     'outline-tags': 'pills',
     'inline-dots': 'comma-list',
     'compact-list': 'comma-list',
+    'grid': 'grid',
+    'bars': 'bars',
+    'dots': 'dots',
   };
   c.skillDisplay = skillMap[d.skillStyle ?? 'soft-pills'] ?? 'pills';
   c.showPhoto = Boolean(showPhoto) && (d.photoLayout ?? 'none') !== 'none';
   c.photoShape = d.photoLayout === 'header-right' ? 'rounded' : 'circle';
+  // palette colors round-trip verbatim — they are the only way the legacy
+  // shape can carry a distinct five-role harmonic color system
+  if (d.paletteColors && typeof d.paletteColors === 'object') {
+    c.paletteColors = { ...d.paletteColors };
+  }
 
   // extended parametric keys — these have no legacy representation of their
   // own, so they round-trip through the design object verbatim
@@ -144,7 +180,8 @@ export function legacyFromCustomization(c) {
     headingStyle: c.headingStyle,
     bulletStyle: c.bulletStyle,
     datePosition: c.datePosition,
-    skillStyle: c.skillDisplay === 'pills' ? 'soft-pills' : 'inline-dots',
+    skillStyle: c.skillDisplay === 'pills' ? 'soft-pills' : c.skillDisplay === 'grid' ? 'grid' : c.skillDisplay === 'bars' ? 'bars' : c.skillDisplay === 'dots' ? 'dots' : 'inline-dots',
+    ...(c.paletteColors ? { paletteColors: { ...c.paletteColors } } : {}),
     sectionOrder: [...c.sectionOrder],
     hiddenSections: [...c.hiddenSections],
     photoLayout: c.showPhoto ? (c.photoShape === 'rounded' ? 'header-right' : 'sidebar-circle') : 'none',

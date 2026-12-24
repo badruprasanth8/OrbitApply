@@ -1027,13 +1027,19 @@ export function buildRegistry() {
 
   r.register('the docs portal renders the module-segregated manual', async (ctx) => {
     const html = ctx.vars.lastHtml ?? '';
-    for (const anchor of ['setup', 'architecture', 'studio', 'orbitai', 'jobs', 'settings']) {
+    for (const anchor of ['setup', 'architecture', 'studio', 'orbitai', 'jobs', 'settings', 'tray']) {
       assert(new RegExp(`<section[^>]+id="${anchor}"`).test(html), `docs module section missing: ${anchor}`);
     }
     assert(/Getting Started|First-Time Setup/i.test(html), 'module group heading missing');
   });
 
-  r.register('the docs portal is free of leaked markdown headings', async (ctx) => {
+    r.register('the docs portal renders the control center module', async (ctx) => {
+    const html = ctx.vars.lastHtml ?? '';
+    assert(/<section[^>]+id="tray"/.test(html), 'tray control center module section missing');
+    assert(/Control Center/.test(html), 'control center title missing from the portal');
+  });
+
+r.register('the docs portal is free of leaked markdown headings', async (ctx) => {
     const html = ctx.vars.lastHtml ?? '';
     // a leaked raw "# " heading renders as literal text starting with # inside a block element
     assert(!/>\s*#\s+[A-Z]/.test(html), 'raw markdown # heading leaked into rendered docs HTML');
@@ -1550,5 +1556,306 @@ export function buildRegistry() {
     assert(res.status === 401 || res.status === 403, `expected 401/403 without pairing token, got ${res.status}`);
   });
 
+
+  /* ---------------- sanzo wada palettes & granular design controls ---------------- */
+
+  r.register('I compile a resume with the harmonic palette {string} applied', async (ctx, paletteId) => {
+    // plain-node runner cannot import the TS module — parse the palette entry
+    // from the source of truth directly (the vitest contrast suite validates
+    // the same file, so drift is caught there)
+    const src = await readSrc('src/data/colorPalettes.ts');
+    const blockRe = new RegExp(`id: '${paletteId}'[^}]+`);
+    const m = src.match(blockRe);
+    assert(m, `unknown palette ${paletteId}`);
+    const hex = (key) => {
+      const km = m[0].match(new RegExp(`${key}: '([^']+)'`));
+      return km ? km[1] : null;
+    };
+    const palette = { id: paletteId, primary: hex('primary'), accent: hex('accent'), sidebarBg: hex('sidebarBg'), sidebarText: hex('sidebarText'), tintedBg: hex('tintedBg') };
+    assert(palette.primary && palette.accent && palette.sidebarBg, `palette ${paletteId} entry incomplete`);
+    const profile = {
+      fullName: 'Jordan Avery', headline: 'Senior Software Engineer',
+      email: 'j@example.com', phone: '+1 555 0100', location: 'Austin, TX',
+      summary: 'Product-minded engineer with nine years building resilient platforms.',
+      experience: [{ company: 'Acme Ltd', role: 'Senior Engineer', duration: '2020 - 2022', highlights: ['Led migration cutting latency 38%'] }],
+      skills: ['TypeScript', 'Node.js', 'React'],
+      education: 'B.S. Computer Science, 2011 - 2015',
+    };
+    const design = {
+      templateId: 'atlantic-split',
+      accentColor: palette.primary,
+      paletteColors: { primary: palette.primary, accent: palette.accent, sidebarBg: palette.sidebarBg, sidebarText: palette.sidebarText, tintedBg: palette.tintedBg },
+    };
+    const res = await fetch(`${api(ctx)}/api/export/preview-html`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile, design }),
+    });
+    assert(res.ok, `palette compile failed: ${res.status}`);
+    const { html } = await res.json();
+    ctx.vars.paletteHtml = html;
+    ctx.vars.palette = palette;
+  });
+
+  r.register('the packed document carries the palette primary and harmonic sidebar colors', async (ctx) => {
+    const html = ctx.vars.paletteHtml;
+    const p = ctx.vars.palette;
+    assert(html && p, 'palette compile step did not run');
+    const low = html.toLowerCase();
+    assert(low.includes(p.primary.toLowerCase()), `palette primary ${p.primary} absent from compiled document`);
+    assert(low.includes(p.sidebarBg.toLowerCase()), `palette sidebar ${p.sidebarBg} absent from compiled document`);
+    assert(low.includes(p.accent.toLowerCase()), `palette accent ${p.accent} absent from compiled document`);
+  });
+
+
+  // navigate studio mode all the way into a customize card: Resume Templates
+  // tab -> Customize pane -> card header toggle (only one card open at a time)
+  async function openCustomizeCard(ctx, cardId) {
+    const tabBtn = ctx.page.locator('button:has-text("Resume Templates")').first();
+    if (await tabBtn.isVisible().catch(() => false)) {
+      await tabBtn.click();
+      await ctx.page.waitForTimeout(500);
+    }
+    const customizePill = ctx.page.locator('button:has-text("Customize")').first();
+    if (await customizePill.isVisible().catch(() => false)) {
+      await customizePill.click();
+      await ctx.page.waitForTimeout(400);
+    }
+    const headerBtn = ctx.page.locator(`#${cardId} > button`).first();
+    if (await headerBtn.isVisible().catch(() => false)) {
+      await headerBtn.click().catch(() => {});
+      await ctx.page.waitForTimeout(350);
+    }
+  }
+
+  r.register('the harmonic palette grid surfaces in the customize studio', async (ctx) => {
+    await openCustomizeCard(ctx, 'customize-colors');
+    const grid = ctx.page.locator('[data-testid="harmonic-palette-grid"]');
+    assert(await grid.count() > 0, 'harmonic palette grid not rendered in the customize studio');
+    const swatches = await ctx.page.locator('[data-testid^="palette-"]').count();
+    assert(swatches >= 36, `expected 36 palette swatches, found ${swatches}`);
+  });
+
+  r.register('the curated font pairing presets surface in the customize studio', async (ctx) => {
+    await openCustomizeCard(ctx, 'customize-typography');
+    const pairings = ctx.page.locator('[data-testid="font-pairing-presets"]');
+    assert(await pairings.count() > 0, 'font pairing presets not rendered');
+    for (const id of ['inter-inter', 'playfair-source', 'merriweather-lato', 'jetbrains-inter', 'baskerville-dmsans']) {
+      const btn = ctx.page.locator(`[data-testid="pairing-${id}"]`);
+      assert(await btn.count() > 0, `font pairing ${id} missing`);
+    }
+  });
+
+  r.register('clicking a palette swatch recolors the live preview document', async (ctx) => {
+    await openCustomizeCard(ctx, 'customize-colors');
+    const swatch = ctx.page.locator('[data-testid="palette-tyrian-navy-amber"]').first();
+    assert(await swatch.count() > 0, 'tyrian navy palette swatch missing');
+    await swatch.click();
+    await ctx.page.waitForTimeout(900);
+    // the live preview iframe srcDoc must pick up the palette primary ink
+    const carries = await ctx.page.evaluate(() => {
+      const iframes = Array.from(document.querySelectorAll('iframe'));
+      return iframes.some((f) => (f.srcdoc ?? '').toLowerCase().includes('#12354e'));
+    });
+    assert(carries, 'live preview did not pick up the palette primary #12354E after swatch click');
+  });
+
+  r.register('the skill display picker exposes five modes including dots and bars', async (ctx) => {
+    await openCustomizeCard(ctx, 'customize-elements');
+    for (const mode of ['soft-pills', 'grid', 'dots', 'bars', 'compact-list']) {
+      const btn = ctx.page.locator(`[data-testid="skill-mode-${mode}"]`);
+      assert(await btn.count() > 0, `skill display mode ${mode} missing from the picker`);
+    }
+  });
+
+  r.register('the dots skill display mode renders proficiency dot rows in the compiled document', async (ctx) => {
+    const profile = {
+      fullName: 'Jordan Avery', headline: 'Engineer', email: 'j@example.com', phone: '+1', location: 'Austin',
+      summary: 'Engineer.', skills: ['TypeScript', 'Node.js', 'React'],
+      experience: [{ company: 'Acme', role: 'Engineer', duration: '2020', highlights: ['Shipped'] }],
+      education: 'B.S., 2015',
+    };
+    const res = await fetch(`${api(ctx)}/api/export/preview-html`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile, template: 'classic-ats', design: { skillStyle: 'dots' } }),
+    });
+    assert(res.ok, `dots compile failed: ${res.status}`);
+    const { html } = await res.json();
+    // dots render as inline-block round spans — five per skill row
+    const dotCount = (html.match(/border-radius:50%/g) ?? []).length;
+    assert(dotCount >= 15, `expected proficiency dots in compiled document, found ${dotCount} round spans`);
+  });
+
+  r.register('the mirror compare slider layers are bleed-proof', async (ctx) => {
+    // contract-level: the before layer must carry the cooperating
+    // anti-bleed guarantees in its inline styles
+    const src = await readSrc('src/components/ResumeCompareSlider.tsx');
+    const beforeBlock = src.slice(src.indexOf('compare-before-layer'));
+    assert(/background:\s*'#FFFFFF'/.test(beforeBlock), 'before layer lacks opaque #FFFFFF background');
+    assert(beforeBlock.includes('clipPath'), 'before layer lacks clip-path');
+    assert(/pointerEvents:\s*'none'/.test(beforeBlock), 'before layer lacks pointer-events isolation');
+    assert(/isolation:\s*'isolate'/.test(beforeBlock), 'before layer lacks stacking isolation');
+    const afterBlock = src.slice(src.indexOf('compare-after-layer'));
+    assert(/background:\s*'#FFFFFF'/.test(afterBlock), 'after layer lacks opaque #FFFFFF background');
+  });
+
+  /* ---------------- system tray control center ---------------- */
+
+  async function renderControlPanel(ctx, stubState) {
+    const { readFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    const htmlPath = join(process.cwd(), 'electron', 'controlPanel.html');
+    let html = readFileSync(htmlPath, 'utf8');
+    const stateJson = JSON.stringify(stubState).replace(/<\//g, '<\\/');
+    const stub = '<script>' +
+      'window.__calls = { service: [], global: [], login: [], pairing: 0 };' +
+      'window.orbitControl = {' +
+      'getState: async () => (' + stateJson + '),' +
+      'serviceAction: async (svc, action) => { window.__calls.service.push(svc + ":" + action); return (' + stateJson + '); },' +
+      'globalAction: async (action) => { window.__calls.global.push(action); return (' + stateJson + '); },' +
+      'getLogs: async () => [{ at: "", text: "listening on 4177" }, { at: "", text: "SQLite WAL mode enabled" }],' +
+      'openDataFolder: async () => true,' +
+      'setLaunchAtLogin: async (en) => { window.__calls.login.push(en); return en; },' +
+      'copyPairingCode: async () => { window.__calls.pairing++; return { ok: true, code: "ABCD-1234" }; },' +
+      'openDashboard: async () => {}, openDesignStudio: async () => {}, closePanel: async () => {},' +
+      'onState: () => () => {},' +
+      '};' +
+      '</' + 'script>';
+    html = html.replace('<script>', stub + '<script>');
+    const probePage = await ctx.page.context().newPage();
+    await probePage.setContent(html, { waitUntil: 'load' });
+    await probePage.waitForTimeout(500);
+    return probePage;
+  }
+
+  const TRAY_STATE_GREEN = {
+    tray: 'green', version: '1.0.0', platform: 'win32', launchAtLogin: false,
+    services: {
+      core: { key: 'core', label: 'Core Engine & Database', state: 'running', uptimeSec: 125, detail: 'SQLite WAL healthy' },
+      workspace: { key: 'workspace', label: 'Workspace UI', state: 'running', uptimeSec: 120, detail: 'serving' },
+      model: { key: 'model', label: 'Local AI Model Server', state: 'running', uptimeSec: 100, detail: 'docker qwen2.5' },
+      bridge: { key: 'bridge', label: 'Browser Extension Bridge', state: 'running', uptimeSec: 90, detail: 'Paired (2 active tabs)' },
+    },
+  };
+
+  r.register('the control center popover renders with a stubbed green state', async (ctx) => {
+    ctx.vars.cpPage = await renderControlPanel(ctx, TRAY_STATE_GREEN);
+  });
+
+  r.register('all four service rows render with live status and controls', async (ctx) => {
+    const p = ctx.vars.cpPage;
+    assert(p, 'control panel not rendered');
+    const text = await p.evaluate(() => document.getElementById('services').innerText);
+    for (const label of ['Core Engine', 'Workspace UI', 'Local AI Model Server', 'Browser Extension Bridge']) {
+      assert(text.includes(label), `service row missing: ${label}`);
+    }
+    assert(/Paired \(2 active tabs\)/.test(text), 'bridge row does not show paired tab count');
+    const buttons = await p.evaluate(() => Array.from(document.querySelectorAll('.svc-actions button')).map((b) => b.textContent.trim()));
+    for (const needed of ['Restart', 'Start', 'Stop', 'View Logs', 'Copy Pairing Code', 'Open Dashboard', 'Design Studio']) {
+      assert(buttons.some((b) => b.includes(needed)), `control button missing: ${needed} — got: ${buttons.join(', ')}`);
+    }
+  });
+
+  r.register('the status dot reflects the green aggregate state', async (ctx) => {
+    const p = ctx.vars.cpPage;
+    const cls = await p.evaluate(() => document.getElementById('brandDot').className);
+    assert(cls.includes('green'), `brand dot does not reflect green state: ${cls}`);
+    const sub = await p.evaluate(() => document.getElementById('brandSub').textContent);
+    assert(/All services healthy/.test(sub), `subtitle wrong: ${sub}`);
+  });
+
+  r.register('the amber state shows core running with model offline', async (ctx) => {
+    const amber = JSON.parse(JSON.stringify(TRAY_STATE_GREEN));
+    amber.tray = 'amber';
+    amber.services.model.state = 'stopped';
+    amber.services.model.detail = '';
+    const p2 = await renderControlPanel(ctx, amber);
+    try {
+      const cls = await p2.evaluate(() => document.getElementById('brandDot').className);
+      assert(cls.includes('amber'), `brand dot not amber: ${cls}`);
+    } finally {
+      await p2.close();
+    }
+  });
+
+  r.register('the master controls issue global service actions', async (ctx) => {
+    const p = ctx.vars.cpPage;
+    await p.click('#startAll');
+    await p.click('#restartAll');
+    await p.click('#stopAll');
+    await p.waitForTimeout(300);
+    const calls = await p.evaluate(() => window.__calls.global);
+    for (const a of ['start-all', 'restart-all', 'stop-all']) {
+      assert(calls.includes(a), `global action ${a} not issued — got: ${calls.join(', ')}`);
+    }
+  });
+
+  r.register('service restart buttons issue per-service actions', async (ctx) => {
+    const p = ctx.vars.cpPage;
+    const btn = p.locator('button[data-svc="core"][data-action="restart"]').first();
+    assert(await btn.count() > 0, 'core restart button missing');
+    await btn.click();
+    await p.waitForTimeout(300);
+    const calls = await p.evaluate(() => window.__calls.service);
+    assert(calls.includes('core:restart'), `core restart not issued — got: ${calls.join(', ')}`);
+  });
+
+  r.register('the log drawer streams recent service output lines', async (ctx) => {
+    const p = ctx.vars.cpPage;
+    const logsBtn = p.locator('button[data-logs="core"]').first();
+    await logsBtn.click();
+    await p.waitForTimeout(500);
+    const drawerText = await p.evaluate(() => document.querySelector('.log-drawer')?.innerText ?? '');
+    assert(drawerText.includes('listening on 4177'), `log drawer missing output: ${drawerText}`);
+    assert(drawerText.includes('SQLite WAL'), 'log drawer missing second line');
+  });
+
+  r.register('the launch at login toggle round-trips the OS preference', async (ctx) => {
+    const p = ctx.vars.cpPage;
+    await p.click('#loginToggle');
+    await p.waitForTimeout(200);
+    const calls = await p.evaluate(() => window.__calls.login);
+    assert(calls.length === 1 && calls[0] === true, `login toggle did not round-trip true: ${JSON.stringify(calls)}`);
+  });
+
+  r.register('the copy pairing code button confirms the copy', async (ctx) => {
+    const p = ctx.vars.cpPage;
+    const btn = p.locator('button[data-pairing]').first();
+    await btn.click();
+    await p.waitForTimeout(300);
+    const txt = await btn.textContent();
+    assert(/Copied/.test(txt ?? ''), `pairing button did not confirm: ${txt}`);
+    const count = await p.evaluate(() => window.__calls.pairing);
+    assert(count === 1, 'pairing copy not issued exactly once');
+  });
+
+  r.register('closing the window hides to tray and quit shuts the platform down cleanly', async (ctx) => {
+    const src = await readSrc('electron/main.cjs');
+    assert(/mainWindow\.on\('close'/.test(src) && /\.hide\(\)/.test(src), 'main window close does not hide to tray');
+    assert(/isQuitting/.test(src), 'no isQuitting quit-flag guard');
+    assert(/window-all-closed/.test(src), 'window-all-closed handler missing');
+    const tray = await readSrc('electron/trayControlPanel.cjs');
+    for (const entry of ['Open OrbitApply Dashboard', 'Control Center', 'Design Studio', 'Start All Services', 'Restart All Services', 'Stop All Services', 'Launch at Login', 'Quit OrbitApply']) {
+      assert(tray.includes(entry), `tray menu missing entry: ${entry}`);
+    }
+    assert(/setLoginItemSettings/.test(tray), 'login item settings not wired');
+    assert(/createFromBitmap/.test(tray), 'tray icons are not programmatic bitmaps');
+  });
+
+  r.register('the service manager passes its platform detection contract', async (ctx) => {
+    const { detectModelRuntime, aggregateTrayStatus } = await import('../../electron/serviceManager.mjs');
+    const docker = await detectModelRuntime(async (cmd, args) => {
+      if (args[0] === '--version' && cmd === 'docker') return { code: 0, stdout: 'Docker version 27', stderr: '' };
+      if (cmd === 'docker' && args[0] === 'info') return { code: 0, stdout: '27', stderr: '' };
+      return { code: 1, stdout: '', stderr: '' };
+    });
+    assert(docker.kind === 'docker', `docker detection failed: ${JSON.stringify(docker)}`);
+    const none = await detectModelRuntime(async () => { throw new Error('ENOENT'); });
+    assert(none.kind === null, 'null runtime should be null');
+    assert(aggregateTrayStatus({ core: 'running', model: 'running' }) === 'green', 'green aggregation wrong');
+    assert(aggregateTrayStatus({ core: 'running', model: 'stopped' }) === 'amber', 'amber aggregation wrong');
+    assert(aggregateTrayStatus({ core: 'error', model: 'running' }) === 'red', 'red aggregation wrong');
+  });
+
   return r;
 }
+

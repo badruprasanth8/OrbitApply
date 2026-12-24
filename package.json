@@ -20,7 +20,8 @@
     "dist:win": "npm run build:vite && electron-builder --win",
     "dist:mac": "npm run build:vite && electron-builder --mac",
     "dist:linux": "npm run build:vite && electron-builder --linux",
-    "dist:dir": "npm run build:vite && electron-builder --dir"
+    "dist:dir": "npm run build:vite && electron-builder --dir",
+    "pack": "npm run build:vite && electron-builder --dir"
   },
   "dependencies": {
     "@browserbasehq/stagehand": "3.7.5",

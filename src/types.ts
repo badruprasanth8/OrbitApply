@@ -74,16 +74,16 @@ export interface ResumeDesignConfig {
   lineHeight: number;
   marginXMm: number;
   marginYMm: number;
-  fontFamily: 'DM Sans' | 'Inter' | 'Plus Jakarta Sans' | 'IBM Plex Sans' | 'Space Grotesk' | 'Source Serif 4' | 'Georgia' | 'JetBrains Mono';
+  fontFamily: 'DM Sans' | 'Inter' | 'Plus Jakarta Sans' | 'IBM Plex Sans' | 'Space Grotesk' | 'Source Serif 4' | 'Georgia' | 'JetBrains Mono' | 'Source Sans 3' | 'Lato' | 'Merriweather' | 'Libre Baskerville';
   accentColor: string;
   headingIconStyle: 'none' | 'outline' | 'filled';
   headingUppercase: boolean;
   sectionOrder: ResumeSectionKey[];
-  headingFontFamily?: 'DM Sans' | 'Playfair Display' | 'Source Serif 4' | 'Plus Jakarta Sans' | 'Space Grotesk' | 'Georgia' | 'JetBrains Mono' | 'IBM Plex Sans';
+  headingFontFamily?: 'DM Sans' | 'Playfair Display' | 'Source Serif 4' | 'Plus Jakarta Sans' | 'Space Grotesk' | 'Georgia' | 'JetBrains Mono' | 'IBM Plex Sans' | 'Merriweather' | 'Libre Baskerville' | 'Inter';
   colorMode?: 'accent' | 'banner' | 'soft-tint';
   paperTint?: 'pure-white' | 'warm-ivory';
   headingStyle?: 'underline' | 'left-bar' | 'pill' | 'double-rule' | 'minimal' | 'boxed' | 'thick-rule' | 'dotted' | 'none';
-  skillStyle?: 'soft-pills' | 'outline-tags' | 'inline-dots' | 'compact-list';
+  skillStyle?: 'soft-pills' | 'outline-tags' | 'inline-dots' | 'compact-list' | 'grid' | 'bars' | 'dots';
   bulletStyle?: 'disc' | 'timeline' | 'dash' | 'none';
   datePosition?: 'right' | 'below';
   sidebarSide?: 'left' | 'right';
@@ -98,6 +98,10 @@ export interface ResumeDesignConfig {
   photoGrayscale?: boolean;
   footer?: { show?: boolean; pageNumbers?: boolean; text?: string; includeName?: boolean };
   pageBreakBefore?: string[];
+  /** Sanzo Wada harmonic palette override — five-role color system applied in
+      one click; round-trips verbatim like accentTargets/footer and wins over
+      the derived single-accent colors in the customization bridge. */
+  paletteColors?: { primary?: string; accent?: string; sidebarBg?: string; sidebarText?: string; tintedBg?: string };
 }
 
 export interface ResumeProfile {

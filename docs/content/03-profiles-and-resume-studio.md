@@ -28,6 +28,18 @@ Every template in the gallery is a **pure JSON preset** (`templates/<id>.json`) 
 
 Summary, achievement bullets and entry descriptions support inline formatting — **bold**, *italic*, underline and links — through a floating mini-toolbar that appears when you focus the field. Select text, click a format, and the live preview renders it instantly. Under the hood the value stays plain text carrying a safe markdown-lite marker set (`**bold**`, `*italic*`, `__underline__`, `[label](url)`), which the engine expands into real styled spans. Because the markers are applied only *after* HTML-escaping, there is no injection surface — what you type is always exactly what prints, in preview, print, PDF and Word alike.
 
+## Sanzo Wada harmonic palettes
+
+The Colors group of the Customize studio opens with a grid of **36 curated harmonic palettes** inspired by Sanzo Wada's *Dictionary of Color Combinations* — two- and three-color editorial pairings such as *Tyrian Navy & Amber*, *Deep Indigo & Coral*, *Slate Forest & Sand*, *Helvetia Blue & Crimson*, *Obsidian & Gold*, *Emerald & Ivory* and *Royal Violet & Rose*. One click applies the full five-role color system at once — heading ink, accent highlight, sidebar fill, sidebar ink, and the quiet tinted ground — across the live preview, print, PDF and Word exports identically. Every palette is machine-checked for WCAG AA contrast in the test suite: sidebar ink always clears 4.5:1 against its ground, heading ink always clears 4.5:1 on white, and every accent is verified usable on at least one primary surface, so a palette can never ship an illegible combination.
+
+## Curated font pairings
+
+The Typography group offers one-click curated pairings — **Inter + Inter** (clean geometric sans), **Playfair Display + Source Sans** (editorial serif headlines), **Merriweather + Lato** (warm literary rhythm), **JetBrains Mono + Inter** (technical monospace accents) and **Libre Baskerville + DM Sans** (classic book typography) — alongside the individual twelve-font heading and body pickers. Continuous sliders tune **base font size** (8.5–11.5pt), **heading scale** (1.1×–1.5×) and **line height** (1.15–1.55); the column-split slider sets the sidebar width anywhere from 25% to 45%.
+
+## Five skill display modes
+
+Skills render as **Pills**, a **2-Column Grid**, **Proficiency Dots**, **Progress Bars**, or a compact **Comma List**. Dots and bars are uniform across all skills — the profile carries no per-skill proficiency data, so the renderer never fabricates differing levels; they are purely a layout texture.
+
 ## The deep customization surface
 
 The Customize studio exposes the full parametric depth of the engine:
@@ -52,4 +64,4 @@ Resumes longer than one page are laid out by a deterministic **off-screen height
 
 ## Undo, redo and the mirror slider
 
-Every edit pushes onto the revision stack. Top-bar **Undo / Redo** walk it faithfully, and the **Before / After mirror slider** overlays two revisions at pixel level — hold **Compare** after any AI edit to inspect exactly what changed before deciding to keep it. When an edit lands, the paper flashes briefly and a confirmation pill tells you what happened, so you never wonder whether a command did anything.
+Every edit pushes onto the revision stack. Top-bar **Undo / Redo** walk it faithfully, and the **Before / After mirror slider** overlays two revisions at pixel level — hold **Compare** after any AI edit to inspect exactly what changed before deciding to keep it. Both layers render on opaque white with the Before layer hard-clipped at the divider (clip-path plus pointer-event isolation), so text from the two revisions never bleeds into each other no matter where you drag. When an edit lands, the paper flashes briefly and a confirmation pill tells you what happened, so you never wonder whether a command did anything.

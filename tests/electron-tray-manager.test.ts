@@ -1,0 +1,303 @@
+import { describe, it, expect, vi } from 'vitest';
+// @ts-expect-error — plain-JS ESM module without type declarations
+import {
+  ServiceManager,
+  detectModelRuntime,
+  aggregateTrayStatus,
+  createRingLog,
+  probeHttp,
+} from '../electron/serviceManager.mjs';
+
+type ExecResult = { code: number; stdout: string; stderr: string };
+
+function fakeExecTable(table: Record<string, ExecResult | Error>) {
+  return async (cmd: string, args: string[] = []) => {
+    const key = `${cmd} ${args.join(' ')}`.trim();
+    for (const [k, v] of Object.entries(table)) {
+      if (key.startsWith(k)) {
+        if (v instanceof Error) throw v;
+        return v;
+      }
+    }
+    return { code: 1, stdout: '', stderr: 'unknown command' };
+  };
+}
+
+function okFetch(responders: Record<string, { ok: boolean; body?: unknown }>) {
+  return async (url: string) => {
+    for (const [frag, r] of Object.entries(responders)) {
+      if (url.includes(frag)) {
+        return {
+          ok: r.ok,
+          status: r.ok ? 200 : 500,
+          json: async () => r.body ?? {},
+        } as unknown as Response;
+      }
+    }
+    throw new Error('connection refused');
+  };
+}
+
+function fakeChild() {
+  const handlers: Record<string, Array<(...a: unknown[]) => void>> = {};
+  return {
+    pid: 4321,
+    killed: false,
+    stdout: { on: (ev: string, fn: (...a: unknown[]) => void) => { (handlers[`stdout:${ev}`] ??= []).push(fn); } },
+    stderr: { on: (ev: string, fn: (...a: unknown[]) => void) => { (handlers[`stderr:${ev}`] ??= []).push(fn); } },
+    on: (ev: string, fn: (...a: unknown[]) => void) => { (handlers[ev] ??= []).push(fn); },
+    emit(ev: string, ...args: unknown[]) { (handlers[ev] ?? []).forEach((f) => f(...args)); },
+    kill() { this.killed = true; this.emit('exit', 0); },
+  };
+}
+
+describe('ring log', () => {
+  it('caps at capacity and returns last N lines', () => {
+    const log = createRingLog(5);
+    for (let i = 0; i < 8; i++) log.push(`line-${i}`);
+    expect(log.size).toBe(5);
+    expect(log.last(3).map((l: { text: string }) => l.text)).toEqual(['line-5', 'line-6', 'line-7']);
+  });
+  it('ignores blank lines', () => {
+    const log = createRingLog();
+    log.push('   ');
+    expect(log.size).toBe(0);
+  });
+});
+
+describe('probeHttp', () => {
+  it('true for 2xx, false on network error', async () => {
+    expect(await probeHttp(async () => ({ ok: true, status: 200 }) as Response, 'http://x')).toBe(true);
+    expect(await probeHttp(async () => { throw new Error('refused'); }, 'http://x')).toBe(false);
+  });
+});
+
+describe('detectModelRuntime', () => {
+  it('prefers docker when daemon answers', async () => {
+    const exec = fakeExecTable({
+      'docker --version': { code: 0, stdout: 'Docker version 27.0.3', stderr: '' },
+      'docker info': { code: 0, stdout: '27.0.3', stderr: '' },
+      'ollama --version': { code: 0, stdout: 'ollama version 0.5.1', stderr: '' },
+    });
+    const r = await detectModelRuntime(exec);
+    expect(r.kind).toBe('docker');
+  });
+  it('falls back to ollama when docker daemon is down', async () => {
+    const exec = fakeExecTable({
+      'docker --version': { code: 0, stdout: 'Docker version 27.0.3', stderr: '' },
+      'docker info': { code: 1, stdout: '', stderr: 'cannot connect to daemon' },
+      'ollama --version': { code: 0, stdout: 'ollama version 0.5.1', stderr: '' },
+    });
+    const r = await detectModelRuntime(exec);
+    expect(r.kind).toBe('ollama');
+  });
+  it('null when neither installed', async () => {
+    const exec = fakeExecTable({
+      'docker --version': new Error('ENOENT'),
+      'ollama --version': new Error('ENOENT'),
+    });
+    const r = await detectModelRuntime(exec);
+    expect(r.kind).toBeNull();
+  });
+});
+
+describe('aggregateTrayStatus', () => {
+  it('red when core down, amber when core ok but model down, green when both up', () => {
+    expect(aggregateTrayStatus({ core: 'stopped', model: 'stopped' })).toBe('red');
+    expect(aggregateTrayStatus({ core: 'error', model: 'running' })).toBe('red');
+    expect(aggregateTrayStatus({ core: 'running', model: 'stopped' })).toBe('amber');
+    expect(aggregateTrayStatus({ core: 'running', model: 'error' })).toBe('amber');
+    expect(aggregateTrayStatus({ core: 'running', model: 'running' })).toBe('green');
+  });
+});
+
+describe('ServiceManager state machine', () => {
+  function makeManager(overrides: Record<string, unknown> = {}) {
+    const child = fakeChild();
+    const spawnFn = vi.fn(() => child);
+    const deps = {
+      spawnFn,
+      exec: fakeExecTable({
+        'docker --version': { code: 0, stdout: 'Docker version 27', stderr: '' },
+        'docker info': { code: 0, stdout: '27', stderr: '' },
+        'docker compose': { code: 0, stdout: 'ok', stderr: '' },
+      }),
+      fetchFn: okFetch({
+        '/api/health': { ok: true },
+        'localhost:5173': { ok: true },
+        '127.0.0.1:8000': { ok: false },
+        '/api/extension/status': { ok: true, body: { devices: [{ name: 'chrome', lastSeenAt: new Date().toISOString() }] } },
+      }),
+      serverEntry: 'server/index.mjs',
+      dataDir: '/tmp/orbit-test',
+      ...overrides,
+    };
+    return { mgr: new ServiceManager(deps), child, spawnFn };
+  }
+
+  it('core transitions stopped → starting → running when probe healthy', async () => {
+    const { mgr } = makeManager();
+    expect(mgr.snapshot().services.core.state).toBe('stopped');
+    await mgr.startCore();
+    expect(mgr.snapshot().services.core.state).toBe('starting');
+    await mgr.refresh();
+    expect(mgr.snapshot().services.core.state).toBe('running');
+  });
+
+  it('spawning core passes ORBIT_DATA_DIR and PORT', async () => {
+    const { mgr, spawnFn } = makeManager();
+    await mgr.startCore();
+    const [, args, opts] = spawnFn.mock.calls[0] as unknown as [string, string[], { env: Record<string, string> }];
+    expect(args).toContain('server/index.mjs');
+    expect(opts.env.PORT).toBe('4177');
+    expect(opts.env.ORBIT_DATA_DIR).toBe('/tmp/orbit-test');
+  });
+
+  it('core crash flips state to error via exit handler', async () => {
+    const { mgr, child } = makeManager();
+    await mgr.startCore();
+    await mgr.refresh();
+    expect(mgr.snapshot().services.core.state).toBe('running');
+    child.emit('exit', 1);
+    expect(mgr.snapshot().services.core.state).toBe('error');
+    expect(mgr.snapshot().services.core.detail).toContain('exited');
+  });
+
+  it('unhealthy probe with no child means stopped, not error', async () => {
+    const { mgr } = makeManager({
+      fetchFn: okFetch({ '/api/health': { ok: false }, 'localhost:5173': { ok: false } }),
+    });
+    await mgr.refresh();
+    expect(mgr.snapshot().services.core.state).toBe('stopped');
+  });
+
+  it('stopCore kills the child and resets state', async () => {
+    const { mgr, child } = makeManager();
+    await mgr.startCore();
+    await mgr.stopCore();
+    expect(child.killed).toBe(true);
+    const s = mgr.snapshot().services.core;
+    expect(s.state).toBe('stopped');
+    expect(s.pid).toBeNull();
+    expect(s.uptimeSec).toBe(0);
+  });
+
+  it('restartCore is stop+start in sequence', async () => {
+    const { mgr, spawnFn } = makeManager();
+    await mgr.startCore();
+    await mgr.restartCore();
+    expect(spawnFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('dev mode never spawns core and reports honestly', async () => {
+    const { mgr, spawnFn } = makeManager({ ownsCore: false });
+    await mgr.startCore();
+    expect(spawnFn).not.toHaveBeenCalled();
+    expect(mgr.snapshot().services.core.detail).toContain('dev mode');
+  });
+
+  it('model start with docker runtime issues compose up', async () => {
+    const execCalls: string[] = [];
+    const exec = async (cmd: string, args: string[] = []) => {
+      execCalls.push(`${cmd} ${args.join(' ')}`);
+      if (args[0] === '--version') return { code: 0, stdout: 'Docker version 27', stderr: '' };
+      return { code: 0, stdout: 'ok', stderr: '' };
+    };
+    const { mgr } = makeManager({ exec });
+    await mgr.startModel();
+    expect(mgr.snapshot().services.model.state).toBe('starting');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(execCalls.some((c) => c.includes('compose') && c.includes('model-server') && c.includes('up'))).toBe(true);
+  });
+
+  it('model start with no runtime is an honest error, never a silent no-op', async () => {
+    const exec = fakeExecTable({
+      'docker --version': new Error('ENOENT'),
+      'ollama --version': new Error('ENOENT'),
+    });
+    const { mgr } = makeManager({ exec });
+    await mgr.startModel();
+    const s = mgr.snapshot().services.model;
+    expect(s.state).toBe('error');
+    expect(s.detail).toContain('setup guide');
+  });
+
+  it('model falls back to spawning ollama serve bound to :8000 when docker absent', async () => {
+    const exec = fakeExecTable({
+      'docker --version': new Error('ENOENT'),
+      'ollama --version': { code: 0, stdout: 'ollama 0.5.1', stderr: '' },
+    });
+    const { mgr, spawnFn } = makeManager({ exec });
+    await mgr.startModel();
+    const ollamaCall = (spawnFn.mock.calls as unknown as Array<[string, string[], { env: Record<string, string> }]>)
+      .find(([cmd]) => cmd === 'ollama');
+    expect(ollamaCall).toBeTruthy();
+    expect(ollamaCall![1]).toContain('serve');
+    expect(ollamaCall![2].env.OLLAMA_HOST).toBe('0.0.0.0:8000');
+  });
+
+  it('stopModel with docker runtime issues compose stop', async () => {
+    const execCalls: string[] = [];
+    const exec = async (cmd: string, args: string[] = []) => {
+      execCalls.push(`${cmd} ${args.join(' ')}`);
+      return { code: 0, stdout: args[0] === '--version' ? 'Docker version 27' : 'ok', stderr: '' };
+    };
+    const { mgr } = makeManager({ exec });
+    await mgr.startModel();
+    await mgr.stopModel();
+    expect(execCalls.some((c) => c.includes('stop model-server'))).toBe(true);
+    expect(mgr.snapshot().services.model.state).toBe('stopped');
+  });
+
+  it('bridge reflects paired devices with active tab count', async () => {
+    const { mgr } = makeManager();
+    await mgr.refresh();
+    const b = mgr.snapshot().services.bridge;
+    expect(b.state).toBe('running');
+    expect(b.detail).toMatch(/Paired \(1 active tab\)/);
+  });
+
+  it('bridge shows Not Paired when no devices', async () => {
+    const { mgr } = makeManager({
+      fetchFn: okFetch({
+        '/api/health': { ok: true },
+        'localhost:5173': { ok: true },
+        '/api/extension/status': { ok: true, body: { devices: [] } },
+      }),
+    });
+    await mgr.refresh();
+    expect(mgr.snapshot().services.bridge.detail).toBe('Not Paired');
+  });
+
+  it('tray aggregate is amber with core up but model down, green when model up', async () => {
+    const { mgr } = makeManager();
+    await mgr.refresh();
+    expect(mgr.snapshot().tray).toBe('amber'); // model probe false in default fixture
+    const { mgr: mgr2 } = makeManager({
+      fetchFn: okFetch({
+        '/api/health': { ok: true },
+        'localhost:5173': { ok: true },
+        '127.0.0.1:8000': { ok: true },
+        '/api/extension/status': { ok: true, body: { devices: [] } },
+      }),
+    });
+    await mgr2.refresh();
+    expect(mgr2.snapshot().tray).toBe('green');
+  });
+
+  it('shutdown never throws even when children misbehave', async () => {
+    const { mgr, child } = makeManager();
+    await mgr.startCore();
+    child.kill = () => { throw new Error('boom'); };
+    await expect(mgr.shutdown()).resolves.toBeUndefined();
+  });
+
+  it('log ring captures child stdout lines for the log drawer', async () => {
+    const { mgr, child } = makeManager();
+    await mgr.startCore();
+    child.emit('stdout:data', 'booting\nlistening on 4177\n');
+    const lines = mgr.logsFor('core').map((l: { text: string }) => l.text);
+    expect(lines).toContain('booting');
+    expect(lines).toContain('listening on 4177');
+  });
+});

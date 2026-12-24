@@ -19,6 +19,7 @@ import {
   type CustomStylePreset,
 } from '../lib/customPresets';
 import { ResumeIcon, type ResumeIconName } from './ResumeIcons';
+import { HarmonicPaletteGrid, FontPairingPresets, TypographySliders, ColumnSplitSlider, SpacingSliders, SkillDisplayPicker } from './DesignControlPanel';
 
 const SECTION_LABELS: Record<ResumeSectionKey, { label: string; icon: ResumeIconName }> = {
   summary: { label: 'Summary', icon: 'summary' },
@@ -36,8 +37,8 @@ const SECTION_LABELS: Record<ResumeSectionKey, { label: string; icon: ResumeIcon
   custom: { label: 'Custom', icon: 'custom' },
 };
 
-const BODY_FONTS = ['DM Sans', 'Inter', 'Plus Jakarta Sans', 'IBM Plex Sans', 'Space Grotesk', 'Source Serif 4', 'Georgia', 'JetBrains Mono'] as const;
-const HEADING_FONTS = ['DM Sans', 'Playfair Display', 'Source Serif 4', 'Plus Jakarta Sans', 'Space Grotesk', 'Georgia', 'JetBrains Mono'] as const;
+const BODY_FONTS = ['DM Sans', 'Inter', 'Plus Jakarta Sans', 'IBM Plex Sans', 'Space Grotesk', 'Source Serif 4', 'Georgia', 'JetBrains Mono', 'Source Sans 3', 'Lato', 'Merriweather', 'Libre Baskerville'] as const;
+const HEADING_FONTS = ['DM Sans', 'Playfair Display', 'Source Serif 4', 'Plus Jakarta Sans', 'Space Grotesk', 'Georgia', 'JetBrains Mono', 'IBM Plex Sans', 'Merriweather', 'Libre Baskerville', 'Inter'] as const;
 
 /* ---------- authentic miniature wireframe driven by the template's real config ---------- */
 function TemplateWireframe({ template }: { template: ResumeTemplateMeta }) {
@@ -522,17 +523,12 @@ export function CustomizeStudio({
             ]}
           />
         </div>
-        <DiscreteStepper
-          label="COLUMN SPLIT"
-          value={d.leftColumnPct}
-          display={`Left ${d.leftColumnPct}% / Right ${100 - d.leftColumnPct}%`}
-          min={28} max={48} step={1}
-          onChange={(v) => set({ leftColumnPct: v })}
-        />
+        <ColumnSplitSlider design={d} onChange={(nd) => set(nd)} />
       </Card>
 
       {/* Typography */}
       <Card id="customize-typography" title="TYPOGRAPHY" open={openCustomizeGroup === 'typography'} onToggle={() => setOpenCustomizeGroup('typography')}>
+        <FontPairingPresets design={d} onChange={(nd) => set(nd)} />
         <div className="mb-3">
           <span className="font-mono text-[11px] tracking-widest text-[#475569] block mb-1.5">BODY FONT</span>
           <div className="grid grid-cols-4 gap-1.5">
@@ -567,15 +563,15 @@ export function CustomizeStudio({
             ))}
           </div>
         </div>
+        <TypographySliders design={d} onChange={(nd) => set(nd)} />
         <div className="space-y-3.5">
-          <DiscreteStepper label="BASE FONT SIZE" value={d.baseFontPt} display={`${d.baseFontPt}pt`} min={8.5} max={12} step={0.5} onChange={(v) => set({ baseFontPt: v })} />
           <DiscreteStepper label="NAME SIZE OFFSET" value={d.nameOffsetPt} display={`+${d.nameOffsetPt}pt`} min={8} max={18} step={1} onChange={(v) => set({ nameOffsetPt: v })} />
-          <DiscreteStepper label="HEADING SIZE OFFSET" value={d.headingOffsetPt} display={`+${d.headingOffsetPt}pt`} min={1} max={5} step={0.5} onChange={(v) => set({ headingOffsetPt: v })} />
         </div>
       </Card>
 
       {/* Colors */}
       <Card id="customize-colors" title="COLORS" open={openCustomizeGroup === 'colors'} onToggle={() => setOpenCustomizeGroup('colors')}>
+        <HarmonicPaletteGrid design={d} onChange={(nd) => set(nd)} />
         <div className="flex items-center justify-between mb-1.5">
           <span className="font-mono text-[11px] tracking-widest text-[#475569]">ACCENT COLOR</span>
           <span
@@ -693,17 +689,7 @@ export function CustomizeStudio({
               ]}
             />
           </div>
-          <SegRow
-            label="SKILLS STYLE"
-            value={d.skillStyle ?? 'soft-pills'}
-            onChange={(v) => set({ skillStyle: v })}
-            options={[
-              { id: 'soft-pills', label: 'Soft Pills' },
-              { id: 'outline-tags', label: 'Outline Tags' },
-              { id: 'inline-dots', label: 'Inline Dots' },
-              { id: 'compact-list', label: 'Compact List' },
-            ]}
-          />
+          <SkillDisplayPicker design={d} onChange={(nd) => set(nd)} />
           <div className="grid grid-cols-2 gap-3">
             <SegRow
               label="BULLETS"
@@ -777,10 +763,7 @@ export function CustomizeStudio({
       {/* Spacing & sections */}
       <Card id="customize-sections" title="SPACING & SECTIONS" open={openCustomizeGroup === 'sections'} onToggle={() => setOpenCustomizeGroup('sections')}>
         <div className="space-y-3.5 mb-4">
-          <DiscreteStepper label="LINE HEIGHT" value={d.lineHeight} display={d.lineHeight.toFixed(2)} min={1.15} max={1.6} step={0.05} onChange={(v) => set({ lineHeight: v })} />
-          <DiscreteStepper label="ENTRY & SECTION SPACING" value={d.spacingFactor ?? 1} display={`${Math.round((d.spacingFactor ?? 1) * 100)}%`} min={0.8} max={1.25} step={0.05} onChange={(v) => set({ spacingFactor: v })} />
-          <DiscreteStepper label="MARGINS X (L/R)" value={d.marginXMm} display={`${d.marginXMm}mm`} min={10} max={24} step={2} onChange={(v) => set({ marginXMm: v })} />
-          <DiscreteStepper label="MARGINS Y (T/B)" value={d.marginYMm} display={`${d.marginYMm}mm`} min={10} max={24} step={2} onChange={(v) => set({ marginYMm: v })} />
+          <SpacingSliders design={d} onChange={(nd) => set(nd)} />
           <SegRow
             label="PAGE FORMAT"
             value={d.pageFormat ?? 'A4'}

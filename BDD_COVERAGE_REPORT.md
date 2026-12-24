@@ -1,6 +1,6 @@
-# BDD Coverage Report — Living Documentation Verification
+﻿# BDD Coverage Report — Living Documentation Verification
 
-**Result: 92/92 scenarios passed at 1440×900 · 92/92 at 1280×800 · 100% doc-to-BDD coverage · zero console errors**
+**Result: 106/106 scenarios passed at 1440×900 · 106/106 at 1280×800 · 100% doc-to-BDD coverage · zero console errors**
 
 OrbitApply's `/docs` portal is the authoritative, executable specification of the product: every documented behavior maps to at least one Gherkin scenario, every scenario runs against the live app (real Chromium, real backend, real Docker qwen inference), and the loop iterated until docs and reality agreed exactly.
 

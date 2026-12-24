@@ -48,7 +48,7 @@ export function richText(s) {
 }
 
 function fontStack(name) {
-  const serif = ['Georgia', 'Source Serif 4', 'Playfair Display'].includes(name);
+  const serif = ['Georgia', 'Source Serif 4', 'Playfair Display', 'Merriweather', 'Libre Baskerville'].includes(name);
   const mono = name === 'JetBrains Mono';
   return `'${name}', ${mono ? 'monospace' : serif ? 'Georgia, serif' : "'Segoe UI', 'Helvetica Neue', sans-serif"}`;
 }
@@ -161,6 +161,13 @@ function skillsBlockHtml(skills, c, widthMm, ink) {
     inner = skills.map((s) =>
       `<div style="margin-top:1.4mm;"><div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">${esc(s)}</div>` +
       `<div style="height:1.6mm;background:${ink ? 'rgba(255,255,255,0.25)' : c.colors.mutedText + '33'};border-radius:2px;margin-top:0.6mm;"><div style="width:78%;height:100%;background:${c.colors.accent};border-radius:2px;"></div></div></div>`).join('');
+  } else if (c.skillDisplay === 'dots') {
+    // stylistic proficiency dots — uniform fill level (no per-skill proficiency
+    // data exists in the profile, so dots never fabricate differing levels)
+    const dotRow = Array.from({ length: 5 }).map((_, i) =>
+      `<span style="display:inline-block;width:1.7mm;height:1.7mm;border-radius:50%;margin-left:0.7mm;background:${i < 4 ? c.colors.accent : (ink ? 'rgba(255,255,255,0.25)' : c.colors.mutedText + '44')};"></span>`).join('');
+    inner = skills.map((s) =>
+      `<div style="display:flex;align-items:center;justify-content:space-between;margin-top:1.2mm;"><span style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">${esc(s)}</span><span style="white-space:nowrap;">${dotRow}</span></div>`).join('');
   } else {
     inner = skills.map((s) =>
       `<span style="display:inline-block;font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};border:1px solid ${ink ? 'rgba(255,255,255,0.4)' : c.colors.accent + '55'};background:${ink ? 'rgba(255,255,255,0.12)' : c.colors.accent + '0F'};border-radius:999px;padding:0.6mm 2.6mm;margin:0 1.2mm 1.4mm 0;">${esc(s)}</span>`).join('');
@@ -497,7 +504,7 @@ export function buildSheetDocumentHtml(profile, c) {
 <html><head>
 <meta charset="utf-8" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Source+Serif+4:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Source+Serif+4:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;600;700&family=Lato:wght@400;700&family=Merriweather:wght@400;700&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet" />
 <style>
   html, body { margin: 0; padding: 0; background: ${esc(c.colors.pageBg)}; }
   @page { size: ${dims.widthMm}mm ${dims.heightMm}mm; margin: 0; }

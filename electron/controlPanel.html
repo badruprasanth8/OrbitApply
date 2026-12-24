@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<title>OrbitApply Control Center</title>
+<style>
+  :root {
+    --canvas: #F8FAFC;
+    --card: #FFFFFF;
+    --border: #E2E8F0;
+    --ink: #0F172A;
+    --muted: #64748B;
+    --cobalt: #0052CC;
+    --green: #16A34A;
+    --amber: #D97706;
+    --red: #DC2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 12px;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .panel { display: flex; flex-direction: column; height: 100vh; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+
+  .titlebar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 12px; background: var(--card); border-bottom: 1px solid var(--border);
+    -webkit-app-region: drag;
+  }
+  .titlebar .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13px; letter-spacing: 0.01em; }
+  .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); transition: background 0.4s; }
+  .brand-dot.green { background: var(--green); }
+  .brand-dot.amber { background: var(--amber); }
+  .brand-sub { font-size: 10px; color: var(--muted); font-weight: 500; }
+  .close-btn {
+    -webkit-app-region: no-drag; border: none; background: transparent; color: var(--muted);
+    width: 24px; height: 24px; border-radius: 6px; cursor: pointer; font-size: 14px; line-height: 1;
+  }
+  .close-btn:hover { background: #F1F5F9; color: var(--ink); }
+
+  .services { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+
+  .svc {
+    background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+  }
+  .svc-head { display: flex; align-items: center; gap: 8px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .status-dot.running { background: var(--green); box-shadow: 0 0 0 3px rgba(22,163,74,0.15); }
+  .status-dot.starting { background: var(--amber); box-shadow: 0 0 0 3px rgba(217,119,6,0.15); animation: pulse 1.2s infinite; }
+  .status-dot.error { background: var(--red); box-shadow: 0 0 0 3px rgba(220,38,38,0.15); }
+  .status-dot.stopped { background: #CBD5E1; }
+  @keyframes pulse { 50% { opacity: 0.4; } }
+  .svc-name { font-weight: 600; font-size: 12px; flex: 1; }
+  .svc-state { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
+  .svc-state.running { color: var(--green); }
+  .svc-state.starting { color: var(--amber); }
+  .svc-state.error { color: var(--red); }
+  .svc-state.stopped { color: var(--muted); }
+  .svc-detail { color: var(--muted); font-size: 11px; margin-top: 3px; padding-left: 16px; }
+  .svc-actions { display: flex; gap: 6px; margin-top: 8px; padding-left: 16px; flex-wrap: wrap; }
+
+  button.act {
+    border: 1px solid var(--border); background: var(--card); color: var(--ink);
+    padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer;
+    font-family: inherit;
+  }
+  button.act:hover { border-color: var(--cobalt); color: var(--cobalt); }
+  button.act.primary { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+  button.act.primary:hover { background: #0043A6; }
+  button.act:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.act.copied { background: var(--green); border-color: var(--green); color: #fff; }
+
+  .setup-note {
+    margin-top: 8px; margin-left: 16px; padding: 8px 10px; background: #FFFBEB; border: 1px solid #FDE68A;
+    border-radius: 6px; color: #92400E; font-size: 11px; line-height: 1.45;
+  }
+  .setup-note code { background: #FEF3C7; padding: 0 4px; border-radius: 3px; font-size: 10px; }
+
+  .log-drawer {
+    margin-top: 8px; margin-left: 16px; background: #0F172A; border-radius: 6px; padding: 8px;
+    max-height: 140px; overflow-y: auto; -webkit-user-select: text; user-select: text;
+  }
+  .log-drawer .ll { font-family: 'JetBrains Mono', 'Cascadia Code', monospace; font-size: 9.5px; color: #94A3B8; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
+  .log-drawer .ll:first-child { color: #64748B; }
+  .log-empty { color: #475569; font-style: italic; }
+
+  .master {
+    background: var(--card); border-top: 1px solid var(--border); padding: 10px 12px;
+  }
+  .master-row { display: flex; gap: 6px; margin-bottom: 8px; }
+  .master-row button { flex: 1; }
+  .toggles { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .login-toggle { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ink); cursor: pointer; }
+  .login-toggle input { accent-color: var(--cobalt); cursor: pointer; }
+  .version-tag { font-size: 9px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="panel">
+  <div class="titlebar">
+    <div class="brand">
+      <span class="brand-dot" id="brandDot"></span>
+      <span>OrbitApply<br /><span class="brand-sub" id="brandSub">Control Center</span></span>
+    </div>
+    <button class="close-btn" id="closeBtn" title="Close">✕</button>
+  </div>
+
+  <div class="services" id="services"></div>
+
+  <div class="master">
+    <div class="master-row">
+      <button class="act primary" id="startAll">▶ Start All</button>
+      <button class="act" id="restartAll">↻ Restart All</button>
+      <button class="act" id="stopAll">■ Stop All</button>
+    </div>
+    <div class="toggles">
+      <label class="login-toggle"><input type="checkbox" id="loginToggle" /> Start OrbitApply when I log in</label>
+      <span style="display:flex; gap:6px; align-items:center;">
+        <button class="act" id="openData">Data Folder</button>
+        <span class="version-tag" id="versionTag"></span>
+      </span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const api = window.orbitControl;
+  const servicesEl = document.getElementById('services');
+  const logOpen = {}; // service key → bool
+
+  const SERVICE_META = {
+    core: { icon: '⚙', actions: ['restart'], logs: true },
+    workspace: { icon: '🖥', actions: [], logs: false, quick: true },
+    model: { icon: '🧠', actions: ['start', 'stop', 'restart'], logs: true },
+    bridge: { icon: '🧩', actions: [], logs: false, pairing: true },
+  };
+
+  function esc(s) {
+    return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function fmtUptime(sec) {
+    if (!sec) return '';
+    if (sec < 60) return `${sec}s`;
+    if (sec < 3600) return `${Math.floor(sec / 60)}m ${sec % 60}s`;
+    return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
+  }
+
+  function render(state) {
+    if (!state) return;
+    const dot = document.getElementById('brandDot');
+    dot.className = 'brand-dot ' + (state.tray || 'red');
+    document.getElementById('brandSub').textContent =
+      state.tray === 'green' ? 'All services healthy' : state.tray === 'amber' ? 'Core running — model offline' : 'Core engine stopped';
+    document.getElementById('versionTag').textContent = state.version ? 'v' + state.version : '';
+    document.getElementById('loginToggle').checked = !!state.launchAtLogin;
+
+    servicesEl.innerHTML = '';
+    for (const key of ['core', 'workspace', 'model', 'bridge']) {
+      const svc = state.services[key];
+      if (!svc) continue;
+      const meta = SERVICE_META[key];
+      const card = document.createElement('div');
+      card.className = 'svc';
+
+      const stateLabel = key === 'bridge'
+        ? (svc.state === 'running' ? 'Paired' : 'Not Paired')
+        : svc.state;
+      let html = `<div class="svc-head">
+        <span class="status-dot ${svc.state}"></span>
+        <span class="svc-name">${meta.icon} ${esc(svc.label)}</span>
+        <span class="svc-state ${svc.state}">${esc(stateLabel)}</span>
+      </div>`;
+      const bits = [];
+      if (svc.uptimeSec && svc.state === 'running') bits.push('up ' + fmtUptime(svc.uptimeSec));
+      if (svc.detail) bits.push(esc(svc.detail));
+      if (key === 'core' && svc.state === 'running') bits.push('port 4177');
+      if (bits.length) html += `<div class="svc-detail">${bits.join(' · ')}</div>`;
+
+      html += '<div class="svc-actions">';
+      if (meta.quick) {
+        html += `<button class="act primary" data-open="dashboard">Open Dashboard</button>`;
+        html += `<button class="act" data-open="studio">Design Studio</button>`;
+      }
+      for (const a of meta.actions) {
+        const disabled = (a === 'start' && (svc.state === 'running' || svc.state === 'starting'))
+          || (a === 'stop' && svc.state === 'stopped')
+          || (a === 'restart' && svc.state === 'starting');
+        html += `<button class="act" data-svc="${key}" data-action="${a}" ${disabled ? 'disabled' : ''}>${a[0].toUpperCase() + a.slice(1)}</button>`;
+      }
+      if (meta.logs) html += `<button class="act" data-logs="${key}">View Logs</button>`;
+      if (meta.pairing) html += `<button class="act" data-pairing="1">Copy Pairing Code</button>`;
+      html += '</div>';
+
+      if (key === 'model' && svc.state === 'error' && /setup guide/.test(svc.detail || '')) {
+        html += `<div class="setup-note">
+          No local AI runtime detected. Install <b>Docker Desktop</b> or <b>Ollama</b>, then click Start —
+          or keep going: OrbitApply falls back to <b>Cloud API mode</b> automatically.
+          Docker: <code>docker compose --profile full up -d model-server</code>
+        </div>`;
+      }
+      if (logOpen[key]) html += `<div class="log-drawer" id="logs-${key}"><div class="ll log-empty">loading…</div></div>`;
+      card.innerHTML = html;
+      servicesEl.appendChild(card);
+      if (logOpen[key]) loadLogs(key);
+    }
+  }
+
+  async function loadLogs(key) {
+    const el = document.getElementById('logs-' + key);
+    if (!el) return;
+    try {
+      const lines = await api.getLogs(key);
+      if (!lines || lines.length === 0) {
+        el.innerHTML = '<div class="ll log-empty">no output captured yet</div>';
+      } else {
+        el.innerHTML = lines.map((l) => `<div class="ll">${esc(l.text)}</div>`).join('');
+        el.scrollTop = el.scrollHeight;
+      }
+    } catch {
+      el.innerHTML = '<div class="ll log-empty">log fetch failed</div>';
+    }
+  }
+
+  servicesEl.addEventListener('click', async (e) => {
+    const t = e.target.closest('button');
+    if (!t) return;
+    if (t.dataset.open === 'dashboard') return api.openDashboard();
+    if (t.dataset.open === 'studio') return api.openDesignStudio();
+    if (t.dataset.logs) {
+      logOpen[t.dataset.logs] = !logOpen[t.dataset.logs];
+      const state = await api.getState();
+      render(state);
+      return;
+    }
+    if (t.dataset.pairing) {
+      const r = await api.copyPairingCode();
+      if (r.ok) {
+        t.textContent = 'Copied ✓';
+        t.classList.add('copied');
+        setTimeout(() => { t.textContent = 'Copy Pairing Code'; t.classList.remove('copied'); }, 1800);
+      } else {
+        t.textContent = 'Backend offline';
+        setTimeout(() => { t.textContent = 'Copy Pairing Code'; }, 1800);
+      }
+      return;
+    }
+    if (t.dataset.svc && t.dataset.action) {
+      t.disabled = true;
+      const snap = await api.serviceAction(t.dataset.svc, t.dataset.action);
+      const full = await api.getState();
+      render(full || snap);
+    }
+  });
+
+  document.getElementById('startAll').addEventListener('click', async function () { this.disabled = true; await api.globalAction('start-all'); this.disabled = false; render(await api.getState()); });
+  document.getElementById('restartAll').addEventListener('click', async function () { this.disabled = true; await api.globalAction('restart-all'); this.disabled = false; render(await api.getState()); });
+  document.getElementById('stopAll').addEventListener('click', async function () { this.disabled = true; await api.globalAction('stop-all'); this.disabled = false; render(await api.getState()); });
+  document.getElementById('openData').addEventListener('click', () => api.openDataFolder());
+  document.getElementById('loginToggle').addEventListener('change', async function () { await api.setLaunchAtLogin(this.checked); });
+  document.getElementById('closeBtn').addEventListener('click', () => api.closePanel());
+
+  // live pushes from the main process + initial load
+  api.onState((state) => render(state));
+  api.getState().then(render);
+  // light local refresh cadence keeps uptime labels honest between pushes
+  setInterval(() => api.getState().then(render), 3000);
+})();
+</script>
+</body>
+</html>

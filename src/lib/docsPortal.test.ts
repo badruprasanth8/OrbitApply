@@ -83,10 +83,11 @@ describe('docs portal compilation — module-segregated manual', () => {
     }
   });
 
-  it('all 6 module content files exist and carry real content', () => {
+  it('all 7 module content files exist and carry real content', () => {
     for (const file of [
       '01-first-time-setup', '02-system-architecture', '03-profiles-and-resume-studio',
       '04-orbit-ai-subagents-and-skills', '05-jobs-directory-and-extension-fill', '06-activity-vault-and-settings',
+      '07-system-tray-control-center',
     ]) {
       const md = readFileSync(join(__dirname, `../../docs/content/${file}.md`), 'utf8');
       expect(md.length, `${file} is trivially small`).toBeGreaterThan(400);

@@ -19,13 +19,14 @@ export function ResumeCompareSlider({
   beforeDesign,
   afterDesign,
   invScale,
-  paper,
 }: {
   before: ResumeProfile;
   after: ResumeProfile;
   beforeDesign: ResumeDesignConfig;
   afterDesign: ResumeDesignConfig;
   invScale: number;
+  /** retained in the call contract for backward compatibility — the mirror
+      layers now hard-require opaque #FFFFFF regardless of the paper tint. */
   paper: string;
 }) {
   const [split, setSplit] = useState(50);
@@ -68,18 +69,27 @@ export function ResumeCompareSlider({
         updateFromClientX(e.clientX);
       }}
     >
-      {/* AFTER — current revision, base layer (revealed on the right) */}
-      <div className="absolute inset-0" style={{ background: paper }} data-testid="compare-after-layer">
+      {/* AFTER — current revision, base layer (revealed on the right).
+          Opaque white is load-bearing: any translucency would let the clipped
+          BEFORE layer ghost through where they overlap. */}
+      <div className="absolute inset-0" style={{ background: '#FFFFFF' }} data-testid="compare-after-layer">
         <ResumeSheetFrame profile={after} design={ad} />
       </div>
 
-      {/* BEFORE — previous revision, clipped to the left of the split */}
+      {/* BEFORE — previous revision, clipped to the left of the split.
+          Three cooperating guarantees against text bleed-over:
+          1. opaque #FFFFFF — nothing underneath can ghost through
+          2. strict clip-path inset — geometry is hard-clipped at the divider
+          3. pointer-events:none + isolation — the layer can neither intercept
+             drags nor let descendant stacking contexts escape the clip */}
       <div
         className="absolute inset-0"
         data-testid="compare-before-layer"
         style={{
-          background: paper,
+          background: '#FFFFFF',
           clipPath: 'inset(0 calc(100% - var(--split)) 0 0)',
+          pointerEvents: 'none',
+          isolation: 'isolate',
         }}
       >
         <ResumeSheetFrame profile={before} design={bd} />
