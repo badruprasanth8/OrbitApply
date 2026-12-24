@@ -95,6 +95,12 @@ export async function launchExtensionHarness(apiUrl) {
   await panel.goto(`chrome-extension://${extensionId}/sidepanel.html`);
   await panel.waitForTimeout(500);
 
+  // when aimed at a non-default backend (gauntlet isolation), seed the
+  // extension storage key BEFORE pairing so every fetch hits the right port
+  if (!apiUrl.includes(':4177')) {
+    await panel.evaluate(async (url) => { await chrome.storage.local.set({ orbitBackendUrl: url }); }, apiUrl);
+  }
+
   // pair through the real UI — code input, pair button, backend exchange
   const codeRes = await (await fetch(`${apiUrl}/api/extension/pairing-code`)).json();
   if (!codeRes?.code) throw new Error('pairing code unavailable from backend');

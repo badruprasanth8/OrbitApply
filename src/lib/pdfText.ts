@@ -105,3 +105,55 @@ export async function extractResumeText(file: File): Promise<string> {
   if (/\.docx$/i.test(file.name)) return extractDocxText(file);
   return file.text();
 }
+
+/** Server-augmented extraction result — text plus honest provenance. */
+export interface SmartExtraction {
+  text: string;
+  engine: string;
+  injectionMarkers?: string[];
+}
+
+/**
+ * Server-first extraction: the backend handles every modality the browser
+ * cannot — OCR for images, honest typed errors for corrupted/encrypted/oversized
+ * files, magic-byte verification for renamed executables. Falls back to the
+ * client-side extractors when the backend is unreachable so offline use still
+ * works for vector PDFs and DOCX. Throws an Error whose message is the honest
+ * user-facing reason when extraction is impossible.
+ */
+export async function extractResumeTextSmart(file: File): Promise<SmartExtraction> {
+  // plain-text uploads never need the server round-trip
+  if (/\.(txt|md|json)$/i.test(file.name)) {
+    return { text: await file.text(), engine: 'plain-text' };
+  }
+  try {
+    const bytes = await file.arrayBuffer();
+    let bin = '';
+    const view = new Uint8Array(bytes);
+    const CHUNK = 8192;
+    for (let i = 0; i < view.length; i += CHUNK) {
+      bin += String.fromCharCode(...view.subarray(i, i + CHUNK));
+    }
+    const res = await fetch('/api/resume/extract-file', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fileName: file.name, base64: btoa(bin), textOnly: true }),
+    });
+    const json = await res.json().catch(() => null);
+    if (json && json.ok && typeof json.text === 'string') {
+      return { text: json.text, engine: String(json.engine ?? 'server'), injectionMarkers: json.injectionMarkers };
+    }
+    if (json && json.ok === false && typeof json.error === 'string' && res.status !== 404) {
+      // honest typed failure — scanned-image guidance, size guard, corruption — surface it verbatim
+      throw new Error(json.error);
+    }
+  } catch (err) {
+    if (err instanceof Error && !/fetch|network|Failed to fetch/i.test(err.message)) throw err;
+    // network failure — fall through to client extraction
+  }
+  // offline resilience: vector PDFs and DOCX still extract entirely in-browser
+  if (/\.(png|jpe?g|webp)$/i.test(file.name)) {
+    throw new Error('OCR needs the OrbitApply backend running — start the app and try again');
+  }
+  return { text: await extractResumeText(file), engine: 'client-fallback' };
+}

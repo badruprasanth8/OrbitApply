@@ -458,7 +458,7 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
   function parsePostedAgeHours(raw) {
     const t = String(raw ?? '').toLowerCase();
     if (!t) return null;
-    const m = t.match(/(\d+)\s*(min|minute|hour|hr|day|week|month)/);
+    const m = t.match(/(\d+)\s*\+?\s*(min|minute|hour|hr|day|week|month)/);
     if (!m) {
       if (/just now|today|new\b/.test(t)) return 1;
       return null;
@@ -507,7 +507,7 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
         freshness = { band: 'repost-warning', label: 'Repost warning — listing recycled', hours: ageHours };
       } else if (ageHours != null && ageHours <= 24) {
         freshness = { band: 'early-bird', label: 'Early-bird window — posted within 24h', hours: ageHours };
-      } else if (ageHours != null && ageHours > 24 * 30) {
+      } else if (ageHours != null && ageHours >= 24 * 30) {
         freshness = { band: 'ghost-warning', label: 'Ghost-job warning — over 30 days old', hours: ageHours };
       } else if (ageHours != null) {
         freshness = { band: 'active', label: `Posted ~${Math.round(ageHours / 24)}d ago`, hours: ageHours };

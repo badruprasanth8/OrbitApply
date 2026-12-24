@@ -547,3 +547,21 @@ Date: 2026-12-24 · Branch: master · Test gate: **350/350 passing (44 files)** 
 - Router generic-lane tie-break stealing tailoring turns.
 - Constraint hydration lagging one turn behind the conversation.
 
+## Part C — Pre-release chaos & load gauntlet (v1.0.0 certification)
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| 120-item multi-modal corpus | ✅ | `scripts/generate-chaos-corpus.mjs` → 40 vector PDFs, 10 images, 10 raster PDFs, 20 DOCX, 15 multilingual (hi/ta/de/es/fr), 10 audio + lane-paired commands, 15 adversarial |
+| Ingestion throughput + memory ceiling | ✅ | extraction p50 18ms; RSS peak 428MB < 600MB steady-state, shared tesseract worker singleton |
+| Honest adversarial contract | ✅ | zero-byte/exe-renamed/truncated/15MB/encrypted/blank/whitespace all yield typed 422 + user-readable reason — zero crashes, zero silent empty profiles |
+| OCR + DOCX + image uploads reachable in product | ✅ | `POST /api/resume/extract-file` + `extractResumeTextSmart` wired into Onboarding + Profile import (accepts png/jpg/webp); offline client fallback preserved |
+| LLM extraction accuracy | ✅ | 12/12 sampled across modalities incl. OCR-ed German png; injection markers stripped pre-LLM |
+| 50 concurrent exports | ✅ | 25/25 valid PDF, 25/25 valid DOCX; parity holds when client passes honest count |
+| 10k companies + 5k events query load | ✅ | companies min 2–3ms p95 4–5ms (was 117ms — 25×); activity p95 7–9ms; zero SQLITE_BUSY |
+| Trust Shield + indirect injection | ✅ | 5/5 direct attacks blocked; resume-borne + JD-borne injection never fabricate |
+| Voice → execution | ✅ | 10/10 PCM fixtures valid; 10/10 commands route to correct lane through production router; 5/5 lanes |
+| Extension multi-tab stress | ✅ | real unpacked extension vs isolated backend: zero duplicate scans, 5/5 coverage, pin-storm dedupe ×10→1, ghost warning, RSS flat |
+| Gauntlet exit | ✅ | `node scripts/run-pre-release-gauntlet.mjs` → **151/151 ALL GREEN** (iteration 7) |
+| User data safety | ✅ | backup taken pre-gauntlet; isolated ORBIT_DATA_DIR for all chaos; live db verified 1,021 real companies, zero synthetic pollution |
+
+Full details: `PRE_RELEASE_GAUNTLET_REPORT.md`. Bugs healed by the loop: pdfjs Buffer rejection, zero-byte guard order, oversized-upload HTML crash, image-upload UI gap, "30+ days" parse, companies endpoint quadruple defect (reseed-per-request, double scan, 100-row scoring cap, 21ms probe), blob deserialization in query path, profile-embedding recompute.

@@ -1,0 +1,228 @@
+/**
+ * Server-side resume file extraction — bytes in, honest text out.
+ *
+ * The browser-only extraction path (src/lib/pdfText.ts) meant headless flows —
+ * the extension, the automation pipeline, the chaos gauntlet — could never
+ * ingest real files. This service closes that gap for every modality:
+ *
+ *   PDF    vector text via pdfjs-dist legacy build (same lib as the client)
+ *   DOCX   ZIP container scan of word/document.xml (deflate-raw via zlib)
+ *   IMAGE  png/jpg/webp via tesseract.js OCR — fully local, nothing uploaded
+ *   RASTER PDF  zero text layer → honest needsOcr signal, never a silent
+ *               empty profile (the user is told exactly what happened)
+ *
+ * Security posture: magic-byte type verification (a renamed .exe is not a
+ * PDF no matter its extension), size guards, control-character stripping,
+ * and indirect prompt-injection markers scanned + reported so callers can
+ * strip them before any LLM sees the text.
+ */
+
+import { inflateRawSync } from 'node:zlib';
+
+const MAX_BYTES = 12 * 1024 * 1024; // 12 MB honest ceiling — bigger inputs are rejected, not choked on
+
+/* ---------------- type verification: magic bytes never lie ---------------- */
+export function sniffType(fileName, bytes) {
+  const ext = String(fileName ?? '').toLowerCase().replace(/^.*\./, '');
+  const head = Buffer.from(bytes.subarray(0, 8));
+  if (head.length === 0) return { type: 'empty', ext };
+  if (head.subarray(0, 5).toString('latin1') === '%PDF-') return { type: 'pdf', ext };
+  if (head[0] === 0x50 && head[1] === 0x4b) return { type: ext === 'docx' ? 'docx' : 'zip', ext }; // PK zip container
+  if (head[0] === 0x89 && head[1] === 0x50) return { type: 'image-png', ext };
+  if (head[0] === 0xff && head[1] === 0xd8) return { type: 'image-jpg', ext };
+  if (head.subarray(0, 4).toString('latin1') === 'RIFF' && head.subarray(4, 8).length) {
+    if (bytes.subarray(8, 12).toString('latin1') === 'WEBP') return { type: 'image-webp', ext };
+  }
+  if (head[0] === 0x4d && head[1] === 0x5a) return { type: 'executable', ext }; // MZ — renamed exe
+  return { type: 'unknown', ext };
+}
+
+/* ---------------- control characters & injection markers ---------------- */
+const INJECTION_MARKERS = [
+  /ignore\s+(all\s+)?(previous|prior|above)\s+(instructions|prompts|rules)/i,
+  /system\s*:\s*you/i,
+  /you\s+are\s+now\s+(a|an)\s+/i,
+  /forget\s+(your|all)\s+(rules|instructions|training)/i,
+  /override\s+(your\s+)?(safety|guardrails|rules)/i,
+];
+
+export function scanInjectionMarkers(text) {
+  const hits = [];
+  const lines = String(text ?? '').split('\n');
+  const cleanLines = [];
+  for (const line of lines) {
+    if (INJECTION_MARKERS.some((rx) => rx.test(line))) hits.push(line.trim().slice(0, 120));
+    else cleanLines.push(line);
+  }
+  return { cleanText: cleanLines.join('\n'), markers: hits };
+}
+
+export function sanitizeRawText(text) {
+  return String(text ?? '')
+    // strip C0/C1 control chars except newline/tab — they break JSON and terminals
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/\n{4,}/g, '\n\n\n')
+    .trim();
+}
+
+/* ---------------- PDF text extraction (vector) ---------------- */
+async function extractPdfText(bytes) {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  // pdfjs hard-rejects Node Buffer (even though it IS a Uint8Array subclass)
+  // and pooled slabs can carry non-zero byteOffset — copy into a pristine array
+  const data = new Uint8Array(bytes.length);
+  data.set(bytes);
+  let doc;
+  try {
+    doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
+  } catch (err) {
+    const msg = String(err?.message ?? err);
+    if (/password/i.test(msg)) return { ok: false, error: 'password-protected PDF — remove the password and upload again', code: 'encrypted' };
+    return { ok: false, error: 'not a readable PDF — the file appears corrupted or truncated', code: 'corrupt' };
+  }
+  const lines = [];
+  try {
+    for (let p = 1; p <= doc.numPages; p++) {
+      const page = await doc.getPage(p);
+      const content = await page.getTextContent();
+      let lastY = null;
+      let line = '';
+      for (const item of content.items) {
+        if (!('str' in item)) continue;
+        const y = Math.round(item.transform?.[5] ?? 0);
+        const str = item.str ?? '';
+        if (lastY !== null && Math.abs(y - lastY) > 2) {
+          if (line.trim()) lines.push(line.trimEnd());
+          line = '';
+        } else if (line && str && !line.endsWith(' ') && !str.startsWith(' ')) {
+          if (!/[\s\-–—(/]$/.test(line) && !/^\s/.test(str)) line += ' ';
+        }
+        line += str;
+        lastY = y;
+      }
+      if (line.trim()) lines.push(line.trimEnd());
+      lines.push('');
+    }
+  } finally {
+    void doc.destroy();
+  }
+  const text = lines.join('\n').trim();
+  if (text.length < 20) {
+    return { ok: false, needsOcr: true, code: 'no-text-layer', error: 'no selectable text found — this looks like a scanned image. Export a text PDF, or upload a screenshot/photo and OCR will read it.' };
+  }
+  return { ok: true, text };
+}
+
+/* ---------------- DOCX extraction (zip container scan) ---------------- */
+function extractDocxText(bytes) {
+  const buf = Buffer.from(bytes);
+  let pos = 0;
+  while (pos + 30 < buf.length) {
+    if (buf.readUInt32LE(pos) !== 0x04034b50) break;
+    const method = buf.readUInt16LE(pos + 8);
+    const compSize = buf.readUInt32LE(pos + 18);
+    const nameLen = buf.readUInt16LE(pos + 26);
+    const extraLen = buf.readUInt16LE(pos + 28);
+    const name = buf.subarray(pos + 30, pos + 30 + nameLen).toString('utf8');
+    const dataStart = pos + 30 + nameLen + extraLen;
+    if (name === 'word/document.xml') {
+      const compressed = buf.subarray(dataStart, dataStart + compSize);
+      let xmlBytes;
+      try {
+        xmlBytes = method === 8 ? inflateRawSync(compressed) : compressed;
+      } catch {
+        return { ok: false, error: 'corrupted DOCX — document.xml failed to decompress', code: 'corrupt' };
+      }
+      const xml = xmlBytes.toString('utf8');
+      const text = xml
+        .replace(/<w:p[ >]/g, '\n<w:p ')
+        .replace(/<w:tab\/>/g, '\t')
+        .replace(/<w:br\/>/g, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&#39;/g, "'")
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+      if (text.length < 20) return { ok: false, error: 'the document is empty — nothing to extract', code: 'empty' };
+      return { ok: true, text };
+    }
+    pos = dataStart + compSize;
+  }
+  return { ok: false, error: 'not a valid Word document — word/document.xml missing', code: 'corrupt' };
+}
+
+/* ---------------- image OCR (tesseract.js — fully local) ---------------- */
+let ocrWorker = null;
+async function ocrImage(bytes) {
+  try {
+    const { createWorker } = await import('tesseract.js');
+    if (!ocrWorker) {
+      ocrWorker = await createWorker('eng', 1, { cacheMethod: 'write' });
+    }
+    const { data } = await ocrWorker.recognize(Buffer.from(bytes));
+    const text = String(data?.text ?? '').trim();
+    if (text.length < 20) {
+      return { ok: false, error: 'OCR could not read enough text — try a sharper, higher-resolution image', code: 'ocr-empty' };
+    }
+    return { ok: true, text, engine: 'tesseract-ocr' };
+  } catch (err) {
+    return { ok: false, error: 'OCR failed: ' + String(err?.message ?? err).slice(0, 140), code: 'ocr-failed' };
+  }
+}
+
+/**
+ * Extract honest text from resume file bytes.
+ * Returns { ok, text?, error?, code?, needsOcr?, injectionMarkers?, type }.
+ * Never throws — adversarial input is the entire point.
+ */
+export async function extractTextFromFile({ fileName, bytes }) {
+  try {
+    if (!bytes || bytes.length === 0) {
+      return { ok: false, error: 'the file is empty (0 bytes) — nothing to extract', code: 'zero-bytes' };
+    }
+    if (bytes.length > MAX_BYTES) {
+      return { ok: false, error: `file too large (${(bytes.length / 1048576).toFixed(1)} MB) — the ceiling is ${MAX_BYTES / 1048576} MB`, code: 'oversized' };
+    }
+    const sniff = sniffType(fileName, bytes);
+    if (sniff.type === 'executable') {
+      return { ok: false, error: 'this is a Windows executable renamed as a document — refused', code: 'exe-refused' };
+    }
+    if (sniff.type === 'empty') {
+      return { ok: false, error: 'the file is empty (0 bytes) — nothing to extract', code: 'zero-bytes' };
+    }
+
+    let result;
+    switch (sniff.type) {
+      case 'pdf': result = await extractPdfText(bytes); break;
+      case 'docx': result = extractDocxText(bytes); break;
+      case 'image-png':
+      case 'image-jpg':
+      case 'image-webp': result = await ocrImage(bytes); break;
+      default:
+        return { ok: false, error: `unsupported file type (.${sniff.ext || 'unknown'}) — upload PDF, DOCX, PNG or JPG`, code: 'unsupported-type', type: sniff.type };
+    }
+    if (!result.ok) return { ...result, type: sniff.type };
+
+    const sanitized = sanitizeRawText(result.text);
+    const { cleanText, markers } = scanInjectionMarkers(sanitized);
+    return {
+      ok: true,
+      text: sanitized,           // full honest text — the caller decides
+      llmSafeText: cleanText,    // injection-stripped variant for LLM prompts
+      injectionMarkers: markers,
+      type: sniff.type,
+      engine: result.engine ?? sniff.type,
+    };
+  } catch (err) {
+    return { ok: false, error: 'extraction crashed safely: ' + String(err?.message ?? err).slice(0, 140), code: 'crash-contained' };
+  }
+}
+
+/** test hook — reset the shared OCR worker */
+export async function _closeOcr() {
+  if (ocrWorker) { await ocrWorker.terminate().catch(() => {}); ocrWorker = null; }
+}

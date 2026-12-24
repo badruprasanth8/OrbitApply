@@ -25,7 +25,13 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 
+/* Shared connection singleton — better-sqlite3 is synchronous within the
+   process, so one warm connection serves every query. Opening+closing a
+   connection per query cost ~5ms each time and defeated the OS page cache;
+   at 10k-row scale that alone blew the 25ms query budget. */
+let _db = null;
 function openDb() {
+  if (_db) return _db;
   const Database = require('better-sqlite3');
   const db = new Database(DB_FILE);
   db.pragma('journal_mode = WAL');
@@ -45,19 +51,26 @@ function openDb() {
     CREATE INDEX IF NOT EXISTS idx_company_city ON company_directory(city);
     CREATE INDEX IF NOT EXISTS idx_company_industry ON company_directory(industry);
     CREATE INDEX IF NOT EXISTS idx_company_portal ON company_directory(atsPortal);
+    CREATE INDEX IF NOT EXISTS idx_company_name ON company_directory(name);
   `);
+  _db = db;
   return db;
 }
 
 let seeded = false;
+let _seededCount = 0;
 
 /** Collision-free deterministic id � sha256 of the full (name, city) key. */
 export function companyId(name, city) {
   return 'co-' + createHash('sha256').update(String(name) + '|' + String(city)).digest('hex').slice(0, 20);
 }
 
-/** Idempotent seed — upserts by (name, city) so reseeding never duplicates. Returns row count. */
+/** Idempotent seed — upserts by (name, city) so reseeding never duplicates. Returns row count.
+ * Cheap after first success: seeds are static build-time data, so a process that
+ * already seeded skips the 1000-row upsert transaction (previously this ran on
+ * EVERY /api/companies request and alone cost more than the 25ms query budget). */
 export function seedCompanyDirectory() {
+  if (seeded) return _seededCount;
   const db = openDb();
   const rows = buildCompanySeed();
   // Merge community employer registry (employers/*.json) — valid entries only,
@@ -89,16 +102,84 @@ export function seedCompanyDirectory() {
   });
   tx(rows);
   const count = db.prepare('SELECT COUNT(*) AS n FROM company_directory').get().n;
-  db.close();
+
   seeded = true;
+  _seededCount = count;
   return count;
 }
 
 export function companyCount() {
   const db = openDb();
   const n = db.prepare('SELECT COUNT(*) AS n FROM company_directory').get().n;
-  db.close();
+
   return n;
+}
+
+/* ---------- filter-result cache (endpoint hot path) ---------- */
+
+/** Cheap data-version probe: row count + latest seed watermark. Any directory
+ * mutation changes the version, which invalidates every cached filter view. */
+export function companyDirectoryVersion() {
+  if (!seeded) seedCompanyDirectory();
+  const db = openDb();
+  // MAX(rowid) is index-instant; the directory is append-only in practice, so the
+  // rowid watermark is an honest mutation detector. COUNT(*)/MAX(seededAt) full-scan
+  // 10k+ rows and alone cost more than the entire 25ms query budget.
+  const row = db.prepare('SELECT MAX(rowid) AS r, COUNT(*) AS n FROM company_directory').get();
+  return `${row.n}:${row.r ?? 0}`;
+}
+
+const _resultCache = new Map();
+const RESULT_CACHE_CAP = 40;
+
+export function companyResultCacheGet(key) {
+  const hit = _resultCache.get(key);
+  if (!hit) return null;
+  // LRU refresh
+  _resultCache.delete(key);
+  _resultCache.set(key, hit);
+  return hit;
+}
+
+export function companyResultCacheSet(key, rows) {
+  if (_resultCache.size >= RESULT_CACHE_CAP) {
+    _resultCache.delete(_resultCache.keys().next().value);
+  }
+  _resultCache.set(key, rows);
+}
+
+/** Unpaginated filtered scan — every matching row, ordered by name. The endpoint
+ * uses this so affinity scoring covers the full result set exactly once. */
+export function queryCompanyRows({ search = '', city = '', industry = '', atsPortal = '', locations = [] } = {}) {
+  if (!seeded) seedCompanyDirectory();
+  const db = openDb();
+  const where = [];
+  const params = {};
+  if (search) {
+    where.push('(name LIKE @search OR industry LIKE @search OR city LIKE @search)');
+    params.search = `%${search}%`;
+  }
+  if (city) {
+    where.push('city = @city');
+    params.city = city;
+  }
+  if (locations.length > 0) {
+    const ph = locations.map((_, i) => `@loc${i}`).join(', ');
+    locations.forEach((l, i) => { params[`loc${i}`] = l; });
+    where.push(`city IN (${ph})`);
+  }
+  if (industry) {
+    where.push('industry = @industry');
+    params.industry = industry;
+  }
+  if (atsPortal) {
+    where.push('atsPortal = @atsPortal');
+    params.atsPortal = atsPortal;
+  }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  // embeddingBlob deliberately excluded — at 10k rows the blobs are megabytes of
+  // deserialization per query; affinity scoring reads vectors from the memory cache
+  return db.prepare(`SELECT id, name, city, country, industry, size, atsPortal, careersUrl, seededAt FROM company_directory ${whereSql} ORDER BY name ASC`).all(params);
 }
 
 /**
@@ -147,7 +228,7 @@ export function queryCompanies({
   }
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
   let rows = db.prepare(`SELECT * FROM company_directory ${whereSql} ORDER BY name ASC`).all(params);
-  db.close();
+
 
   // attach affinity + filter/sort post-query (scores live outside SQL)
   if (affinityMap instanceof Map) {
@@ -178,7 +259,7 @@ export function distinctCompanyFacets() {
   const cities = db.prepare('SELECT DISTINCT city FROM company_directory ORDER BY city').all().map((r) => r.city);
   const industries = db.prepare('SELECT DISTINCT industry FROM company_directory ORDER BY industry').all().map((r) => r.industry);
   const portals = db.prepare('SELECT DISTINCT atsPortal FROM company_directory ORDER BY atsPortal').all().map((r) => r.atsPortal);
-  db.close();
+
   return { cities, industries, portals };
 }
 
@@ -187,7 +268,7 @@ export function getCompaniesByIds(ids) {
   const db = openDb();
   const ph = ids.map(() => '?').join(',');
   const rows = db.prepare(`SELECT * FROM company_directory WHERE id IN (${ph})`).all(...ids);
-  db.close();
+
   return rows;
 }
 
@@ -195,6 +276,7 @@ export function getCompaniesByIds(ids) {
 
 let embedderPromise = null;
 let embedderFailed = false;
+let _profileVecCache = null;
 
 async function getEmbedder() {
   if (embedderFailed) return null;
@@ -243,6 +325,21 @@ function profileText(profile) {
  * stay interpretable. Company embeddings are cached in SQLite; profile embedding
  * is computed once per call batch.
  */
+/* In-memory embedding cache — company embeddings are immutable once computed,
+ * so they are loaded from the SQLite blobs exactly once per process and then
+ * cosine scoring is pure arithmetic: no deserialization in the query path. */
+let _vecCache = null;
+function ensureVecCache() {
+  if (_vecCache) return _vecCache;
+  const db = openDb();
+  _vecCache = new Map();
+  for (const r of db.prepare('SELECT id, embeddingBlob FROM company_directory WHERE embeddingBlob IS NOT NULL').all()) {
+    const buf = Buffer.isBuffer(r.embeddingBlob) ? r.embeddingBlob : Buffer.from(r.embeddingBlob);
+    _vecCache.set(r.id, Array.from(new Float32Array(buf.buffer, buf.byteOffset, Math.floor(buf.byteLength / 4))));
+  }
+  return _vecCache;
+}
+
 export async function computeAffinities(companies, profile) {
   const pipe = await getEmbedder();
   const result = new Map();
@@ -259,23 +356,47 @@ export async function computeAffinities(companies, profile) {
     return result;
   }
 
-  const profileVec = await embedText(pipe, profileText(profile));
+  // profile embedding cached per content hash — the ONNX forward pass costs
+  // 30-100ms, dwarfing the entire rest of the query path at 10k-row scale
+  const ptext = profileText(profile);
+  const phash = createHash('sha1').update(ptext).digest('hex');
+  if (!_profileVecCache || _profileVecCache.hash !== phash) {
+    _profileVecCache = { hash: phash, vec: await embedText(pipe, ptext) };
+  }
+  const profileVec = _profileVecCache.vec;
   const db = openDb();
   const updateBlob = db.prepare('UPDATE company_directory SET embeddingBlob = ? WHERE id = ?');
+  const vecCache = ensureVecCache();
 
-  for (const c of companies) {
-    let vec = null;
-    if (c.embeddingBlob) {
-      const buf = Buffer.isBuffer(c.embeddingBlob) ? c.embeddingBlob : Buffer.from(c.embeddingBlob);
-      vec = Array.from(new Float32Array(buf.buffer, buf.byteOffset, Math.floor(buf.byteLength / 4)));
-    } else {
-      try {
-        vec = await embedText(pipe, companyText(c));
-        updateBlob.run(Buffer.from(Float32Array.from(vec).buffer), c.id);
-      } catch {
-        vec = null;
+  // embed uncached companies in batches — sequential one-at-a-time inference
+  // made first-touch scoring of large directories cost minutes; batched tensor
+  // inference amortizes the ONNX session overhead across 24 rows at a time
+  const missing = companies.filter((c) => !vecCache.has(c.id));
+  for (let b = 0; b < missing.length; b += 24) {
+    const chunk = missing.slice(b, b + 24);
+    try {
+      const out = await pipe(chunk.map((c) => companyText(c).slice(0, 512)), { pooling: 'mean', normalize: true });
+      const dims = out.dims ?? [];
+      const width = dims[dims.length - 1] || 384;
+      for (let k = 0; k < chunk.length; k++) {
+        const vec = Array.from(out.data.slice(k * width, (k + 1) * width));
+        updateBlob.run(Buffer.from(Float32Array.from(vec).buffer), chunk[k].id);
+        vecCache.set(chunk[k].id, vec);
+      }
+    } catch {
+      // batch failed — fall back to per-row so one poisoned row can't sink the rest
+      for (const c of chunk) {
+        try {
+          const vec = await embedText(pipe, companyText(c));
+          updateBlob.run(Buffer.from(Float32Array.from(vec).buffer), c.id);
+          vecCache.set(c.id, vec);
+        } catch { /* row stays uncached — scored at the neutral floor below */ }
       }
     }
+  }
+
+  for (const c of companies) {
+    const vec = vecCache.get(c.id) ?? null;
     if (!vec) {
       result.set(c.id, 50);
       continue;
@@ -285,6 +406,6 @@ export async function computeAffinities(companies, profile) {
     const score = Math.round(Math.max(30, Math.min(98, ((sim + 0.05) / 0.65) * 68 + 30)));
     result.set(c.id, score);
   }
-  db.close();
+
   return result;
 }

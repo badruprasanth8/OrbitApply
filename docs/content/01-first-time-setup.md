@@ -19,7 +19,7 @@ npm run dev            # frontend dev server → http://localhost:5173
 
 ## 2. Create your Master Profile
 
-Open the **Profiles** workspace and import your existing resume PDF. Extraction runs locally with `pdfjs-dist` binary parsing — multi-role experience, education and skills are structured automatically, deterministically always and AI-assisted when a model is connected. Review the parsed fields, correct anything the parser misread, and save: this becomes your **master profile**, the single source every tailored copy branches from.
+Open the **Profiles** workspace and import your existing resume — PDF, Word `.docx`, plain text, or even a **scanned image** (`.png`/`.jpg`/`.webp`). Extraction is multi-modal and honest about its limits: vector PDFs parse locally with `pdfjs-dist` binary parsing, Word documents unpack their XML directly, and images (or scans) run through local Tesseract OCR — no cloud upload, ever. Multi-role experience, education and skills are structured automatically, deterministically always and AI-assisted when a model is connected. Corrupted, encrypted, oversized or fake files (like a renamed `.exe`) produce a clear explanation of exactly what's wrong rather than a silent empty profile, and prompt-injection text hidden inside a resume is stripped before any model sees it. Review the parsed fields, correct anything the parser misread, and save: this becomes your **master profile**, the single source every tailored copy branches from.
 
 The dotted completion ring shows profile completeness at a glance, and missing critical fields surface as amber alerts — a complete profile is what makes every downstream feature (tailoring, extension fill, interview prep) honest and useful.
 

@@ -30,3 +30,13 @@ data/
 release/
 
 bdd-results.json
+
+# gauntlet + scratch artifacts
+eng.traineddata
+*.traineddata
+tests/load/corpus/
+tests/load/isolated-data/
+tests/load/bench-data/
+_gauntlet-backup-*/
+_*.log
+_*.txt

@@ -266,9 +266,10 @@ export function ProfileStage({
   const importFile = async (file: File) => {
     // pdfjs extraction for binary PDFs (file.text() on a PDF yields garbage),
     // then hybrid extraction: local model when connected, deterministic always
-    const { extractResumeText } = await import('../lib/pdfText');
+    const { extractResumeTextSmart } = await import('../lib/pdfText');
     const { hybridExtractResume } = await import('../lib/hybridExtract');
-    const text = await extractResumeText(file);
+    const smart = await extractResumeTextSmart(file);
+    const text = smart.text;
     const { parsed, engine } = await hybridExtractResume(text, profile, parseUploadedResumeText);
     setHistory((h) => h.push(parsed));
     onChangeProfile(parsed);
@@ -611,7 +612,7 @@ export function ProfileStage({
           <input
             ref={fileRef}
             type="file"
-            accept=".pdf,.docx,.txt,.md,.json"
+            accept=".pdf,.docx,.txt,.md,.json,.png,.jpg,.jpeg,.webp"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];

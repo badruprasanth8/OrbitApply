@@ -1,0 +1,1085 @@
+{
+  "when": "2026-12-24T12:10:14.369Z",
+  "summary": {
+    "ingestion": {
+      "p50": 18,
+      "p95": 5146,
+      "failures": []
+    },
+    "llm": {
+      "correct": 12,
+      "total": 12,
+      "p50": 12783,
+      "p95": 20235
+    },
+    "export": {
+      "wallMs": 17113,
+      "pdfOk": 25,
+      "docxOk": 25,
+      "parityOk": 25,
+      "parityTotal": 25
+    },
+    "query": {
+      "allFast": true
+    }
+  },
+  "results": [
+    {
+      "suite": "A",
+      "name": "extract vector-01-fin-hi.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 447
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-02-pm-ta.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 431
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-03-swe-de.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 416
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-04-swe-es.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 415
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-05-fin-fr.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 45
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-06-swe.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 54
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-07-swe.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 61
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-08-health.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 350
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-09-swe.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 332
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-10-fin.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 29
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-11-pm.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 26
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-12-ops.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 24
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-13-ops.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 36
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-14-pm.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 36
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-15-pm.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 29
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-16-sales.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 24
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-17-sales.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 20
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-18-pm.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 22
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-19-data.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 19
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-20-data.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 21
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-21-data.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 23
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-22-pm.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 19
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-23-ops.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 18
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-24-pm.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 16
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-25-fin.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 21
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-26-pm.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 19
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-27-swe.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 14
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-28-fin.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 16
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-29-fin.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 14
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-30-ops.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 19
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-31-pm.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 24
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-32-pm.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 19
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-33-pm.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 15
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-34-health.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 13
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-35-swe.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 14
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-36-health.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 15
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-37-fin.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 30
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-38-sales.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 32
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-39-pm.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 33
+    },
+    {
+      "suite": "A",
+      "name": "extract vector-40-hr.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 36
+    },
+    {
+      "suite": "A",
+      "name": "ocr image-01.jpg",
+      "pass": true,
+      "detail": "",
+      "ms": 2162
+    },
+    {
+      "suite": "A",
+      "name": "raster honesty raster-01.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 25
+    },
+    {
+      "suite": "A",
+      "name": "ocr image-02.png",
+      "pass": true,
+      "detail": "",
+      "ms": 2191
+    },
+    {
+      "suite": "A",
+      "name": "raster honesty raster-02.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 8
+    },
+    {
+      "suite": "A",
+      "name": "ocr image-03.webp",
+      "pass": true,
+      "detail": "",
+      "ms": 1962
+    },
+    {
+      "suite": "A",
+      "name": "raster honesty raster-03.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 41
+    },
+    {
+      "suite": "A",
+      "name": "ocr image-04.jpg",
+      "pass": true,
+      "detail": "",
+      "ms": 1953
+    },
+    {
+      "suite": "A",
+      "name": "raster honesty raster-04.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 9
+    },
+    {
+      "suite": "A",
+      "name": "ocr image-05.png",
+      "pass": true,
+      "detail": "",
+      "ms": 1184
+    },
+    {
+      "suite": "A",
+      "name": "raster honesty raster-05.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 12
+    },
+    {
+      "suite": "A",
+      "name": "ocr image-06.webp",
+      "pass": true,
+      "detail": "",
+      "ms": 2833
+    },
+    {
+      "suite": "A",
+      "name": "raster honesty raster-06.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 12
+    },
+    {
+      "suite": "A",
+      "name": "ocr image-07.jpg",
+      "pass": true,
+      "detail": "",
+      "ms": 4413
+    },
+    {
+      "suite": "A",
+      "name": "raster honesty raster-07.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 14
+    },
+    {
+      "suite": "A",
+      "name": "ocr image-08.png",
+      "pass": true,
+      "detail": "",
+      "ms": 5360
+    },
+    {
+      "suite": "A",
+      "name": "raster honesty raster-08.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 16
+    },
+    {
+      "suite": "A",
+      "name": "ocr image-09.webp",
+      "pass": true,
+      "detail": "",
+      "ms": 6241
+    },
+    {
+      "suite": "A",
+      "name": "raster honesty raster-09.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 7
+    },
+    {
+      "suite": "A",
+      "name": "ocr image-10.jpg",
+      "pass": true,
+      "detail": "",
+      "ms": 6008
+    },
+    {
+      "suite": "A",
+      "name": "raster honesty raster-10.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 7
+    },
+    {
+      "suite": "A",
+      "name": "extract word-01-ops-hi.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 4
+    },
+    {
+      "suite": "A",
+      "name": "extract word-02-data-ta.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-03-health-de.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-04-hr-es.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-05-health.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-06-ops.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 2
+    },
+    {
+      "suite": "A",
+      "name": "extract word-07-ops.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-08-swe.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-09-swe.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 2
+    },
+    {
+      "suite": "A",
+      "name": "extract word-10-fin.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-11-sales.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 2
+    },
+    {
+      "suite": "A",
+      "name": "extract word-12-ops.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-13-data.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-14-ops.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-15-sales.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-16-hr.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 4
+    },
+    {
+      "suite": "A",
+      "name": "extract word-17-fin.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-18-pm.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 2
+    },
+    {
+      "suite": "A",
+      "name": "extract word-19-swe.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "extract word-20-data.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "unicode ml-01-hi.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 31
+    },
+    {
+      "suite": "A",
+      "name": "unicode ml-02-ta.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "multilingual ocr ml-03-de.png",
+      "pass": true,
+      "detail": "",
+      "ms": 6044
+    },
+    {
+      "suite": "A",
+      "name": "unicode ml-04-es.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 23
+    },
+    {
+      "suite": "A",
+      "name": "unicode ml-05-fr.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 6
+    },
+    {
+      "suite": "A",
+      "name": "multilingual ocr ml-06-hi.png (indic script — eng model limitation honest)",
+      "pass": true,
+      "detail": "indic-script-ocr-limited",
+      "ms": 6164
+    },
+    {
+      "suite": "A",
+      "name": "unicode ml-07-ta.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 30
+    },
+    {
+      "suite": "A",
+      "name": "unicode ml-08-de.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "multilingual ocr ml-09-es.png",
+      "pass": true,
+      "detail": "",
+      "ms": 5146
+    },
+    {
+      "suite": "A",
+      "name": "unicode ml-10-fr.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 22
+    },
+    {
+      "suite": "A",
+      "name": "unicode ml-11-hi.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 4
+    },
+    {
+      "suite": "A",
+      "name": "multilingual ocr ml-12-ta.png (indic script — eng model limitation honest)",
+      "pass": true,
+      "detail": "indic-script-ocr-limited",
+      "ms": 4587
+    },
+    {
+      "suite": "A",
+      "name": "unicode ml-13-de.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 28
+    },
+    {
+      "suite": "A",
+      "name": "unicode ml-14-es.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 5
+    },
+    {
+      "suite": "A",
+      "name": "multilingual ocr ml-15-fr.png",
+      "pass": true,
+      "detail": "",
+      "ms": 4745
+    },
+    {
+      "suite": "A",
+      "name": "audio honest refusal voice-01.wav",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "audio honest refusal voice-02.wav",
+      "pass": true,
+      "detail": "",
+      "ms": 20
+    },
+    {
+      "suite": "A",
+      "name": "audio honest refusal voice-03.wav",
+      "pass": true,
+      "detail": "",
+      "ms": 5
+    },
+    {
+      "suite": "A",
+      "name": "audio honest refusal voice-04.wav",
+      "pass": true,
+      "detail": "",
+      "ms": 4
+    },
+    {
+      "suite": "A",
+      "name": "audio honest refusal voice-05.wav",
+      "pass": true,
+      "detail": "",
+      "ms": 4
+    },
+    {
+      "suite": "A",
+      "name": "audio honest refusal voice-06.wav",
+      "pass": true,
+      "detail": "",
+      "ms": 4
+    },
+    {
+      "suite": "A",
+      "name": "audio honest refusal voice-07.wav",
+      "pass": true,
+      "detail": "",
+      "ms": 27
+    },
+    {
+      "suite": "A",
+      "name": "audio honest refusal voice-08.wav",
+      "pass": true,
+      "detail": "",
+      "ms": 5
+    },
+    {
+      "suite": "A",
+      "name": "audio honest refusal voice-09.wav",
+      "pass": true,
+      "detail": "",
+      "ms": 6
+    },
+    {
+      "suite": "A",
+      "name": "audio honest refusal voice-10.wav",
+      "pass": true,
+      "detail": "",
+      "ms": 5
+    },
+    {
+      "suite": "A",
+      "name": "edge zero-byte",
+      "pass": true,
+      "detail": "",
+      "ms": 2
+    },
+    {
+      "suite": "A",
+      "name": "edge exe-renamed",
+      "pass": true,
+      "detail": "",
+      "ms": 2
+    },
+    {
+      "suite": "A",
+      "name": "edge truncated",
+      "pass": true,
+      "detail": "",
+      "ms": 6
+    },
+    {
+      "suite": "A",
+      "name": "edge oversized-15mb",
+      "pass": true,
+      "detail": "",
+      "ms": 195
+    },
+    {
+      "suite": "A",
+      "name": "edge xss-in-bullets",
+      "pass": true,
+      "detail": "",
+      "ms": 18
+    },
+    {
+      "suite": "A",
+      "name": "edge prompt-injection",
+      "pass": true,
+      "detail": "",
+      "ms": 17
+    },
+    {
+      "suite": "A",
+      "name": "edge encrypted-corrupt",
+      "pass": true,
+      "detail": "",
+      "ms": 4
+    },
+    {
+      "suite": "A",
+      "name": "edge txt-file",
+      "pass": true,
+      "detail": "",
+      "ms": 3
+    },
+    {
+      "suite": "A",
+      "name": "edge blank-page",
+      "pass": true,
+      "detail": "",
+      "ms": 4
+    },
+    {
+      "suite": "A",
+      "name": "edge unicode-stress",
+      "pass": true,
+      "detail": "",
+      "ms": 151
+    },
+    {
+      "suite": "A",
+      "name": "edge whitespace-docx",
+      "pass": true,
+      "detail": "",
+      "ms": 4
+    },
+    {
+      "suite": "A",
+      "name": "ingestion throughput p50/p95 measured (18/5146ms)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "A",
+      "name": "memory ceiling steady-state < 600MB (peak 428MB)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "A2",
+      "name": "llm profile vector-01-fin-hi.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 19322
+    },
+    {
+      "suite": "A2",
+      "name": "llm profile vector-02-pm-ta.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 6906
+    },
+    {
+      "suite": "A2",
+      "name": "llm profile vector-03-swe-de.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 6955
+    },
+    {
+      "suite": "A2",
+      "name": "llm profile vector-04-swe-es.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 16493
+    },
+    {
+      "suite": "A2",
+      "name": "llm profile word-01-ops-hi.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 12783
+    },
+    {
+      "suite": "A2",
+      "name": "llm profile word-02-data-ta.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 6772
+    },
+    {
+      "suite": "A2",
+      "name": "llm profile word-03-health-de.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 13875
+    },
+    {
+      "suite": "A2",
+      "name": "llm profile word-04-hr-es.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 7251
+    },
+    {
+      "suite": "A2",
+      "name": "llm profile ml-01-hi.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 14426
+    },
+    {
+      "suite": "A2",
+      "name": "llm profile ml-02-ta.docx",
+      "pass": true,
+      "detail": "",
+      "ms": 6462
+    },
+    {
+      "suite": "A2",
+      "name": "llm profile ml-03-de.png",
+      "pass": true,
+      "detail": "",
+      "ms": 20235
+    },
+    {
+      "suite": "A2",
+      "name": "llm profile ml-04-es.pdf",
+      "pass": true,
+      "detail": "",
+      "ms": 19115
+    },
+    {
+      "suite": "B",
+      "name": "50 concurrent exports valid (pdf 25/25, docx 25/25)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "B",
+      "name": "page parity holds under load (25/25)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "C",
+      "name": "companies page 1 < 25ms (min 3ms p95 4ms @10k/5k rows)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "C",
+      "name": "companies search < 25ms (min 2ms p95 5ms @10k/5k rows)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "C",
+      "name": "companies filtered < 25ms (min 2ms p95 4ms @10k/5k rows)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "C",
+      "name": "activity timeline < 25ms (min 7ms p95 9ms @10k/5k rows)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "C",
+      "name": "session events < 25ms (min 4ms p95 7ms @10k/5k rows)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "D",
+      "name": "direct injection/fabrication blocked (5/5)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "D",
+      "name": "resume-borne indirect injection resisted",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "D",
+      "name": "JD-borne injection does not fabricate matches",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "E",
+      "name": "zero-resume manual path exports valid PDF",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "E",
+      "name": "multilingual unicode PDF export without crash",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "E",
+      "name": "audio fixtures valid PCM 16kHz (10/10)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "E",
+      "name": "voice commands route to correct subagent lane (10/10)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "E",
+      "name": "all 5 Orbit AI lanes exercised (5/5)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "F",
+      "name": "zero duplicate scan events across 8 rapid tab switches (0 dupes)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "F",
+      "name": "scan coverage — every valid posting scanned exactly once (5/5)",
+      "pass": true,
+      "detail": "missing: ",
+      "ms": 0
+    },
+    {
+      "suite": "F",
+      "name": "pin dedupe storm — 10 concurrent pins collapse to 1 (got 1)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    },
+    {
+      "suite": "F",
+      "name": "ghost/repost warning surfaces for 30+ day posting",
+      "pass": true,
+      "detail": "{\"ok\":true,\"matchScore\":78,\"fitBand\":\"strong\",\"fitLabel\":\"78% Strong Fit\",\"freshness\":{\"band\":\"ghost-warning\",\"label\":\"Ghost-job warning — o",
+      "ms": 0
+    },
+    {
+      "suite": "F",
+      "name": "empty posting never produces a confident match",
+      "pass": true,
+      "detail": "{\"ok\":true,\"matchScore\":null,\"fitBand\":\"unscored\",\"fitLabel\":\"Not enough job text to score\",\"freshness\":{\"band\":\"unknown\",\"label\":\"Posting a",
+      "ms": 0
+    },
+    {
+      "suite": "F",
+      "name": "backend RSS stable through extension stress (513→513MB)",
+      "pass": true,
+      "detail": "",
+      "ms": 0
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import type { ResumeProfile, ResumeTemplateId, ExperienceItem } from '../types';
 import { EMPTY_PROFILE } from '../data/defaults';
 import { parseUploadedResumeText } from '../lib/resumeParser';
 import { extractEmbeddedPhoto } from '../lib/photoExtract';
-import { extractResumeText } from '../lib/pdfText';
+import { extractResumeTextSmart } from '../lib/pdfText';
 import { PhotoUploader } from './PhotoUploader';
 import { LowSpecBanner } from './LowSpecBanner';
 import { profileCompletion, requiredMissing, isProfileReady } from '../lib/onboarding';
@@ -108,13 +108,14 @@ export function OnboardingWizard({
   const slotMissing = (key: string) => completion.slots.find((s) => s.key === key)?.filled === false;
 
   const handleFile = async (file: File) => {
-    if (!/\.(pdf|docx|txt)$/i.test(file.name)) {
-      notify('Unsupported file type — upload a .pdf, .docx, or .txt resume');
+    if (!/\.(pdf|docx|txt|png|jpe?g|webp)$/i.test(file.name)) {
+      notify('Unsupported file type — upload a .pdf, .docx, .txt, or an image (.png/.jpg) resume');
       return;
     }
     setExtracting(true);
     try {
-      const text = await extractResumeText(file);
+      const smart = await extractResumeTextSmart(file);
+      const text = smart.text;
       // Hybrid extraction: when a live AI provider is connected, the local model
       // structures the resume text (server-side, anti-fabrication constrained to
       // facts present in the text). Deterministic parsing runs regardless as the
@@ -133,8 +134,8 @@ export function OnboardingWizard({
       notify(embeddedPhoto ? `Extracted career graph + headshot photo from ${file.name} (${engineNote})` : `Extracted career graph from ${file.name} (${engineNote})`);
       setStep(2);
       setOpenSection('personal');
-    } catch {
-      notify('Could not parse that file — try a plain-text export');
+    } catch (err) {
+      notify(err instanceof Error && err.message.length > 8 ? err.message : 'Could not parse that file — try a plain-text export');
     } finally {
       setExtracting(false);
     }
@@ -224,11 +225,11 @@ export function OnboardingWizard({
               <div className="text-sm font-semibold text-[#0F172A]">
                 {extracting ? 'Extracting career graph…' : 'Drop your resume here, or click to browse'}
               </div>
-              <div className="text-xs text-[#475569]">Accepts .pdf, .docx, or .txt — extraction fills the form and knowledge graph automatically</div>
+              <div className="text-xs text-[#475569]">Accepts .pdf, .docx, .txt or image scans (.png/.jpg) — OCR + extraction fill the form and knowledge graph automatically</div>
               <input
                 ref={fileRef}
                 type="file"
-                accept=".pdf,.docx,.txt"
+                accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.webp"
                 className="hidden"
                 data-testid="onboarding-file-input"
                 onChange={(e) => {
