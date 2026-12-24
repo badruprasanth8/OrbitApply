@@ -1,10 +1,58 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, ZoomIn } from 'lucide-react';
-import type { ResumeProfile, ResumeTemplateId } from '../types';
+import type { ResumeProfile, ResumeTemplateId, ResumeDesignConfig } from '../types';
 import { RESUME_TEMPLATES, estimateA4PageFillPct, clampDesignConfig, templateArchetypeTags, templateIsPhotoCapable } from '../lib/resumeDesign';
 import { analyzeResume } from '../wasm/engine';
-import { A4PageDocument } from './LiveA4ResumePreview';
+import { buildSheetDocumentHtml } from '../../shared/resumeSheet.mjs';
+import { getTemplatePreset } from '../lib/templatePresets';
+import { customizationFromLegacy } from '../types/resumeCustomization';
+
+/** IntersectionObserver lazy-mounted thumbnail: the heavy self-laying-out
+ *  document only compiles + mounts when the card scrolls into view — opening
+ *  the 24-template gallery stays instantaneous. scale(0.298) live preview. */
+function LazyTemplateThumb({ profile, design, templateId, thumbScale = 0.298 }: { profile: ResumeProfile; design: ResumeDesignConfig; templateId: string; thumbScale?: number }) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') { setVisible(true); return; }
+    const obs = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) {
+        setVisible(true);
+        obs.disconnect();
+      }
+    }, { rootMargin: '200px' });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+  const srcDoc = useMemo(() => {
+    if (!visible) return '';
+    try {
+      const preset = getTemplatePreset(templateId);
+      const customization = preset
+        ? { ...preset.customization, showPhoto: Boolean(profile.showPhoto) && preset.customization.showPhoto }
+        : customizationFromLegacy(design, Boolean(profile.showPhoto));
+      return buildSheetDocumentHtml(profile, customization);
+    } catch {
+      return '';
+    }
+  }, [visible, profile, design, templateId]);
+  return (
+    <div ref={hostRef} style={thumbScale === 1 ? { width: 794, height: 1123 } : { transform: `scale(${thumbScale})`, transformOrigin: 'top left', width: 794, height: 1123 }} className="bg-white shadow-sm pointer-events-none select-none" data-testid={`thumb-${templateId}`}>
+      {visible && srcDoc ? (
+        <iframe
+          title=""
+          srcDoc={srcDoc}
+          style={{ width: 794, height: 1123, border: 'none', pointerEvents: 'none', display: 'block' }}
+          tabIndex={-1}
+          scrolling="no"
+        />
+      ) : null}
+    </div>
+  );
+}
 
 type ArchetypeFilter = 'all' | 'photo' | 'ats-pure' | 'sidebar' | 'minimal' | 'executive';
 
@@ -122,10 +170,8 @@ export function TemplateGallery({
                 >
                   {/* scaled live preview */}
                   <div className="relative bg-[#F1F3F5] p-2.5">
-                    <div className="mx-auto" style={{ width: 206, height: 291 }}>
-                      <div style={{ transform: 'scale(0.26)', transformOrigin: 'top left', width: 794, height: 1123 }} className="bg-white shadow-sm pointer-events-none select-none">
-                        <A4PageDocument profile={profile} design={clampDesignConfig(t.config)} />
-                      </div>
+                    <div className="mx-auto overflow-hidden" style={{ width: 237, height: 335 }}>
+                      <LazyTemplateThumb profile={profile} design={clampDesignConfig(t.config)} templateId={t.id} />
                     </div>
                     {/* zoom button */}
                     <button
@@ -222,9 +268,9 @@ export function TemplateGallery({
                 </button>
               </div>
               <div className="p-4 bg-[#F1F3F5]">
-                <div className="mx-auto bg-white shadow-md" style={{ width: 556, height: 786 }}>
+                <div className="mx-auto bg-white shadow-md overflow-hidden" style={{ width: 556, height: 786 }}>
                   <div style={{ transform: 'scale(0.7)', transformOrigin: 'top left', width: 794, height: 1123 }}>
-                    <A4PageDocument profile={profile} design={clampDesignConfig(zoomTemplate.config)} />
+                    <LazyTemplateThumb profile={profile} design={clampDesignConfig(zoomTemplate.config)} templateId={zoomTemplate.id} thumbScale={1} />
                   </div>
                 </div>
               </div>

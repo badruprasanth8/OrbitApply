@@ -1,0 +1,59 @@
+{
+  "id": "atlantic-split",
+  "name": "Atlantic Slate",
+  "tagline": "Matte slate sidebar, circular headshot",
+  "category": "Modern",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "sidebar-left",
+    "columnSplit": [
+      34,
+      66
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 14,
+      "bottom": 14,
+      "left": 14,
+      "right": 14
+    },
+    "typography": {
+      "headingFont": "DM Sans",
+      "bodyFont": "DM Sans",
+      "baseFontSizePt": 9.5,
+      "lineHeight": 1.45,
+      "nameSizeOffsetPt": 14.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": true
+    },
+    "colors": {
+      "primary": "#1E293B",
+      "accent": "#1E293B",
+      "sidebarBg": "#1E293B",
+      "sidebarText": "#FFFFFF",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "split",
+    "showPhoto": true,
+    "photoShape": "circle",
+    "skillDisplay": "pills",
+    "sectionOrder": [
+      "summary",
+      "experience",
+      "skills",
+      "education",
+      "projects",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "underline",
+    "bulletStyle": "disc",
+    "datePosition": "right",
+    "hiddenSections": [],
+    "sidebarFill": "accent",
+    "paperTint": "pure-white"
+  }
+}

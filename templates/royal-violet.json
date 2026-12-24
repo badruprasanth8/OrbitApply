@@ -1,0 +1,59 @@
+{
+  "id": "royal-violet",
+  "name": "Royal Violet",
+  "tagline": "Soft violet band with timeline bullets",
+  "category": "Creative",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "two-column",
+    "columnSplit": [
+      34,
+      66
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 14,
+      "bottom": 14,
+      "left": 14,
+      "right": 14
+    },
+    "typography": {
+      "headingFont": "DM Sans",
+      "bodyFont": "DM Sans",
+      "baseFontSizePt": 9.5,
+      "lineHeight": 1.45,
+      "nameSizeOffsetPt": 14.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": true
+    },
+    "colors": {
+      "primary": "#4C1D95",
+      "accent": "#4C1D95",
+      "sidebarBg": "#4C1D951A",
+      "sidebarText": "#0F172A",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "banner",
+    "showPhoto": false,
+    "photoShape": "circle",
+    "skillDisplay": "pills",
+    "sectionOrder": [
+      "summary",
+      "experience",
+      "skills",
+      "education",
+      "projects",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "underline",
+    "bulletStyle": "timeline",
+    "datePosition": "right",
+    "hiddenSections": [],
+    "sidebarFill": "soft-tint",
+    "paperTint": "pure-white"
+  }
+}

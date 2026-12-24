@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ResumeProfile, ResumeDesignConfig } from '../types';
 import { clampDesignConfig, DEFAULT_RESUME_DESIGN } from '../lib/resumeDesign';
-import { A4PageDocument } from './LiveA4ResumePreview';
+import { ResumeSheetFrame } from './resume/ResumeSheetFrame';
 
 /**
  * Before/After split-mirror slider — renders the previous revision (Before)
@@ -70,7 +70,7 @@ export function ResumeCompareSlider({
     >
       {/* AFTER — current revision, base layer (revealed on the right) */}
       <div className="absolute inset-0" style={{ background: paper }} data-testid="compare-after-layer">
-        <A4PageDocument profile={after} design={ad} />
+        <ResumeSheetFrame profile={after} design={ad} />
       </div>
 
       {/* BEFORE — previous revision, clipped to the left of the split */}
@@ -82,7 +82,7 @@ export function ResumeCompareSlider({
           clipPath: 'inset(0 calc(100% - var(--split)) 0 0)',
         }}
       >
-        <A4PageDocument profile={before} design={bd} />
+        <ResumeSheetFrame profile={before} design={bd} />
       </div>
 
       {/* corner badges — crisp at any zoom */}

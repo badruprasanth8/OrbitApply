@@ -1,0 +1,59 @@
+{
+  "id": "tech-mono",
+  "name": "Tech Mono",
+  "tagline": "Monospace headings, cyan engineering accent",
+  "category": "Technical",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "sidebar-left",
+    "columnSplit": [
+      32,
+      68
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 14,
+      "bottom": 14,
+      "left": 14,
+      "right": 14
+    },
+    "typography": {
+      "headingFont": "JetBrains Mono",
+      "bodyFont": "IBM Plex Sans",
+      "baseFontSizePt": 9.5,
+      "lineHeight": 1.45,
+      "nameSizeOffsetPt": 14.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": true
+    },
+    "colors": {
+      "primary": "#4338CA",
+      "accent": "#4338CA",
+      "sidebarBg": "#4338CA",
+      "sidebarText": "#FFFFFF",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "split",
+    "showPhoto": false,
+    "photoShape": "circle",
+    "skillDisplay": "pills",
+    "sectionOrder": [
+      "summary",
+      "experience",
+      "skills",
+      "education",
+      "projects",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "underline",
+    "bulletStyle": "dash",
+    "datePosition": "right",
+    "hiddenSections": [],
+    "sidebarFill": "accent",
+    "paperTint": "pure-white"
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "id": "nordic-clean",
+  "name": "Nordic Clean",
+  "tagline": "Airy Scandinavian whitespace rhythm",
+  "category": "Simple",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "single",
+    "columnSplit": [
+      34,
+      66
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 14,
+      "bottom": 14,
+      "left": 18,
+      "right": 18
+    },
+    "typography": {
+      "headingFont": "DM Sans",
+      "bodyFont": "DM Sans",
+      "baseFontSizePt": 9.5,
+      "lineHeight": 1.45,
+      "nameSizeOffsetPt": 14.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": true
+    },
+    "colors": {
+      "primary": "#1E293B",
+      "accent": "#1E293B",
+      "sidebarBg": "#FFFFFF",
+      "sidebarText": "#0F172A",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "left-aligned",
+    "showPhoto": true,
+    "photoShape": "rounded",
+    "skillDisplay": "pills",
+    "sectionOrder": [
+      "summary",
+      "experience",
+      "skills",
+      "education",
+      "projects",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "left-bar",
+    "bulletStyle": "dash",
+    "datePosition": "right",
+    "hiddenSections": [],
+    "sidebarFill": "white",
+    "paperTint": "pure-white"
+  }
+}

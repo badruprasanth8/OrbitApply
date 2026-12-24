@@ -72,6 +72,12 @@ Feature: Profiles & Resume Studio
     Given the backend is healthy
     Then the copilot source implements undo redo and the mirror compare slider
 
+  Scenario: Two-page resume packs deterministically with page-count parity and zero orphaned headings
+    Given the backend is healthy
+    When I compile a long two-page resume through the parametric pipeline
+    Then the packed document has exactly 2 pages with zero orphaned section headings
+    And a PDF export honoring that previewPageCount reports parity true
+
   Scenario: PDF export returns real selectable document bytes
     Given the backend is healthy
     When I request a PDF export

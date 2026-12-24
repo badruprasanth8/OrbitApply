@@ -1,0 +1,59 @@
+{
+  "id": "stockholm-duo",
+  "name": "Stockholm Duo",
+  "tagline": "Asymmetric band header, 30/70 duotone body",
+  "category": "Modern",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "sidebar-left",
+    "columnSplit": [
+      30,
+      70
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 14,
+      "bottom": 14,
+      "left": 14,
+      "right": 14
+    },
+    "typography": {
+      "headingFont": "DM Sans",
+      "bodyFont": "Inter",
+      "baseFontSizePt": 9.5,
+      "lineHeight": 1.45,
+      "nameSizeOffsetPt": 14.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": true
+    },
+    "colors": {
+      "primary": "#1E293B",
+      "accent": "#1E293B",
+      "sidebarBg": "#1E293B",
+      "sidebarText": "#FFFFFF",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "split",
+    "showPhoto": true,
+    "photoShape": "rounded",
+    "skillDisplay": "comma-list",
+    "sectionOrder": [
+      "summary",
+      "experience",
+      "skills",
+      "education",
+      "projects",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "left-bar",
+    "bulletStyle": "dash",
+    "datePosition": "right",
+    "hiddenSections": [],
+    "sidebarFill": "accent",
+    "paperTint": "pure-white"
+  }
+}

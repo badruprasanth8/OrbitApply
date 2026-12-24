@@ -1,522 +1,15 @@
-﻿import { Fragment, useEffect, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Printer, FileDown, Copy, Wand2, Undo2, Redo2, Loader2, Columns2 } from 'lucide-react';
-import type { ResumeProfile, ResumeDesignConfig, ResumeSectionKey } from '../types';
-import { RESUME_TEMPLATES, estimateA4PageFillPct, getAutoContrastInk, clampDesignConfig, computeAutoFitConfig, initialsFor, DEFAULT_RESUME_DESIGN } from '../lib/resumeDesign';
-import { ResumeIcon, type ResumeIconName } from './ResumeIcons';
-
-const SECTION_ICONS: Record<ResumeSectionKey, ResumeIconName> = {
-  summary: 'summary',
-  experience: 'experience',
-  skills: 'skills',
-  projects: 'projects',
-  education: 'education',
-  certificates: 'certificates',
-  languages: 'languages',
-  awards: 'awards',
-};
-
-const SECTION_TITLES: Record<ResumeSectionKey, string> = {
-  summary: 'Summary',
-  experience: 'Experience',
-  skills: 'Skills',
-  projects: 'Projects',
-  education: 'Education',
-  certificates: 'Certifications',
-  languages: 'Languages',
-  awards: 'Awards',
-};
+import type { ResumeProfile, ResumeDesignConfig } from '../types';
+import { RESUME_TEMPLATES, estimateA4PageFillPct, clampDesignConfig, computeAutoFitConfig, DEFAULT_RESUME_DESIGN } from '../lib/resumeDesign';
+import { buildSheetDocumentHtml } from '../../shared/resumeSheet.mjs';
+import { resolveCustomization } from '../lib/templatePresets';
 
 function pt(v: number): string {
   return `${v}pt`;
 }
 
-function fontStack(name: string, fallback: 'serif' | 'sans' | 'mono' = 'sans'): string {
-  const fb = fallback === 'serif' ? 'Georgia, serif' : fallback === 'mono' ? 'monospace' : "'DM Sans', 'Segoe UI', sans-serif";
-  return `'${name}', ${fb}`;
-}
-
-function hexAlpha(hex: string, alphaPct: number): string {
-  const a = Math.round((alphaPct / 100) * 255).toString(16).padStart(2, '0');
-  return `${hex}${a}`;
-}
-
-/** Flat editorial headshot — circular or rounded-square, with initials-monogram fallback (never a broken image). */
-function Headshot({
-  profile,
-  shape,
-  sizePx,
-  accent,
-  onAccent,
-}: {
-  profile: ResumeProfile;
-  shape: 'circle' | 'rounded';
-  sizePx: number;
-  accent: string;
-  onAccent: boolean;
-}) {
-  const radius = shape === 'circle' ? '50%' : '10%';
-  const base: CSSProperties = {
-    width: sizePx,
-    height: sizePx,
-    borderRadius: radius,
-    overflow: 'hidden',
-    flexShrink: 0,
-  };
-  if (profile.photoUrl) {
-    return (
-      <img
-        src={profile.photoUrl}
-        alt=""
-        data-testid="resume-headshot"
-        style={{ ...base, objectFit: 'cover', display: 'block', border: onAccent ? '2px solid rgba(255,255,255,0.85)' : '2px solid #F3F4F6' }}
-      />
-    );
-  }
-  const mono = initialsFor(profile.fullName);
-  if (!mono) return null;
-  return (
-    <div
-      data-testid="resume-headshot-monogram"
-      style={{
-        ...base,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: onAccent ? 'rgba(255,255,255,0.16)' : hexAlpha(accent, 10),
-        border: onAccent ? '2px solid rgba(255,255,255,0.5)' : `2px solid ${hexAlpha(accent, 25)}`,
-        color: onAccent ? '#FFFFFF' : accent,
-        fontWeight: 700,
-        fontSize: sizePx * 0.32,
-        letterSpacing: '0.04em',
-      }}
-    >
-      {mono}
-    </div>
-  );
-}
-
-export function A4PageDocument({ profile, design, spark }: { profile: ResumeProfile; design: ResumeDesignConfig; spark?: { hovered: string | null; onHover: (k: string | null) => void; onSpark: (k: string) => void; invScale: number } }) {
-  const d = clampDesignConfig(design);
-  const ink = getAutoContrastInk(d.accentColor);
-  const photoLayout = d.photoLayout ?? 'none';
-  const wantsPhoto = photoLayout !== 'none' && profile.showPhoto !== false;
-  const nameSize = d.baseFontPt + d.nameOffsetPt;
-  const headSize = d.baseFontPt + d.headingOffsetPt;
-  const iconStyle = d.headingIconStyle;
-  const hidden = new Set(d.hiddenSections ?? []);
-  const fontFamily = fontStack(d.fontFamily, d.fontFamily === 'Georgia' || d.fontFamily === 'Source Serif 4' ? 'serif' : d.fontFamily === 'JetBrains Mono' ? 'mono' : 'sans');
-  const headingFont = fontStack(d.headingFontFamily ?? 'DM Sans', ['Playfair Display', 'Source Serif 4', 'Georgia'].includes(d.headingFontFamily ?? '') ? 'serif' : 'sans');
-  const accent = d.accentColor;
-  const tint = hexAlpha(accent, 10);
-  const smallPt = Math.max(8, d.baseFontPt - 0.5);
-
-  const baseHeadStyle: CSSProperties = {
-    fontFamily: headingFont,
-    fontSize: pt(headSize),
-    fontWeight: 700,
-    letterSpacing: d.headingStyle === 'minimal' ? '0.14em' : '0.08em',
-    textTransform: d.headingUppercase ? 'uppercase' : 'none',
-    marginBottom: '4pt',
-  };
-
-  const sectionHeading = (key: ResumeSectionKey, title: string, onAccent = false) => {
-    const color = onAccent ? ink : accent;
-    const deco: CSSProperties = (() => {
-      switch (d.headingStyle) {
-        case 'left-bar':
-          return { borderLeft: `3pt solid ${onAccent ? ink : accent}`, paddingLeft: '6pt' };
-        case 'pill':
-          return {
-            background: onAccent ? hexAlpha('#FFFFFF', 14) : tint,
-            borderRadius: '8pt',
-            padding: '2pt 7pt',
-            display: 'inline-flex',
-          };
-        case 'double-rule':
-          return {
-            borderTop: `0.5pt solid ${onAccent ? hexAlpha(ink, 40) : '#cbd5e1'}`,
-            borderBottom: `0.5pt solid ${onAccent ? hexAlpha(ink, 40) : '#cbd5e1'}`,
-            padding: '2.5pt 0',
-          };
-        case 'minimal':
-          return {};
-        case 'underline':
-        default:
-          return {
-            borderBottom: `1pt solid ${onAccent ? (ink === '#FFFFFF' ? 'rgba(255,255,255,0.35)' : 'rgba(15,23,42,0.25)') : accent}`,
-            paddingBottom: '2pt',
-          };
-      }
-    })();
-    return (
-      <div style={{ ...baseHeadStyle, color, display: 'flex', alignItems: 'center', gap: '4pt', ...deco }}>
-        {iconStyle !== 'none' && (
-          <ResumeIcon name={SECTION_ICONS[key] ?? 'custom'} variant={iconStyle === 'filled' ? 'filled' : 'outline'} size={11} color={color} />
-        )}
-        {title}
-      </div>
-    );
-  };
-
-  const contactRow = (onAccent: boolean) => (
-    <div style={{ fontSize: pt(Math.max(8, d.baseFontPt - 1)), color: onAccent ? ink : '#6B7280', opacity: onAccent ? 0.85 : 1, display: 'flex', flexWrap: 'wrap', gap: '3pt 8pt' }}>
-      {[
-        { icon: 'mail' as const, v: profile.email },
-        { icon: 'phone' as const, v: profile.phone },
-        { icon: 'mapPin' as const, v: profile.location },
-        { icon: 'linkedin' as const, v: profile.linkedInUrl },
-        { icon: 'github' as const, v: profile.githubUrl },
-        { icon: 'globe' as const, v: profile.portfolioUrl },
-      ]
-        .filter((x) => x.v)
-        .map((x, i) => (
-          <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: '2.5pt' }}>
-            {iconStyle !== 'none' && <ResumeIcon name={x.icon} variant={iconStyle === 'filled' ? 'filled' : 'outline'} size={9} color={onAccent ? ink : '#6B7280'} />}
-            {x.v}
-          </span>
-        ))}
-    </div>
-  );
-
-  const dateNode = (date: string) =>
-    d.datePosition === 'below' ? null : (
-      <span style={{ fontWeight: 400, color: '#6B7280', fontSize: pt(smallPt), float: 'right' }}>{date}</span>
-    );
-  const dateBelow = (date: string) =>
-    d.datePosition === 'below' && date ? (
-      <div style={{ color: '#6B7280', fontSize: pt(smallPt) }}>{date}</div>
-    ) : null;
-
-  const bulletLine = (h: string, i: number) => {
-    if (d.bulletStyle === 'dash')
-      return (
-        <div key={i} style={{ marginBottom: '1.5pt', paddingLeft: '10pt', textIndent: '-10pt' }}>
-          — {h}
-        </div>
-      );
-    if (d.bulletStyle === 'timeline')
-      return (
-        <div key={i} style={{ marginBottom: '1.5pt', paddingLeft: '10pt', position: 'relative' }}>
-          <span style={{ position: 'absolute', left: 0, top: '0.32em', width: '4pt', height: '4pt', borderRadius: '50%', background: accent }} />
-          {h}
-        </div>
-      );
-    return (
-      <div key={i} style={{ marginBottom: '1.5pt', paddingLeft: '10pt', textIndent: '-10pt' }}>
-        • {h}
-      </div>
-    );
-  };
-
-  const skillsBody = (onAccent = false) => {
-    if (profile.skills.length === 0) return null;
-    if (d.skillStyle === 'inline-dots')
-      return <p style={{ margin: 0, color: onAccent ? ink : undefined }}>{profile.skills.join(' · ')}</p>;
-    if (d.skillStyle === 'compact-list')
-      return (
-        <div style={{ columnCount: 2, columnGap: '12pt', color: onAccent ? ink : undefined }}>
-          {profile.skills.map((s, si) => (
-            <div key={s + si} style={{ marginBottom: '1pt', breakInside: 'avoid' }}>{s}</div>
-          ))}
-        </div>
-      );
-    if (d.skillStyle === 'outline-tags')
-      return (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3pt' }}>
-          {profile.skills.map((s, si) => (
-            <span
-              key={s + si}
-              style={{
-                padding: '1pt 5pt',
-                borderRadius: '8pt',
-                border: `0.75pt solid ${onAccent ? ink : accent}`,
-                color: onAccent ? ink : accent,
-                fontSize: pt(smallPt),
-              }}
-            >
-              {s}
-            </span>
-          ))}
-        </div>
-      );
-    return (
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '3pt' }}>
-        {profile.skills.map((s) => (
-          <span
-            key={s}
-            style={{
-              padding: '1pt 5pt',
-              borderRadius: '8pt',
-              background: onAccent ? 'rgba(255,255,255,0.16)' : tint,
-              color: onAccent ? ink : '#0F172A',
-              fontSize: pt(smallPt),
-            }}
-          >
-            {s}
-          </span>
-        ))}
-      </div>
-    );
-  };
-
-  const renderSectionBody = (key: ResumeSectionKey, onAccent = false): ReactNode => {
-    if (hidden.has(key)) return null;
-    if (key === 'summary') return profile.summary ? <p style={{ margin: 0 }}>{profile.summary}</p> : null;
-    if (key === 'skills') return skillsBody(onAccent);
-    if (key === 'experience') {
-      if (profile.experience.length === 0) return null;
-      const timelineWrap = d.bulletStyle === 'timeline' ? { borderLeft: `0.75pt solid ${hexAlpha(accent, 35)}`, paddingLeft: '6pt', marginLeft: '2pt' } : {};
-      return (
-        <div>
-          {profile.experience.map((e, ei) => (
-            <div key={(e.id ?? 'exp') + ei} style={{ marginBottom: '5pt', overflow: 'hidden' }}>
-              <div style={{ fontWeight: 700 }}>
-                {e.role || 'Role'}
-                {e.company ? ` — ${e.company}` : ''} {dateNode(e.duration)}
-              </div>
-              {dateBelow(e.duration)}
-              <div style={{ marginTop: '2pt', ...timelineWrap }}>{e.highlights.filter(Boolean).map(bulletLine)}</div>
-            </div>
-          ))}
-        </div>
-      );
-    }
-    if (key === 'education') return profile.education ? <p style={{ margin: 0 }}>{profile.education}</p> : null;
-    const extra = (profile.extraSections ?? []).filter((sec) => sec.key === key);
-    if (extra.length > 0) {
-      return (
-        <div>
-          {extra.flatMap((sec) =>
-            sec.items.map((item, ii) => (
-              <div key={(item.id ?? 'item') + ii} style={{ marginBottom: '4pt', overflow: 'hidden' }}>
-                <div style={{ fontWeight: 700 }}>
-                  {item.heading}
-                  {item.subheading ? ` — ${item.subheading}` : ''} {dateNode(item.date)}
-                </div>
-                {dateBelow(item.date)}
-                {item.description && <div>{item.description}</div>}
-              </div>
-            ))
-          )}
-        </div>
-      );
-    }
-    return null;
-  };
-
-  const renderSection = (key: ResumeSectionKey, onAccent = false): ReactNode => {
-    const body = renderSectionBody(key, onAccent);
-    if (!body) return null;
-    if (!spark) {
-      return (
-        <div key={key} style={{ marginBottom: '7pt' }}>
-          {sectionHeading(key, SECTION_TITLES[key], onAccent)}
-          {body}
-        </div>
-      );
-    }
-    const hovered = spark.hovered === key;
-    return (
-      <div
-        key={key}
-        data-section={key}
-        onMouseEnter={() => spark.onHover(key)}
-        onMouseLeave={() => spark.onHover(null)}
-        style={{ marginBottom: '7pt', position: 'relative' }}
-      >
-        {sectionHeading(key, SECTION_TITLES[key], onAccent)}
-        {body}
-        {hovered && (
-          <button
-            data-testid={`spark-${key}`}
-            onClick={(e) => {
-              e.stopPropagation();
-              spark.onSpark(key);
-            }}
-            style={{
-              position: 'absolute',
-              top: 0,
-              right: 0,
-              transform: `scale(${spark.invScale})`,
-              transformOrigin: 'top right',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '4px 10px',
-              borderRadius: '999px',
-              border: 'none',
-              background: '#0052CC',
-              color: '#FFFFFF',
-              fontSize: '11px',
-              fontWeight: 600,
-              fontFamily: 'DM Sans, sans-serif',
-              cursor: 'pointer',
-              boxShadow: '0 4px 14px -2px rgba(0,82,204,0.45)',
-              zIndex: 30,
-              whiteSpace: 'nowrap',
-            }}
-          >
-            ⚡ Ask Orbit AI
-          </button>
-        )}
-      </div>
-    );
-  };
-
-  const headerBlockFor = (onAccentBg: boolean) => (
-    <div>
-      <div style={{ fontFamily: headingFont, fontSize: pt(nameSize), fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.1, color: onAccentBg ? ink : '#111827' }}>
-        {profile.fullName || 'Your Name'}
-      </div>
-      <div style={{ fontWeight: 500, fontSize: pt(Math.max(8.5, d.baseFontPt + 1.5)), color: onAccentBg ? ink : '#4B5563', opacity: onAccentBg ? 0.85 : 1, marginTop: '1pt' }}>{profile.headline}</div>
-    </div>
-  );
-
-  /** Header row with optional flush-right rounded-square headshot (72px) — no residual whitespace when hidden. */
-  const headerWithPhoto = (onAccentBg: boolean) => {
-    const block = headerBlockFor(onAccentBg);
-    if (!wantsPhoto || photoLayout !== 'header-right') return block;
-    return (
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '14pt' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>{block}</div>
-        <Headshot profile={profile} shape="rounded" sizePx={72} accent={accent} onAccent={onAccentBg} />
-      </div>
-    );
-  };
-
-  const sidebarKeys: ResumeSectionKey[] = ['skills', 'languages', 'certificates'];
-  const mainFilter = (k: ResumeSectionKey) => !sidebarKeys.includes(k) && !hidden.has(k);
-  const order = Array.from(new Set(d.sectionOrder.length > 0 ? d.sectionOrder : (['summary', 'experience', 'skills', 'education'] as ResumeSectionKey[]))).filter((k) => !hidden.has(k));
-
-  // Sidebar tint vs solid banner per colorMode
-  const sidebarBg = d.colorMode === 'soft-tint' ? tint : d.colorMode === 'accent' ? '#FFFFFF' : accent;
-  const sidebarOnAccent = d.colorMode === 'banner';
-  const sidebarInk = sidebarOnAccent ? ink : '#0F172A';
-  const sidebarBorder = d.colorMode !== 'banner' ? `border-right: 0.75pt solid ${hexAlpha(accent, 30)};` : '';
-  const sidebarExtra: CSSProperties = d.colorMode !== 'banner' ? { borderRight: `0.75pt solid ${hexAlpha(accent, 30)}` } : {};
-  void sidebarBorder;
-
-  // Two-column sidebar layout (atlantic / emerald / terracotta / swiss / silicon)
-  if (d.columns === 'two' && d.headerPosition === 'left') {
-    const sidebar = (
-      <div
-        style={{
-          width: `${d.leftColumnPct}%`,
-          background: sidebarBg,
-          color: sidebarInk,
-          padding: '24pt 14pt',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8pt',
-          ...sidebarExtra,
-        }}
-      >
-        {wantsPhoto && photoLayout === 'sidebar-circle' && (
-          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '2pt' }}>
-            <Headshot profile={profile} shape="circle" sizePx={76} accent={accent} onAccent={sidebarOnAccent} />
-          </div>
-        )}
-        <div>
-          <div style={{ fontFamily: headingFont, fontSize: pt(nameSize * 0.8), fontWeight: 700, lineHeight: 1.15 }}>{profile.fullName || 'Your Name'}</div>
-          <div style={{ opacity: 0.85, fontWeight: 600, marginTop: '2pt' }}>{profile.headline}</div>
-        </div>
-        <div>
-          <div style={{ ...baseHeadStyle, color: sidebarInk, borderBottom: `1pt solid ${sidebarOnAccent ? (ink === '#FFFFFF' ? 'rgba(255,255,255,0.35)' : 'rgba(15,23,42,0.3)') : hexAlpha(accent, 30)}`, paddingBottom: '2pt', display: 'flex', alignItems: 'center', gap: '4pt' }}>
-            {iconStyle !== 'none' && <ResumeIcon name="user" variant={iconStyle === 'filled' ? 'filled' : 'outline'} size={11} color={sidebarInk} />}
-            Contact
-          </div>
-          {contactRow(sidebarOnAccent)}
-        </div>
-        {renderSection('skills', sidebarOnAccent)}
-        {renderSection('languages', sidebarOnAccent)}
-        {renderSection('certificates', sidebarOnAccent)}
-      </div>
-    );
-    const main = <div style={{ flex: 1, padding: '24pt 18pt' }}>{order.filter(mainFilter).map((k, ki) => <Fragment key={k + ki}>{renderSection(k)}</Fragment>)}</div>;
-    return (
-      <div style={{ display: 'flex', flexDirection: d.sidebarSide === 'right' ? 'row-reverse' : 'row', minHeight: '1123px', fontFamily, color: '#0F172A' }}>
-        {sidebar}
-        {main}
-      </div>
-    );
-  }
-
-  // Two-column top-header (tech-mono, coral-horizon)
-  if (d.columns === 'two' && d.headerPosition === 'top') {
-    const leftCol = (
-      <div style={{ width: `${d.leftColumnPct}%` }}>
-        {renderSection('skills')}
-        {renderSection('certificates')}
-        {renderSection('languages')}
-        {renderSection('awards')}
-      </div>
-    );
-    const rightCol = <div style={{ flex: 1 }}>{order.filter((k) => !['skills', 'certificates', 'languages', 'awards'].includes(k)).map((k, ki) => <Fragment key={k + ki}>{renderSection(k)}</Fragment>)}</div>;
-    return (
-      <div style={{ padding: `${d.marginYMm * 2.83}pt ${d.marginXMm * 2.83}pt`, fontFamily }}>
-        <div style={{ borderBottom: `1px solid ${accent}`, paddingBottom: '6pt', marginBottom: '8pt' }}>
-          {headerWithPhoto(false)}
-          <div style={{ marginTop: '3pt' }}>{contactRow(false)}</div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: d.sidebarSide === 'right' ? 'row-reverse' : 'row', gap: '12pt' }}>
-          {leftCol}
-          {rightCol}
-        </div>
-      </div>
-    );
-  }
-
-  // Editorial mix: band/tint/accent top header + two-col body
-  if (d.columns === 'mix') {
-    const band =
-      d.colorMode === 'banner' ? (
-        <div style={{ background: accent, color: ink, padding: '18pt 22pt' }}>
-          {headerWithPhoto(true)}
-          <div style={{ marginTop: '4pt' }}>{contactRow(true)}</div>
-        </div>
-      ) : d.colorMode === 'soft-tint' ? (
-        <div style={{ background: tint, borderBottom: `1.5pt solid ${accent}`, color: '#0F172A', padding: '18pt 22pt' }}>
-          {headerWithPhoto(false)}
-          <div style={{ marginTop: '4pt' }}>{contactRow(false)}</div>
-        </div>
-      ) : (
-        <div style={{ borderBottom: `1px solid ${accent}`, padding: '18pt 22pt 10pt' }}>
-          {headerWithPhoto(false)}
-          <div style={{ marginTop: '4pt' }}>{contactRow(false)}</div>
-        </div>
-      );
-    const leftCol = (
-      <div style={{ width: `${d.leftColumnPct}%` }}>
-        {renderSection('skills')}
-        {renderSection('certificates')}
-        {renderSection('languages')}
-      </div>
-    );
-    const rightCol = <div style={{ flex: 1 }}>{order.filter((k) => !['skills', 'certificates', 'languages'].includes(k)).map((k, ki) => <Fragment key={k + ki}>{renderSection(k)}</Fragment>)}</div>;
-    return (
-      <div style={{ fontFamily, color: '#0F172A' }}>
-        {band}
-        <div style={{ display: 'flex', flexDirection: d.sidebarSide === 'right' ? 'row-reverse' : 'row', gap: '12pt', padding: '12pt 22pt' }}>
-          {leftCol}
-          {rightCol}
-        </div>
-      </div>
-    );
-  }
-
-  // Single column classic
-  return (
-    <div style={{ padding: `${d.marginYMm * 2.83}pt ${d.marginXMm * 2.83}pt`, fontFamily }}>
-      <div style={{ borderBottom: `1px solid ${accent}`, paddingBottom: '5pt', marginBottom: '8pt' }}>
-        {headerWithPhoto(false)}
-        <div style={{ marginTop: '3pt' }}>{contactRow(false)}</div>
-      </div>
-      {order.map((k, ki) => <Fragment key={k + ki}>{renderSection(k)}</Fragment>)}
-    </div>
-  );
-}
 
 export function LiveA4ResumePreview({
   profile,
@@ -572,39 +65,60 @@ export function LiveA4ResumePreview({
   }, []);
   const [compareOn, setCompareOn] = useState(false);
 
-  /* ---- single source of truth: the preview renders the SAME compiled
-     .hbs A4 document that direct-print and the downloaded PDF use. Zero drift
-     by construction — there is one renderer, not three. ---- */
+  /* ---- single source of truth: the preview renders the SAME parametric
+     inline-styled document that direct-print and the downloaded PDF use —
+     one shared engine (shared/resumeSheet.mjs), zero drift by construction ---- */
   const [compiledHtml, setCompiledHtml] = useState<string | null>(null);
   const [beforeHtml, setBeforeHtml] = useState<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const beforeIframeRef = useRef<HTMLIFrameElement>(null);
   const [compareSplit, setCompareSplit] = useState(50);
+  const [pageCount, setPageCount] = useState(1);
+  const [visiblePage, setVisiblePage] = useState(1);
+
+  // the document is self-laying-out: once the inline packer finishes, the
+  // iframe exposes __resumePageCount — poll briefly after each compile
+  useEffect(() => {
+    if (!compiledHtml) return;
+    let polls = 0;
+    const timer = window.setInterval(() => {
+      polls += 1;
+      try {
+        const n = (iframeRef.current?.contentWindow as unknown as { __resumePageCount?: number } | null)?.__resumePageCount;
+        if (n && n >= 1) {
+          setPageCount(n);
+          window.clearInterval(timer);
+        }
+      } catch { /* cross-document edge — keep polling */ }
+      if (polls > 24) window.clearInterval(timer);
+    }, 150);
+    return () => window.clearInterval(timer);
+  }, [compiledHtml]);
   const [flashKey, setFlashKey] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
+    // parametric single-renderer compile — the SAME shared engine builds the
+    // document here in the client, in the print path, and in the headless
+    // Chromium PDF exporter. no network round-trip, zero drift by construction.
     const timer = window.setTimeout(() => {
-      const compile = (prof: ResumeProfile, dsgn: ResumeDesignConfig) =>
-        fetch('/api/export/preview-html', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ profile: prof, design: dsgn }),
-        }).then((r) => r.json()).then((d) => (d?.ok ? d.html : null)).catch(() => null);
-      void compile(profile, design).then((html) => { if (!cancelled && html) setCompiledHtml(html); });
-    }, 350);
-    return () => { cancelled = true; window.clearTimeout(timer); };
+      try {
+        const customization = resolveCustomization(design, Boolean(profile.showPhoto));
+        setCompiledHtml(buildSheetDocumentHtml(profile, customization));
+      } catch {
+        setCompiledHtml(null);
+      }
+    }, 120);
+    return () => window.clearTimeout(timer);
   }, [profile, design]);
 
   useEffect(() => {
-    if (!compareOn || !compareBefore) return;
-    let cancelled = false;
-    void fetch('/api/export/preview-html', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ profile: compareBefore, design: clampDesignConfig(compareBefore.design ?? DEFAULT_RESUME_DESIGN) }),
-    }).then((r) => r.json()).then((d) => { if (!cancelled && d?.ok) setBeforeHtml(d.html); }).catch(() => {});
-    return () => { cancelled = true; };
+    if (!compareOn || !compareBefore) { setBeforeHtml(null); return; }
+    try {
+      const beforeDesign = clampDesignConfig(compareBefore.design ?? DEFAULT_RESUME_DESIGN);
+      setBeforeHtml(buildSheetDocumentHtml(compareBefore, resolveCustomization(beforeDesign, Boolean(compareBefore.showPhoto))));
+    } catch {
+      setBeforeHtml(null);
+    }
   }, [compareOn, compareBefore]);
 
   // Ctrl+Z / Ctrl+Y (or Ctrl+Shift+Z) session undo-redo — skipped while typing
@@ -628,6 +142,21 @@ export function LiveA4ResumePreview({
     if (!compareBefore && compareOn) setCompareOn(false);
   }, [compareBefore, compareOn]);
   const scale = zoomPct === null ? fitScale : zoomPct / 100;
+
+  // live Page X of N — derived from the scroll position of the preview pane
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      const pagePx = 1123 * scale; // A4 ratio reference at CSS density
+      if (pagePx <= 0) return;
+      const idx = Math.min(pageCount, Math.max(1, Math.floor((el.scrollTop + el.clientHeight * 0.4) / pagePx) + 1));
+      setVisiblePage(idx);
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    return () => el.removeEventListener('scroll', onScroll);
+  }, [scale, pageCount]);
   const zoomIn = () => setZoomPct((z) => Math.min(150, Math.round(((z === null ? fitScale * 100 : z) + 10) / 10) * 10));
   const zoomOut = () => setZoomPct((z) => Math.max(50, Math.round(((z === null ? fitScale * 100 : z) - 10) / 10) * 10));
   const zoomFit = () => setZoomPct(null);
@@ -682,16 +211,20 @@ export function LiveA4ResumePreview({
     if (exporting) return;
     setExporting(kind);
     try {
+      const customization = resolveCustomization(d, Boolean(profile.showPhoto));
       const res = await fetch(`/api/export/${kind}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profile, design: d }),
+        body: JSON.stringify({ profile, design: d, customization, previewPageCount: pageCount }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => null);
         notify?.(`Export failed — ${err?.error ?? `HTTP ${res.status}`}`);
         return;
       }
+      // read the page-parity verification honestly before downloading
+      const parity = res.headers.get('X-Resume-Page-Parity');
+      const pdfPages = res.headers.get('X-Resume-Page-Count');
       const blob = await res.blob();
       const disposition = res.headers.get('Content-Disposition') ?? '';
       const match = disposition.match(/filename="([^"]+)"/);
@@ -700,7 +233,15 @@ export function LiveA4ResumePreview({
       a.download = match?.[1] ?? `resume.${kind}`;
       a.click();
       URL.revokeObjectURL(a.href);
-      notify?.(kind === 'pdf' ? 'PDF downloaded — 100% selectable text' : 'Editable Word document downloaded — open in Word or Google Docs');
+      if (kind === 'pdf') {
+        notify?.(parity === 'true'
+          ? `PDF downloaded — ${pdfPages ?? pageCount} page(s), matches preview exactly`
+          : parity === 'false'
+            ? `PDF downloaded — page count differs from preview (${pdfPages} vs ${pageCount})`
+            : 'PDF downloaded — 100% selectable text');
+      } else {
+        notify?.('Editable Word document downloaded — open in Word or Google Docs');
+      }
     } catch {
       notify?.('Export failed — is the OrbitApply server running?');
     } finally {
@@ -742,6 +283,11 @@ export function LiveA4ResumePreview({
           <span className="font-mono text-[11px] tracking-widest text-[#475569] tabular-nums whitespace-nowrap">
             A4 · 794×1123 · Zoom
           </span>
+          <span
+            data-testid="page-count-indicator"
+            className="flex items-center h-5 px-1.5 rounded text-[10px] font-mono font-semibold text-[#475569] bg-[#F1F3F5] whitespace-nowrap"
+            title="Discrete A4 pages packed by the off-screen height packer"
+          >{`Page ${visiblePage} of ${pageCount}`}</span>
           <span className="flex items-center gap-0.5" data-testid="zoom-controls">
             <button
               onClick={zoomOut}

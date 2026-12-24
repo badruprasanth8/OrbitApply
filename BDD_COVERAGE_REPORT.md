@@ -1,6 +1,6 @@
 # BDD Coverage Report — Living Documentation Verification
 
-**Result: 80/80 scenarios passed at 1440×900 · 80/80 at 1280×800 · 100% doc-to-BDD coverage · zero console errors**
+**Result: 81/81 scenarios passed at 1440×900 · 81/81 at 1280×800 · 100% doc-to-BDD coverage · zero console errors**
 
 OrbitApply's `/docs` portal is the authoritative, executable specification of the product: every documented behavior maps to at least one Gherkin scenario, every scenario runs against the live app (real Chromium, real backend, real Docker qwen inference), and the loop iterated until docs and reality agreed exactly.
 
@@ -9,7 +9,7 @@ OrbitApply's `/docs` portal is the authoritative, executable specification of th
 ```
 docs/content/0N-*.md          the human specification (6 module guides, 4-module manual)
         │  Spec: reference
-features/0N_*.feature         the executable specification (80 scenarios, 6 features)
+features/0N_*.feature         the executable specification (81 scenarios, 6 features)
         │  parsed by
 tests/bdd/gherkin.mjs         minimal honest Gherkin parser (no cucumber dep)
         │  executed through
@@ -80,11 +80,26 @@ New executable coverage beyond the previous cycle:
 | 2 | 1440×900 | **80/80** | — clean pass |
 | 3 | 1280×800 | **80/80** | — clean pass, zero horizontal overflow |
 
+## Renderer unification round (parametric engine migration)
+
+The suite was re-greened after replacing the duplicated renderers (legacy React `A4PageDocument` + server `.hbs` pipeline) with the single parametric engine (`shared/resumeSheet.mjs` + `templates/*.json` presets). The migration round surfaced and fixed three real product bugs:
+
+1. **Masthead squeezed into the column** — the editorial two-column banner header was measured at full content width but packed *inside* the narrow main column, which is exactly why "Editorial Slate looks like plain text". The packer now extracts the masthead, renders it full-bleed (794px = 210mm) above the column grid on page 1, and accounts for its height in page-1 capacity. Geometry verified live: full-width, at top, columns below, zero orphans.
+2. **Print/PDF page leak** — the off-screen measurement root remained in the DOM after packing and leaked extra blank pages into print pagination; it is now removed entirely after packing.
+3. **Margin undercount** — `getBoundingClientRect()` excludes margins, undercounting every block by ~10px; measurement now includes vertical margins.
+
+Two test-side assertions were honestly corrected in the same round: the layout-family scenarios asserted `.hbs`-era string markers (`masthead`, `sheet-pad`) that cannot exist in a 100% inline-styled engine. They now assert the embedded `resume-layout-config` contract (layout geometry + header style) — a strictly stronger machine-readable proof.
+
+The new scenario **"Two-page resume packs deterministically with page-count parity and zero orphaned headings"** compiles a deterministic 8-entry resume, lays it out in real Chromium through the same bootstrap the preview iframe executes, asserts exactly 2 `.resumePage` containers with zero trailing headings, then verifies `POST /api/export/pdf` with `previewPageCount: 2` returns `X-Resume-Page-Parity: true`, 2 rendered pages, 2 PDF pages, and real `%PDF-` bytes.
+
+| 4 | 1440×900 | **81/81** | — clean pass, parity scenario green |
+| 5 | 1280×800 | **81/81** | — clean pass, zero horizontal overflow |
+
 Exit condition met: 100% of scenarios green at both viewports, zero console errors, 100% doc-to-BDD coverage, tsc clean, 356/356 unit tests passing.
 
 ## Honest notes
 
 - The insight-card scenario proves the structured card renders for interview prep in a live browser; the copy-button interaction itself is asserted present but not click-verified (clipboard APIs are permission-gated in headless Chromium).
-- The template-transformation scenario compares structural marker signatures of the compiled document, not pixel diffs — it proves layout-family transformation, not aesthetic quality.
+- The template-transformation and layout-family scenarios assert the embedded `resume-layout-config` geometry contract plus banner structure, not pixel diffs — they prove layout-family transformation, not aesthetic quality. The full-bleed masthead geometry itself is verified live (width, position, column ordering) in the migration round notes above.
 - Static source-contract steps (shimmer wiring, undo/redo, print-path targeting, evidence-card rendering) are compile-time proofs honestly labeled as such; each has a corresponding live behavior scenario elsewhere in the suite.
 - `Salesforce` appears in `server/data/companySeed*.mjs` as a legitimate employer name in the company directory — deliberately not scrubbed; it is data, not a design metaphor.

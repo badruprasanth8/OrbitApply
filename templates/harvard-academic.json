@@ -1,0 +1,59 @@
+{
+  "id": "harvard-academic",
+  "name": "Harvard Academic",
+  "tagline": "Traditional serif scholarly layout",
+  "category": "Simple",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "single",
+    "columnSplit": [
+      34,
+      66
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 14,
+      "bottom": 14,
+      "left": 14,
+      "right": 14
+    },
+    "typography": {
+      "headingFont": "Source Serif 4",
+      "bodyFont": "Source Serif 4",
+      "baseFontSizePt": 9.5,
+      "lineHeight": 1.45,
+      "nameSizeOffsetPt": 14.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": true
+    },
+    "colors": {
+      "primary": "#111827",
+      "accent": "#111827",
+      "sidebarBg": "#FFFFFF",
+      "sidebarText": "#0F172A",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "left-aligned",
+    "showPhoto": false,
+    "photoShape": "circle",
+    "skillDisplay": "comma-list",
+    "sectionOrder": [
+      "summary",
+      "experience",
+      "skills",
+      "education",
+      "projects",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "double-rule",
+    "bulletStyle": "disc",
+    "datePosition": "right",
+    "hiddenSections": [],
+    "sidebarFill": "white",
+    "paperTint": "pure-white"
+  }
+}

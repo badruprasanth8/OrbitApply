@@ -1,0 +1,59 @@
+{
+  "id": "vanguard-leadership",
+  "name": "Vanguard Leadership",
+  "tagline": "Metric-first ink-heavy executive density",
+  "category": "Executive",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "single",
+    "columnSplit": [
+      34,
+      66
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 12,
+      "bottom": 12,
+      "left": 16,
+      "right": 16
+    },
+    "typography": {
+      "headingFont": "DM Sans",
+      "bodyFont": "Inter",
+      "baseFontSizePt": 9.5,
+      "lineHeight": 1.25,
+      "nameSizeOffsetPt": 14.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": false
+    },
+    "colors": {
+      "primary": "#111827",
+      "accent": "#111827",
+      "sidebarBg": "#FFFFFF",
+      "sidebarText": "#0F172A",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "left-aligned",
+    "showPhoto": false,
+    "photoShape": "circle",
+    "skillDisplay": "comma-list",
+    "sectionOrder": [
+      "summary",
+      "experience",
+      "skills",
+      "education",
+      "projects",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "minimal",
+    "bulletStyle": "dash",
+    "datePosition": "right",
+    "hiddenSections": [],
+    "sidebarFill": "white",
+    "paperTint": "pure-white"
+  }
+}

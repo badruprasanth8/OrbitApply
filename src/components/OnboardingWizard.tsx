@@ -12,7 +12,7 @@ import { profileCompletion, requiredMissing, isProfileReady } from '../lib/onboa
 import { polishBullets } from '../lib/bulletPolisher';
 import { DEFAULT_RESUME_DESIGN, clampDesignConfig, RESUME_TEMPLATES } from '../lib/resumeDesign';
 import { TemplateGallery } from './TemplateGallery';
-import { A4PageDocument } from './LiveA4ResumePreview';
+import { ResumeSheetFrame } from './resume/ResumeSheetFrame';
 
 /* ---------- Dotted circular progress ring ---------- */
 function DottedProgressRing({ pct, size = 128 }: { pct: number; size?: number }) {
@@ -358,7 +358,7 @@ export function OnboardingWizard({
         <div className="flex-1 min-h-0 overflow-y-auto rounded-md border border-[#E2E8F0] bg-[#F1F3F5] p-3">
           <div className="mx-auto" style={{ width: 381, height: 539 }}>
             <div style={{ transform: 'scale(0.48)', transformOrigin: 'top left', width: 794, height: 1123 }} className="bg-white shadow-md">
-              <A4PageDocument profile={draft} design={design} />
+              <ResumeSheetFrame profile={draft} design={design} />
             </div>
           </div>
         </div>

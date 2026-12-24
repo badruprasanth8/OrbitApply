@@ -1,0 +1,59 @@
+{
+  "id": "research-vita",
+  "name": "Research Vita",
+  "tagline": "Academic curriculum vita, publication-ready margins",
+  "category": "International",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "single",
+    "columnSplit": [
+      34,
+      66
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 18,
+      "bottom": 18,
+      "left": 22,
+      "right": 22
+    },
+    "typography": {
+      "headingFont": "Source Serif 4",
+      "bodyFont": "Source Serif 4",
+      "baseFontSizePt": 9.5,
+      "lineHeight": 1.5,
+      "nameSizeOffsetPt": 14.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": false
+    },
+    "colors": {
+      "primary": "#111827",
+      "accent": "#111827",
+      "sidebarBg": "#FFFFFF",
+      "sidebarText": "#0F172A",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "left-aligned",
+    "showPhoto": false,
+    "photoShape": "circle",
+    "skillDisplay": "comma-list",
+    "sectionOrder": [
+      "summary",
+      "education",
+      "experience",
+      "projects",
+      "awards",
+      "skills",
+      "certificates",
+      "languages"
+    ],
+    "headingStyle": "minimal",
+    "bulletStyle": "disc",
+    "datePosition": "right",
+    "hiddenSections": [],
+    "sidebarFill": "white",
+    "paperTint": "pure-white"
+  }
+}

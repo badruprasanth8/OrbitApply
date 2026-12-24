@@ -1,8 +1,38 @@
-# Verification Report — Visual Feedback, Module-Segregated Docs & Metaphor Scrub
+# Verification Report — Parametric JSON Template Engine, Multi-Page Packer & Page-Parity PDF
+
+Date: 2026-12-24 · Branch: master · Test gate: **356/356 passing (44 files)** · tsc: clean · Live BDD: **81/81 at 1440×900 and 1280×800**
+
+## 0. Current cycle — single-renderer unification
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Parametric JSON presets for all 24 templates | ✅ | `templates/<id>.json` pure JSON source-of-truth + generated static registry (rsbuild-safe); `src/types/resumeCustomization.ts` typed ~40-key schema |
+| One parametric inline-styled renderer, zero duplicates | ✅ | `shared/resumeSheet.mjs` is the ONLY resume renderer — legacy React `A4PageDocument` purged from `LiveA4ResumePreview.tsx`, server `.hbs` pipeline (`renderResumeHtml`/`exportPdfBuffer`/`buildViewModel`/`resume.hbs`) deleted; zero references repo-wide |
+| 100% inline-styled canvas | ✅ | every color/mm-margin/pt-size/%-split is a self-contained inline style — no external CSS classes inside the resume canvas |
+| Off-screen multi-page packer | ✅ | hidden measurement root at `left:-10000px` + `getBoundingClientRect` (+margins) packs blocks into discrete `210mm×297mm` `.resumePage` containers; measurement root removed after packing |
+| Orphan-heading guarantee | ✅ | packer keeps every section heading attached to its first entry + post-pass guard; BDD asserts zero trailing headings on a live 2-page document |
+| `Page 1 of N` indicator | ✅ | toolbar pill in `LiveA4ResumePreview`, scroll-tracked |
+| previewPageCount-verified PDF | ✅ | `POST /api/export/pdf` returns `X-Resume-Page-Count`/`X-Resume-Rendered-Pages`/`X-Resume-Page-Parity` headers; live-verified 2/2/true; BDD scenario proves it end-to-end |
+| customization-synced DOCX | ✅ | `legacyFromCustomization` bridge drives accent/columns/typography/section-order in the Word export |
+| Instant gallery thumbnails | ✅ | IntersectionObserver lazy mounting + unified `buildSheetDocumentHtml` frames in `TemplateGallery.tsx` |
+| Editorial masthead unmistakably distinct | ✅ | full-bleed 210mm banner masthead verified live: width==page width, top position, columns below — the "looks like plain text" bug is dead |
+| Docs + BDD updated | ✅ | `docs/content/03-profiles-and-resume-studio.md` documents engine/packer/parity; new 2-page parity scenario; 81 scenarios green at both viewports |
+
+## 0.1 Bugs caught this cycle
+
+1. **Masthead packed inside the narrow column** — editorial banner header measured at content width but rendered inside the 68% main column: the root cause of the "no visible transformation" complaint persisting into the parametric engine. Packer now extracts the masthead, renders it full-bleed above the column grid on page 1, and deducts its height from page-1 capacity.
+2. **Measurement root leaked into print pagination** — extra blank PDF pages (rendered=2, pdf=3) until the off-screen root was removed post-packing. Caught by the parity probe, fixed in `shared/resumeSheet.mjs`.
+3. **Margin-blind measurement** — `getBoundingClientRect` excludes margins; every block undercounted ~10px. Fixed in the packer's measure function.
+4. **Vite glob imports don't survive rsbuild production** — template presets ship as a generated static registry instead; JSON files remain the source of truth.
+
+---
+
+## Archive — Visual Feedback, Module-Segregated Docs & Metaphor Scrub
 
 Date: 2026-12-24 · Branch: master · Test gate: **356/356 passing (44 files)** · tsc: clean · Live BDD: **80/80 at 1440×900 and 1280×800**
 
-## 0. Current cycle — unmistakable UI feedback + docs portal rebuild
+### Cycle outcome — unmistakable UI feedback + docs portal rebuild
+
 
 | Requirement | Status | Evidence |
 |---|---|---|

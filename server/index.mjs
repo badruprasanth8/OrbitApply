@@ -817,13 +817,16 @@ export function createApp() {
 
   app.post('/api/export/preview-html', express.json({ limit: '2mb' }), async (req, res) => {
     try {
-      // single source of truth: the SAME compiled .hbs A4 document powers the
-      // live preview iframe, direct print, and the downloaded PDF — zero drift
-      const { renderResumeHtml } = await import('./services/documentExporter.mjs');
+      // single source of truth: the SAME parametric inline-styled document
+      // powers the live preview iframe, direct print, and the downloaded PDF.
+      // the document is self-laying-out — an inline bootstrap measures blocks
+      // off-screen and packs them into discrete .resumePage containers.
+      const { compileSheetHtml, resolveServerCustomization } = await import('./services/parametricExporter.mjs');
       const profile = req.body?.profile;
       if (!profile || typeof profile !== 'object') return res.status(400).json({ ok: false, error: 'profile object required' });
-      const html = renderResumeHtml(profile, req.body?.design ?? profile.design ?? {});
-      res.json({ ok: true, html });
+      const customization = resolveServerCustomization(req.body);
+      const html = compileSheetHtml(profile, customization);
+      res.json({ ok: true, html, customization });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err?.message ?? err) });
     }
@@ -831,14 +834,24 @@ export function createApp() {
 
   app.post('/api/export/pdf', express.json({ limit: '2mb' }), async (req, res) => {
     try {
-      const { exportPdfBuffer, resumeFilename } = await import('./services/documentExporter.mjs');
+      const { exportParametricPdf, resolveServerCustomization } = await import('./services/parametricExporter.mjs');
+      const { resumeFilename } = await import('./services/documentExporter.mjs');
       const profile = req.body?.profile;
       if (!profile || typeof profile !== 'object') return res.status(400).json({ ok: false, error: 'profile object required' });
-      const pdf = await exportPdfBuffer(profile, req.body?.design ?? profile.design ?? {});
+      const customization = resolveServerCustomization(req.body);
+      const previewPageCount = Number.isFinite(req.body?.previewPageCount) ? req.body.previewPageCount : undefined;
+      const result = await exportParametricPdf(profile, customization, { previewPageCount });
       const filename = resumeFilename(profile, 'pdf');
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
-      res.send(Buffer.from(pdf));
+      // the parity guarantee, machine-readable: the on-screen page count, the
+      // packed document's page count, and the produced PDF's page count must
+      // all agree — when they don't, the header says so honestly
+      res.setHeader('X-Resume-Page-Count', String(result.pdfPages));
+      res.setHeader('X-Resume-Rendered-Pages', String(result.renderedPages));
+      res.setHeader('X-Resume-Page-Parity', result.parity ? 'true' : 'false');
+      res.setHeader('Access-Control-Expose-Headers', 'X-Resume-Page-Count, X-Resume-Rendered-Pages, X-Resume-Page-Parity');
+      res.send(Buffer.from(result.pdf));
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err?.message ?? err) });
     }
@@ -847,9 +860,16 @@ export function createApp() {
   app.post('/api/export/docx', express.json({ limit: '2mb' }), async (req, res) => {
     try {
       const { exportDocxBuffer, resumeFilename } = await import('./services/documentExporter.mjs');
+      const { resolveServerCustomization } = await import('./services/parametricExporter.mjs');
+      const { legacyFromCustomization } = await import('../shared/customizationBridge.mjs');
       const profile = req.body?.profile;
       if (!profile || typeof profile !== 'object') return res.status(400).json({ ok: false, error: 'profile object required' });
-      const docx = await exportDocxBuffer(profile, req.body?.design ?? profile.design ?? {});
+      // the editable Word export is driven by the same customization JSON —
+      // bridged back into the docx builder's design vocabulary so accent,
+      // column layout, typography and section order stay in sync
+      const customization = resolveServerCustomization(req.body);
+      const syncedDesign = { ...(req.body?.design ?? profile.design ?? {}), ...legacyFromCustomization(customization) };
+      const docx = await exportDocxBuffer(profile, syncedDesign);
       const filename = resumeFilename(profile, 'docx');
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

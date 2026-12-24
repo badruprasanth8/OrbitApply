@@ -1,0 +1,124 @@
+{
+  "templates": [
+    {
+      "id": "classic-ats",
+      "name": "Classic ATS",
+      "file": "templates/classic-ats.json"
+    },
+    {
+      "id": "nordic-clean",
+      "name": "Nordic Clean",
+      "file": "templates/nordic-clean.json"
+    },
+    {
+      "id": "harvard-academic",
+      "name": "Harvard Academic",
+      "file": "templates/harvard-academic.json"
+    },
+    {
+      "id": "geneva-minimal",
+      "name": "Geneva Minimal",
+      "file": "templates/geneva-minimal.json"
+    },
+    {
+      "id": "atlantic-split",
+      "name": "Atlantic Slate",
+      "file": "templates/atlantic-split.json"
+    },
+    {
+      "id": "editorial-slate",
+      "name": "Editorial Slate",
+      "file": "templates/editorial-slate.json"
+    },
+    {
+      "id": "swiss-grid",
+      "name": "Swiss Grid",
+      "file": "templates/swiss-grid.json"
+    },
+    {
+      "id": "emerald-split",
+      "name": "Emerald Split",
+      "file": "templates/emerald-split.json"
+    },
+    {
+      "id": "stockholm-duo",
+      "name": "Stockholm Duo",
+      "file": "templates/stockholm-duo.json"
+    },
+    {
+      "id": "plum-studio",
+      "name": "Plum Atelier",
+      "file": "templates/plum-studio.json"
+    },
+    {
+      "id": "terracotta-warm",
+      "name": "Terracotta Warm",
+      "file": "templates/terracotta-warm.json"
+    },
+    {
+      "id": "royal-violet",
+      "name": "Royal Violet",
+      "file": "templates/royal-violet.json"
+    },
+    {
+      "id": "coral-horizon",
+      "name": "Coral Horizon",
+      "file": "templates/coral-horizon.json"
+    },
+    {
+      "id": "saffron-studio",
+      "name": "Saffron Studio",
+      "file": "templates/saffron-studio.json"
+    },
+    {
+      "id": "executive-minimal",
+      "name": "Executive Minimal",
+      "file": "templates/executive-minimal.json"
+    },
+    {
+      "id": "obsidian-gold",
+      "name": "Obsidian Gold",
+      "file": "templates/obsidian-gold.json"
+    },
+    {
+      "id": "bordeaux-boardroom",
+      "name": "Bordeaux Boardroom",
+      "file": "templates/bordeaux-boardroom.json"
+    },
+    {
+      "id": "vanguard-leadership",
+      "name": "Vanguard Leadership",
+      "file": "templates/vanguard-leadership.json"
+    },
+    {
+      "id": "tech-mono",
+      "name": "Tech Mono",
+      "file": "templates/tech-mono.json"
+    },
+    {
+      "id": "silicon-compact",
+      "name": "Silicon Compact",
+      "file": "templates/silicon-compact.json"
+    },
+    {
+      "id": "systems-architect",
+      "name": "Systems Architect",
+      "file": "templates/systems-architect.json"
+    },
+    {
+      "id": "opensource-dev",
+      "name": "Open-Source Dev",
+      "file": "templates/opensource-dev.json"
+    },
+    {
+      "id": "europass-editorial",
+      "name": "Europass Editorial",
+      "file": "templates/europass-editorial.json"
+    },
+    {
+      "id": "research-vita",
+      "name": "Research Vita",
+      "file": "templates/research-vita.json"
+    }
+  ]
+}

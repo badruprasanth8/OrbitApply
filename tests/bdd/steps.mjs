@@ -134,6 +134,76 @@ export function buildRegistry() {
 
   /* ---------------- exports ---------------- */
 
+  r.register('I compile a long two-page resume through the parametric pipeline', async (ctx) => {
+    // deterministic content volume: 8 dense entries x 3 bullets — empirically
+    // verified to pack into exactly 2 A4 pages through the shared engine
+    const experience = Array.from({ length: 8 }, (_, i) => ({
+      company: `Company ${i + 1} Ltd`, role: 'Senior Engineer', duration: '2020 - 2022',
+      highlights: [
+        'Led migration of legacy services to event-driven architecture, cutting latency 38%',
+        'Mentored four engineers through structured pairing and design review',
+        'Shipped observability stack across 12 production services',
+      ],
+    }));
+    const profile = {
+      fullName: 'Jordan Avery', headline: 'Senior Software Engineer',
+      email: 'j@example.com', phone: '+1 555 0100', location: 'Austin, TX',
+      summary: 'Product-minded engineer with nine years building resilient platforms across fintech and healthtech.',
+      experience,
+      skills: ['TypeScript', 'Node.js', 'React', 'PostgreSQL', 'AWS', 'Docker'],
+      education: 'B.S. Computer Science, State University, 2011 - 2015',
+    };
+    const res = await fetch(`${api(ctx)}/api/export/preview-html`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile, template: 'classic-ats' }),
+    });
+    assert(res.ok, `preview-html compile failed: ${res.status}`);
+    const { html } = await res.json();
+    assert(html && html.length > 2000, 'compiled document suspiciously small');
+    // lay it out in a real browser page — the SAME self-packing bootstrap the
+    // live preview iframe and the server PDF pipeline both execute
+    const probePage = await ctx.page.context().newPage();
+    try {
+      await probePage.setContent(html, { waitUntil: 'load' });
+      await probePage.waitForFunction(() => window.__resumePageCount > 0, null, { timeout: 8000 });
+      ctx.vars.packedProbe = await probePage.evaluate(() => {
+        const orphans = [];
+        document.querySelectorAll('.resumePage').forEach((pg, idx) => {
+          const blocks = Array.from(pg.querySelectorAll('[data-block]'));
+          if (blocks.length && blocks[blocks.length - 1].getAttribute('data-block') === 'heading') orphans.push(idx + 1);
+        });
+        return { pages: window.__resumePageCount, domPages: document.querySelectorAll('.resumePage').length, orphanPages: orphans };
+      });
+    } finally {
+      await probePage.close();
+    }
+    ctx.vars.longProfile = profile;
+  });
+
+  r.register('the packed document has exactly 2 pages with zero orphaned section headings', async (ctx) => {
+    const probe = ctx.vars.packedProbe;
+    assert(probe, 'packed probe missing — compile step did not run');
+    assert(probe.pages === 2, `expected exactly 2 packed pages, got ${probe.pages}`);
+    assert(probe.domPages === 2, `expected exactly 2 .resumePage containers in the DOM, got ${probe.domPages}`);
+    assert(probe.orphanPages.length === 0, `orphaned section headings at the bottom of page(s): ${probe.orphanPages.join(', ')}`);
+  });
+
+  r.register('a PDF export honoring that previewPageCount reports parity true', async (ctx) => {
+    const res = await fetch(`${api(ctx)}/api/export/pdf`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile: ctx.vars.longProfile, template: 'classic-ats', previewPageCount: 2 }),
+    });
+    assert(res.ok, `pdf export failed: ${res.status}`);
+    const pdfPages = res.headers.get('x-resume-page-count');
+    const rendered = res.headers.get('x-resume-rendered-pages');
+    const parity = res.headers.get('x-resume-page-parity');
+    assert(pdfPages === '2', `PDF page count ${pdfPages} != previewPageCount 2`);
+    assert(rendered === '2', `packed document rendered ${rendered} pages, expected 2`);
+    assert(parity === 'true', `page parity header reported ${parity} — preview/print/pdf diverged`);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    assert(bytes.length > 5000 && bytes.slice(0, 5).toString() === '%PDF-', 'response is not a real PDF document');
+  });
+
   r.register('I request a PDF export', async (ctx) => {
     const state = await (await fetch(`${api(ctx)}/api/state`)).json();
     const profile = state?.profiles?.[0]?.profile ?? state?.profile ?? {};
@@ -997,7 +1067,19 @@ export function buildRegistry() {
 
   r.register('the compiled HTML renders the editorial masthead family', async (ctx) => {
     const html = ctx.vars.previewHtml ?? ctx.vars.lastJson?.html ?? '';
-    assert(/masthead|sheet-pad/i.test(html), 'editorial masthead markers missing from compiled HTML');
+    // parametric contract: the editorial family compiles to layout 'two-column'
+    // with a 'banner' masthead header — both machine-readable in the embedded
+    // layout config the packer consumes, and visible in the full-width accent
+    // banner header block. string-marker assertions against class names would
+    // be meaningless here: the engine is 100% inline-styled by design.
+    const cfgMatch = html.match(/id="resume-layout-config">([^<]+)<\/script>/);
+    assert(cfgMatch, 'embedded resume-layout-config missing — not a parametric self-laying-out document');
+    const cfg = JSON.parse(cfgMatch[1]);
+    assert(cfg.layout === 'two-column', `editorial family must pack as two-column, got ${cfg.layout}`);
+    assert(cfg.headerStyle === 'banner', `editorial family must use the banner masthead header, got ${cfg.headerStyle}`);
+    const accent = (ctx.vars.lastAccent ?? cfg.colors.primary).toLowerCase();
+    assert(html.includes('data-block="header"'), 'masthead header block missing from compiled HTML');
+    assert(html.toLowerCase().includes(`background:${accent}`), `banner masthead does not carry the posted accent ${accent} as its full-width background`);
     assert(!/<div[^>]*display:\s*flex[^>]*>\s*<aside/i.test(html), 'editorial template unexpectedly rendered a dark sidebar shell');
   });
 
@@ -1015,9 +1097,20 @@ export function buildRegistry() {
     const editorial = ctx.vars.previewHtml ?? ctx.vars.lastJson?.html ?? '';
     assert(single.length > 200, 'single-column compile returned empty');
     assert(editorial.length > 200, 'editorial compile returned empty');
-    const edMarkers = (editorial.match(/masthead/gi) ?? []).length;
-    const scMarkers = (single.match(/masthead/gi) ?? []).length;
-    assert(edMarkers > scMarkers, `editorial (${edMarkers} masthead markers) not structurally distinct from single-column (${scMarkers})`);
+    // structural distinction in the parametric contract: the embedded layout
+    // configs must disagree on the fundamental geometry — two-column banner
+    // masthead vs single-column left-aligned. same profile, same accent.
+    const cfgOf = (html) => {
+      const m = html.match(/id="resume-layout-config">([^<]+)<\/script>/);
+      return m ? JSON.parse(m[1]) : null;
+    };
+    const edCfg = cfgOf(editorial);
+    const scCfg = cfgOf(single);
+    assert(edCfg && scCfg, 'layout config missing from one of the compiled documents');
+    assert(edCfg.layout === 'two-column' && scCfg.layout === 'single',
+      `layout families not distinct: editorial=${edCfg.layout} single=${scCfg.layout}`);
+    assert(edCfg.headerStyle === 'banner' && scCfg.headerStyle !== 'banner',
+      `header geometry not distinct: editorial=${edCfg.headerStyle} single=${scCfg.headerStyle}`);
   });
 
   r.register('I POST a preview-html sidebar request with accent {string}', async (ctx, accent) => {

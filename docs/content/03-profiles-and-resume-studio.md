@@ -10,7 +10,7 @@ Every experience entry is an evidence card: role, company, dates, and achievemen
 
 ## The 24-template studio
 
-The gallery ships 24 templates across four families — clean single-column parsers, editorial mastheads, dark sidebar layouts, compact density designs — each rendering a live miniature of your real data. Switching templates is a dramatic, immediate transformation: the same compiled document engine drives the live preview, print output and exports, so what you see is byte-for-byte what you get.
+The gallery ships 24 templates across four families — clean single-column parsers, editorial mastheads, dark sidebar layouts, compact density designs — each rendering a live miniature of your real data through the same parametric engine the studio uses. Cards lazy-mount as they scroll into view, so the gallery opens instantly even with all 24. Switching templates is a dramatic, immediate transformation: one engine drives the live preview, print output and exports, so what you see is byte-for-byte what you get.
 
 **Three layout families, visually unmistakable:**
 
@@ -18,9 +18,19 @@ The gallery ships 24 templates across four families — clean single-column pars
 - **Editorial Slate** — bold accent top rule over a left-aligned masthead; structured two-column body with contact, pill skills and education in the tinted side rail, summary and experience as clean cards in the main column.
 - **Executive dark sidebar** (Atlantic Slate and siblings) — full-height deep sidebar with crisp white typography for identity, contact and skills.
 
-## Preview === Print === PDF, honestly
+## The parametric JSON template engine
 
-The live preview renders the compiled A4 document inside an isolated frame at true 794×1123 proportions, with interactive zoom (`−`, `+`, percentage, **Fit**) that scales visually without ever breaking layout. **Print** prints only the pristine A4 page — no app chrome. **Download PDF** produces selectable vector text through headless Chromium with exact color fidelity. **Download Word (.docx)** builds a native editable OOXML document from the same theme config.
+Every template in the gallery is a **pure JSON preset** (`templates/<id>.json`) — no hardcoded layouts anywhere. One typed `customization` object (~40 keys: `layout`, `columnSplit`, `marginsMm`, `typography`, `colors`, `headerStyle`, `showPhoto` + `photoShape`, `skillDisplay`, `sectionOrder`, and friends) drives a single parametric renderer. Switching templates or asking Orbit AI for a design change is just a clean key-patch on this object — the same patch propagates identically to preview, print, PDF and Word.
+
+**100% inline-styled canvas.** Inside the resume canvas there are zero external CSS classes: every color, `mm` margin, `pt` font size, line height and `%` column split is a self-contained inline `style` attribute. The document therefore renders pixel-identically in the editor, the print path, and headless Chromium — there is nothing upstream that can drift.
+
+## Off-screen multi-page packer
+
+Resumes longer than one page are laid out by a deterministic **off-screen height packer**. Each section heading and experience entry is first measured in a hidden measurement root (`position: absolute; left: -10000px`) with real `getBoundingClientRect()` geometry — margins included — then packed into discrete `210mm × 297mm` `.resumePage` containers. The packer strictly keeps every **section heading attached to its first entry**: a heading is never orphaned at the bottom of a page, it moves to the next page together with its content. The A4 toolbar shows a live **`Page X of N`** indicator as you scroll.
+
+## The `previewPageCount` PDF parity guarantee
+
+**Download PDF** sends the same `customization` JSON plus the on-screen `previewPageCount` to the server. Headless Chromium runs the *identical* document — the same inline bootstrap packer paginates it in the same browser engine — and the produced PDF's page count is verified against what you saw. The result is reported honestly in response headers (`X-Resume-Page-Parity`) and surfaced in the confirmation toast: *"PDF downloaded — 2 page(s), matches preview exactly."* **Preview === Print === PDF** is no longer a hope, it is a checked invariant. **Download Word (.docx)** syncs the same customization (layout, columns, colors, section order) into a native editable OOXML document.
 
 ## Undo, redo and the mirror slider
 
