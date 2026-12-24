@@ -1,0 +1,170 @@
+/**
+ * OrbitApply built-in docs portal — compiles structured Markdown content +
+ * Handlebars templates into a self-contained interactive documentation hub
+ * served at GET /docs. The prompt library is generated from the SAME
+ * docs/examples.json registry that drives the in-app Quick Examples strip,
+ * so documentation and product can never drift apart.
+ */
+import { readFileSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import Handlebars from 'handlebars';
+
+const DOCS_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'docs');
+
+/* ---- minimal honest markdown subset (headings, bold, code, links, lists,
+   paragraphs, fenced blocks) — input is our own trusted content only ---- */
+export function renderMarkdown(md) {
+  const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const inline = (s) => esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  const out = [];
+  let inCode = false;
+  let codeBuf = [];
+  let listBuf = [];
+  const flushList = () => {
+    if (listBuf.length > 0) {
+      out.push('<ul>' + listBuf.map((li) => `<li>${inline(li)}</li>`).join('') + '</ul>');
+      listBuf = [];
+    }
+  };
+  for (const rawLine of md.split('\n')) {
+    const line = rawLine.replace(/\r$/, '');
+    if (line.trimStart().startsWith('```')) {
+      if (inCode) { out.push('<pre><code>' + esc(codeBuf.join('\n')) + '</code></pre>'); codeBuf = []; inCode = false; }
+      else { flushList(); inCode = true; }
+      continue;
+    }
+    if (inCode) { codeBuf.push(line); continue; }
+    if (/^### /.test(line)) { flushList(); out.push('<h3>' + inline(line.slice(4)) + '</h3>'); continue; }
+    if (/^## /.test(line)) { flushList(); out.push('<h3>' + inline(line.slice(3)) + '</h3>'); continue; }
+    if (/^- /.test(line)) { listBuf.push(line.slice(2)); continue; }
+    if (!line.trim()) { flushList(); continue; }
+    flushList();
+    out.push('<p>' + inline(line) + '</p>');
+  }
+  flushList();
+  if (inCode) out.push('<pre><code>' + esc(codeBuf.join('\n')) + '</code></pre>');
+  return out.join('\n');
+}
+
+/* ---- interactive diagram definitions — the machine as it actually is ---- */
+export const DIAGRAMS = {
+  curation: {
+    title: 'Zero-Hallucination Resume Curation',
+    subtitle: 'How Orbit AI edits your resume without ever inventing a fact — every mutation is gated, grounded, and reversible.',
+    steps: [
+      { label: 'Profile Knowledge Graph', detail: 'Your verified facts — roles, bullets, skills, metrics — are the only raw material any edit may use. Nothing outside this graph exists as far as the copilot is concerned.' },
+      { label: 'Grounded @Skill Filter', detail: 'Skills like @quantify-impact constrain the model to rewording what is already true. Server-side, a digit-token gate drops any rewrite that introduces numbers absent from the source bullets.' },
+      { label: 'Draft Isolation Sandbox', detail: 'Edits accumulate in an in-memory draft working copy. Your master profile in SQLite is provably untouched — the autosave chain never fires for copilot edits.' },
+      { label: 'Before/After Mirror & Save', detail: 'The mirror slider shows exactly what changed at pixel level. Only an explicit click on Save to Active Profile — or Save as Tailored Copy — persists anything.' },
+    ],
+  },
+  extension: {
+    title: 'Thin Chrome Extension Fill-Broker',
+    subtitle: 'The browser never submits for you — the extension fills, you review, you press the button.',
+    steps: [
+      { label: 'Click Job in Dashboard', detail: 'You pick a role from the curated Jobs board — grounded against your verified skills, never scraped noise. One click arms the apply workflow.' },
+      { label: 'Backend Tailors PDF & Notes', detail: 'The backend renders a tailored PDF from your draft and prepares per-field answers from the knowledge graph — real facts, formatted for the portal.' },
+      { label: 'Extension Injects Fields', detail: 'The thin content script injects values via the DataTransfer API — the same trusted events real typing produces — so even shadow-DOM React portals fill correctly.' },
+      { label: 'Human Reviews & Submits', detail: 'Nothing auto-submits. You review every field on the real portal, fix anything odd, and press the submit button yourself. The robot types; the human decides.' },
+    ],
+  },
+  opencore: {
+    title: '4-Service Open-Core & Local Model Gateway',
+    subtitle: 'Free offline AI by default — cloud keys optional. Every inference returns validated structure or an honest error.',
+    steps: [
+      { label: 'Frontend + WASM Scorer', detail: 'The React workspace scores resumes in-process through a WASM engine — microsecond analysis, zero network. The UI never waits on a server for local truth.' },
+      { label: 'Backend Config Router', detail: 'orbitapply.config.toml decides where inference goes. The router probes the active provider honestly — the UI badge reflects real connectivity, never assumed health.' },
+      { label: 'Local Docker Qwen / Cloud', detail: 'qwen2.5:1.5b in Docker on :8000 handles rewriting free and offline; Azure/OpenAI keys plug into the same OpenAI-compatible interface when you want a bigger brain.' },
+      { label: 'Validated JSON Patch', detail: 'Model output is parsed, count-checked, digit-gated, and dropped back to deterministic fallback when malformed. You see real inference — or an honest fallback label, never a silent fake.' },
+    ],
+  },
+};
+
+const CATEGORY_ORDER = ['design', 'content', 'profile', 'tailor', 'interview'];
+const CATEGORY_TITLES = {
+  design: 'Design & UI', content: 'Resume Content', profile: 'Profile & Data',
+  tailor: 'Job Tailor & Cover', interview: 'Interview & Offer',
+};
+const CATEGORY_DIAGRAM_INTRO = {
+  design: 'curation', content: 'curation', profile: 'curation', tailor: 'curation', interview: 'curation',
+};
+
+function escHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Compile the full docs page HTML. appOrigin = where deep-links should target. */
+export function compileDocsPage(appOrigin) {
+  const examples = JSON.parse(readFileSync(join(DOCS_DIR, 'examples.json'), 'utf8'));
+  const layout = Handlebars.compile(readFileSync(join(DOCS_DIR, 'templates', 'layout.hbs'), 'utf8'));
+
+  const sections = [];
+  let html = '';
+  let secNum = 0;
+
+  // ---- workflow sections: prose + prompt library per category ----
+  for (const catId of CATEGORY_ORDER) {
+    secNum += 1;
+    const cat = examples[catId];
+    const md = readFileSync(join(DOCS_DIR, 'content', `${catId}.md`), 'utf8');
+    sections.push({ anchor: catId, title: CATEGORY_TITLES[catId] });
+    html += `<section class="doc-section" id="${catId}">`;
+    html += `<h2><span class="secnum">0${secNum}</span>${escHtml(CATEGORY_TITLES[catId])}</h2>`;
+    html += `<div class="secsub">${escHtml(cat.focus)}</div>`;
+    html += `<div class="doc-body">${renderMarkdown(md)}</div>`;
+    html += `<h3 style="margin-top:22px">Example prompts</h3>`;
+    for (const chip of cat.chips) {
+      const prompt = chip.prompt || '(opens the job-description editor)';
+      html += `<div class="prompt-card">`;
+      html += `<span class="prompt-behavior">${chip.behavior === 'send' ? 'auto-send' : 'compose'}</span>`;
+      html += `<span class="prompt-text" title="${escHtml(prompt)}">${escHtml(chip.label)}</span>`;
+      if (chip.prompt) html += `<button class="btn-mini" data-copy="${escHtml(chip.prompt)}">Copy</button>`;
+      html += `<a class="btn-mini primary" href="${appOrigin}/?mode=orbitai&amp;cat=${catId}${chip.prompt ? `&amp;prompt=${encodeURIComponent(chip.prompt)}` : ''}" target="_blank" rel="noopener">Try in Orbit AI →</a>`;
+      html += `</div>`;
+    }
+    html += `</section>`;
+  }
+
+  // ---- architecture sections: interactive diagrams ----
+  const diagramSections = [
+    { anchor: 'diagram-curation', title: 'Zero-Hallucination Curation', key: 'curation' },
+    { anchor: 'diagram-extension', title: 'Extension Fill-Broker', key: 'extension' },
+    { anchor: 'diagram-opencore', title: 'Open-Core Model Gateway', key: 'opencore' },
+  ];
+  for (const ds of diagramSections) {
+    secNum += 1;
+    html += `<section class="doc-section" id="${ds.anchor}">`;
+    html += `<h2><span class="secnum">0${secNum}</span>${escHtml(ds.title)}</h2>`;
+    html += `<div class="secsub">Interactive — auto-advances every few seconds. Click any step, or pause the walkthrough.</div>`;
+    html += `<div class="diagram" data-diagram="${ds.key}"></div>`;
+    html += `</section>`;
+  }
+
+  const sectionsAll = sections;
+  return layout({
+    sections: sectionsAll,
+    diagramSections,
+    content: new Handlebars.SafeString(html),
+    appOrigin,
+    appOriginJson: JSON.stringify(appOrigin),
+    diagramsJson: undefined, // diagrams injected below via placeholder replace
+  }).replace('<script>window.DOCS_APP_ORIGIN', `<script>window.DOCS_DIAGRAMS = ${JSON.stringify(DIAGRAMS)};</script>\n<script>window.DOCS_APP_ORIGIN`);
+}
+
+/** Wire the docs routes onto the express app. */
+export function registerDocsRoutes(app, { appOrigin }) {
+  app.get('/docs', (req, res) => {
+    try {
+      res.type('html').send(compileDocsPage(appOrigin));
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+  app.get('/docs/docs-diagram.js', (req, res) => {
+    res.type('application/javascript').send(readFileSync(join(DOCS_DIR, 'docs-diagram.js'), 'utf8'));
+  });
+}

@@ -9,6 +9,7 @@ import type { ResumeProfile } from '../types';
 import { clampDesignConfig, createHistoryStack, DEFAULT_RESUME_DESIGN } from '../lib/resumeDesign';
 import { applyCopilotPatchToProfile } from '../lib/copilotPatch';
 import { COPILOT_CATEGORY_LIST, DEFAULT_CATEGORY, getCategory, type CopilotCategoryId } from '../lib/copilotCategories';
+import { deepLink } from '../lib/deepLink';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { SwarmCanvas, type SwarmTarget } from './SwarmCanvas';
 import { LocalVoiceEngine, type VoiceProgress } from '../services/localVoiceEngine';
@@ -222,6 +223,24 @@ export function OrbitAiChatTab({
      undo/redo stack and compare slider are shared across all categories. ---- */
   const [category, setCategory] = useState<CopilotCategoryId>(DEFAULT_CATEGORY);
   const activeCategory = getCategory(category);
+  const [examplesOpen, setExamplesOpen] = useState(true);
+  // docs portal is served by the backend — same-origin in production/electron,
+  // explicit backend port against the vite dev server
+  const docsBase = `${window.location.port === '5173' ? 'http://127.0.0.1:4177' : ''}/docs`;
+
+  /* ---- deep-link hydration: ?mode=orbitai&cat=X&prompt=Y from the docs
+     portal's "Try in Orbit AI →" buttons. Parsed once at module load (see
+     lib/deepLink.ts) — here we only apply category + composer prefill. ---- */
+  useEffect(() => {
+    if (deepLink.cat && ['design', 'content', 'profile', 'tailor', 'interview'].includes(deepLink.cat)) {
+      setCategory(deepLink.cat as CopilotCategoryId);
+    }
+    if (deepLink.prompt) {
+      setInput(deepLink.prompt);
+      window.setTimeout(() => inputRef.current?.focus(), 150);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /* ---- chat state ---- */
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -491,6 +510,16 @@ export function OrbitAiChatTab({
           >
             <SlidersHorizontal size={11} /> Skills
           </button>
+          <a
+            href={docsBase}
+            target="_blank"
+            rel="noopener"
+            data-testid="open-docs-portal"
+            title="Docs & Guides — interactive workflow documentation"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
+          >
+            <FileText size={11} /> Guides ↗
+          </a>
         </div>
 
         {/* workflow category sub-tabs — switching scopes the focus, starter
@@ -771,6 +800,47 @@ export function OrbitAiChatTab({
               Listening… Click to finish
             </button>
           ) : null}
+
+          {/* persistent quick examples strip — stays visible even after the
+              conversation starts, so switching sub-tabs always shows what the
+              active workflow can do. Each chip deep-links to its docs guide. */}
+          <div className="mb-1.5" data-testid="quick-examples-strip">
+            <button
+              onClick={() => setExamplesOpen((o) => !o)}
+              className="flex items-center gap-1 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#94A3B8] hover:text-[#0052CC] transition-colors px-1 mb-1"
+              data-testid="quick-examples-toggle"
+            >
+              <ChevronDown size={10} className={`transition-transform ${examplesOpen ? '' : '-rotate-90'}`} />
+              Quick examples — {activeCategory.label}
+            </button>
+            {examplesOpen && (
+              <div className="flex flex-wrap gap-1.5 px-0.5">
+                {activeCategory.chips.map((chip) => (
+                  <span key={chip.label} className="group inline-flex items-center rounded-full border border-[#E2E8F0] bg-white hover:border-[#0052CC] transition-colors overflow-hidden">
+                    <button
+                      onClick={() => activateChip(chip)}
+                      data-testid={`strip-chip-${chip.label.slice(0, 20).replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`}
+                      title={chip.prompt || 'Opens the job-description editor'}
+                      className="px-2.5 py-1 text-[10px] font-medium text-[#475569] group-hover:text-[#0052CC] transition-colors"
+                    >
+                      {chip.label}
+                    </button>
+                    <a
+                      href={`${docsBase}#${chip.guide}`}
+                      target="_blank"
+                      rel="noopener"
+                      title="Open the matching guide in Docs & Guides"
+                      data-testid={`strip-guide-${chip.label.slice(0, 16).replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`}
+                      className="hidden group-hover:inline-flex items-center px-1.5 py-1 text-[9px] font-semibold text-[#94A3B8] hover:text-[#0052CC] border-l border-[#E2E8F0] transition-colors"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      Guide ↗
+                    </a>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
 
           {/* elevated composer card */}
           <div className="relative rounded-2xl border border-[#CBD5E1] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.07)]" data-testid="composer-card">

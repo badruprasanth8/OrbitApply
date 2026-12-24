@@ -365,3 +365,23 @@ qwen2.5:1.5b rewrites are **conservative** — strengthened verbs, dropped redun
 | Tailor with attached JD | ✅ server probe: 6 matching skills moved to front, honest gaps reported (acquisition, stakeholder, automation…), zero invented skills — client permutation guard enforced |
 | Compose-mode chips | ✅ seed composer text with cursor at end for user completion |
 | Unit tests | ✅ 16/16 category contract tests — client/server category ids pinned, tool subsets mirrored, router coverage, mutation validation, patch-resolver safety (invented-skill rejection) |
+
+## 8. Persistent Quick Examples Strip + Interactive `.hbs` Docs Portal (2026-12-24, fifth pass)
+
+**User-reported problem:** after editing in Design & UI and switching to Resume Content, the starter examples had vanished (they only rendered in the empty chat state), leaving no discoverability of what each workflow supports.
+
+**Fix 1 — persistent Quick Examples strip** (`OrbitAiChatTab.tsx`): collapsible chip bar directly above the composer, always visible regardless of chat history, updating per sub-tab. Each chip activates its prompt (send/compose semantics preserved) and carries a hover-revealed `Guide ↗` deep-link into the matching docs-portal section. Browser-verified: crimson edit in Design -> switch to Resume Content with chat history -> strip present with content examples (`@quantify-impact polish my bullets` etc.), collapse toggle works, 3 guide links wired.
+
+**Fix 2 — built-in interactive docs portal** (`GET /docs`, ~27KB self-contained):
+- `docs/templates/layout.hbs` + `docs/content/*.md` compiled server-side by `server/docsServer.mjs` through real Handlebars; markdown subset renderer escapes all raw HTML (tested: `<script>` injection impossible)
+- **`docs/examples.json` is the single canonical registry** feeding BOTH the in-app chips and the docs prompt library — drift impossible by construction, pinned by contract test
+- Devin-blog-style interactive diagrams (`docs/docs-diagram.js`): 3 workflows (Zero-Hallucination Curation, Extension Fill-Broker, Open-Core Model Gateway), each `01 -> 02 -> 03 -> 04` SVG node flow with animated dashed arrows, auto-advance (2.8s/step) + progress bar + Pause/Play + clickable step pills/nodes
+- Every example prompt card: `Copy` button (with Copied ✓ feedback) + `Try in Orbit AI ->` deep-link `/?mode=orbitai&cat=X&prompt=Y`
+
+**Fix 3 — deep-link round trip:** `src/lib/deepLink.ts` captures query params once at module load (immune to React effect ordering), scrubs the URL immediately. App.tsx hydrates initial `mode`; OrbitAiChatTab hydrates category + composer prefill.
+
+**Browser-verified (1440×900):** docs structure 8 sections / 3 SVG diagrams / 12 nodes / 18 prompt cards / 18 try-buttons; auto-advance step 0→1; pause freezes step with Play label; pill-click jumps to step 3 with correct detail; pill+node+detail state machine verified consistent; copy feedback live; deep-link lands on Orbit AI with Resume Content active, composer exactly pre-filled, URL scrubbed. Zero console errors.
+
+**Notable non-bug uncovered during verification:** "navy accent" edits produced no draft bar — investigation traced this to the active browser profile being the navy-accented tailored copy saved during earlier draft testing. Applying navy to an already-navy profile is a genuine content no-op, and `dirty` correctly stays false. The draft-isolation no-op semantics are working exactly as designed; crimson (a real change) confirmed the mechanism.
+
+**Tests:** 10/10 docs-portal contract tests (compilation, escaping, registry pinning, deep-link targets, diagram definitions) + 16/16 category contract tests still green.

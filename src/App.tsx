@@ -5,6 +5,7 @@ import type { AccountItem, ApplicationRecord, AutoApplyConfig, NamedProfile, Res
 import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB_COLORS, buildPresetProfiles } from './data/defaults';
 import type { ProfileTabOps } from './components/ProfileStage';
 import { getState, putState } from './lib/api';
+import { deepLink } from './lib/deepLink';
 import { initWasmEngine, getWasmEngineState, analyzeResume } from './wasm/engine';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
 import { AddAccountModal } from './components/AddAccountModal';
@@ -64,7 +65,11 @@ export default function App() {
     return () => window.removeEventListener('orbit:otp-awaiting', handler);
   }, []);
 
-  const [mode, setMode] = useState<WorkspaceMode>('status');
+  // deep-link initial mode — the docs portal's "Try in Orbit AI →" buttons
+  // open /?mode=orbitai&cat=X&prompt=Y; captured once at module load
+  const [mode, setMode] = useState<WorkspaceMode>(() =>
+    deepLink.mode === 'orbitai' ? 'orbitai' : 'status',
+  );
   const [activeAccountId, setActiveAccountId] = useState(DEFAULT_ACCOUNTS[0]?.id ?? '');
   const [showAddAccount, setShowAddAccount] = useState(false);
   const [showApplications, setShowApplications] = useState(false);

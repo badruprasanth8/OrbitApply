@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OrbitApply — Docs &amp; Guides</title>
+<style>
+  :root {
+    --canvas: #F8FAFC; --card: #FFFFFF; --ink: #0F172A; --muted: #64748B;
+    --cobalt: #0052CC; --cobalt-soft: #EFF6FF; --line: #E2E8F0; --amber: #F59E0B;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--canvas); color: var(--ink);
+    font-family: 'Inter', -apple-system, 'Segoe UI', sans-serif;
+    font-size: 14px; line-height: 1.65;
+  }
+  .shell { display: flex; min-height: 100vh; }
+  nav.side {
+    width: 230px; shrink: 0; flex-shrink: 0; background: var(--card);
+    border-right: 1px solid var(--line); padding: 22px 14px;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; padding: 0 8px 18px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  .brand-dot { width: 22px; height: 22px; border-radius: 7px; background: var(--cobalt); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+  .brand b { font-size: 13.5px; }
+  .brand span { display: block; font-size: 10px; color: var(--muted); font-weight: 400; }
+  nav.side a.navlink {
+    display: block; padding: 6px 10px; border-radius: 8px; color: var(--muted);
+    text-decoration: none; font-size: 12px; font-weight: 500; margin-bottom: 2px;
+  }
+  nav.side a.navlink:hover { background: var(--cobalt-soft); color: var(--cobalt); }
+  nav.side .navhead { font-size: 9.5px; text-transform: uppercase; letter-spacing: .08em; color: #94A3B8; margin: 16px 10px 6px; font-weight: 700; }
+  main { flex: 1; min-width: 0; max-width: 920px; padding: 34px 44px 90px; }
+  h1 { font-size: 26px; letter-spacing: -0.02em; margin: 0 0 6px; }
+  .lede { color: var(--muted); font-size: 14.5px; margin-bottom: 34px; max-width: 640px; }
+  section.doc-section { margin-bottom: 52px; scroll-margin-top: 20px; }
+  section.doc-section h2 { font-size: 18px; letter-spacing: -0.01em; margin: 0 0 4px; padding-top: 8px; }
+  section.doc-section h2 .secnum { color: var(--cobalt); font-family: 'JetBrains Mono', monospace; font-size: 13px; margin-right: 8px; }
+  section.doc-section .secsub { color: var(--muted); font-size: 12.5px; margin-bottom: 16px; }
+  .doc-body h3 { font-size: 14px; margin: 20px 0 6px; }
+  .doc-body p { margin: 8px 0; }
+  .doc-body ul { margin: 8px 0; padding-left: 20px; }
+  .doc-body li { margin: 3px 0; }
+  .doc-body code {
+    font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11.5px;
+    background: #F1F5F9; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px;
+  }
+  .doc-body pre {
+    background: #0F172A; color: #E2E8F0; border-radius: 10px; padding: 14px 16px;
+    overflow-x: auto; font-size: 12px; line-height: 1.55;
+  }
+  .doc-body pre code { background: none; border: 0; color: inherit; padding: 0; }
+  .doc-body strong { font-weight: 600; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 18px 20px; margin: 14px 0;
+  }
+
+  /* ---- interactive step diagram (Devin-blog style) ---- */
+  .diagram { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px 16px; margin: 18px 0; }
+  .diagram-title { font-size: 12.5px; font-weight: 700; margin-bottom: 4px; }
+  .diagram-sub { font-size: 11px; color: var(--muted); margin-bottom: 14px; }
+  .diagram-stage { position: relative; }
+  .diagram svg.flow { display: block; width: 100%; height: auto; }
+  .flow-node rect, .flow-node circle { transition: stroke-width .3s, filter .3s, opacity .3s; }
+  .flow-node { opacity: .38; transition: opacity .35s; cursor: pointer; }
+  .flow-node.active { opacity: 1; }
+  .flow-node.active .nodebox { stroke: var(--cobalt); stroke-width: 2.2; filter: drop-shadow(0 2px 8px rgba(0,82,204,.28)); }
+  .flow-arrow { stroke: #CBD5E1; stroke-width: 1.6; fill: none; stroke-dasharray: 5 4; }
+  .flow-arrow.lit { stroke: var(--cobalt); animation: dashmove 1s linear infinite; }
+  @keyframes dashmove { to { stroke-dashoffset: -9; } }
+  .step-pills { display: flex; gap: 6px; align-items: center; margin: 14px 0 10px; flex-wrap: wrap; }
+  .step-pill {
+    border: 1px solid var(--line); background: var(--canvas); color: var(--muted);
+    font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 600;
+    border-radius: 999px; padding: 3px 11px; cursor: pointer; transition: all .25s;
+  }
+  .step-pill:hover { border-color: var(--cobalt); color: var(--cobalt); }
+  .step-pill.active { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+  .step-detail {
+    min-height: 44px; font-size: 12.5px; color: var(--ink); background: var(--canvas);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; transition: opacity .2s;
+  }
+  .step-detail .step-kicker { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--cobalt); font-weight: 700; display: block; margin-bottom: 2px; }
+  .diagram-controls { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+  .btn-playpause {
+    display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line);
+    background: var(--card); border-radius: 8px; padding: 4px 12px; font-size: 11px;
+    font-weight: 600; color: var(--ink); cursor: pointer; transition: all .2s;
+  }
+  .btn-playpause:hover { border-color: var(--cobalt); color: var(--cobalt); }
+  .diagram-progress { flex: 1; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .diagram-progress i { display: block; height: 100%; background: var(--cobalt); width: 0%; transition: width .4s linear; }
+
+  /* ---- prompt library cards ---- */
+  .prompt-card {
+    display: flex; align-items: center; gap: 10px; background: var(--card);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; margin: 8px 0;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .prompt-card:hover { border-color: var(--cobalt); box-shadow: 0 2px 10px rgba(0,82,204,.08); }
+  .prompt-text { flex: 1; min-width: 0; font-family: 'JetBrains Mono', monospace; font-size: 11.5px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prompt-behavior { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: var(--canvas); border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; flex-shrink: 0; }
+  .btn-mini {
+    flex-shrink: 0; border: 1px solid var(--line); background: var(--card); color: var(--muted);
+    border-radius: 7px; padding: 4px 10px; font-size: 10.5px; font-weight: 600; cursor: pointer;
+    text-decoration: none; transition: all .2s; display: inline-flex; align-items: center; gap: 4px;
+  }
+  .btn-mini:hover { border-color: var(--cobalt); color: var(--cobalt); }
+  .btn-mini.primary { background: var(--cobalt); border-color: var(--cobalt); color: #fff; }
+  .btn-mini.primary:hover { background: #0043A6; }
+  .btn-mini.copied { border-color: #047857; color: #047857; }
+
+  .backlinks { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; }
+  .backlinks a { color: var(--cobalt); text-decoration: none; }
+  @media (max-width: 900px) {
+    nav.side { display: none; }
+    main { padding: 24px 18px 60px; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <nav class="side">
+    <div class="brand">
+      <span class="brand-dot">O</span>
+      <div><b>OrbitApply</b><span>Docs &amp; Guides</span></div>
+    </div>
+    <div class="navhead">Workflows</div>
+    {{#each sections}}
+    <a class="navlink" href="#{{anchor}}">{{title}}</a>
+    {{/each}}
+    <div class="navhead">Architecture</div>
+    {{#each diagramSections}}
+    <a class="navlink" href="#{{anchor}}">{{title}}</a>
+    {{/each}}
+  </nav>
+  <main>
+    <h1>Docs &amp; Guides</h1>
+    <p class="lede">Every Orbit AI workflow, with copy-ready example prompts and interactive step-by-step diagrams of how the machine actually works — no marketing abstractions.</p>
+
+    {{{content}}}
+
+    <div class="backlinks">
+      Served locally by the OrbitApply backend · examples are the same registry that powers the in-app Quick Examples strip · <a href="{{appOrigin}}" target="_blank" rel="noopener">Open the app →</a>
+    </div>
+  </main>
+</div>
+<script>window.DOCS_APP_ORIGIN = {{appOriginJson}};</script>
+<script src="/docs/docs-diagram.js"></script>
+</body>
+</html>

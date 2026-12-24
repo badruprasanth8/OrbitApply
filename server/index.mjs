@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getSystemResources } from './system/resources.mjs';
+import { registerDocsRoutes } from './docsServer.mjs';
 import { loadPlatformConfig, updatePlatformConfig, evaluateLowSpec, activeLlmProvider } from './config/platformConfig.mjs';
 import { describeProviders } from './ai/llmClient.mjs';
 import { getStagehandCapabilities } from './automation/stagehandRunner.mjs';
@@ -365,6 +366,16 @@ export function createApp() {
       }
     }
   };
+
+  // ---- built-in interactive docs portal (markdown + handlebars + animated
+  // step diagrams). Deep-links target the vite dev origin in development and
+  // same-origin when the SPA is served by this backend (production/electron).
+  {
+    // deep-links target the vite dev server in development; in the packaged
+    // electron app the SPA is same-origin. ORBIT_APP_ORIGIN overrides both.
+    const appOrigin = process.env.ORBIT_APP_ORIGIN ?? (process.versions.electron ? '' : 'http://localhost:5173');
+    registerDocsRoutes(app, { appOrigin });
+  }
 
   app.get('/api/health', async (req, res) => {
     res.json({
