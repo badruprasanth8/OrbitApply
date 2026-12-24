@@ -1,6 +1,6 @@
 # BDD Coverage Report — Living Documentation Verification
 
-**Result: 81/81 scenarios passed at 1440×900 · 81/81 at 1280×800 · 100% doc-to-BDD coverage · zero console errors**
+**Result: 86/86 scenarios passed at 1440×900 · 86/86 at 1280×800 · 100% doc-to-BDD coverage · zero console errors**
 
 OrbitApply's `/docs` portal is the authoritative, executable specification of the product: every documented behavior maps to at least one Gherkin scenario, every scenario runs against the live app (real Chromium, real backend, real Docker qwen inference), and the loop iterated until docs and reality agreed exactly.
 
@@ -9,7 +9,7 @@ OrbitApply's `/docs` portal is the authoritative, executable specification of th
 ```
 docs/content/0N-*.md          the human specification (6 module guides, 4-module manual)
         │  Spec: reference
-features/0N_*.feature         the executable specification (81 scenarios, 6 features)
+features/0N_*.feature         the executable specification (86 scenarios, 6 features)
         │  parsed by
 tests/bdd/gherkin.mjs         minimal honest Gherkin parser (no cucumber dep)
         │  executed through
@@ -29,14 +29,24 @@ The `/docs` portal is organized as 4 modules — Getting Started, System Archite
 |---|---|---|---|
 | 01 First-Time Setup | `01_setup.feature` | 7 | all pass |
 | 02 System Architecture & Extensions | `02_architecture.feature` | 9 | all pass |
-| 03 Profiles & Resume Studio | `03_profiles_studio.feature` | 18 | all pass |
+| 03 Profiles & Resume Studio | `03_profiles_studio.feature` | 23 | all pass |
 | 04 Orbit AI, Subagents & Skills | `04_orbit_ai.feature` | 21 | all pass |
 | 05 Jobs, Company Directory & Extension Fill | `05_jobs_extension.feature` | 13 | all pass |
 | 06 Activity, Vault & Settings | `06_activity_settings.feature` | 12 | all pass |
 
 Verification surfaces used honestly per claim: real browser DOM at both viewports, real HTTP API contracts, real zip byte-structure parsing (central-directory inflater, not byte-scanning), real crypto roundtrips, compiled-document structure comparisons, and source-level contract proofs where the behavior is compile-time (shimmer wiring, undo/redo, memory threshold, print-path targeting).
 
-## What this iteration added (visual feedback + docs rebuild cycle)
+## What this iteration added (FlowCV-parity customization surface cycle)
+
+New executable coverage beyond the previous cycle — driven by the forensic competitive teardown (`COMPETITIVE_TEARDOWN_FLOWCV_VS_ORBITAPPLY.md`), closing the customization-depth gaps FlowCV held:
+
+- **WYSIWYG inline rich text** — bullets/summary/descriptions carrying the markdown-lite marker set compile into real `<strong>`/`<em>`/`<u>`/`<a>` spans in the packed document (engine-level scenario, 4 element types asserted).
+- **Footer band** — a two-page compile with footers enabled must render the candidate name, custom center text and correct `Page X of 2` numbering on *every* page.
+- **US Letter** — the same resume compiled in both formats must produce a wider, shorter Letter page (geometry asserted in px, not just config echoing).
+- **Granular accent targets** — accent applied to dates-only must recolor entry dates while section headings provably keep the primary color.
+- **Manual page breaks** — a break pinned before the skills section forces it onto page 2 even when page 1 has room (heading placement asserted per page).
+
+## What earlier iterations added (visual feedback + docs rebuild cycle)
 
 New executable coverage beyond the previous cycle:
 

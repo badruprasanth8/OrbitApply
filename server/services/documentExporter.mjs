@@ -143,7 +143,7 @@ export async function exportDocxBuffer(profile, design = {}) {
     sections: [{
       properties: {
         page: {
-          size: { width: 11906, height: 16838 }, // A4 in twips
+          size: design?.pageFormat === 'Letter' ? { width: 12240, height: 15840 } : { width: 11906, height: 16838 }, // twips per page format
           margin: { top: 680, right: 680, bottom: 680, left: 680 },
         },
       },

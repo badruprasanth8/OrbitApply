@@ -70,7 +70,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "white",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -129,7 +146,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "white",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -188,7 +222,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "white",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -247,7 +298,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "white",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -306,7 +374,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "accent",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -365,7 +450,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "accent",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -424,7 +526,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "white",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -483,7 +602,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "accent",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -542,7 +678,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "accent",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -601,7 +754,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "accent",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -660,7 +830,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "soft-tint",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -719,7 +906,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "soft-tint",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -778,7 +982,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "white",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -837,7 +1058,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "accent",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -896,7 +1134,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "white",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -955,7 +1210,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "accent",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -1014,7 +1286,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "white",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -1073,7 +1362,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "white",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -1132,7 +1438,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "accent",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -1191,7 +1514,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "soft-tint",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -1250,7 +1590,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "white",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -1309,7 +1666,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "soft-tint",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -1368,7 +1742,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "white",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   },
   {
@@ -1427,7 +1818,24 @@ export const GENERATED_TEMPLATE_PRESETS: GeneratedPreset[] = [
       "datePosition": "right",
       "hiddenSections": [],
       "sidebarFill": "white",
-      "paperTint": "pure-white"
+      "paperTint": "pure-white",
+      "spacingFactor": 1,
+      "accentTargets": {
+        "bullets": true,
+        "headings": false,
+        "dates": false,
+        "entryTitle": false,
+        "name": false
+      },
+      "photoSize": "medium",
+      "photoGrayscale": false,
+      "footer": {
+        "show": false,
+        "pageNumbers": true,
+        "text": "",
+        "includeName": false
+      },
+      "pageBreakBefore": []
     }
   }
 ];

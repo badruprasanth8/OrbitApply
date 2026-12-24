@@ -13,6 +13,7 @@ import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { AddSectionModal } from './AddSectionModal';
 import { KnowledgeGraphPanel } from './KnowledgeGraphPanel';
 import { buildProfileKnowledgeGraph } from '../lib/knowledgeGraph';
+import { RichInput, RichTextarea } from './RichTextToolbar';
 
 export interface ProfileTabOps {
   onSwitchTab: (id: string) => void;
@@ -420,11 +421,13 @@ export function ProfileStage({
   );
 
   const summaryEditor = (
-    <textarea
+    <RichTextarea
       className={`${inputCls} h-32 resize-none`}
       value={profile.summary}
-      onChange={(e) => set({ summary: e.target.value })}
-      placeholder="Professional summary with quantified impact…"
+      onChange={(v) => set({ summary: v })}
+      placeholder="Professional summary with quantified impact — select text and use the toolbar for bold, italic, underline or links"
+      rows={5}
+      testId="summary-editor"
     />
   );
 
@@ -463,12 +466,13 @@ export function ProfileStage({
             {exp.highlights.map((h, i) => (
               <div key={i} className="space-y-1">
                 <div className="flex gap-2">
-                  <input
+                  <RichInput
                     className={inputCls + ' bg-white'}
                     value={h}
                     placeholder="Quantified achievement bullet…"
-                    onChange={(e) =>
-                      updateExp(exp.id, { highlights: exp.highlights.map((x, xi) => (xi === i ? e.target.value : x)) })
+                    testId={`bullet-input-${exp.id}-${i}`}
+                    onChange={(v) =>
+                      updateExp(exp.id, { highlights: exp.highlights.map((x, xi) => (xi === i ? v : x)) })
                     }
                   />
                   <button
@@ -567,12 +571,13 @@ export function ProfileStage({
               updateSection(sec.id, { items: sec.items.map((x) => (x.id === item.id ? { ...x, date: e.target.value } : x)) })
             }
           />
-          <input
+          <RichInput
             className={inputCls + ' bg-white'}
             value={item.description}
-            placeholder="Description (optional)"
-            onChange={(e) =>
-              updateSection(sec.id, { items: sec.items.map((x) => (x.id === item.id ? { ...x, description: e.target.value } : x)) })
+            placeholder="Description (optional) — **bold**, *italic*, __underline__ supported"
+            testId={`extra-desc-${item.id}`}
+            onChange={(v) =>
+              updateSection(sec.id, { items: sec.items.map((x) => (x.id === item.id ? { ...x, description: v } : x)) })
             }
           />
         </div>

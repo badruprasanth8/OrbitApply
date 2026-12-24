@@ -83,7 +83,7 @@ export async function exportParametricPdf(profile, customization, { previewPageC
     await page.waitForFunction(() => window.__resumePageCount >= 1, null, { timeout: 10000 });
     const renderedPages = await page.evaluate(() => window.__resumePageCount);
     const pdf = await page.pdf({
-      format: 'A4',
+      format: customization?.pageFormat === 'Letter' ? 'Letter' : 'A4',
       printBackground: true,
       margin: { top: 0, right: 0, bottom: 0, left: 0 },
     });

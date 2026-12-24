@@ -39,6 +39,41 @@ const SECTION_CHOICES: Array<{
     blurb: 'Hackathons, recognition & honors',
     sample: { heading: 'Hackathon Winner', subheading: 'Event name', date: '2024', description: '' },
   },
+  {
+    key: 'interests',
+    title: 'Interests',
+    icon: 'interests',
+    blurb: 'Hobbies & interests that round out your profile',
+    sample: { heading: 'Open-source contribution', subheading: '', date: '', description: '' },
+  },
+  {
+    key: 'courses',
+    title: 'Courses',
+    icon: 'certificates',
+    blurb: 'Online courses, bootcamps & continuing education',
+    sample: { heading: 'Machine Learning Specialization', subheading: 'Coursera', date: '2024', description: '' },
+  },
+  {
+    key: 'publications',
+    title: 'Publications',
+    icon: 'publications',
+    blurb: 'Papers, articles & conference talks',
+    sample: { heading: 'Scaling Distributed Caches', subheading: 'Conference / Journal', date: '2024', description: 'Co-authored paper on cache consistency at scale.' },
+  },
+  {
+    key: 'references',
+    title: 'References',
+    icon: 'references',
+    blurb: 'Professional references with contact details',
+    sample: { heading: 'Jane Smith', subheading: 'Engineering Manager, Acme Corp', date: '', description: 'jane@example.com' },
+  },
+  {
+    key: 'custom',
+    title: 'Custom Section',
+    icon: 'custom',
+    blurb: 'Any other section — you choose the title',
+    sample: { heading: 'Entry title', subheading: 'Subtitle', date: '', description: 'Details…' },
+  },
 ];
 
 export function AddSectionModal({

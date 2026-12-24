@@ -2,6 +2,7 @@ import type { ResumeDesignConfig, ResumeProfile, ResumeSectionKey, ResumeTemplat
 
 export const ALL_SECTION_KEYS: ResumeSectionKey[] = [
   'summary', 'experience', 'skills', 'projects', 'education', 'certificates', 'languages', 'awards',
+  'interests', 'courses', 'publications', 'references', 'custom',
 ];
 
 export interface ResumeTemplateMeta {
@@ -698,10 +699,10 @@ export function clampDesignConfig(cfg: Partial<ResumeDesignConfig>): ResumeDesig
   merged.fontFamily = pick(merged.fontFamily, BODY_FONTS, 'Inter');
   merged.colorMode = pick(merged.colorMode, ['accent', 'banner', 'soft-tint'] as const, 'accent');
   merged.paperTint = pick(merged.paperTint, ['pure-white', 'warm-ivory'] as const, 'pure-white');
-  merged.headingStyle = pick(merged.headingStyle, ['underline', 'left-bar', 'pill', 'double-rule', 'minimal'] as const, 'underline');
+  merged.headingStyle = pick(merged.headingStyle, ['underline', 'left-bar', 'pill', 'double-rule', 'minimal', 'boxed', 'thick-rule', 'dotted', 'none'] as const, 'underline');
   merged.skillStyle = pick(merged.skillStyle, ['soft-pills', 'outline-tags', 'inline-dots', 'compact-list'] as const, 'soft-pills');
   merged.photoLayout = pick(merged.photoLayout, ['sidebar-circle', 'header-right', 'none'] as const, 'none');
-  merged.bulletStyle = pick(merged.bulletStyle, ['disc', 'timeline', 'dash'] as const, 'disc');
+  merged.bulletStyle = pick(merged.bulletStyle, ['disc', 'timeline', 'dash', 'none'] as const, 'disc');
   merged.datePosition = pick(merged.datePosition, ['right', 'below'] as const, 'right');
   merged.sidebarSide = pick(merged.sidebarSide, ['left', 'right'] as const, 'left');
   merged.hiddenSections = Array.isArray(merged.hiddenSections)
@@ -717,6 +718,7 @@ export function clampDesignConfig(cfg: Partial<ResumeDesignConfig>): ResumeDesig
     lineHeight: clamp(merged.lineHeight, 1.15, 1.6, 0.05),
     marginXMm: clamp(merged.marginXMm, 10, 24, 2),
     marginYMm: clamp(merged.marginYMm, 10, 24, 2),
+    spacingFactor: clamp(merged.spacingFactor ?? 1, 0.8, 1.25, 0.05),
   };
 }
 

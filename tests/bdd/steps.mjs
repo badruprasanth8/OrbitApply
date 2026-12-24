@@ -1247,5 +1247,152 @@ export function buildRegistry() {
     assert(chips, 'city hub chips missing — mouse-free exploration affordance absent');
   });
 
+  /* ---------- extended parametric customization surface ---------- */
+
+  // shared probe: compile through the real server pipeline, then lay the
+  // document out in a browser page running the SAME packer bootstrap the
+  // preview iframe and PDF export execute — assertions read the packed DOM
+  async function compileAndPack(ctx, profile, customization) {
+    const res = await fetch(`${api(ctx)}/api/export/preview-html`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile, customization }),
+    });
+    assert(res.ok, `preview-html compile failed: ${res.status}`);
+    const { html } = await res.json();
+    const probePage = await ctx.page.context().newPage();
+    try {
+      await probePage.setContent(html, { waitUntil: 'load' });
+      await probePage.waitForFunction(() => window.__resumePageCount > 0, null, { timeout: 8000 });
+      return await probePage.evaluate(() => {
+        const pages = Array.from(document.querySelectorAll('.resumePage'));
+        return {
+          count: window.__resumePageCount,
+          pageW: pages[0]?.getBoundingClientRect().width ?? 0,
+          pageH: pages[0]?.getBoundingClientRect().height ?? 0,
+          strong: document.querySelectorAll('.resumePage strong').length,
+          em: document.querySelectorAll('.resumePage em').length,
+          u: document.querySelectorAll('.resumePage u').length,
+          anchors: document.querySelectorAll('.resumePage a[href]').length,
+          footers: pages.map((pg) => {
+            const f = pg.querySelector('div[style*="bottom:5mm"]');
+            return f ? f.textContent.replace(/\s+/g, ' ').trim() : '';
+          }),
+          pageHeadings: pages.map((pg) =>
+            Array.from(pg.querySelectorAll('[data-block="heading"]')).map((h) => (h.textContent ?? '').trim())),
+          dateColor: (() => {
+            const d = document.querySelector('.resumePage span[style*="float:right"]');
+            return d ? d.style.color : '';
+          })(),
+          headingColor: (() => {
+            const h = document.querySelector('.resumePage [data-block="heading"]');
+            return h ? h.style.color : '';
+          })(),
+        };
+      });
+    } finally {
+      await probePage.close();
+    }
+  }
+
+  const richProfile = {
+    fullName: 'Rio Ferreira', headline: 'Platform Engineer',
+    email: 'rio@example.com', phone: '+1 555 0188', location: 'Denver, CO',
+    summary: 'Engineer with **deep** systems experience.',
+    experience: [{
+      id: 'x1', company: 'Northwind', role: 'Senior Engineer', duration: '2020 - Present',
+      highlights: [
+        'Shipped **distributed cache** cutting p99 latency *by 62 percent*',
+        'Migrated __legacy monolith__ to services — see [writeup](https://example.com/post)',
+      ],
+    }],
+    skills: ['Rust', 'Go', 'Kubernetes'],
+    education: 'B.S. Computer Science',
+  };
+
+  r.register('I compile a resume whose bullets carry markdown-lite markers', async (ctx) => {
+    ctx.vars.richProbe = await compileAndPack(ctx, richProfile, { layout: 'single' });
+  });
+
+  r.register('the packed document renders strong em underline and anchor elements', async (ctx) => {
+    const p = ctx.vars.richProbe;
+    assert(p, 'rich probe missing — compile step did not run');
+    assert(p.strong >= 2, `expected bold spans from **markers**, got ${p.strong}`);
+    assert(p.em >= 1, `expected italic spans from *markers*, got ${p.em}`);
+    assert(p.u >= 1, `expected underline spans from __markers__, got ${p.u}`);
+    assert(p.anchors >= 1, `expected rendered anchor from [label](url), got ${p.anchors}`);
+  });
+
+  r.register('I compile a two-page resume with the footer band enabled', async (ctx) => {
+    const experience = Array.from({ length: 8 }, (_, i) => ({
+      company: `Company ${i + 1} Ltd`, role: 'Senior Engineer', duration: '2020 - 2022',
+      highlights: [
+        'Led migration of legacy services to event-driven architecture, cutting latency 38%',
+        'Mentored four engineers through structured pairing and design review',
+        'Shipped observability stack across 12 production services',
+      ],
+    }));
+    ctx.vars.footerProbe = await compileAndPack(ctx,
+      { ...richProfile, experience, summary: '' },
+      {
+        layout: 'single',
+        footer: { show: true, includeName: true, pageNumbers: true, text: 'References available' },
+      });
+  });
+
+  r.register('every packed page carries a footer with the candidate name and Page X of 2', async (ctx) => {
+    const p = ctx.vars.footerProbe;
+    assert(p, 'footer probe missing — compile step did not run');
+    assert(p.count === 2, `expected 2 packed pages, got ${p.count}`);
+    assert(p.footers.length === 2 && p.footers.every((f) => f.length > 0), 'footer band missing on a packed page');
+    assert(p.footers[0].includes('Rio Ferreira'), `footer missing candidate name: "${p.footers[0]}"`);
+    assert(p.footers[0].includes('Page 1 of 2'), `footer page numbering wrong on page 1: "${p.footers[0]}"`);
+    assert(p.footers[1].includes('Page 2 of 2'), `footer page numbering wrong on page 2: "${p.footers[1]}"`);
+    assert(p.footers[0].includes('References available'), `footer custom text missing: "${p.footers[0]}"`);
+  });
+
+  r.register('I compile the same resume in A4 and in US Letter', async (ctx) => {
+    ctx.vars.a4Probe = await compileAndPack(ctx, richProfile, { layout: 'single', pageFormat: 'A4' });
+    ctx.vars.letterProbe = await compileAndPack(ctx, richProfile, { layout: 'single', pageFormat: 'Letter' });
+  });
+
+  r.register('the Letter page is wider and shorter than the A4 page', async (ctx) => {
+    const { a4Probe, letterProbe } = ctx.vars;
+    assert(a4Probe && letterProbe, 'format probes missing — compile step did not run');
+    assert(letterProbe.pageW > a4Probe.pageW + 5, `Letter width ${letterProbe.pageW} should exceed A4 width ${a4Probe.pageW}`);
+    assert(letterProbe.pageH < a4Probe.pageH - 5, `Letter height ${letterProbe.pageH} should be less than A4 height ${a4Probe.pageH}`);
+  });
+
+  r.register('I compile a resume with accent applied to dates only', async (ctx) => {
+    ctx.vars.accentProbe = await compileAndPack(ctx, richProfile, {
+      layout: 'single',
+      colors: { primary: '#111827', accent: '#BE123C', sidebarBg: '#111827', sidebarText: '#FFFFFF', bodyText: '#1F2937', mutedText: '#6B7280', pageBg: '#FFFFFF' },
+      accentTargets: { bullets: false, headings: false, dates: true, entryTitle: false, name: false },
+    });
+  });
+
+  r.register('entry dates carry the accent color while section headings do not', async (ctx) => {
+    const p = ctx.vars.accentProbe;
+    assert(p, 'accent probe missing — compile step did not run');
+    assert(/be123c/i.test(p.dateColor) || /rgb\(190,\s*18,\s*60\)/.test(p.dateColor), `dates should carry accent #BE123C, got "${p.dateColor}"`);
+    assert(!/be123c/i.test(p.headingColor) && !/rgb\(190,\s*18,\s*60\)/.test(p.headingColor), `headings should NOT carry accent when untoggled, got "${p.headingColor}"`);
+  });
+
+  r.register('I compile a resume with a page break before the skills section', async (ctx) => {
+    ctx.vars.breakProbe = await compileAndPack(ctx, richProfile, {
+      layout: 'single',
+      pageBreakBefore: ['skills'],
+    });
+  });
+
+  r.register('the skills heading starts page 2 even when page 1 has room', async (ctx) => {
+    const p = ctx.vars.breakProbe;
+    assert(p, 'break probe missing — compile step did not run');
+    assert(p.count === 2, `expected page break to force 2 pages, got ${p.count}`);
+    const p1 = p.pageHeadings[0] ?? [];
+    const p2 = p.pageHeadings[1] ?? [];
+    assert(!p1.some((h) => /skills/i.test(h)), `skills heading leaked onto page 1: ${p1.join(', ')}`);
+    assert(p2.some((h) => /skills/i.test(h)), `skills heading missing from page 2: ${p2.join(', ')}`);
+  });
+
   return r;
 }

@@ -54,7 +54,7 @@ export type ResumeTemplateId =
 
 export type ResumeTemplateCategory = 'Simple' | 'Modern' | 'Creative' | 'Executive' | 'Technical' | 'International';
 
-export type ResumeSectionKey = 'summary' | 'experience' | 'skills' | 'projects' | 'education' | 'certificates' | 'languages' | 'awards';
+export type ResumeSectionKey = 'summary' | 'experience' | 'skills' | 'projects' | 'education' | 'certificates' | 'languages' | 'awards' | 'interests' | 'courses' | 'publications' | 'references' | 'custom';
 
 export interface ExtraResumeSection {
   id: string;
@@ -82,14 +82,22 @@ export interface ResumeDesignConfig {
   headingFontFamily?: 'DM Sans' | 'Playfair Display' | 'Source Serif 4' | 'Plus Jakarta Sans' | 'Space Grotesk' | 'Georgia' | 'JetBrains Mono' | 'IBM Plex Sans';
   colorMode?: 'accent' | 'banner' | 'soft-tint';
   paperTint?: 'pure-white' | 'warm-ivory';
-  headingStyle?: 'underline' | 'left-bar' | 'pill' | 'double-rule' | 'minimal';
+  headingStyle?: 'underline' | 'left-bar' | 'pill' | 'double-rule' | 'minimal' | 'boxed' | 'thick-rule' | 'dotted' | 'none';
   skillStyle?: 'soft-pills' | 'outline-tags' | 'inline-dots' | 'compact-list';
-  bulletStyle?: 'disc' | 'timeline' | 'dash';
+  bulletStyle?: 'disc' | 'timeline' | 'dash' | 'none';
   datePosition?: 'right' | 'below';
   sidebarSide?: 'left' | 'right';
   hiddenSections?: ResumeSectionKey[];
   /** Where a profile headshot renders: circular in the matte sidebar, rounded-square flush-right in the header, or never (ATS-pure). */
   photoLayout?: 'sidebar-circle' | 'header-right' | 'none';
+  /** extended parametric keys — round-tripped verbatim through the design object */
+  pageFormat?: 'A4' | 'Letter';
+  spacingFactor?: number;
+  accentTargets?: { bullets?: boolean; headings?: boolean; dates?: boolean; entryTitle?: boolean; name?: boolean };
+  photoSize?: 'small' | 'medium' | 'large';
+  photoGrayscale?: boolean;
+  footer?: { show?: boolean; pageNumbers?: boolean; text?: string; includeName?: boolean };
+  pageBreakBefore?: string[];
 }
 
 export interface ResumeProfile {

@@ -24,6 +24,24 @@ Every template in the gallery is a **pure JSON preset** (`templates/<id>.json`) 
 
 **100% inline-styled canvas.** Inside the resume canvas there are zero external CSS classes: every color, `mm` margin, `pt` font size, line height and `%` column split is a self-contained inline `style` attribute. The document therefore renders pixel-identically in the editor, the print path, and headless Chromium — there is nothing upstream that can drift.
 
+## WYSIWYG inline rich text
+
+Summary, achievement bullets and entry descriptions support inline formatting — **bold**, *italic*, underline and links — through a floating mini-toolbar that appears when you focus the field. Select text, click a format, and the live preview renders it instantly. Under the hood the value stays plain text carrying a safe markdown-lite marker set (`**bold**`, `*italic*`, `__underline__`, `[label](url)`), which the engine expands into real styled spans. Because the markers are applied only *after* HTML-escaping, there is no injection surface — what you type is always exactly what prints, in preview, print, PDF and Word alike.
+
+## The deep customization surface
+
+The Customize studio exposes the full parametric depth of the engine:
+
+- **Granular accent targets** — apply the accent color independently to bullet markers, section headings, entry titles, dates, or your name. Five independent toggles, combinable freely.
+- **Nine heading rule styles** — underline, left bar, pill, boxed, thick rule, double rule, dotted, minimal, or none.
+- **Entry & section spacing** — a global vertical-rhythm multiplier (80%–125%) that compacts or airs out every block proportionally.
+- **Page format** — A4 (210×297mm) or US Letter, honored identically in preview, print, PDF *and* the editable Word export.
+- **Photo controls** — small/medium/large sizing and a grayscale filter for strict-parser-friendly monochrome.
+- **Footer band** — an optional footer inside the bottom margin of every page, with independent slots: your name (left), custom center text such as *"References available on request"*, and live `Page X of N` numbering (right). Because the footer is absolutely positioned inside the margin zone, it never disturbs pagination — parity holds.
+- **Manual page breaks** — any section can be pinned to start on a fresh page with one click in the section-order list; the packer honors it even when the previous page has room.
+- **Bullet styles** — disc, timeline, dash, or marker-free.
+- **Fifteen section types** — beyond the core five, add Interests, Courses, Publications, References, Awards, Languages, Certificates, Projects or a fully Custom section from the catalog.
+
 ## Off-screen multi-page packer
 
 Resumes longer than one page are laid out by a deterministic **off-screen height packer**. Each section heading and experience entry is first measured in a hidden measurement root (`position: absolute; left: -10000px`) with real `getBoundingClientRect()` geometry — margins included — then packed into discrete `210mm × 297mm` `.resumePage` containers. The packer strictly keeps every **section heading attached to its first entry**: a heading is never orphaned at the bottom of a page, it moves to the next page together with its content. The A4 toolbar shows a live **`Page X of N`** indicator as you scroll.

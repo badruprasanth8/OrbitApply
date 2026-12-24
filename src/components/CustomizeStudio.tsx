@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { motion } from 'framer-motion';
-import { Minus, Plus, ArrowUp, ArrowDown, Eye, EyeOff, ChevronDown, Check } from 'lucide-react';
+import { Minus, Plus, ArrowUp, ArrowDown, Eye, EyeOff, ChevronDown, Check, FileDown } from 'lucide-react';
 import type { ResumeDesignConfig, ResumeSectionKey, ResumeTemplateCategory } from '../types';
 import {
   RESUME_TEMPLATES,
@@ -29,6 +29,11 @@ const SECTION_LABELS: Record<ResumeSectionKey, { label: string; icon: ResumeIcon
   certificates: { label: 'Certificates', icon: 'certificates' },
   languages: { label: 'Languages', icon: 'languages' },
   awards: { label: 'Awards', icon: 'awards' },
+  interests: { label: 'Interests', icon: 'interests' },
+  courses: { label: 'Courses', icon: 'certificates' },
+  publications: { label: 'Publications', icon: 'publications' },
+  references: { label: 'References', icon: 'references' },
+  custom: { label: 'Custom', icon: 'custom' },
 };
 
 const BODY_FONTS = ['DM Sans', 'Inter', 'Plus Jakarta Sans', 'IBM Plex Sans', 'Space Grotesk', 'Source Serif 4', 'Georgia', 'JetBrains Mono'] as const;
@@ -289,7 +294,7 @@ export function CustomizeStudio({
   const set = (patch: Partial<ResumeDesignConfig>) => onChange(clampDesignConfig({ ...d, ...patch }));
   const [category, setCategory] = useState<'All' | ResumeTemplateCategory>('All');
   const [designPane, setDesignPane] = useState<'templates' | 'customize'>('templates');
-  const [openCustomizeGroup, setOpenCustomizeGroup] = useState<'layout' | 'typography' | 'colors' | 'elements' | 'sections'>('layout');
+  const [openCustomizeGroup, setOpenCustomizeGroup] = useState<'layout' | 'typography' | 'colors' | 'elements' | 'sections' | 'footer'>('layout');
   const [presets, setPresets] = useState<CustomStylePreset[]>(() => loadCustomPresets());
   const [namingPreset, setNamingPreset] = useState(false);
   const [presetName, setPresetName] = useState('');
@@ -659,8 +664,12 @@ export function CustomizeStudio({
               { id: 'underline', label: 'Underline' },
               { id: 'left-bar', label: 'Left Bar' },
               { id: 'pill', label: 'Pill' },
+              { id: 'boxed', label: 'Boxed' },
+              { id: 'thick-rule', label: 'Thick Rule' },
               { id: 'double-rule', label: 'Double Rule' },
+              { id: 'dotted', label: 'Dotted' },
               { id: 'minimal', label: 'Minimal' },
+              { id: 'none', label: 'None' },
             ]}
           />
           <div className="grid grid-cols-2 gap-3">
@@ -704,6 +713,7 @@ export function CustomizeStudio({
                 { id: 'disc', label: 'Disc' },
                 { id: 'timeline', label: 'Timeline' },
                 { id: 'dash', label: 'Dash' },
+                { id: 'none', label: 'None' },
               ]}
             />
             <SegRow
@@ -716,6 +726,51 @@ export function CustomizeStudio({
               ]}
             />
           </div>
+          <div>
+            <span className="font-mono text-[11px] tracking-widest text-[#475569] block mb-1.5">APPLY ACCENT COLOR TO</span>
+            <div className="flex flex-wrap gap-1.5">
+              {([
+                ['bullets', 'Bullet markers'],
+                ['headings', 'Section headings'],
+                ['entryTitle', 'Entry titles'],
+                ['dates', 'Dates'],
+                ['name', 'Your name'],
+              ] as const).map(([key, label]) => {
+                const on = (d.accentTargets ?? { bullets: true })[key] ?? false;
+                return (
+                  <button
+                    key={key}
+                    data-testid={`accent-target-${key}`}
+                    onClick={() => set({ accentTargets: { ...(d.accentTargets ?? {}), [key]: !on } })}
+                    className={`px-2.5 py-1 rounded-full text-[11px] border transition-colors ${on ? 'bg-[#0052CC] border-[#0052CC] text-white' : 'border-[#E2E8F0] text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC]'}`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <SegRow
+              label="PHOTO SIZE"
+              value={d.photoSize ?? 'medium'}
+              onChange={(v) => set({ photoSize: v })}
+              options={[
+                { id: 'small', label: 'Small' },
+                { id: 'medium', label: 'Medium' },
+                { id: 'large', label: 'Large' },
+              ]}
+            />
+            <SegRow
+              label="PHOTO FILTER"
+              value={d.photoGrayscale ? 'gray' : 'color'}
+              onChange={(v) => set({ photoGrayscale: v === 'gray' })}
+              options={[
+                { id: 'color', label: 'Color' },
+                { id: 'gray', label: 'Grayscale' },
+              ]}
+            />
+          </div>
         </div>
       </Card>
 
@@ -723,17 +778,39 @@ export function CustomizeStudio({
       <Card id="customize-sections" title="SPACING & SECTIONS" open={openCustomizeGroup === 'sections'} onToggle={() => setOpenCustomizeGroup('sections')}>
         <div className="space-y-3.5 mb-4">
           <DiscreteStepper label="LINE HEIGHT" value={d.lineHeight} display={d.lineHeight.toFixed(2)} min={1.15} max={1.6} step={0.05} onChange={(v) => set({ lineHeight: v })} />
+          <DiscreteStepper label="ENTRY & SECTION SPACING" value={d.spacingFactor ?? 1} display={`${Math.round((d.spacingFactor ?? 1) * 100)}%`} min={0.8} max={1.25} step={0.05} onChange={(v) => set({ spacingFactor: v })} />
           <DiscreteStepper label="MARGINS X (L/R)" value={d.marginXMm} display={`${d.marginXMm}mm`} min={10} max={24} step={2} onChange={(v) => set({ marginXMm: v })} />
           <DiscreteStepper label="MARGINS Y (T/B)" value={d.marginYMm} display={`${d.marginYMm}mm`} min={10} max={24} step={2} onChange={(v) => set({ marginYMm: v })} />
+          <SegRow
+            label="PAGE FORMAT"
+            value={d.pageFormat ?? 'A4'}
+            onChange={(v) => set({ pageFormat: v })}
+            options={[
+              { id: 'A4', label: 'A4 (210×297mm)' },
+              { id: 'Letter', label: 'US Letter' },
+            ]}
+          />
         </div>
         <span className="font-mono text-[11px] tracking-widest text-[#475569] block mb-1.5">SECTION ORDER & VISIBILITY</span>
         <div className="space-y-1">
           {sectionOrder.map((key, idx) => {
             const isHidden = hidden.has(key);
+            const hasBreak = (d.pageBreakBefore ?? []).includes(key);
             return (
               <div key={key} className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg border transition-colors ${isHidden ? 'border-[#E2E8F0] bg-[#F1F3F5] opacity-60' : 'border-[#E2E8F0] bg-white'}`}>
                 <ResumeIcon name={SECTION_LABELS[key].icon} variant="outline" size={12} className="text-[#475569]" />
                 <span className={`text-[11px] flex-1 ${isHidden ? 'text-[#475569] line-through' : 'text-[#0F172A]'}`}>{SECTION_LABELS[key].label}</span>
+                <button
+                  data-testid={`pagebreak-${key}`}
+                  onClick={() => {
+                    const cur = d.pageBreakBefore ?? [];
+                    set({ pageBreakBefore: hasBreak ? cur.filter((k) => k !== key) : [...cur, key] });
+                  }}
+                  className={`p-0.5 transition-colors ${hasBreak ? 'text-[#0052CC]' : 'text-[#CBD5E1] hover:text-[#0052CC]'}`}
+                  title={hasBreak ? 'Remove page break before this section' : 'Start this section on a fresh page'}
+                >
+                  <FileDown size={11} />
+                </button>
                 <button
                   onClick={() => toggleHidden(key)}
                   className={`p-0.5 transition-colors ${isHidden ? 'text-[#D97706]' : 'text-[#10B981]'} hover:text-[#0052CC]`}
@@ -758,6 +835,55 @@ export function CustomizeStudio({
               </div>
             );
           })}
+        </div>
+      </Card>
+
+      {/* Footer — page numbers, name and custom text in the bottom margin */}
+      <Card id="customize-footer" title="FOOTER" open={openCustomizeGroup === 'footer'} onToggle={() => setOpenCustomizeGroup('footer')}>
+        <div className="space-y-3">
+          <SegRow
+            label="FOOTER BAND"
+            value={(d.footer?.show ?? false) ? 'on' : 'off'}
+            onChange={(v) => set({ footer: { ...(d.footer ?? {}), show: v === 'on' } })}
+            options={[
+              { id: 'off', label: 'Hidden' },
+              { id: 'on', label: 'Visible' },
+            ]}
+          />
+          {(d.footer?.show ?? false) && (
+            <>
+              <div className="grid grid-cols-2 gap-3">
+                <SegRow
+                  label="PAGE NUMBERS"
+                  value={(d.footer?.pageNumbers ?? true) ? 'on' : 'off'}
+                  onChange={(v) => set({ footer: { ...(d.footer ?? {}), pageNumbers: v === 'on' } })}
+                  options={[
+                    { id: 'on', label: 'Page X of N' },
+                    { id: 'off', label: 'Hidden' },
+                  ]}
+                />
+                <SegRow
+                  label="YOUR NAME"
+                  value={(d.footer?.includeName ?? false) ? 'on' : 'off'}
+                  onChange={(v) => set({ footer: { ...(d.footer ?? {}), includeName: v === 'on' } })}
+                  options={[
+                    { id: 'on', label: 'Shown left' },
+                    { id: 'off', label: 'Hidden' },
+                  ]}
+                />
+              </div>
+              <div>
+                <span className="font-mono text-[11px] tracking-widest text-[#475569] block mb-1.5">CENTER TEXT (OPTIONAL)</span>
+                <input
+                  data-testid="footer-text-input"
+                  className="w-full px-2.5 py-1.5 rounded-md border border-[#E2E8F0] text-[12px] text-[#0F172A] bg-white focus:outline-none focus:border-[#0052CC]"
+                  value={d.footer?.text ?? ''}
+                  placeholder="e.g. References available on request"
+                  onChange={(e) => set({ footer: { ...(d.footer ?? {}), text: e.target.value } })}
+                />
+              </div>
+            </>
+          )}
         </div>
       </Card>
       </>

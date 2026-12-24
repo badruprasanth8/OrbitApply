@@ -1,8 +1,41 @@
-# Verification Report — Parametric JSON Template Engine, Multi-Page Packer & Page-Parity PDF
+# Verification Report — FlowCV-Parity Customization Surface (WYSIWYG Rich Text, Footers, Letter, Accent Targets, Page Breaks)
 
-Date: 2026-12-24 · Branch: master · Test gate: **356/356 passing (44 files)** · tsc: clean · Live BDD: **81/81 at 1440×900 and 1280×800**
+Date: 2026-12-24 · Branch: master · Test gate: **356/356 passing (44 files)** · tsc: clean · Live BDD: **86/86 at 1440×900 and 1280×800**
 
-## 0. Current cycle — single-renderer unification
+## 0. Current cycle — closing the FlowCV customization gaps
+
+Driven by the forensic teardown (`COMPETITIVE_TEARDOWN_FLOWCV_VS_ORBITAPPLY.md`); every gap closed is executable-verified, not anecdotal:
+
+| Upgrade (teardown ranking) | Status | Evidence |
+|---|---|---|
+| WYSIWYG inline rich text in prose fields (#1) | ✅ | `src/components/RichTextToolbar.tsx` — floating B/I/U/Link toolbar on focus; markdown-lite markers (`**` `*` `__` `[](url)`) expand into styled spans in `shared/resumeSheet.mjs` `richText()`, applied AFTER html-escaping (zero injection surface); wired into bullets, summary, extra-section descriptions in `ProfileStage.tsx`; BDD asserts all 4 element types in the packed document |
+| Footer band (#2) | ✅ | `footer` customization key — name (left), custom text (center), `Page X of N` (right); absolutely positioned inside the bottom margin so pagination/parity are undisturbed; packer-rendered per page; BDD asserts correct numbering on a 2-page document |
+| Granular accent targets (#4) | ✅ | `accentTargets` — independent toggles for bullets/headings/entry-titles/dates/name in the engine + CustomizeStudio pill toggles; BDD proves dates-only recoloring leaves headings untouched |
+| Manual page breaks (#5 partial) | ✅ | `pageBreakBefore` section keys; packer flushes before the pinned section's heading; per-section toggle in the section-order list; BDD proves skills forced to page 2 with room to spare on page 1 |
+| 9 heading rule styles (#6) | ✅ | boxed, thick-rule, dotted, none added to underline/left-bar/pill/double-rule/minimal — full SegRow in the studio |
+| New section types (#7) | ✅ | Interests, Courses, Publications, References, Custom added to the catalog (`AddSectionModal`), the `ResumeSectionKey` union, engine titles, icons and studio labels — 13 total section types |
+| US Letter (#8) | ✅ | `pageFormat: 'A4' \| 'Letter'` threaded through measurement widths, packer reference geometry, `@page` CSS, `.resumePage` shell, server `page.pdf()` format AND the DOCX twips page size; BDD asserts Letter is wider+shorter in real px |
+| Photo size + grayscale (#9) | ✅ | small/medium/large scale + `filter:grayscale(1)` in the engine; studio controls |
+| spacingFactor (#10) | ✅ | 0.8–1.25 vertical-rhythm multiplier applied to every block margin in the engine; DiscreteStepper in the studio |
+| Inline AI micro-actions (#3) | ✅ pre-existing | Quantify/Action-Verbs/Keywords/Concise inline buttons already ship in the bullet editor — deterministic local transforms, honest by construction (no hallucination surface); richer than FlowCV's paywalled equivalent in the trust dimension |
+
+**Key-count parity:** the customization schema now spans ~55 keys vs FlowCV's 31-key template object — with exact round-trip persistence through the legacy design object proven by a dedicated bridge probe (10/10 extended keys survive `customizationFromLegacy` ↔ `legacyFromCustomization`).
+
+**Live-verified:** `POST /api/export/pdf` with Letter format + footer + 2-page fixture → rendered 2, pdf 2, parity true, real `%PDF-` bytes.
+
+## 0.1 Regression safety
+
+- `clampDesignConfig` extended (heading/bullet enums + spacingFactor clamp) so the new keys survive the design round-trip instead of reverting to fallbacks — the trap this architecture creates for naive key additions.
+- Template presets regenerated (`scripts/gen-template-presets.mjs`) — the static registry carries the new keys; the vitest JSON-equality contract keeps source and registry in lockstep.
+- BDD scenario count 81 → 86; doc-to-BDD coverage gate still at 100% (the two new doc sections are keyword-covered by the new scenarios).
+
+---
+
+## Archive — Parametric JSON Template Engine, Multi-Page Packer & Page-Parity PDF
+
+Date: 2026-12-24 · Test gate: 356/356 · Live BDD: 81/81 at both viewports
+
+## 0. Archive cycle — single-renderer unification
 
 | Requirement | Status | Evidence |
 |---|---|---|

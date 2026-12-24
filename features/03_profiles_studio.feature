@@ -97,3 +97,28 @@ Feature: Profiles & Resume Studio
   Scenario: Verified career evidence cards surface in the knowledge graph panel
     Given the backend is healthy
     Then the knowledge graph panel renders evidence-backed skill cards
+
+  Scenario: Rich text markers render as styled spans in the packed document
+    Given the backend is healthy
+    When I compile a resume whose bullets carry markdown-lite markers
+    Then the packed document renders strong em underline and anchor elements
+
+  Scenario: Footer band renders page numbers name and custom text on every page
+    Given the backend is healthy
+    When I compile a two-page resume with the footer band enabled
+    Then every packed page carries a footer with the candidate name and Page X of 2
+
+  Scenario: US Letter format produces wider shorter pages than A4
+    Given the backend is healthy
+    When I compile the same resume in A4 and in US Letter
+    Then the Letter page is wider and shorter than the A4 page
+
+  Scenario: Accent targets in the customization surface recolor only the toggled elements
+    Given the backend is healthy
+    When I compile a resume with accent applied to dates only
+    Then entry dates carry the accent color while section headings do not
+
+  Scenario: Manual page break forces the section onto a fresh page
+    Given the backend is healthy
+    When I compile a resume with a page break before the skills section
+    Then the skills heading starts page 2 even when page 1 has room

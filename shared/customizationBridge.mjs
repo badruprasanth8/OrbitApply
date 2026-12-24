@@ -39,6 +39,16 @@ export const DEFAULT_CUSTOMIZATION = {
   hiddenSections: [],
   sidebarFill: 'accent',
   paperTint: 'pure-white',
+  /** global vertical rhythm multiplier — 0.8 compact … 1.25 airy */
+  spacingFactor: 1,
+  /** granular accent application — which elements pick up the accent color */
+  accentTargets: { bullets: true, headings: false, dates: false, entryTitle: false, name: false },
+  photoSize: 'medium',
+  photoGrayscale: false,
+  /** footer band inside the bottom margin of every page */
+  footer: { show: false, pageNumbers: true, text: '', includeName: false },
+  /** section keys that always start on a fresh page */
+  pageBreakBefore: [],
 };
 
 function clampPct(n) {
@@ -99,6 +109,17 @@ export function customizationFromLegacy(design, showPhoto = false) {
   c.skillDisplay = skillMap[d.skillStyle ?? 'soft-pills'] ?? 'pills';
   c.showPhoto = Boolean(showPhoto) && (d.photoLayout ?? 'none') !== 'none';
   c.photoShape = d.photoLayout === 'header-right' ? 'rounded' : 'circle';
+
+  // extended parametric keys — these have no legacy representation of their
+  // own, so they round-trip through the design object verbatim
+  if (d.pageFormat === 'Letter') c.pageFormat = 'Letter';
+  c.spacingFactor = typeof d.spacingFactor === 'number' ? d.spacingFactor : 1;
+  c.accentTargets = { ...c.accentTargets, ...(d.accentTargets ?? {}) };
+  c.photoSize = d.photoSize ?? 'medium';
+  c.photoGrayscale = Boolean(d.photoGrayscale);
+  c.footer = { ...c.footer, ...(d.footer ?? {}) };
+  c.pageBreakBefore = [...(d.pageBreakBefore ?? [])];
+  if (d.bulletStyle === 'none') c.bulletStyle = 'none';
   return c;
 }
 
@@ -127,6 +148,13 @@ export function legacyFromCustomization(c) {
     sectionOrder: [...c.sectionOrder],
     hiddenSections: [...c.hiddenSections],
     photoLayout: c.showPhoto ? (c.photoShape === 'rounded' ? 'header-right' : 'sidebar-circle') : 'none',
+    pageFormat: c.pageFormat,
+    spacingFactor: c.spacingFactor,
+    accentTargets: { ...(c.accentTargets ?? {}) },
+    photoSize: c.photoSize,
+    photoGrayscale: Boolean(c.photoGrayscale),
+    footer: { ...(c.footer ?? {}) },
+    pageBreakBefore: [...(c.pageBreakBefore ?? [])],
   };
 }
 
@@ -138,5 +166,8 @@ export function mergeCustomization(base, patch) {
   out.sectionOrder = patch?.sectionOrder ? [...patch.sectionOrder] : [...base.sectionOrder];
   out.hiddenSections = patch?.hiddenSections ? [...patch.hiddenSections] : [...base.hiddenSections];
   out.columnSplit = patch?.columnSplit ? [...patch.columnSplit] : [...base.columnSplit];
+  out.accentTargets = { ...(base.accentTargets ?? {}), ...(patch?.accentTargets ?? {}) };
+  out.footer = { ...(base.footer ?? {}), ...(patch?.footer ?? {}) };
+  out.pageBreakBefore = patch?.pageBreakBefore ? [...patch.pageBreakBefore] : [...(base.pageBreakBefore ?? [])];
   return out;
 }

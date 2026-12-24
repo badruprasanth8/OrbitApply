@@ -20,10 +20,29 @@ import {
 export type ResumeLayout = 'single' | 'two-column' | 'sidebar-left' | 'sidebar-right';
 export type ResumeHeaderStyle = 'centered' | 'left-aligned' | 'banner' | 'split';
 export type ResumePhotoShape = 'circle' | 'rounded' | 'square';
+export type ResumePhotoSize = 'small' | 'medium' | 'large';
 export type ResumeSkillDisplay = 'pills' | 'comma-list' | 'grid' | 'bars';
-export type ResumeHeadingStyle = 'underline' | 'left-bar' | 'pill' | 'double-rule' | 'minimal';
-export type ResumeBulletStyle = 'disc' | 'timeline' | 'dash';
+export type ResumeHeadingStyle = 'underline' | 'left-bar' | 'pill' | 'double-rule' | 'minimal' | 'boxed' | 'thick-rule' | 'dotted' | 'none';
+export type ResumeBulletStyle = 'disc' | 'timeline' | 'dash' | 'none';
 export type ResumeDatePosition = 'right' | 'below';
+export type ResumePageFormat = 'A4' | 'Letter';
+
+/** granular accent application — which elements pick up the accent color */
+export interface ResumeAccentTargets {
+  bullets: boolean;
+  headings: boolean;
+  dates: boolean;
+  entryTitle: boolean;
+  name: boolean;
+}
+
+/** footer band inside the bottom margin of every page */
+export interface ResumeFooter {
+  show: boolean;
+  pageNumbers: boolean;
+  text: string;
+  includeName: boolean;
+}
 
 export interface ResumeMargins {
   top: number;
@@ -61,13 +80,15 @@ export interface ResumeCustomization {
   layout: ResumeLayout;
   /** [left%, right%] column split for two-column/sidebar layouts */
   columnSplit: [number, number];
-  pageFormat: 'A4';
+  pageFormat: ResumePageFormat;
   marginsMm: ResumeMargins;
   typography: ResumeTypography;
   colors: ResumeColors;
   headerStyle: ResumeHeaderStyle;
   showPhoto: boolean;
   photoShape: ResumePhotoShape;
+  photoSize: ResumePhotoSize;
+  photoGrayscale: boolean;
   skillDisplay: ResumeSkillDisplay;
   sectionOrder: string[];
   headingStyle: ResumeHeadingStyle;
@@ -78,6 +99,12 @@ export interface ResumeCustomization {
   sidebarFill: 'accent' | 'soft-tint' | 'white';
   /** paper tint for non-white editorial stock */
   paperTint: 'pure-white' | 'warm-ivory';
+  /** global vertical rhythm multiplier — 0.8 compact … 1.25 airy */
+  spacingFactor: number;
+  accentTargets: ResumeAccentTargets;
+  footer: ResumeFooter;
+  /** section keys that always start on a fresh page */
+  pageBreakBefore: string[];
 }
 
 export const DEFAULT_CUSTOMIZATION: ResumeCustomization = SHARED_DEFAULT as ResumeCustomization;

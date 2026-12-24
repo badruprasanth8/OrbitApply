@@ -18,7 +18,34 @@
 export const A4_WIDTH_MM = 210;
 export const A4_HEIGHT_MM = 297;
 
+/** physical page dimensions per format — A4 and US-Letter */
+export const PAGE_FORMATS = {
+  A4: { widthMm: 210, heightMm: 297 },
+  Letter: { widthMm: 215.9, heightMm: 279.4 },
+};
+
+export function pageDims(c) {
+  return PAGE_FORMATS[c?.pageFormat] ?? PAGE_FORMATS.A4;
+}
+
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/**
+ * Inline rich text — a safe markdown-lite subset for bullets, summaries and
+ * descriptions: **bold**, *italic*, __underline__, [label](https://url).
+ * Input is HTML-escaped FIRST, so no injection vector exists; only these
+ * four markers are then expanded into styled inline elements. This is the
+ * WYSIWYG contract: what the editor toolbar inserts is what the A4 renders.
+ */
+export function richText(s) {
+  let out = esc(s);
+  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+    '<a href="$2" style="color:inherit;text-decoration:underline;">$1</a>');
+  out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  out = out.replace(/__([^_]+)__/g, '<u>$1</u>');
+  out = out.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  return out;
+}
 
 function fontStack(name) {
   const serif = ['Georgia', 'Source Serif 4', 'Playfair Display'].includes(name);
@@ -41,24 +68,42 @@ const pt = (n) => (n * 96) / 72;
 /* block builders — each returns one atomic measurable HTML block      */
 /* ------------------------------------------------------------------ */
 
-function headingBlockHtml(title, c, widthMm) {
+/** vertical spacing scaled by spacingFactor (0.8 compact … 1.25 airy) */
+const sp = (c, mm) => (mm * (c.spacingFactor ?? 1)).toFixed(2);
+
+/** granular accent targets — which elements pick up the accent color */
+function accentOn(c, key) {
+  return Boolean((c.accentTargets ?? {})[key]);
+}
+
+function headingBlockHtml(title, c, widthMm, sectionKey) {
   const t = c.typography;
   const col = c.colors;
   const size = pt(t.baseFontSizePt + t.sectionHeadingOffsetPt + 1.5).toFixed(2);
   const text = esc(t.headingUppercase ? title.toUpperCase() : title);
-  const font = `font-family:${fontStack(t.headingFont)};font-size:${size}px;font-weight:700;letter-spacing:0.04em;color:${col.primary};`;
-  const base = `width:${widthMm}mm;box-sizing:border-box;margin:0 0 2.2mm 0;padding-top:2.6mm;`;
+  const ink = accentOn(c, 'headings') ? col.accent : col.primary;
+  const font = `font-family:${fontStack(t.headingFont)};font-size:${size}px;font-weight:700;letter-spacing:0.04em;color:${ink};`;
+  const secAttr = sectionKey ? ` data-section="${esc(sectionKey)}"` : '';
+  const base = `width:${widthMm}mm;box-sizing:border-box;margin:0 0 ${sp(c, 2.2)}mm 0;padding-top:${sp(c, 2.6)}mm;`;
   switch (c.headingStyle) {
     case 'left-bar':
-      return `<div data-block="heading" style="${base}border-left:3.5px solid ${col.primary};padding-left:2.4mm;${font}">${text}</div>`;
+      return `<div data-block="heading"${secAttr} style="${base}border-left:3.5px solid ${col.primary};padding-left:2.4mm;${font}">${text}</div>`;
     case 'pill':
-      return `<div data-block="heading" style="${base}"><span style="background:${col.primary};color:${luminanceInk(col.primary)};padding:1mm 3mm;border-radius:999px;${font}color:${luminanceInk(col.primary)};">${text}</span></div>`;
+      return `<div data-block="heading"${secAttr} style="${base}"><span style="background:${col.primary};color:${luminanceInk(col.primary)};padding:1mm 3mm;border-radius:999px;${font}color:${luminanceInk(col.primary)};">${text}</span></div>`;
+    case 'boxed':
+      return `<div data-block="heading"${secAttr} style="${base}background:${col.primary};color:${luminanceInk(col.primary)};padding:1.6mm 3mm;${font}color:${luminanceInk(col.primary)};">${text}</div>`;
+    case 'thick-rule':
+      return `<div data-block="heading"${secAttr} style="${base}border-bottom:3px solid ${col.primary};padding-bottom:1.2mm;${font}">${text}</div>`;
+    case 'dotted':
+      return `<div data-block="heading"${secAttr} style="${base}border-bottom:1.5px dotted ${col.primary};padding-bottom:1mm;${font}">${text}</div>`;
+    case 'none':
+      return `<div data-block="heading"${secAttr} style="${base}${font}">${text}</div>`;
     case 'double-rule':
-      return `<div data-block="heading" style="${base}border-top:0.5px solid ${col.primary};border-bottom:2px solid ${col.primary};padding-bottom:1.2mm;${font}">${text}</div>`;
+      return `<div data-block="heading"${secAttr} style="${base}border-top:0.5px solid ${col.primary};border-bottom:2px solid ${col.primary};padding-bottom:1.2mm;${font}">${text}</div>`;
     case 'minimal':
-      return `<div data-block="heading" style="${base}${font}color:${col.mutedText};">${text}</div>`;
+      return `<div data-block="heading"${secAttr} style="${base}${font}color:${col.mutedText};">${text}</div>`;
     default:
-      return `<div data-block="heading" style="${base}border-bottom:1.2px solid ${col.primary};padding-bottom:1mm;${font}">${text}</div>`;
+      return `<div data-block="heading"${secAttr} style="${base}border-bottom:1.2px solid ${col.primary};padding-bottom:1mm;${font}">${text}</div>`;
   }
 }
 
@@ -67,9 +112,11 @@ function bulletsHtml(items, c) {
   const col = c.colors;
   const size = pt(t.baseFontSizePt).toFixed(2);
   const lh = t.lineHeight;
-  const mark = c.bulletStyle === 'dash' ? '–' : c.bulletStyle === 'timeline' ? '│' : '•';
+  const mark = c.bulletStyle === 'dash' ? '–' : c.bulletStyle === 'timeline' ? '│' : c.bulletStyle === 'none' ? '' : '•';
+  const markCol = accentOn(c, 'bullets') ? col.accent : col.bodyText;
+  const indent = mark ? 'padding-left:3.2mm;text-indent:-3.2mm;' : '';
   return items.filter(Boolean).map((b) =>
-    `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:${lh};color:${col.bodyText};padding-left:3.2mm;text-indent:-3.2mm;margin-top:0.9mm;"><span style="color:${col.accent};">${mark}</span> ${esc(b)}</div>`
+    `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:${lh};color:${col.bodyText};${indent}margin-top:${sp(c, 0.9)}mm;">${mark ? `<span style="color:${markCol};">${mark}</span> ` : ''}${richText(b)}</div>`
   ).join('');
 }
 
@@ -78,24 +125,26 @@ function entryBlockHtml(entry, c, widthMm, kind) {
   const col = c.colors;
   const size = pt(t.baseFontSizePt).toFixed(2);
   const roleSize = pt(t.baseFontSizePt + 0.8).toFixed(2);
+  const dateInk = accentOn(c, 'dates') ? col.accent : col.mutedText;
   const dateLine = c.datePosition === 'right'
-    ? `<span style="float:right;font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${col.mutedText};font-weight:400;">${esc(entry.duration ?? '')}</span>` : '';
+    ? `<span style="float:right;font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${dateInk};font-weight:400;">${esc(entry.duration ?? '')}</span>` : '';
   const dateBelow = c.datePosition === 'below' && entry.duration
-    ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${col.mutedText};">${esc(entry.duration)}</div>` : '';
+    ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${dateInk};">${esc(entry.duration)}</div>` : '';
   const title = kind === 'extra'
     ? esc(entry.heading ?? '') + (entry.subheading ? ` — ${esc(entry.subheading)}` : '')
     : esc(entry.role ?? '') + (entry.company ? ` — ${esc(entry.company)}` : '');
+  const titleInk = accentOn(c, 'entryTitle') ? col.accent : col.bodyText;
   const body = kind === 'extra'
-    ? (entry.description ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:${t.lineHeight};color:${col.bodyText};margin-top:0.9mm;">${esc(entry.description)}</div>` : '')
+    ? (entry.description ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:${t.lineHeight};color:${col.bodyText};margin-top:${sp(c, 0.9)}mm;">${richText(entry.description)}</div>` : '')
     : bulletsHtml(entry.highlights ?? [], c);
-  return `<div data-block="entry" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 2.6mm 0;break-inside:avoid;">` +
-    `<div style="font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${col.bodyText};">${dateLine}${title}</div>${dateBelow}${body}</div>`;
+  return `<div data-block="entry" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 ${sp(c, 2.6)}mm 0;break-inside:avoid;">` +
+    `<div style="font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${titleInk};">${dateLine}${title}</div>${dateBelow}${body}</div>`;
 }
 
 function paragraphBlockHtml(text, c, widthMm, blockKind) {
   const t = c.typography;
   const col = c.colors;
-  return `<div data-block="${blockKind}" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 2.4mm 0;font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt).toFixed(2)}px;line-height:${t.lineHeight};color:${col.bodyText};">${esc(text)}</div>`;
+  return `<div data-block="${blockKind}" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 ${sp(c, 2.4)}mm 0;font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt).toFixed(2)}px;line-height:${t.lineHeight};color:${col.bodyText};">${richText(text)}</div>`;
 }
 
 function skillsBlockHtml(skills, c, widthMm, ink) {
@@ -128,8 +177,11 @@ function contactBlockHtml(parts, c, widthMm, ink) {
 
 function photoHtml(profile, c, sizeMm) {
   if (!c.showPhoto || !profile.photoUrl) return '';
+  const scale = c.photoSize === 'large' ? 1.3 : c.photoSize === 'small' ? 0.75 : 1;
+  const mm = (sizeMm * scale).toFixed(1);
   const radius = c.photoShape === 'circle' ? '50%' : c.photoShape === 'rounded' ? '4mm' : '0';
-  return `<img src="${esc(profile.photoUrl)}" alt="" style="width:${sizeMm}mm;height:${sizeMm}mm;object-fit:cover;border-radius:${radius};display:block;" />`;
+  const gray = c.photoGrayscale ? 'filter:grayscale(1);' : '';
+  return `<img src="${esc(profile.photoUrl)}" alt="" style="width:${mm}mm;height:${mm}mm;object-fit:cover;border-radius:${radius};display:block;${gray}" />`;
 }
 
 /** full-width banner / centered / left-aligned header for single & two-column */
@@ -140,7 +192,7 @@ function headerBlockHtml(profile, c, widthMm) {
   const contactParts = contactPartsOf(profile);
   const banner = c.headerStyle === 'banner';
   const bg = banner ? col.primary : 'transparent';
-  const ink = banner ? luminanceInk(col.primary) : col.primary;
+  const ink = banner ? luminanceInk(col.primary) : (accentOn(c, 'name') ? col.accent : col.primary);
   const sub = banner ? (ink === '#FFFFFF' ? 'rgba(255,255,255,0.85)' : 'rgba(15,23,42,0.72)') : col.mutedText;
   const align = c.headerStyle === 'centered' ? 'center' : 'left';
   const pad = banner ? 'padding:7mm 8mm 5.5mm 8mm;' : 'padding:0 0 3mm 0;';
@@ -168,6 +220,7 @@ function contactPartsOf(profile) {
 const SECTION_TITLES = {
   summary: 'Summary', experience: 'Experience', skills: 'Skills', education: 'Education',
   projects: 'Projects', certificates: 'Certifications', languages: 'Languages', awards: 'Awards',
+  interests: 'Interests', courses: 'Courses', publications: 'Publications', references: 'References',
 };
 
 function sectionBlocks(key, profile, c, widthMm) {
@@ -175,21 +228,21 @@ function sectionBlocks(key, profile, c, widthMm) {
   const blocks = [];
   const title = SECTION_TITLES[key] ?? key;
   if (key === 'summary' && profile.summary) {
-    blocks.push(headingBlockHtml(title, c, widthMm));
+    blocks.push(headingBlockHtml(title, c, widthMm, key));
     blocks.push(paragraphBlockHtml(profile.summary, c, widthMm, 'para'));
   } else if (key === 'experience' && (profile.experience ?? []).length) {
-    blocks.push(headingBlockHtml(title, c, widthMm));
+    blocks.push(headingBlockHtml(title, c, widthMm, key));
     for (const e of profile.experience) blocks.push(entryBlockHtml(e, c, widthMm, 'exp'));
   } else if (key === 'skills' && (profile.skills ?? []).length) {
-    blocks.push(headingBlockHtml(title, c, widthMm));
+    blocks.push(headingBlockHtml(title, c, widthMm, key));
     blocks.push(skillsBlockHtml(profile.skills, c, widthMm));
   } else if (key === 'education' && profile.education) {
-    blocks.push(headingBlockHtml(title, c, widthMm));
+    blocks.push(headingBlockHtml(title, c, widthMm, key));
     blocks.push(paragraphBlockHtml(profile.education, c, widthMm, 'para'));
   } else {
     const extra = (profile.extraSections ?? []).find((s) => s.key === key);
     if (extra && (extra.items ?? []).length) {
-      blocks.push(headingBlockHtml(extra.title ?? title, c, widthMm));
+      blocks.push(headingBlockHtml(extra.title ?? title, c, widthMm, key));
       for (const it of extra.items) blocks.push(entryBlockHtml(it, c, widthMm, 'extra'));
     }
   }
@@ -236,14 +289,15 @@ export function buildMeasurePayload(profile, c) {
   const side = [];
   const isSidebar = c.layout === 'sidebar-left' || c.layout === 'sidebar-right';
   const isTwoCol = c.layout === 'two-column';
-  const contentWidth = A4_WIDTH_MM - c.marginsMm.left - c.marginsMm.right;
+  const dims = pageDims(c);
+  const contentWidth = Math.round((dims.widthMm - c.marginsMm.left - c.marginsMm.right) * 10) / 10;
   const mainWidthMm = isSidebar || isTwoCol
     ? Math.round(((contentWidth * c.columnSplit[1]) / 100) * 10) / 10
     : contentWidth;
   const sideWidthMm = Math.round(((contentWidth * c.columnSplit[0]) / 100 - 6) * 10) / 10;
 
   if (c.layout === 'single') main.push(headerBlockHtml(profile, c, contentWidth));
-  if (isTwoCol) main.push(headerBlockHtml(profile, c, c.headerStyle === 'banner' ? 210 : contentWidth)); // masthead measures at its true rendered width
+  if (isTwoCol) main.push(headerBlockHtml(profile, c, c.headerStyle === 'banner' ? dims.widthMm : contentWidth)); // masthead measures at its true rendered width
   if (isSidebar) side.push(...sidebarBlocks(profile, c, sideWidthMm));
   if (isTwoCol) side.push(...sidebarBlocks(profile, c, sideWidthMm));
 
@@ -265,6 +319,10 @@ function bootResumePacker() {
   if (!measureRoot || !pagesRoot) return;
   var cfg = JSON.parse(document.getElementById('resume-layout-config').textContent);
 
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
   function measure(el) {
     // border-box height PLUS vertical margins — getBoundingClientRect alone
     // excludes margins, which silently undercounts every block by ~10px and
@@ -275,19 +333,24 @@ function bootResumePacker() {
 
   function pack() {
     // reference page shell: measuring it yields the exact px height of one
-    // A4 page in this browser — no hardcoded conversion anywhere
+    // page in this browser — no hardcoded conversion anywhere. dimensions
+    // come from the embedded config so A4 and US-Letter share this logic.
+    var pageW = cfg.widthMm || 210;
+    var pageH = cfg.heightMm || 297;
     var ref = document.createElement('div');
-    ref.style.cssText = 'position:absolute;left:-10000px;top:0;width:210mm;height:297mm;visibility:hidden;';
+    ref.style.cssText = 'position:absolute;left:-10000px;top:0;width:' + pageW + 'mm;height:' + pageH + 'mm;visibility:hidden;';
     document.body.appendChild(ref);
     var pagePxH = ref.getBoundingClientRect().height;
     document.body.removeChild(ref);
 
-    var marginPx = pagePxH * (cfg.marginsMm.top + cfg.marginsMm.bottom) / 297;
+    var marginPx = pagePxH * (cfg.marginsMm.top + cfg.marginsMm.bottom) / pageH;
     var usableH = pagePxH - marginPx - 2; // 2px rounding guard
+
+    var breaksBefore = cfg.pageBreakBefore || [];
 
     var mainBlocks = Array.prototype.slice.call(measureRoot.querySelectorAll('[data-col="main"]'));
     var items = mainBlocks.map(function (el) {
-      return { html: el.outerHTML, h: measure(el), kind: el.getAttribute('data-block') };
+      return { html: el.outerHTML, h: measure(el), kind: el.getAttribute('data-block'), section: el.getAttribute('data-section') };
     });
 
     // editorial masthead geometry: for the two-column family the header block
@@ -309,7 +372,11 @@ function bootResumePacker() {
     function flush() { pages.push(cur); cur = []; curH = 0; }
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
-      if (it.kind === 'heading') { pendingHeading = it; continue; }
+      if (it.kind === 'heading') {
+        // manual page break: this section starts on a fresh sheet
+        if (it.section && breaksBefore.indexOf(it.section) !== -1 && curH > 0) flush();
+        pendingHeading = it; continue;
+      }
       var needH = it.h + (pendingHeading ? pendingHeading.h : 0);
       if (curH > 0 && curH + needH > usableH) flush();
       if (pendingHeading) {
@@ -336,16 +403,35 @@ function bootResumePacker() {
 
     pagesRoot.innerHTML = '';
     var pageCount = pages.length;
+
+    // footer — absolutely positioned inside the bottom margin zone of every
+    // page, so it never disturbs pagination. slots: left = name, center =
+    // custom text, right = Page N of M.
+    function footerHtml(pageNum) {
+      var f = cfg.footer || {};
+      if (!f.show) return '';
+      var cellStyle = 'font-family:' + (cfg.footerFont || 'inherit') + ';font-size:' + (cfg.footerFontSizePx || 9) + 'px;color:' + (cfg.footerColor || '#6B7280') + ';';
+      var left = f.includeName && cfg.fullName ? escHtml(cfg.fullName) : '';
+      var center = f.text ? escHtml(f.text) : '';
+      var right = f.pageNumbers ? (pageCount > 1 ? 'Page ' + pageNum + ' of ' + pageCount : 'Page ' + pageNum) : '';
+      if (!left && !center && !right) return '';
+      return '<div style="position:absolute;left:' + cfg.marginsMm.left + 'mm;right:' + cfg.marginsMm.right + 'mm;bottom:5mm;display:flex;justify-content:space-between;align-items:center;pointer-events:none;">' +
+        '<span style="' + cellStyle + 'width:33%;text-align:left;">' + left + '</span>' +
+        '<span style="' + cellStyle + 'width:34%;text-align:center;">' + center + '</span>' +
+        '<span style="' + cellStyle + 'width:33%;text-align:right;">' + right + '</span></div>';
+    }
+
     for (var n = 0; n < pageCount; n++) {
       var pg = document.createElement('div');
       pg.className = 'resumePage';
       pg.setAttribute('data-page', String(n + 1));
       var content = pages[n].join('');
+      var foot = footerHtml(n + 1);
       if (cfg.layout === 'single') {
-        pg.innerHTML = '<div style="padding:' + cfg.marginsMm.top + 'mm ' + cfg.marginsMm.right + 'mm ' + cfg.marginsMm.bottom + 'mm ' + cfg.marginsMm.left + 'mm;box-sizing:border-box;">' + content + '</div>';
+        pg.innerHTML = '<div style="padding:' + cfg.marginsMm.top + 'mm ' + cfg.marginsMm.right + 'mm ' + cfg.marginsMm.bottom + 'mm ' + cfg.marginsMm.left + 'mm;box-sizing:border-box;">' + content + '</div>' + foot;
       } else {
         var sideFirst = cfg.layout !== 'sidebar-right';
-        var sideCol = '<div style="width:' + cfg.columnSplit[0] + '%;box-sizing:border-box;background:' + cfg.sidebarBg + ';color:' + cfg.sidebarText + ';padding:' + (n === 0 && cfg.layout === 'two-column' ? '2mm' : cfg.marginsMm.top + 'mm') + ' 4mm 6mm 4mm;' + (cfg.sidebarBg === 'transparent' ? '' : 'min-height:' + (297 - cfg.marginsMm.top - cfg.marginsMm.bottom) + 'mm;') + '">' + (n === 0 ? sideHtml : '') + '</div>';
+        var sideCol = '<div style="width:' + cfg.columnSplit[0] + '%;box-sizing:border-box;background:' + cfg.sidebarBg + ';color:' + cfg.sidebarText + ';padding:' + (n === 0 && cfg.layout === 'two-column' ? '2mm' : cfg.marginsMm.top + 'mm') + ' 4mm 6mm 4mm;' + (cfg.sidebarBg === 'transparent' ? '' : 'min-height:' + (pageH - cfg.marginsMm.top - cfg.marginsMm.bottom) + 'mm;') + '">' + (n === 0 ? sideHtml : '') + '</div>';
         var mainCol = '<div style="width:' + cfg.columnSplit[1] + '%;box-sizing:border-box;padding:0 0 0 5mm;">' + content + '</div>';
         var masthead = '';
         if (n === 0 && cfg.layout === 'two-column') {
@@ -354,7 +440,7 @@ function bootResumePacker() {
             : '<div style="padding:0 ' + cfg.marginsMm.right + 'mm 0 ' + cfg.marginsMm.left + 'mm;box-sizing:border-box;">' + mastheadHtml + '</div>';
         }
         var cols = '<div style="display:flex;flex-direction:row;align-items:stretch;">' + (sideFirst ? sideCol + mainCol : mainCol + sideCol) + '</div>';
-        pg.innerHTML = '<div style="padding:' + (cfg.layout === 'two-column' ? '0' : cfg.marginsMm.top + 'mm ' + cfg.marginsMm.right + 'mm ' + cfg.marginsMm.bottom + 'mm ' + cfg.marginsMm.left + 'mm') + ';box-sizing:border-box;">' + masthead + cols + '</div>';
+        pg.innerHTML = '<div style="padding:' + (cfg.layout === 'two-column' ? '0' : cfg.marginsMm.top + 'mm ' + cfg.marginsMm.right + 'mm ' + cfg.marginsMm.bottom + 'mm ' + cfg.marginsMm.left + 'mm') + ';box-sizing:border-box;">' + masthead + cols + '</div>' + foot;
       }
       pagesRoot.appendChild(pg);
     }
@@ -385,14 +471,23 @@ else bootResumePacker();
  */
 export function buildSheetDocumentHtml(profile, c) {
   const payload = buildMeasurePayload(profile, c);
+  const dims = pageDims(c);
+  const f = c.footer ?? {};
   const cfg = {
     layout: c.layout,
     headerStyle: c.headerStyle,
     accentColor: c.colors.primary,
     columnSplit: c.columnSplit,
     marginsMm: c.marginsMm,
+    widthMm: dims.widthMm,
+    heightMm: dims.heightMm,
     sidebarBg: c.layout.startsWith('sidebar') ? c.colors.sidebarBg : (c.layout === 'two-column' ? c.colors.accent + '12' : 'transparent'),
     sidebarText: c.colors.sidebarText,
+    footer: { show: Boolean(f.show), pageNumbers: f.pageNumbers !== false, text: f.text ?? '', includeName: Boolean(f.includeName) },
+    footerColor: c.colors.mutedText,
+    footerFontSizePx: Math.max(8, pt(c.typography.baseFontSizePt - 1.5)),
+    fullName: profile.fullName ?? '',
+    pageBreakBefore: c.pageBreakBefore ?? [],
   };
   const measureBlocks =
     payload.main.map((h) => h.replace('data-block="', 'data-col="main" data-block="')).join('\n') +
@@ -405,9 +500,9 @@ export function buildSheetDocumentHtml(profile, c) {
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Source+Serif+4:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 <style>
   html, body { margin: 0; padding: 0; background: ${esc(c.colors.pageBg)}; }
-  @page { size: A4; margin: 0; }
+  @page { size: ${dims.widthMm}mm ${dims.heightMm}mm; margin: 0; }
   .resumePage {
-    width: 210mm; height: 297mm; box-sizing: border-box;
+    width: ${dims.widthMm}mm; height: ${dims.heightMm}mm; box-sizing: border-box;
     position: relative; overflow: hidden;
     background: ${esc(c.colors.pageBg)};
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
