@@ -299,11 +299,23 @@ export async function analyzeJdAgainstProfile({ jdText = '', jdUrl = '', profile
   const matchedGraphSkills = [];
   const missingSkills = [];
   const matchedNorms = new Set();
+  // word-boundary corpus match — raw substring matching lets "go" hitchhike on
+  // "governance" and "c" on any word, fabricating strengths the evidence graph
+  // never verified. Multi-word phrases keep substring semantics; short/atomic
+  // skills must match as whole words.
+  const corpusHas = (n) => {
+    // ultra-short names ("go", "c", "r") are common English words — corpus
+    // evidence can never disambiguate them, so they require declared skills
+    if (n.length < 4) return false;
+    if (n.length >= 8 || /\s/.test(n)) return corpus.includes(n);
+    const re = new RegExp(`\\b${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+    return re.test(corpus);
+  };
   for (const skill of allJd) {
     const n = normSkill(skill);
     // dedupe substring overlaps — "SAP SuccessFactors" already covers "SuccessFactors"
     if ([...matchedNorms].some((m) => m.includes(n) || n.includes(m))) continue;
-    if (userSkills.has(n) || corpus.includes(n)) {
+    if (userSkills.has(n) || corpusHas(n)) {
       const evidence = collectSkillEvidence(profile, skill);
       // map to the user's own skill casing when declared
       const declared = (profile.skills || []).find((s) => normSkill(s) === n) || skill;

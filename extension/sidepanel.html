@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  :root { font-family: 'Segoe UI', Inter, system-ui, sans-serif; color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F8FAFC; color: #0F172A; font-size: 13px; min-height: 100vh; }
+  header {
+    padding: 14px 16px 10px; background: #fff; border-bottom: 1px solid #E2E8F0;
+    position: sticky; top: 0; z-index: 5;
+  }
+  h1 { font-size: 14px; font-weight: 700; margin: 0; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+  h1 .orbit-dot { width: 9px; height: 9px; border-radius: 50%; background: #0052CC; box-shadow: 0 0 0 3px #EBF4FF; }
+  .conn { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #64748B; margin-top: 5px; }
+  .conn .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .dot.on { background: #10B981; } .dot.off { background: #EF4444; } .dot.warn { background: #F59E0B; }
+  main { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: #fff; border: 1px solid #E2E8F0; border-radius: 12px; padding: 12px 14px; }
+  .card h2 { font-size: 10px; font-weight: 700; letter-spacing: 0.09em; color: #64748B; margin: 0 0 8px; text-transform: uppercase; font-family: ui-monospace, monospace; }
+  .hidden { display: none !important; }
+
+  /* pairing */
+  .pairinput { width: 100%; padding: 9px 10px; border: 1px solid #E2E8F0; border-radius: 8px; font-size: 16px; letter-spacing: 0.2em; text-align: center; text-transform: uppercase; margin: 8px 0; }
+  .hint { font-size: 11px; color: #64748B; line-height: 1.55; }
+  .err { color: #991B1B; font-size: 11px; margin-top: 6px; }
+
+  /* job context */
+  .job-title { font-size: 14px; font-weight: 700; line-height: 1.3; margin: 0 0 2px; }
+  .job-meta { font-size: 11.5px; color: #64748B; margin-bottom: 8px; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+  .badge.strong { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+  .badge.moderate { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+  .badge.low { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
+  .badge.unscored { background: #F1F5F9; color: #64748B; border: 1px solid #E2E8F0; }
+  .badge.fresh-early { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+  .badge.fresh-active { background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; }
+  .badge.fresh-warn { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .chip { font-size: 10.5px; padding: 2px 8px; border-radius: 999px; background: #EBF4FF; color: #0052CC; border: 1px solid #D8EBFF; }
+  .chip.miss { background: #FEF2F2; color: #B91C1C; border-color: #FECACA; }
+  .skills-label { font-size: 10px; font-weight: 700; letter-spacing: 0.07em; color: #475569; margin-top: 8px; font-family: ui-monospace, monospace; }
+
+  /* actions */
+  .actions { display: flex; flex-direction: column; gap: 7px; }
+  button.act {
+    display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px 12px;
+    border: 1px solid #E2E8F0; border-radius: 10px; background: #fff; cursor: pointer;
+    font-size: 12.5px; font-weight: 600; color: #0F172A; text-align: left; transition: all .12s;
+  }
+  button.act:hover { border-color: #0052CC; box-shadow: 0 1px 4px rgba(0,82,204,0.12); }
+  button.act.primary { background: #0052CC; border-color: #0052CC; color: #fff; }
+  button.act.primary:hover { background: #0747A6; }
+  button.act:disabled { opacity: 0.5; cursor: default; box-shadow: none; }
+  button.act .ico { font-size: 15px; flex-shrink: 0; }
+  button.act .sub { display: block; font-size: 10.5px; font-weight: 400; color: #64748B; margin-top: 1px; }
+  button.act.primary .sub { color: #BFDBFE; }
+  .act-done { font-size: 11px; color: #047857; font-weight: 600; margin-left: auto; }
+
+  /* checklist */
+  .steps { display: flex; flex-direction: column; gap: 0; }
+  .step { display: flex; gap: 10px; padding: 8px 0; position: relative; }
+  .step:not(:last-child)::before { content: ''; position: absolute; left: 9px; top: 26px; bottom: -4px; width: 2px; background: #E2E8F0; }
+  .step .bubble {
+    width: 19px; height: 19px; border-radius: 50%; flex-shrink: 0; z-index: 1;
+    display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700;
+    background: #F1F5F9; color: #94A3B8; border: 1.5px solid #E2E8F0;
+  }
+  .step.done .bubble { background: #10B981; border-color: #10B981; color: #fff; }
+  .step.active .bubble { background: #0052CC; border-color: #0052CC; color: #fff; animation: pulse 1.4s infinite; }
+  .step.gate .bubble { background: #F59E0B; border-color: #F59E0B; color: #fff; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(0,82,204,0.3); } 50% { box-shadow: 0 0 0 5px rgba(0,82,204,0); } }
+  .step .txt { font-size: 12px; line-height: 1.4; padding-top: 1px; }
+  .step .txt .st { font-weight: 600; }
+  .step .txt .sd { color: #64748B; font-size: 11px; margin-top: 1px; }
+  .step.gate .txt .st { color: #B45309; }
+
+  /* tailor summary */
+  .tailor-sum { font-size: 11.5px; line-height: 1.55; color: #334155; }
+  .cover-note { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; padding: 9px 10px; font-size: 11px; line-height: 1.55; white-space: pre-wrap; max-height: 170px; overflow-y: auto; margin-top: 7px; color: #334155; }
+
+  /* activity feed */
+  .feed { display: flex; flex-direction: column; gap: 7px; max-height: 210px; overflow-y: auto; }
+  .feed-item { display: flex; gap: 8px; font-size: 11px; line-height: 1.4; }
+  .feed-item .fi-dot { width: 6px; height: 6px; border-radius: 50%; background: #0052CC; margin-top: 5px; flex-shrink: 0; }
+  .feed-item .fi-type { font-weight: 700; color: #0F172A; }
+  .feed-item .fi-time { color: #94A3B8; font-size: 10px; }
+
+  .empty-state { text-align: center; padding: 22px 8px; color: #64748B; font-size: 12px; line-height: 1.6; }
+  .empty-state .big { font-size: 22px; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+  <header>
+    <h1><span class="orbit-dot"></span>OrbitApply Copilot</h1>
+    <div class="conn"><span class="dot off" id="connDot"></span><span id="connText">Checking connection…</span></div>
+  </header>
+
+  <main>
+    <!-- pairing -->
+    <div class="card hidden" id="pairCard">
+      <h2>Pair with Dashboard</h2>
+      <div class="hint">Open OrbitApply → <b>Settings → Browser Copilot</b> and enter the 6-character code:</div>
+      <input class="pairinput" id="codeInput" maxlength="6" placeholder="XXXXXX" autocomplete="off" data-testid="pair-code-input">
+      <button class="act primary" id="pairBtn"><span class="ico">🔗</span><span>Pair this browser</span></button>
+      <div class="err" id="pairError"></div>
+    </div>
+
+    <!-- live job analysis -->
+    <div class="card hidden" id="jobCard">
+      <h2>Live Job Session</h2>
+      <div class="job-title" id="jobTitle" data-testid="sidepanel-job-title">—</div>
+      <div class="job-meta" id="jobMeta">—</div>
+      <div class="badge-row">
+        <span class="badge unscored" id="fitBadge" data-testid="fit-badge">Analyzing…</span>
+        <span class="badge fresh-active hidden" id="freshBadge" data-testid="fresh-badge"></span>
+      </div>
+      <div id="strengthsBlock" class="hidden">
+        <div class="skills-label">MATCHED STRENGTHS — VERIFIED</div>
+        <div class="chips" id="strengthChips"></div>
+      </div>
+      <div id="gapsBlock" class="hidden">
+        <div class="skills-label">HONEST GAPS — NOT IN YOUR EVIDENCE</div>
+        <div class="chips" id="gapChips"></div>
+      </div>
+    </div>
+
+    <!-- actions -->
+    <div class="card hidden" id="actionsCard">
+      <h2>Next Best Actions</h2>
+      <div class="actions">
+        <button class="act" id="pinBtn" data-testid="pin-btn">
+          <span class="ico">📌</span>
+          <span>Pin to Jobs Board<span class="sub">Save into your pipeline in one click</span></span>
+          <span class="act-done hidden" id="pinDone">✓ Pinned</span>
+        </button>
+        <button class="act" id="tailorBtn" data-testid="tailor-btn">
+          <span class="ico">✨</span>
+          <span>Tailor Resume &amp; Cover Note<span class="sub">Evidence-bound — never invents experience</span></span>
+        </button>
+        <button class="act primary" id="fillBtn" data-testid="fill-btn">
+          <span class="ico">▶</span>
+          <span>Walk Through Form Fill<span class="sub">Step-by-step — you always click submit</span></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- tailor result -->
+    <div class="card hidden" id="tailorCard">
+      <h2>Tailored for This Job</h2>
+      <div class="tailor-sum" id="tailorSummary"></div>
+      <div class="cover-note hidden" id="coverNote" data-testid="cover-note"></div>
+    </div>
+
+    <!-- guided walkthrough -->
+    <div class="card hidden" id="stepsCard">
+      <h2>Guided Fill — Live Walkthrough</h2>
+      <div class="steps" data-testid="walkthrough-steps">
+        <div class="step" id="step1"><div class="bubble">1</div><div class="txt"><div class="st">Basic Profile &amp; Links Populated</div><div class="sd" id="step1Detail">Waiting…</div></div></div>
+        <div class="step" id="step2"><div class="bubble">2</div><div class="txt"><div class="st">Tailored PDF Attached via DataTransfer</div><div class="sd" id="step2Detail">Waiting…</div></div></div>
+        <div class="step" id="step3"><div class="bubble">3</div><div class="txt"><div class="st">Screening Q&amp;A Memory Applied</div><div class="sd" id="step3Detail">New fields offer “+ Save Answer” capture</div></div></div>
+        <div class="step" id="step4"><div class="bubble">4</div><div class="txt"><div class="st">Paused for Your Final Review &amp; Submit</div><div class="sd" id="step4Detail">The extension never clicks final submit — you do</div></div></div>
+      </div>
+    </div>
+
+    <!-- empty state -->
+    <div class="card" id="emptyCard">
+      <div class="empty-state">
+        <div class="big">🧭</div>
+        Browse a job posting on LinkedIn, Naukri, Greenhouse, Lever, Workday or Wellfound — this panel analyzes it live against your verified profile.
+      </div>
+    </div>
+
+    <!-- activity feed -->
+    <div class="card hidden" id="feedCard">
+      <h2>Session Activity</h2>
+      <div class="feed" id="feed" data-testid="session-feed"></div>
+    </div>
+  </main>
+
+<script src="sidepanel.js"></script>
+</body>
+</html>

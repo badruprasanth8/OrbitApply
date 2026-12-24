@@ -1,6 +1,6 @@
 # BDD Coverage Report — Living Documentation Verification
 
-**Result: 86/86 scenarios passed at 1440×900 · 86/86 at 1280×800 · 100% doc-to-BDD coverage · zero console errors**
+**Result: 92/92 scenarios passed at 1440×900 · 92/92 at 1280×800 · 100% doc-to-BDD coverage · zero console errors**
 
 OrbitApply's `/docs` portal is the authoritative, executable specification of the product: every documented behavior maps to at least one Gherkin scenario, every scenario runs against the live app (real Chromium, real backend, real Docker qwen inference), and the loop iterated until docs and reality agreed exactly.
 
@@ -9,7 +9,7 @@ OrbitApply's `/docs` portal is the authoritative, executable specification of th
 ```
 docs/content/0N-*.md          the human specification (6 module guides, 4-module manual)
         │  Spec: reference
-features/0N_*.feature         the executable specification (86 scenarios, 6 features)
+features/0N_*.feature         the executable specification (92 scenarios, 6 features)
         │  parsed by
 tests/bdd/gherkin.mjs         minimal honest Gherkin parser (no cucumber dep)
         │  executed through
@@ -31,10 +31,16 @@ The `/docs` portal is organized as 4 modules — Getting Started, System Archite
 | 02 System Architecture & Extensions | `02_architecture.feature` | 9 | all pass |
 | 03 Profiles & Resume Studio | `03_profiles_studio.feature` | 23 | all pass |
 | 04 Orbit AI, Subagents & Skills | `04_orbit_ai.feature` | 21 | all pass |
-| 05 Jobs, Company Directory & Extension Fill | `05_jobs_extension.feature` | 13 | all pass |
+| 05 Jobs, Company Directory & Extension Fill | `05_jobs_extension.feature` | 19 | all pass |
 | 06 Activity, Vault & Settings | `06_activity_settings.feature` | 12 | all pass |
 
 Verification surfaces used honestly per claim: real browser DOM at both viewports, real HTTP API contracts, real zip byte-structure parsing (central-directory inflater, not byte-scanning), real crypto roundtrips, compiled-document structure comparisons, and source-level contract proofs where the behavior is compile-time (shimmer wiring, undo/redo, memory threshold, print-path targeting).
+
+## What this iteration added (persistent side panel & guided job-session cycle)
+
+- **Real-extension live harness** (`tests/bdd/extensionHarness.mjs`): the unpacked production extension loads into headless Chromium via persistent context — real MV3 service worker, real pairing through the panel UI, real manifest URL-match content-script injection against a network-fulfilled sandbox posting. Two flagship scenarios drive the full session: analysis badges + pinning + 4-step walkthrough + DataTransfer PDF + memory application + durable activity rows; and the inverse honesty gate (low-fit rust-kernel posting hides guided fill, surfaces gaps).
+- 6 new scenarios in `05_jobs_extension.feature` (13 → 19): side-panel bundle byte-structure, ambient context extraction contract, walkthrough milestone contract, unpaired-device rejection, end-to-end live session, low-fit honesty gate.
+- Bugs caught and fixed this cycle are recorded in VERIFICATION_REPORT.md (skill-match fabrication, route collision, zip whitelist, analysis race).
 
 ## What this iteration added (FlowCV-parity customization surface cycle)
 

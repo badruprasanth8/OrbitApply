@@ -1,4 +1,4 @@
-Feature: Jobs, Company Directory & Extension Fill
+﻿Feature: Jobs, Company Directory & Extension Fill
   Spec: docs/content/05-jobs-directory-and-extension-fill.md
 
   Scenario: Company directory exposes the curated registry
@@ -63,3 +63,38 @@ Feature: Jobs, Company Directory & Extension Fill
   Scenario: Jobs workspace renders the interactive region map with hub chips
     Given the app is open in mode "market"
     Then the region map canvas and hub chips render
+
+  Scenario: Side panel bundle ships in the extension download
+    Given the backend is healthy
+    When I GET binary "/api/extension/download"
+    Then the zip ships the side panel bundle
+
+  Scenario: Ambient job context extraction ships in the broker
+    Given the backend is healthy
+    When I GET binary "/api/extension/download"
+    Then the zip broker publishes ambient job context
+
+  Scenario: Guided walkthrough milestone reporting ships in the broker
+    Given the backend is healthy
+    When I GET binary "/api/extension/download"
+    Then the zip broker reports walkthrough step milestones
+
+  Scenario: Session analysis is rejected without pairing
+    Given the backend is healthy
+    Then analyze-session rejects unpaired devices
+
+  Scenario: Side panel walks a live job session end-to-end
+    Given the extension harness is live
+    When I browse the sandbox job posting
+    Then the side panel shows a live fit analysis
+    When I pin the job from the side panel
+    Then the jobs board carries the pinned posting once
+    When I start the guided fill from the side panel
+    Then the walkthrough completes steps one to three and pauses at the human gate
+    And the sandbox form carries the profile data memory answer and attached pdf
+    And the activity timeline records the session milestones
+
+  Scenario: Low-fit honesty gate hides the guided fill
+    Given the extension harness is live
+    When I browse the low-fit sandbox posting
+    Then the guided fill hides behind the low-fit honesty gate

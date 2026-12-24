@@ -1,18 +1,22 @@
 {
     "manifest_version":  3,
     "name":  "OrbitApply Copilot",
-    "version":  "0.1.0",
-    "description":  "Fills job application forms with your verified OrbitApply profile â€” inside your own browser. You always click submit.",
+    "version":  "0.2.0",
+    "description":  "Persistent side-panel copilot for job applications — live match analysis, one-click pinning, guided form fill. You always click submit.",
     "permissions":  [
                         "storage",
                         "activeTab",
                         "scripting",
                         "alarms",
-                        "tabs"
+                        "tabs",
+                        "sidePanel"
                     ],
     "host_permissions":  [
                              "http://localhost:4177/*",
                              "http://127.0.0.1:4177/*",
+                             "https://www.linkedin.com/*",
+                             "https://www.naukri.com/*",
+                             "https://wellfound.com/*",
                              "https://jobs.lever.co/*",
                              "https://job-boards.greenhouse.io/*",
                              "https://boards.greenhouse.io/*",
@@ -25,12 +29,21 @@
                        "service_worker":  "background.js"
                    },
     "action":  {
-                   "default_popup":  "popup.html",
-                   "default_title":  "OrbitApply Copilot"
+                   "default_title":  "OrbitApply Copilot — open side panel"
                },
+    "side_panel":  {
+                       "default_path":  "sidepanel.html"
+                   },
+    "sidebar_action":  {
+                           "default_panel":  "sidepanel.html",
+                           "default_title":  "OrbitApply Copilot"
+                       },
     "content_scripts":  [
                             {
                                 "matches":  [
+                                                "https://www.linkedin.com/jobs/*",
+                                                "https://www.naukri.com/*",
+                                                "https://wellfound.com/*",
                                                 "https://jobs.lever.co/*",
                                                 "https://job-boards.greenhouse.io/*",
                                                 "https://boards.greenhouse.io/*",

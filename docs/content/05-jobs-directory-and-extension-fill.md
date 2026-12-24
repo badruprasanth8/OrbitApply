@@ -28,3 +28,24 @@ Click a role and the workflow begins: the backend tailors your PDF and prepares 
 ## Save to Memory
 
 When a portal asks a screening question you have answered before, the answer bank fills it; when it asks something new, an inline **Save to Memory** pill appears after you type — one click and the answer joins your bank for every future application, matched by semantic similarity rather than exact strings.
+
+## Persistent browser side panel
+
+The extension docks as a real browser side panel (Manifest V3 chrome.sidePanel, with sidebar_action for Firefox) rather than a transient popup. Clicking the toolbar icon — or the floating in-page pill's **Panel** button — opens the panel alongside the active job tab, styled in the dashboard's light workspace aesthetic. Pairing happens inside the panel itself: enter the 6-character code from Settings and the connection status flips to a green dot naming the profile it fills as.
+
+## Ambient job detection and live analysis
+
+The content script reads every posting you browse — LinkedIn, Naukri, Wellfound, Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Workable — extracting title, company, location, posted age and description, even on listing pages with no application form. The panel streams this context to POST /api/extension/analyze-session, which scores it against your verified evidence graph and answers honestly: a match badge (percent plus Strong/Moderate/Low-Fit label), a freshness badge distinguishing early-bird postings under 24h from stale or reposted ones, verified matched strengths, and the gaps you genuinely do not have evidence for. Low-fit postings hide the guided fill behind the honesty gate — the copilot never helps you bluff.
+
+## Pinterest-style pin to jobs board
+
+One click on **Pin to Jobs Board** posts the posting to POST /api/jobs/pin, deduplicated by URL or title-and-company, so opportunities collect in your pipeline while you browse — no copy-pasting, no tab hoarding. The pin carries the live match score so the board stays sorted by real fit.
+
+## Four-step guided fill walkthrough
+
+**Walk Through Form Fill** starts a transparent checklist the user watches live: step 1 populates profile fields and links; step 2 attaches the tailored PDF through the native DataTransfer file channel; step 3 applies remembered screening answers from the memory bank — novel questions still offer inline save; step 4 is the amber human gate: the extension pauses, you review everything, and you press submit yourself. Always. The milestone for every step streams from the content script into the panel in real time.
+
+## Session activity timeline
+
+Every milestone — page scanned, job pinned, draft tailored, fill paused for review, submission confirmed — is written durably to the SQLite activity log and merged into the dashboard Activity timeline, so the complete audit of every copilot session survives restarts and is inspectable in one place.
+

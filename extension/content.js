@@ -239,6 +239,238 @@
     return '';
   }
 
+  // ---- ambient job-page context: the side panel's eyes. Reads whatever the
+  // posting exposes — title, company, location, posted age, JD — using
+  // per-site containers first (LinkedIn/Naukri/Wellfound/ATS), generic
+  // fallbacks after. Runs even when no application form exists, because the
+  // analysis/pinning surface matters on listing pages too. ----
+  function pickText(selectors, { max = 120 } = {}) {
+    for (const sel of selectors) {
+      const el = document.querySelector(sel);
+      const text = el?.innerText?.trim().replace(/\s+/g, ' ') ?? '';
+      if (text.length > 1 && text.length < max) return text;
+    }
+    return '';
+  }
+
+  function extractPostedAge() {
+    const direct = pickText([
+      '.jobs-unified-top-card__posted-date', '.posted-time-ago__text',
+      '[class*="posted-date"]', '[class*="postedAgo"]', '.job-posted-on',
+      '[class*="posted-on"]', '.posting-date', 'time',
+    ], { max: 90 });
+    if (direct && /ago|today|just now|posted/i.test(direct)) return direct;
+    // generic scan: the top of the visible text often carries "Posted 2 days ago"
+    const head = (document.body.innerText ?? '').slice(0, 1500);
+    const withVerb = head.match(/(?:re)?posted[^.\n]{0,40}?(\d+\s*(?:min|minute|hour|hr|day|week|month)s?\s*ago)/i);
+    if (withVerb) return (/repost/i.test(withVerb[0]) ? 'Reposted ' : '') + withVerb[1].trim();
+    const bare = head.match(/\b(\d+\s*(?:min|minute|hour|hr|day|week|month)s?\s*ago)\b/i);
+    if (bare) return bare[1].trim();
+    if (/reposted/i.test(head)) return 'Reposted';
+    return '';
+  }
+
+  function extractJobContext() {
+    const host = location.hostname;
+    let jobTitle = '';
+    let company = '';
+    let locationText = '';
+
+    if (/linkedin\.com/.test(host)) {
+      jobTitle = pickText([
+        '.job-details-jobs-unified-top-card__job-title h1', '.jobs-unified-top-card__job-title',
+        'h1.top-card-layout__title', '.jobs-unified-top-card h1',
+      ]);
+      company = pickText([
+        '.job-details-jobs-unified-top-card__company-name', '.jobs-unified-top-card__company-name',
+        '.topcard__org-name-link', '.top-card-layout__second-subline a',
+      ]);
+      locationText = pickText([
+        '.job-details-jobs-unified-top-card__primary-description-container .jobs-unified-top-card__bullet',
+        '.jobs-unified-top-card__bullet', '.topcard__flavor--bullet',
+      ]);
+    } else if (/naukri\.com/.test(host)) {
+      jobTitle = pickText(['h1.jd-header-title', '.jd-header-title', 'h1']);
+      company = pickText(['.jd-header-comp-name', '[class*="companyName"]', '.comp-name']);
+      locationText = pickText(['.loc', '[class*="location"] .locWdth', '.loc-container']);
+    } else if (/wellfound\.com/.test(host)) {
+      jobTitle = pickText(['h1', '[class*="jobTitle"]']);
+      company = pickText(['[class*="companyName"]', '[class*="startupName"]']);
+      locationText = pickText(['[class*="location"]']);
+    } else if (/myworkdayjobs\.com/.test(host)) {
+      jobTitle = pickText(['[data-automation-id="jobPostingHeader"]', 'h1']);
+      company = pickText(['[data-automation-id="company"]', '.css-1x8vvp0']);
+      locationText = pickText(['[data-automation-id="locations"]', '[class*="location"]']);
+    } else {
+      // Greenhouse / Lever / Ashby / SmartRecruiters / Workable / generic
+      jobTitle = pickText([
+        '.posting-headline h2', '.posting h1', 'h1.app-title', '.job-post__title',
+        '[class*="jobTitle"]', '[class*="job-title"]', 'h1',
+      ]);
+      locationText = pickText(['.posting-categories .location', '[class*="location"]'], { max: 80 });
+    }
+
+    if (!jobTitle) {
+      // last resort: document title minus chrome noise
+      const t = document.title.replace(/\s*[|–-]\s*(careers|jobs|linkedin|naukri).*$/i, '').trim();
+      if (t.length > 4 && t.length < 110) jobTitle = t;
+    }
+    if (!company) company = extractCompanyHint();
+
+    return {
+      jobUrl: location.href,
+      jobTitle: jobTitle.slice(0, 140),
+      company: company.slice(0, 90),
+      location: locationText.slice(0, 90),
+      postedAge: extractPostedAge(),
+      jdText: extractJobDescriptionText(),
+    };
+  }
+
+  // Publish ambient context to the background worker whenever it meaningfully
+  // changes (SPA navigation re-renders in place — the URL is part of the key).
+  let lastPublishedKey = '';
+  function publishJobContext() {
+    const ctx = extractJobContext();
+    if (!ctx.jobUrl) return;
+    const meaningful = ctx.jobTitle.length > 3 || ctx.jdText.length > 200;
+    if (!meaningful) return;
+    const key = ctx.jobUrl + '|' + ctx.jobTitle + '|' + ctx.postedAge;
+    if (key === lastPublishedKey) return;
+    lastPublishedKey = key;
+    chrome.runtime.sendMessage({ type: 'orbit-session-context', context: ctx }, () => void chrome.runtime.lastError);
+  }
+  let publishTimer = null;
+  function schedulePublish(delay = 1200) {
+    clearTimeout(publishTimer);
+    publishTimer = setTimeout(publishJobContext, delay);
+  }
+
+  // panel-driven messages: read context on demand, open panel, guided fill
+  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type === 'orbit-read-context') {
+      sendResponse(extractJobContext());
+      return false;
+    }
+    if (msg?.type === 'orbit-start-guided-fill') {
+      runGuidedFill().then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
+      return true;
+    }
+    return false;
+  });
+
+  // ---- step 3 of the guided walkthrough: apply remembered screening answers.
+  // For every still-empty field we could NOT classify, fuzzy-match its label
+  // against the memory bank — exactly the human's own previously-saved answer,
+  // never a generated guess. ----
+  async function applyQaMemory() {
+    const res = await chrome.runtime.sendMessage({ type: 'orbit-get-memory' });
+    const entries = res?.entries ?? [];
+    if (!entries.length) return { applied: 0, bankSize: 0 };
+    let applied = 0;
+    const inputs = deepQueryAll('input, textarea').filter(isVisible);
+    for (const input of inputs) {
+      const type = (input.getAttribute('type') ?? 'text').toLowerCase();
+      if (['hidden', 'submit', 'button', 'checkbox', 'radio', 'file', 'password', 'image'].includes(type)) continue;
+      if (input.value && input.value.trim().length > 0) continue;
+      const label = labelFor(input).trim().replace(/\s+/g, ' ').toLowerCase();
+      if (label.length < 8) continue;
+      const hit = entries.find((e) => {
+        const q = String(e.question ?? '').trim().toLowerCase();
+        if (q.length < 8) return false;
+        return label.includes(q.slice(0, 60)) || q.includes(label.slice(0, 60));
+      });
+      if (!hit?.answer) continue;
+      setNativeValue(input, hit.answer);
+      input.classList.add('orbit-copilot-filled');
+      applied += 1;
+    }
+    return { applied, bankSize: entries.length };
+  }
+
+  function reportStep(step, status, detail) {
+    chrome.runtime.sendMessage({ type: 'orbit-fill-step', step, status, detail }, () => void chrome.runtime.lastError);
+  }
+
+  // ---- the guided fill: one shared pipeline behind both the floating button
+  // and the side panel's "Walk Through Form Fill". Reports every milestone so
+  // the docked panel renders the transparent 4-step checklist live. ----
+  async function runGuidedFill() {
+    const auth = await chrome.runtime.sendMessage({ type: 'orbit-status' });
+    if (!auth?.paired) {
+      reportStep(1, 'active', auth?.online === false ? 'OrbitApply dashboard offline — launch it first' : 'Not paired — pair the extension first');
+      return { ok: false, error: 'not-paired' };
+    }
+
+    reportStep(1, 'active', 'Tailoring against this exact job description…');
+    chrome.runtime.sendMessage({ type: 'orbit-fill-report', url: location.href, fieldsFilled: [], phase: 'started' });
+    const jdText = extractJobDescriptionText();
+    const company = extractCompanyHint();
+    const prepared = await chrome.runtime.sendMessage({
+      type: 'orbit-prepare',
+      jobUrl: location.href,
+      jobTitle: document.title.slice(0, 120),
+      company,
+      jdText,
+    });
+
+    let profile;
+    let coverNote = '';
+    let tailored = false;
+    let preparedJobId = null;
+    if (prepared?.ok && prepared.profile) {
+      profile = prepared.profile;
+      profile.__coverNote = prepared.coverNote ?? '';
+      coverNote = prepared.coverNote ?? '';
+      tailored = Boolean(prepared.tailored);
+      preparedJobId = prepared.jobId ?? null;
+    } else {
+      const profileRes = await chrome.runtime.sendMessage({ type: 'orbit-get-profile' });
+      if (!profileRes?.ok) {
+        reportStep(1, 'active', prepared?.error ?? profileRes?.error ?? 'Could not load profile');
+        return { ok: false, error: 'profile-unavailable' };
+      }
+      profile = profileRes.profile;
+    }
+    window.__orbitLastCoverNote = coverNote;
+    window.__orbitLastCompany = company;
+    window.__orbitPreparedJobId = preparedJobId;
+
+    // step 1 — profile fields
+    reportStep(1, 'active', 'Populating profile fields…');
+    const filled = await fillForm(profile);
+    reportStep(1, 'done', filled.length ? filled.length + ' profile fields populated' : 'No empty profile fields matched');
+    window.__orbitFieldsFilled = filled;
+
+    // step 2 — tailored PDF attach
+    reportStep(2, 'active', 'Attaching tailored PDF via DataTransfer…');
+    const resume = await attachResume(prepared?.ok ? prepared : null);
+    reportStep(2, resume.ok ? 'done' : 'active',
+      resume.ok
+        ? (tailored ? 'Tailored PDF attached — evidence-bound to this job' : 'Resume PDF attached')
+        : 'Attach manually: ' + (resume.error ?? 'unavailable'));
+
+    // step 3 — screening memory
+    reportStep(3, 'active', 'Applying remembered screening answers…');
+    const mem = await applyQaMemory();
+    reportStep(3, 'done',
+      mem.applied
+        ? mem.applied + ' saved answers applied — novel fields offer “+ Save Answer”'
+        : mem.bankSize ? 'No unanswered fields matched the memory bank' : 'Memory bank empty — novel fields offer “+ Save Answer”');
+    watchForMemoryCapture();
+
+    // step 4 — the amber human gate: never auto-submit
+    reportStep(4, 'gate', 'Review everything, then click submit yourself — the extension never does');
+
+    chrome.runtime.sendMessage({
+      type: 'orbit-fill-report',
+      url: location.href,
+      fieldsFilled: filled,
+      jobId: preparedJobId,
+    });
+    return { ok: true, filled, resume, tailored, coverNote, preparedJobId, company };
+  }
+
   // ---- floating copilot button ----
   function formPresent() {
     return deepQueryAll('input[type="email"], input[name*="email" i], input[id*="email" i]').some(isVisible)
@@ -301,6 +533,7 @@
         <span class="orbit-fab-label">Fill with OrbitApply</span>
       </div>
       <button class="orbit-fab-applied" type="button" style="display:none">✓ Mark Applied</button>
+      <button class="orbit-fab-panel" type="button" title="Open the OrbitApply side panel">▤ Panel</button>
       <button class="orbit-fab-close" type="button" title="Dismiss">×</button>
       <div class="orbit-fab-status" style="display:none"></div>`;
     document.body.appendChild(fab);
@@ -308,6 +541,11 @@
     fab.querySelector('.orbit-fab-close').addEventListener('click', (ev) => {
       ev.stopPropagation();
       fab.remove();
+    });
+
+    fab.querySelector('.orbit-fab-panel').addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      chrome.runtime.sendMessage({ type: 'orbit-open-panel' }, () => void chrome.runtime.lastError);
     });
 
     // draggable — press-and-move on the main area; a click without drag still fills
@@ -343,74 +581,31 @@
       const status = fab.querySelector('.orbit-fab-status');
       const label = fab.querySelector('.orbit-fab-label');
       status.style.display = 'block';
-
-      const auth = await chrome.runtime.sendMessage({ type: 'orbit-status' });
-      if (!auth?.paired) {
-        label.textContent = auth?.online === false ? 'OrbitApply offline' : 'Not paired';
-        status.textContent = auth?.online === false
-          ? 'OrbitApply Desktop/Server offline — launch the app to sync.'
-          : 'Open the extension popup and pair with your dashboard first.';
+      label.textContent = 'Working…';
+      const result = await runGuidedFill();
+      if (!result?.ok) {
+        label.textContent = result?.error === 'not-paired' ? 'Not paired / offline' : 'Fill with OrbitApply';
+        status.textContent = result?.error === 'not-paired'
+          ? 'Pair via the side panel and make sure the dashboard is running.'
+          : (result?.error ?? 'Could not complete the fill');
         return;
       }
-
-      label.textContent = 'Tailoring…';
-      chrome.runtime.sendMessage({ type: 'orbit-fill-report', url: location.href, fieldsFilled: [], phase: 'started' });
-      const jdText = extractJobDescriptionText();
-      const prepared = await chrome.runtime.sendMessage({
-        type: 'orbit-prepare',
-        jobUrl: location.href,
-        jobTitle: document.title.slice(0, 120),
-        company: (lastCompany = extractCompanyHint()),
-        jdText,
-      });
-      let profile;
-      let coverNote = '';
-      let tailored = false;
-      if (prepared?.ok && prepared.profile) {
-        profile = prepared.profile;
-        profile.__coverNote = prepared.coverNote ?? '';
-        coverNote = prepared.coverNote ?? '';
-        tailored = Boolean(prepared.tailored);
-        preparedJobId = prepared.jobId ?? null;
-        lastCoverNote = coverNote;
-      } else {
-        const profileRes = await chrome.runtime.sendMessage({ type: 'orbit-get-profile' });
-        if (!profileRes?.ok) {
-          label.textContent = 'Fill with OrbitApply';
-          status.textContent = prepared?.error ?? profileRes?.error ?? 'Could not load profile';
-          return;
-        }
-        profile = profileRes.profile;
-      }
-
-      label.textContent = 'Filling…';
-      const keys = [];
-      const filled = await fillForm(profile, (key) => {
-        keys.push(key);
-        label.textContent = `Filling… ${keys.length}`;
-      });
-      const resume = await attachResume(prepared?.ok ? prepared : null);
-      watchForMemoryCapture();
+      lastCoverNote = result.coverNote ?? '';
+      lastCompany = result.company ?? '';
+      preparedJobId = result.preparedJobId ?? null;
 
       const parts = [];
-      if (filled.length > 0) parts.push(filled.length + ' fields filled');
-      if (resume.ok) parts.push(tailored ? 'tailored resume attached' : 'resume attached');
+      if (result.filled.length > 0) parts.push(result.filled.length + ' fields filled');
+      if (result.resume.ok) parts.push(result.tailored ? 'tailored resume attached' : 'resume attached');
       label.textContent = parts.length > 0 ? 'Done — review & submit' : 'Nothing matched';
       status.textContent = [
         parts.join(' · ') || 'No empty fields matched your profile.',
-        tailored && coverNote ? 'Cover note tailored to this exact job.' : '',
-        resume.ok ? '' : (resume.error && filled.length > 0 ? 'Resume: ' + resume.error + ' — attach manually.' : ''),
+        result.tailored && result.coverNote ? 'Cover note tailored to this exact job.' : '',
+        result.resume.ok ? '' : (result.resume.error && result.filled.length > 0 ? 'Resume: ' + result.resume.error + ' — attach manually.' : ''),
         'You click submit — always.',
       ].filter(Boolean).join(' ');
       fab.classList.add('orbit-fab-done');
-      if (filled.length > 0) fab.querySelector('.orbit-fab-applied').style.display = 'inline-block';
-
-      chrome.runtime.sendMessage({
-        type: 'orbit-fill-report',
-        url: location.href,
-        fieldsFilled: filled,
-        jobId: preparedJobId,
-      });
+      if (result.filled.length > 0) fab.querySelector('.orbit-fab-applied').style.display = 'inline-block';
     });
 
     fab.querySelector('.orbit-fab-applied').addEventListener('click', async (ev) => {
@@ -428,16 +623,24 @@
         btn.textContent = '✓ Recorded in dashboard';
         btn.disabled = true;
         fab.classList.add('orbit-fab-recorded');
+        reportStep(4, 'done', 'You confirmed the submission — application recorded');
       } else {
         btn.textContent = res?.error ?? 'Record failed';
       }
     });
   }
 
-  // watch for SPA-rendered forms appearing after initial load
-  const observer = new MutationObserver(() => mountButton());
+  // watch for SPA-rendered forms appearing after initial load; also re-scan
+  // ambient job context (SPA navigation swaps postings without a page load)
+  let mutationTick = 0;
+  const observer = new MutationObserver(() => {
+    mountButton();
+    mutationTick += 1;
+    if (mutationTick % 4 === 0) schedulePublish(900); // debounced — mutation storms are constant on LinkedIn
+  });
   observer.observe(document.documentElement, { childList: true, subtree: true });
   mountButton();
+  schedulePublish(1500); // initial ambient scan once the posting settles
 })();
 
 

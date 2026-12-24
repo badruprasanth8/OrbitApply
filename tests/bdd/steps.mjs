@@ -1394,5 +1394,161 @@ export function buildRegistry() {
     assert(p2.some((h) => /skills/i.test(h)), `skills heading missing from page 2: ${p2.join(', ')}`);
   });
 
+  /* ---------------- persistent browser side panel (chrome.sidePanel) -------
+   * These steps drive the REAL unpacked extension in a live Chromium: real
+   * service worker, real chrome.runtime messaging, real pairing exchange,
+   * real content-script injection via manifest URL matching (the posting HTML
+   * is a sandbox fixture fulfilled at the network layer). Nothing is mocked. */
+
+  r.register('the zip ships the side panel bundle', async (ctx) => {
+    const entries = zipEntries(ctx);
+    const names = [...entries.keys()];
+    assert(names.some((n) => n.endsWith('sidepanel.html')), `sidepanel.html missing from bundle: ${names.join(', ')}`);
+    assert(names.some((n) => n.endsWith('sidepanel.js')), 'sidepanel.js missing from bundle');
+    const manifest = JSON.parse(entries.get(names.find((n) => n.endsWith('manifest.json'))).toString());
+    assert(manifest.side_panel?.default_path === 'sidepanel.html', 'manifest missing side_panel.default_path');
+    assert(manifest.sidebar_action?.default_panel === 'sidepanel.html', 'manifest missing firefox sidebar_action');
+    assert((manifest.permissions ?? []).includes('sidePanel'), 'manifest missing sidePanel permission');
+    assert((manifest.host_permissions ?? []).some((h) => h.includes('linkedin.com')), 'host permissions missing LinkedIn');
+    assert((manifest.host_permissions ?? []).some((h) => h.includes('naukri.com')), 'host permissions missing Naukri');
+  });
+
+  r.register('the zip broker publishes ambient job context', async (ctx) => {
+    zipEntries(ctx);
+    const text = ctx.vars.zipText;
+    assert(text.includes('orbit-session-context'), 'content script never publishes orbit-session-context');
+    assert(text.includes('postedAge'), 'ambient extraction missing postedAge (early-bird detection)');
+    assert(text.includes('extractJobContext'), 'ambient extraction function missing');
+    assert(text.includes('jobs-unified-top-card'), 'linkedin extraction selectors missing');
+  });
+
+  r.register('the zip broker reports walkthrough step milestones', async (ctx) => {
+    zipEntries(ctx);
+    const text = ctx.vars.zipText;
+    assert(text.includes('orbit-fill-step'), 'content script never reports fill-step milestones');
+    assert(text.includes('applyQaMemory'), 'step 3 memory application missing');
+    assert(text.includes('never auto-submit') || text.includes('never does'), 'human-in-the-loop gate copy missing');
+  });
+
+  r.register('the extension harness is live', async (ctx) => {
+    const { launchExtensionHarness } = await import('./extensionHarness.mjs');
+    ctx.vars.extHarness = await launchExtensionHarness(api(ctx));
+    // seed a realistic screening answer so step 3 has something real to apply
+    await fetch(`${api(ctx)}/api/qa-memory/save`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'Are you willing to relocate to Pune?', answer: 'Yes, within 30 days', category: 'screening' }),
+    });
+  });
+
+  r.register('I browse the sandbox job posting', async (ctx) => {
+    const h = ctx.vars.extHarness;
+    assert(h, 'extension harness not launched');
+    const { browseSandboxJob } = await import('./extensionHarness.mjs');
+    ctx.vars.extJobPage = await browseSandboxJob(h);
+  });
+
+  r.register('the side panel shows a live fit analysis', async (ctx) => {
+    const h = ctx.vars.extHarness;
+    assert(h, 'extension harness not launched');
+    await h.panel.waitForFunction(
+      () => /\d+%/.test(document.getElementById('fitBadge')?.textContent ?? ''),
+      { timeout: 15000 },
+    );
+    const title = await h.panel.locator('#jobTitle').innerText();
+    assert(/HR Operations Specialist/i.test(title), `panel job title wrong: "${title}"`);
+    const fit = await h.panel.locator('#fitBadge').innerText();
+    assert(/Strong Fit|Moderate Fit/.test(fit), `expected strong/moderate fit for aligned fixture, got "${fit}"`);
+    const fresh = await h.panel.locator('#freshBadge').innerText();
+    assert(/Early-bird/i.test(fresh), `freshness badge wrong: "${fresh}"`);
+    const strengthCount = await h.panel.locator('#strengthChips .chip').count();
+    assert(strengthCount >= 2, `expected verified strengths, got ${strengthCount}`);
+  });
+
+  r.register('I pin the job from the side panel', async (ctx) => {
+    const h = ctx.vars.extHarness;
+    assert(h, 'extension harness not launched');
+    await h.panel.click('#pinBtn');
+    await h.panel.waitForSelector('#pinDone:not(.hidden)', { timeout: 8000 });
+  });
+
+  r.register('the jobs board carries the pinned posting once', async (ctx) => {
+    const res = await fetch(`${api(ctx)}/api/jobs/pinned`);
+    const json = await res.json();
+    assert(json?.ok, 'pinned jobs endpoint failed');
+    const matches = (json.pins ?? []).filter((p) => /orbitsandbox\/hr-operations-specialist/.test(p.jobUrl ?? ''));
+    assert(matches.length === 1, `expected exactly one deduped sandbox pin, got ${matches.length}`);
+    assert(/HR Operations/i.test(matches[0].jobTitle ?? ''), `pin title wrong: "${matches[0].jobTitle}"`);
+  });
+
+  r.register('I start the guided fill from the side panel', async (ctx) => {
+    const h = ctx.vars.extHarness;
+    assert(h, 'extension harness not launched');
+    assert(await h.panel.locator('#fillBtn').isVisible(), 'guided fill should be visible for a strong-fit job');
+    await h.panel.click('#fillBtn');
+  });
+
+  r.register('the walkthrough completes steps one to three and pauses at the human gate', async (ctx) => {
+    const h = ctx.vars.extHarness;
+    assert(h, 'extension harness not launched');
+    await h.panel.waitForFunction(
+      () => document.getElementById('step4')?.classList.contains('gate'),
+      { timeout: 25000 },
+    );
+    for (const n of [1, 2, 3]) {
+      const cls = await h.panel.locator('#step' + n).getAttribute('class');
+      assert(cls.includes('done'), `step ${n} not done: "${cls}"`);
+    }
+    const gateDetail = await h.panel.locator('#step4Detail').innerText();
+    assert(/never/i.test(gateDetail), `human gate copy missing: "${gateDetail}"`);
+  });
+
+  r.register('the sandbox form carries the profile data memory answer and attached pdf', async (ctx) => {
+    const job = ctx.vars.extJobPage;
+    assert(job, 'no sandbox job page');
+    const email = await job.locator('#email').inputValue();
+    assert(email.includes('@'), `email not populated on the real page: "${email}"`);
+    const relo = await job.locator('#relo').inputValue();
+    assert(/within 30 days/i.test(relo), `screening memory answer not applied: "${relo}"`);
+    const fileCount = await job.locator('#res').evaluate((el) => el.files.length);
+    assert(fileCount === 1, `tailored PDF not attached via DataTransfer (files: ${fileCount})`);
+  });
+
+  r.register('the activity timeline records the session milestones', async (ctx) => {
+    const res = await fetch(`${api(ctx)}/api/activity/session-events`);
+    const json = await res.json();
+    assert(json?.ok, 'session events endpoint failed');
+    const types = (json.events ?? []).map((e) => e.type);
+    for (const needed of ['JOB_PAGE_SCANNED', 'JOB_PINNED', 'GUIDED_FILL_PAUSED_FOR_USER']) {
+      assert(types.includes(needed), `activity timeline missing ${needed} — got: ${types.join(', ')}`);
+    }
+  });
+
+  r.register('I browse the low-fit sandbox posting', async (ctx) => {
+    const h = ctx.vars.extHarness;
+    assert(h, 'extension harness not launched');
+    const { browseSandboxJob, LOWFIT_JOB_URL } = await import('./extensionHarness.mjs');
+    ctx.vars.extJobPage = await browseSandboxJob(h, LOWFIT_JOB_URL);
+  });
+
+  r.register('the guided fill hides behind the low-fit honesty gate', async (ctx) => {
+    const h = ctx.vars.extHarness;
+    assert(h, 'extension harness not launched');
+    await h.panel.waitForFunction(
+      () => /Low-Fit/.test(document.getElementById('fitBadge')?.textContent ?? ''),
+      { timeout: 15000 },
+    );
+    assert(!(await h.panel.locator('#fillBtn').isVisible()), 'guided fill should be hidden for a low-fit job — the honesty gate failed');
+    const gapCount = await h.panel.locator('#gapChips .chip').count();
+    assert(gapCount >= 2, `expected honest missing-skill gaps, got ${gapCount}`);
+  });
+
+  r.register('analyze-session rejects unpaired devices', async (ctx) => {
+    const res = await fetch(`${api(ctx)}/api/extension/analyze-session`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ jobUrl: 'https://example.com/x', jobTitle: 'x', jdText: 'y'.repeat(200) }),
+    });
+    assert(res.status === 401 || res.status === 403, `expected 401/403 without pairing token, got ${res.status}`);
+  });
+
   return r;
 }

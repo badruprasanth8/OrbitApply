@@ -99,7 +99,41 @@ async function heartbeat() {
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms?.create(HEARTBEAT_ALARM, { periodInMinutes: 0.5 });
+  // Toolbar click opens the docked side panel rather than a popup (Chrome ≥114).
+  chrome.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
 });
+
+// Fallback for browsers where setPanelBehavior is unavailable or disabled:
+// clicking the toolbar icon explicitly opens the panel on the current window.
+chrome.action?.onClicked?.addListener((tab) => {
+  chrome.sidePanel?.open?.({ windowId: tab.windowId }).catch(() => {});
+});
+
+// ---- side-panel session correlation: the content script publishes the job
+// context it reads off the page; we cache it per tab so the panel can pull
+// the freshest context even after a service-worker restart, and re-broadcast
+// so an already-open panel updates live. ----
+const tabContexts = new Map(); // tabId -> { jobUrl, jobTitle, company, location, postedAge, jdText, at }
+
+async function saveTabContext(tabId, ctx) {
+  tabContexts.set(tabId, { ...ctx, at: Date.now() });
+  const { orbitTabContexts } = await chrome.storage.local.get('orbitTabContexts');
+  const all = { ...(orbitTabContexts ?? {}), [tabId]: { ...ctx, at: Date.now() } };
+  const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+  for (const k of Object.keys(all)) if ((all[k].at ?? 0) < cutoff) delete all[k];
+  await chrome.storage.local.set({ orbitTabContexts: all });
+}
+
+async function loadTabContext(tabId) {
+  if (tabContexts.has(tabId)) return tabContexts.get(tabId);
+  const { orbitTabContexts } = await chrome.storage.local.get('orbitTabContexts');
+  return orbitTabContexts?.[tabId] ?? null;
+}
+
+function broadcast(msg) {
+  // Panel and other extension pages receive this; content scripts don't need it.
+  chrome.runtime.sendMessage(msg, () => void chrome.runtime.lastError);
+}
 chrome.runtime.onStartup?.addListener(() => {
   chrome.alarms?.create(HEARTBEAT_ALARM, { periodInMinutes: 0.5 });
   heartbeat();
@@ -217,8 +251,46 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse(result);
         break;
       }
+      case 'orbit-session-context': {
+        // Ambient detection: the content script read a job posting off the
+        // page. Cache per tab, re-broadcast so the open side panel refreshes.
+        const tabId = sender?.tab?.id ?? null;
+        if (tabId != null && msg.context?.jobUrl) {
+          await saveTabContext(tabId, msg.context);
+          broadcast({ type: 'orbit-context-updated', context: msg.context, tabId });
+        }
+        sendResponse({ ok: true });
+        break;
+      }
+      case 'orbit-active-tab-context': {
+        const tabId = msg.tabId ?? null;
+        sendResponse({ ok: true, context: tabId != null ? await loadTabContext(tabId) : null });
+        break;
+      }
+      case 'orbit-fill-step': {
+        // Walkthrough milestones from the content script — relay to the panel.
+        if (!sender?.tab) { sendResponse({ ok: true }); break; } // ignore our own re-broadcast
+        broadcast({ type: 'orbit-fill-step', step: msg.step, status: msg.status, detail: msg.detail });
+        sendResponse({ ok: true });
+        break;
+      }
+      case 'orbit-get-memory': {
+        const result = await apiFetch('/api/extension/qa-memory');
+        sendResponse(result);
+        break;
+      }
+      case 'orbit-open-panel': {
+        // FAB "Panel" button — content scripts can't reach the sidePanel API
+        try {
+          await chrome.sidePanel?.open?.({ windowId: sender?.tab?.windowId });
+          sendResponse({ ok: true });
+        } catch {
+          sendResponse({ ok: false, error: 'side panel unsupported in this browser' });
+        }
+        break;
+      }
       case 'orbit-save-memory': {
-        const result = await apiFetch('/api/qa-memory/save', {
+        const result = await apiFetch('/api/extension/qa-memory/save', {
           method: 'POST',
           body: { question: msg.question, answer: msg.answer, category: msg.category ?? 'screening' },
         });

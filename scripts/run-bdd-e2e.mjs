@@ -98,6 +98,7 @@ async function main() {
       catch (err) { console.error(`!! state restore FAILED: ${err}`); }
     }
     await browser.close().catch(() => {});
+    try { const { closeExtensionHarness } = await import('../tests/bdd/extensionHarness.mjs'); await closeExtensionHarness(); } catch { /* harness never launched */ }
   }
 
   const passed = results.filter((r) => r.status === 'passed').length;

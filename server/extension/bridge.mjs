@@ -12,6 +12,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { emitEvent } from '../services/eventBus.mjs';
+import { logActivityEvent } from '../services/activityEvents.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.ORBIT_DATA_DIR
@@ -325,6 +326,11 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
         payload.tailored = true;
       }
       prepareCache.set(cacheKey, { at: Date.now(), payload });
+      logActivityEvent('DRAFT_TAILORED_FOR_JOB', {
+        jobTitle, company, url: jobUrl,
+        detail: `Tailored resume + cover note prepared · ${matchedSkills.length} verified strengths prioritized`,
+        throttleMs: 30 * 60 * 1000,
+      });
       res.json({ ok: true, cached: false, ...payload });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err?.message ?? err).slice(0, 200) });
@@ -354,6 +360,13 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
     });
     if (count > 0) {
       emitEvent('AWAITING_USER_SUBMIT', { url: entry.url, jobId: entry.jobId });
+      // the human-in-the-loop gate is the load-bearing promise of the whole
+      // copilot — it is a durable audit event, not just a transient signal
+      logActivityEvent('GUIDED_FILL_PAUSED_FOR_USER', {
+        url: entry.url,
+        detail: `${count} fields populated · paused for final human review — extension never auto-submits`,
+        throttleMs: 10 * 60 * 1000,
+      });
     }
     res.json({ ok: true });
   });
@@ -381,13 +394,17 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
       ? onConfirmSubmitted({ jobUrl, jobTitle, company, coverNote, matchScore, device: device.name, profile })
       : null;
     emitEvent('USER_CONFIRMED_SUBMITTED', { url: String(jobUrl).slice(0, 500), jobTitle, company, applicationId: record?.id ?? null });
+    logActivityEvent('USER_CONFIRMED_SUBMITTED', {
+      jobTitle, company, url: jobUrl,
+      detail: 'Human confirmed submission on the portal — application recorded',
+    });
     res.json({ ok: true, application: record ?? null });
   });
 
   // Save-to-memory: novel screening answers captured inline by the user are
   // stored in the QA memory bank with embedding normalization, so the next
   // fill auto-answers at >= 0.84 similarity.
-  app.post('/api/qa-memory/save', async (req, res) => {
+  app.post('/api/extension/qa-memory/save', async (req, res) => {
     const device = authed(req, res);
     if (!device) return;
     const { question = '', answer = '', category = null } = req.body ?? {};
@@ -404,6 +421,23 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
     }
   });
 
+  // Guided fill step 3: the content script pulls the memory bank so saved
+  // screening answers can be applied to matching questions on the page.
+  app.get('/api/extension/qa-memory', async (req, res) => {
+    const device = authed(req, res);
+    if (!device) return;
+    try {
+      const { listMemory } = await import('../services/qaMemoryBank.mjs');
+      const entries = await listMemory();
+      res.json({
+        ok: true,
+        entries: (entries ?? []).slice(0, 200).map((e) => ({ question: e.questionText ?? '', answer: e.answerText ?? '', category: e.category ?? null })),
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err).slice(0, 200) });
+    }
+  });
+
   // Live event feed for the popup — lightweight polling alternative for the
   // extension (which can't hold SSE across service-worker suspensions).
   app.get('/api/extension/events/recent', async (req, res) => {
@@ -411,5 +445,178 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
     if (!device) return;
     const { recentEventList } = await import('../services/eventBus.mjs');
     res.json({ ok: true, events: recentEventList() });
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Ambient job-session analysis — the side panel's live brain.         */
+  /* The content script streams whatever it can see on the posting; we   */
+  /* score it against the active profile's verified evidence graph and   */
+  /* return an honest, invention-free assessment plus next best actions. */
+  /* ------------------------------------------------------------------ */
+
+  // parse "Posted 18 mins ago" / "3 days ago" / "Reposted 2 weeks ago" into hours
+  function parsePostedAgeHours(raw) {
+    const t = String(raw ?? '').toLowerCase();
+    if (!t) return null;
+    const m = t.match(/(\d+)\s*(min|minute|hour|hr|day|week|month)/);
+    if (!m) {
+      if (/just now|today|new\b/.test(t)) return 1;
+      return null;
+    }
+    const n = parseInt(m[1], 10);
+    const unit = m[2];
+    if (unit.startsWith('min')) return Math.max(1, Math.round(n / 60));
+    if (unit.startsWith('hour') || unit === 'hr') return n;
+    if (unit.startsWith('day')) return n * 24;
+    if (unit.startsWith('week')) return n * 24 * 7;
+    if (unit.startsWith('month')) return n * 24 * 30;
+    return null;
+  }
+
+  app.post('/api/extension/analyze-session', async (req, res) => {
+    const device = authed(req, res);
+    if (!device) return;
+    const profile = getActiveProfile();
+    if (!profile) return res.status(404).json({ ok: false, error: 'no active profile' });
+    const { jobUrl = '', jobTitle = '', company = '', location = '', postedAge = '', jdText = '' } = req.body ?? {};
+    try {
+      let matchScore = null;
+      let matchedSkills = [];
+      let missingSkills = [];
+      if (String(jdText).trim().length > 80) {
+        const { analyzeJdAgainstProfile } = await import('../ai/jdCurator.mjs');
+        const analysis = await analyzeJdAgainstProfile({
+          jdText: String(jdText).slice(0, 8000),
+          jdUrl: jobUrl,
+          profile,
+        });
+        matchScore = analysis.matchScoreBefore ?? null;
+        // strictly verified strengths — evidence-backed only, nothing invented
+        matchedSkills = (analysis.matchedGraphSkills ?? [])
+          .filter((m) => (m.evidence ?? []).length > 0 || (profile.skills ?? []).includes(m.skill))
+          .map((m) => ({ skill: m.skill, evidenceCount: (m.evidence ?? []).length }))
+          .slice(0, 8);
+        missingSkills = (analysis.missingSkills ?? []).slice(0, 8);
+      }
+
+      // freshness / early-bird window — honest reading of the posting age
+      const ageHours = parsePostedAgeHours(postedAge);
+      const isRepost = /repost/i.test(String(postedAge));
+      let freshness;
+      if (isRepost) {
+        freshness = { band: 'repost-warning', label: 'Repost warning — listing recycled', hours: ageHours };
+      } else if (ageHours != null && ageHours <= 24) {
+        freshness = { band: 'early-bird', label: 'Early-bird window — posted within 24h', hours: ageHours };
+      } else if (ageHours != null && ageHours > 24 * 30) {
+        freshness = { band: 'ghost-warning', label: 'Ghost-job warning — over 30 days old', hours: ageHours };
+      } else if (ageHours != null) {
+        freshness = { band: 'active', label: `Posted ~${Math.round(ageHours / 24)}d ago`, hours: ageHours };
+      } else {
+        freshness = { band: 'unknown', label: 'Posting age not visible on this page', hours: null };
+      }
+
+      const strong = matchScore != null && matchScore >= 75;
+      const lowFit = matchScore != null && matchScore < 75;
+      const fitBand = matchScore == null ? 'unscored' : strong ? 'strong' : matchScore >= 55 ? 'moderate' : 'low';
+
+      // next best actions — tailored to what this exact session can do
+      const actions = [
+        { id: 'pin', order: 1, label: 'Pin to Jobs Board', hint: 'Save this posting into your pipeline in one click' },
+      ];
+      if (!lowFit) {
+        actions.push({ id: 'tailor', order: 2, label: 'Tailor Resume & Cover Note', hint: strong ? 'Strong fit — sharpen the summary for this exact JD' : 'Close the gap emphasis before applying' });
+        actions.push({ id: 'guided-fill', order: 3, label: 'Start Guided Form Fill', hint: 'Step-by-step walkthrough — you always click submit' });
+      } else {
+        actions.push({ id: 'tailor', order: 2, label: 'Review Gaps Before Applying', hint: 'Low fit — consider whether tailoring can honestly close it' });
+      }
+
+      logActivityEvent('JOB_PAGE_SCANNED', {
+        jobTitle, company, url: jobUrl,
+        detail: matchScore != null ? `Match ${matchScore}% (${fitBand}) · ${freshness.label}` : freshness.label,
+        throttleMs: 10 * 60 * 1000,
+      });
+
+      res.json({
+        ok: true,
+        matchScore,
+        fitBand,
+        fitLabel: matchScore == null ? 'Not enough job text to score' : strong ? `${matchScore}% Strong Fit` : lowFit ? `${matchScore}% Low-Fit Warning` : `${matchScore}% Moderate Fit`,
+        freshness,
+        matchedSkills,
+        missingSkills,
+        actions,
+        profileName: profile.fullName ?? '',
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err).slice(0, 200) });
+    }
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* Pinterest-style pin — one click saves the posting into the durable  */
+  /* jobs pipeline. Stored in its own JSON journal so pins survive       */
+  /* scanner refreshes; exposed read-only at /api/jobs/pinned.           */
+  /* ------------------------------------------------------------------ */
+  const PIN_FILE = path.join(DATA_DIR, 'pinned-jobs.json');
+  const loadPins = () => {
+    try { return JSON.parse(fs.readFileSync(PIN_FILE, 'utf8')); } catch { return []; }
+  };
+  const savePins = (pins) => {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(PIN_FILE, JSON.stringify(pins, null, 2));
+  };
+
+  const pinHandler = (req, res) => {
+    // token auth when the caller is the extension; the local dashboard is
+    // trusted already (same machine, no auth) — both paths converge here.
+    // foreign web pages are refused either way.
+    const origin = String(req.headers.origin ?? '');
+    if (origin && !ALLOWED_ORIGIN.test(origin)) {
+      return res.status(403).json({ ok: false, error: 'origin-not-allowed' });
+    }
+    const header = String(req.headers.authorization ?? '');
+    if (header.startsWith('Bearer ') && !deviceForToken(header.slice(7))) {
+      return res.status(401).json({ ok: false, error: 'unpaired' });
+    }
+    const { jobUrl = '', jobTitle = '', company = '', location = '', source = '', postedAge = '', matchScore = null, jdText = '' } = req.body ?? {};
+    if (!jobUrl && !jobTitle) return res.status(400).json({ ok: false, error: 'jobUrl or jobTitle required' });
+    const pins = loadPins();
+    const dedupeKey = jobUrl || `${jobTitle}|${company}`;
+    if (pins.some((p) => (p.jobUrl || `${p.jobTitle}|${p.company}`) === dedupeKey)) {
+      return res.json({ ok: true, alreadyPinned: true });
+    }
+    const pin = {
+      id: 'pin-' + Date.now().toString(36) + '-' + crypto.randomBytes(3).toString('hex'),
+      jobUrl: String(jobUrl).slice(0, 500),
+      jobTitle: String(jobTitle).slice(0, 200),
+      company: String(company).slice(0, 120),
+      location: String(location).slice(0, 120),
+      source: String(source || 'extension-pin').slice(0, 60),
+      postedAge: String(postedAge).slice(0, 80),
+      matchScore,
+      jdSnippet: String(jdText).slice(0, 1200),
+      status: 'saved',
+      pinnedAt: new Date().toISOString(),
+    };
+    pins.unshift(pin);
+    savePins(pins.slice(0, 500));
+    logActivityEvent('JOB_PINNED', {
+      jobTitle: pin.jobTitle, company: pin.company, url: pin.jobUrl,
+      detail: `Pinned to Jobs Board${matchScore != null ? ` · match ${matchScore}%` : ''}`,
+    });
+    res.json({ ok: true, pin });
+  };
+  app.post('/api/jobs/pin', pinHandler);
+  app.post('/api/extension/pin', pinHandler); // extension-origin alias
+
+  app.get('/api/jobs/pinned', (req, res) => {
+    res.json({ ok: true, pins: loadPins() });
+  });
+  app.post('/api/jobs/pinned/unpin', (req, res) => {
+    const id = String(req.body?.id ?? '');
+    const pins = loadPins();
+    const next = pins.filter((p) => p.id !== id);
+    savePins(next);
+    res.json({ ok: true, removed: pins.length !== next.length });
   });
 }

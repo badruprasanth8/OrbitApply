@@ -1,8 +1,43 @@
-# Verification Report — FlowCV-Parity Customization Surface (WYSIWYG Rich Text, Footers, Letter, Accent Targets, Page Breaks)
+﻿# Verification Report — Persistent Browser Side Panel & Live Job Session Walkthrough
 
-Date: 2026-12-24 · Branch: master · Test gate: **356/356 passing (44 files)** · tsc: clean · Live BDD: **86/86 at 1440×900 and 1280×800**
+Date: 2026-12-24 · Branch: master · Test gate: **356/356 passing (44 files)** · tsc: clean · Live BDD: **92/92 at 1440×900 and 1280×800**
 
-## 0. Current cycle — closing the FlowCV customization gaps
+## 0. Current cycle — chrome.sidePanel copilot, ambient detection, guided human-in-the-loop fill
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| MV3 `chrome.sidePanel` + Firefox `sidebar_action` | ✅ | `extension/manifest.json` — `sidePanel` permission, `side_panel.default_path`, `sidebar_action`; toolbar click opens the docked panel (`setPanelBehavior` + `chrome.action.onClicked` fallback); zip whitelist ships `sidepanel.html/js`; BDD asserts the bundle structure byte-honestly |
+| Persistent panel in OrbitApply aesthetic | ✅ | `extension/sidepanel.html/js` — #F8FAFC canvas, white bordered cards, cobalt CTAs; pairing flow lives inside the panel (popup removed from action); connection dot names the active profile |
+| Ambient job detection on all portals | ✅ | `extractJobContext()` in `content.js` — per-site selectors for LinkedIn/Naukri/Wellfound/Workday + Greenhouse/Lever/generic fallbacks; title/company/location/postedAge/JD; publishes `orbit-session-context` even without a form present; debounced re-scan on SPA mutations; manifest matches + host_permissions extended to LinkedIn/Naukri/Wellfound |
+| Live Orbit AI analysis (`POST /api/extension/analyze-session`) | ✅ | match badge (Strong/Moderate/Low-Fit), freshness badge (early-bird <24h / active / repost / ghost warnings), verified matched strengths with evidence counts, honest missing skills, ordered next-best-actions; **low-fit postings hide guided fill — the honesty gate is verified in a live browser** |
+| Pinterest-style pin (`POST /api/jobs/pin`) | ✅ | deduped by URL or title+company, `data/pinned-jobs.json` (500 cap), carries match score; BDD proves exactly-one-pin after repeat pinning |
+| 4-step guided walkthrough, human-in-the-loop | ✅ | one shared `runGuidedFill()` pipeline behind FAB + panel: step 1 profile fields → step 2 tailored PDF via DataTransfer → step 3 screening memory application (new `GET /api/extension/qa-memory` + `applyQaMemory` fuzzy label matching) → step 4 amber gate, never auto-submits; milestones stream via `orbit-fill-step` relays into the live panel checklist |
+| Durable activity timeline | ✅ | `server/services/activityEvents.mjs` SQLite store; JOB_PAGE_SCANNED/JOB_PINNED/DRAFT_TAILORED_FOR_JOB/GUIDED_FILL_PAUSED_FOR_USER/USER_CONFIRMED_SUBMITTED logged with throttle; merged into `/api/activity`; `/api/activity/session-events` endpoint; panel renders a live session feed |
+| Verified in agent-browser at 1440×900 | ✅ | `tests/bdd/extensionHarness.mjs` — REAL unpacked extension in headless Chromium (persistent context, `--load-extension`): real service worker, real pairing through the panel UI, real manifest-matched content-script injection (sandbox posting fulfilled at the network layer), real DataTransfer PDF attach, real memory answer applied on the page, real activity rows. Nothing mocked |
+
+## 0.1 Bugs caught by the loop this cycle
+
+1. **Skill-matching fabrication bug (honesty-critical)** — `analyzeJdAgainstProfile` corpus matching used raw substrings: "go" hitchhiked on "governance", fabricating verified strengths on mismatched jobs. Fixed with word-boundary matching for atomic skills; ultra-short names ("go"/"c"/"r") now require declared-skill evidence. Mismatched rust-kernel probe: score dropped 42%→24%, gaps surfaced honestly.
+2. **Route collision** — the bridge's token-authed `/api/qa-memory/save` shadowed the dashboard's own same-path route, 401ing all dashboard memory saves. Bridge route moved to `/api/extension/qa-memory/save`.
+3. **Extension zip whitelist** — predated the panel: `sidepanel.html/js` would have been missing from every user download. Caught by the byte-honest zip-structure scenario on first run.
+4. **Analysis race** — bootstrap + broadcast fired two concurrent analyze-session calls for the same posting, double-logging scan events. Client-side 5-minute per-URL TTL in the panel.
+
+## 0.2 Honest notes
+
+- The BDD harness drives the panel as an extension TAB (`chrome-extension://id/sidepanel.html`) because headless Chromium cannot dock a true side panel — same HTML/JS/APIs, same messaging; the geometry of docking is Chrome's own chrome, not product logic.
+- `chrome.sidePanel.open()` from the FAB is best-effort: Chrome requires a user-gesture chain that messaging does not always preserve; the toolbar-icon path (`openPanelOnActionClick`) is the reliable opener.
+- "go" matching the rust-kernel fixture is correct behavior — the active profile literally declares it as a skill; verified during debugging.
+- Coverage: 86 → 92 scenarios; doc-to-BDD gate at 100% (5 new doc sections in `05-jobs-directory-and-extension-fill.md`, all keyword-covered).
+
+---
+
+---
+
+## Archive — FlowCV-Parity Customization Surface (WYSIWYG, Footers, Letter, Accent Targets, Page Breaks)
+
+Date: 2026-12-24 · Test gate: 356/356 · Live BDD: 86/86 at both viewports
+
+## 0. Archive cycle — closing the FlowCV customization gaps
 
 Driven by the forensic teardown (`COMPETITIVE_TEARDOWN_FLOWCV_VS_ORBITAPPLY.md`); every gap closed is executable-verified, not anecdotal:
 
