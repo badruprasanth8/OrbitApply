@@ -50,7 +50,9 @@ nsis:
 mac:
   target:
     - target: dmg
-      arch: [x64, arm64]
+      # universal single artifact — one .dmg runs on both Intel and Apple Silicon,
+      # matching the release pipeline's single-file naming (OrbitApply-vX.Y.Z.dmg)
+      arch: [universal]
   category: public.app-category.productivity
   artifactName: ${productName}-Setup-${version}-mac-${arch}.${ext}
 

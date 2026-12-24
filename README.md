@@ -1,5 +1,7 @@
 # OrbitApply
 
+[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml) [![Release](../../actions/workflows/release.yml/badge.svg)](../../actions/workflows/release.yml)
+
 **Open-core job-search automation** — resume tailoring with real local AI, a 1,000+ company directory, guided browser fill, and honest human-in-the-loop application tracking. Your data never leaves your machine.
 
 ## Architecture — 4 services, open core
@@ -112,6 +114,15 @@ npm run dist:linux   # .AppImage
 ```
 
 Playwright Chromium and ONNX weights are deliberately externalized to first-run download, keeping the installer lightweight.
+
+## CI/CD
+
+- **Every push/PR to main** runs the full gate: 
+px tsc --noEmit + 
+px vitest run (343 tests) — see .github/workflows/ci.yml.
+- **Every version tag** (git tag v1.0.1 && git push --tags) triggers .github/workflows/release.yml: the test suite gates first, then native runners build the Windows .exe (NSIS), macOS .dmg, and Linux .AppImage installers plus the Chrome extension .zip, and publish them all to GitHub Releases with notes from RELEASE_NOTES_v1.0.md.
+- macOS artifacts are unsigned in the open-core repo — users right-click → Open on first launch. Add Apple signing secrets to your fork to produce signed builds.
+
 
 ## License
 

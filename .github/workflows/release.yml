@@ -1,0 +1,164 @@
+﻿# OrbitApply multi-platform release pipeline.
+# Every version tag (v*) builds the desktop installers on native OS runners,
+# packages the Chrome extension, and publishes everything to GitHub Releases
+# with notes drawn from RELEASE_NOTES_v1.0.md.
+#
+# Honesty notes:
+# - macOS artifacts are UNSIGNED unless you add Apple signing secrets
+#   (CSC_LINK / CSC_KEY_PASSWORD / APPLE_IDâ€¦) â€” unsigned .dmg users must
+#   right-click â†’ Open on first launch. Documented in release notes.
+# - electron-builder never auto-publishes on its own (publish: null in
+#   electron-builder.yml); uploading happens only through this workflow.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  # ---- gate: never ship a tag that fails the verification suite ----
+  test:
+    name: Verify (tsc + tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npx vitest run
+        env:
+          ORBIT_SERVE_STATIC: '0'
+          CI: 'true'
+
+  # ---- create the release first so parallel builders only append assets ----
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs: test
+    outputs:
+      upload_url: ${{ steps.release.outputs.upload_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract release notes for this tag
+        id: notes
+        run: |
+          if [ -f RELEASE_NOTES_v1.0.md ]; then
+            cp RELEASE_NOTES_v1.0.md RELEASE_BODY.md
+          else
+            echo "# OrbitApply ${{ github.ref_name }}" > RELEASE_BODY.md
+          fi
+          cat >> RELEASE_BODY.md <<'EOF'
+
+          ---
+
+          ## Downloads
+
+          | Platform | Artifact |
+          |---|---|
+          | Windows | `OrbitApply-Setup-${{ github.ref_name }}.exe` (NSIS installer) |
+          | macOS | `OrbitApply-${{ github.ref_name }}.dmg` â€” **unsigned**: right-click â†’ Open on first launch |
+          | Linux | `OrbitApply-${{ github.ref_name }}.AppImage` |
+          | Chrome Extension | `orbitapply-chrome-extension-${{ github.ref_name }}.zip` â€” load unpacked at `chrome://extensions` (Developer mode) |
+
+          Optional free offline AI: `docker compose up -d model-server` (qwen2.5:1.5b, ~1 GB).
+          EOF
+
+      - name: Create release
+        id: release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: RELEASE_BODY.md
+          draft: false
+          prerelease: false
+
+  # ---- desktop installers, one native runner per platform ----
+  desktop:
+    name: Build ${{ matrix.name }} installer
+    needs: create-release
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: Windows
+            bflag: --win
+            bglob: release/*-x64.exe
+            artifact: OrbitApply-Setup-${{ github.ref_name }}.exe
+          - os: macos-latest
+            name: macOS
+            bflag: --mac
+            bglob: release/*.dmg
+            artifact: OrbitApply-${{ github.ref_name }}.dmg
+          - os: ubuntu-latest
+            name: Linux
+            bflag: --linux
+            bglob: release/*.AppImage
+            artifact: OrbitApply-${{ github.ref_name }}.AppImage
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build frontend (wasm + typecheck + vite)
+        run: npm run build:vite
+
+      - name: Build installer with electron-builder
+        run: npx electron-builder ${{ matrix.bflag }}
+        env:
+          # unsigned builds â€” no Apple/notary secrets in the open-core repo
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Rename artifact to release naming
+        shell: bash
+        run: |
+          set -e
+          shopt -s nullglob
+          for f in ${{ matrix.bglob }}; do
+            cp "$f" "${{ matrix.artifact }}"
+            echo "renamed: $f -> ${{ matrix.artifact }}"
+          done
+          ls -la "${{ matrix.artifact }}"
+
+      - name: Upload installer to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ matrix.artifact }}
+          fail_on_unmatched_files: true
+
+  # ---- chrome extension zip ----
+  extension:
+    name: Package Chrome extension
+    needs: create-release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zip extension
+        run: |
+          cd extension
+          zip -r ../orbitapply-chrome-extension-${{ github.ref_name }}.zip . -x '*.map'
+          cd ..
+          ls -la orbitapply-chrome-extension-${{ github.ref_name }}.zip
+
+      - name: Upload extension zip to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: orbitapply-chrome-extension-${{ github.ref_name }}.zip
+          fail_on_unmatched_files: true
