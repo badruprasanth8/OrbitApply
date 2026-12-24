@@ -44,7 +44,7 @@ describe('Orbit AI draft isolation — source wiring contract', () => {
   });
 
   it('only the explicit save handler commits the draft', () => {
-    expect(bodyOf('const saveDraft = ()')).toContain('onProfileChange(present)');
+    expect(bodyOf('const saveDraft = ()')).toMatch(/onProfileChange\?\.\(present, \{ flush: true \}\)/);
     expect(bodyOf('const discardDraft = ()')).not.toContain('onProfileChange');
   });
 

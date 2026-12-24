@@ -84,6 +84,18 @@ export const DIAGRAMS = {
   },
 };
 
+/* ---- the 8 product pillars — the authoritative feature specification ---- */
+export const PILLARS = [
+  { file: '01-onboarding-and-profiles', anchor: 'onboarding', title: 'Onboarding & Profiles', diagram: 'curation', deep: { href: '/?mode=studio', label: 'Open Profiles →' } },
+  { file: '02-resume-studio-and-exports', anchor: 'studio', title: 'Resume Studio & Exports', deep: { href: '/?mode=studio', label: 'Open Studio →' } },
+  { file: '03-orbit-ai-and-m365-skills', anchor: 'orbitai', title: 'Orbit AI & Skills', diagram: 'curation', deep: { href: '/?mode=orbitai', label: 'Try in Orbit AI →' } },
+  { file: '04-jobs-globe-and-company-directory', anchor: 'jobs', title: 'Jobs Globe & Company Directory', deep: { href: '/?mode=market', label: 'Open Jobs →' } },
+  { file: '05-chrome-extension-broker', anchor: 'extension', title: 'Chrome Extension Broker', diagram: 'extension', deep: { href: '/?mode=autopilot', label: 'Open Extension →' } },
+  { file: '06-apply-workflows-otp-and-vault', anchor: 'workflows', title: 'Apply Workflows, OTP & Vault', deep: { href: '/?mode=autopilot', label: 'Open AutoPilot →' } },
+  { file: '07-activity-interview-and-offer', anchor: 'interview', title: 'Activity, Interview & Offer', deep: { href: '/?mode=orbitai&cat=interview', label: 'Open Interview Prep →' } },
+  { file: '08-overview-notifications-and-settings', anchor: 'settings', title: 'Overview, Notifications & Settings', diagram: 'opencore', deep: { href: '/?mode=ailab', label: 'Open Settings →' } },
+];
+
 const CATEGORY_ORDER = ['design', 'content', 'profile', 'tailor', 'interview'];
 const CATEGORY_TITLES = {
   design: 'Design & UI', content: 'Resume Content', profile: 'Profile & Data',
@@ -106,6 +118,19 @@ export function compileDocsPage(appOrigin) {
   let html = '';
   let secNum = 0;
 
+  // ---- pillar sections: the complete product specification ----
+  for (const pillar of PILLARS) {
+    secNum += 1;
+    const md = readFileSync(join(DOCS_DIR, 'content', `${pillar.file}.md`), 'utf8');
+    sections.push({ anchor: pillar.anchor, title: pillar.title });
+    html += `<section class="doc-section" id="${pillar.anchor}">`;
+    html += `<h2><span class="secnum">${String(secNum).padStart(2, '0')}</span>${escHtml(pillar.title)}</h2>`;
+    html += `<div class="doc-body">${renderMarkdown(md)}</div>`;
+    if (pillar.diagram) html += `<div class="diagram" data-diagram="${pillar.diagram}"></div>`;
+    if (pillar.deep) html += `<div style="margin-top:14px"><a class="btn-mini primary" href="${appOrigin}${escHtml(pillar.deep.href)}" target="_blank" rel="noopener">${escHtml(pillar.deep.label)}</a></div>`;
+    html += `</section>`;
+  }
+
   // ---- workflow sections: prose + prompt library per category ----
   for (const catId of CATEGORY_ORDER) {
     secNum += 1;
@@ -113,7 +138,7 @@ export function compileDocsPage(appOrigin) {
     const md = readFileSync(join(DOCS_DIR, 'content', `${catId}.md`), 'utf8');
     sections.push({ anchor: catId, title: CATEGORY_TITLES[catId] });
     html += `<section class="doc-section" id="${catId}">`;
-    html += `<h2><span class="secnum">0${secNum}</span>${escHtml(CATEGORY_TITLES[catId])}</h2>`;
+    html += `<h2><span class="secnum">${String(secNum).padStart(2, '0')}</span>${escHtml(CATEGORY_TITLES[catId])}</h2>`;
     html += `<div class="secsub">${escHtml(cat.focus)}</div>`;
     html += `<div class="doc-body">${renderMarkdown(md)}</div>`;
     html += `<h3 style="margin-top:22px">Example prompts</h3>`;
@@ -129,20 +154,12 @@ export function compileDocsPage(appOrigin) {
     html += `</section>`;
   }
 
-  // ---- architecture sections: interactive diagrams ----
+  // diagram anchors for nav — the widgets live embedded inside pillar sections
   const diagramSections = [
-    { anchor: 'diagram-curation', title: 'Zero-Hallucination Curation', key: 'curation' },
-    { anchor: 'diagram-extension', title: 'Extension Fill-Broker', key: 'extension' },
-    { anchor: 'diagram-opencore', title: 'Open-Core Model Gateway', key: 'opencore' },
+    { anchor: 'onboarding', title: 'Diagram: Curation', key: 'curation' },
+    { anchor: 'extension', title: 'Diagram: Fill-Broker', key: 'extension' },
+    { anchor: 'settings', title: 'Diagram: Open-Core', key: 'opencore' },
   ];
-  for (const ds of diagramSections) {
-    secNum += 1;
-    html += `<section class="doc-section" id="${ds.anchor}">`;
-    html += `<h2><span class="secnum">0${secNum}</span>${escHtml(ds.title)}</h2>`;
-    html += `<div class="secsub">Interactive — auto-advances every few seconds. Click any step, or pause the walkthrough.</div>`;
-    html += `<div class="diagram" data-diagram="${ds.key}"></div>`;
-    html += `</section>`;
-  }
 
   const sectionsAll = sections;
   return layout({

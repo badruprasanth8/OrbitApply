@@ -68,7 +68,10 @@ export default function App() {
   // deep-link initial mode — the docs portal's "Try in Orbit AI →" buttons
   // open /?mode=orbitai&cat=X&prompt=Y; captured once at module load
   const [mode, setMode] = useState<WorkspaceMode>(() =>
-    deepLink.mode === 'orbitai' ? 'orbitai' : 'status',
+    deepLink.mode && ['status', 'studio', 'orbitai', 'market', 'autopilot', 'analytics', 'ailab'].includes(deepLink.mode)
+      ? (deepLink.mode as WorkspaceMode)
+      : 'status',
+
   );
   const [activeAccountId, setActiveAccountId] = useState(DEFAULT_ACCOUNTS[0]?.id ?? '');
   const [showAddAccount, setShowAddAccount] = useState(false);
@@ -240,10 +243,16 @@ export default function App() {
   const activeAnalysis = useMemo(() => analyzeResume(profile), [profile]);
 
   const setActiveProfileData = useCallback(
-    (p: ResumeProfile) => {
-      setProfiles((ps) => ps.map((np) => (np.id === activeProfileId ? { ...np, profile: p } : np)));
+    (p: ResumeProfile, opts?: { flush?: boolean }) => {
+      const next = profiles.map((np) => (np.id === activeProfileId ? { ...np, profile: p } : np));
+      setProfiles(next);
+      if (opts?.flush) {
+        // explicit user saves bypass the 1.2s debounced autosave — a reload or
+        // tab close inside the debounce window must never lose a confirmed save
+        void putState({ accounts, profile: null, profiles: next, activeProfileId, applications, autoApplyConfig });
+      }
     },
-    [activeProfileId]
+    [activeProfileId, profiles, accounts, applications, autoApplyConfig]
   );
 
   const newTabId = () => `np-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -286,8 +295,11 @@ export default function App() {
           color: PROFILE_TAB_COLORS[profiles.length % PROFILE_TAB_COLORS.length],
           profile: { ...p },
         };
-        setProfiles((ps) => [...ps, np]);
+        const next = [...profiles, np];
+        setProfiles(next);
         setActiveProfileId(idNew);
+        // Save-as-Tailored-Copy is an explicit user commit — flush past the debounce
+        void putState({ accounts, profile: null, profiles: next, activeProfileId: idNew, applications, autoApplyConfig });
         notify('Added profile tab "' + tabName + '"');
       },
       onAddTab: (choice) => {

@@ -62,7 +62,9 @@ export function DataPurgeControls({ notify }: { notify: (msg: string) => void })
     if (!window.confirm(action.confirmText)) return;
     setRunning(action.id);
     try {
-      const res = await fetch(action.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+      // the user already confirmed via window.confirm above — the token proves
+      // to the server that a human-reviewed click preceded this destructive call
+      const res = await fetch(action.endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: 'PURGE' }) });
       const data = await res.json();
       if (!res.ok || !data?.ok) {
         notify(`${action.label} failed: ${data?.error ?? res.status}`);

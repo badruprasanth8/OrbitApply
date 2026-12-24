@@ -28,3 +28,5 @@ data/
 
 # electron-builder packaging output
 release/
+
+bdd-results.json

@@ -1476,6 +1476,11 @@ export function createApp() {
   // tailored PDFs. Real user data is structurally untouchable here.
   app.post('/api/system/purge-sandbox', async (req, res) => {
     try {
+      // destructive actions require an explicit confirmation token — the UI's
+      // window.confirm is client-side only and a bare API call must never suffice
+      if (req.body?.confirm !== 'PURGE') {
+        return res.status(409).json({ ok: false, error: 'confirmation required — POST { confirm: "PURGE" } to proceed', requiresConfirmation: true });
+      }
       const { purgeSandboxCredentials } = await import('./state/vault.mjs');
       const credResult = await purgeSandboxCredentials();
       const state = loadState();
@@ -1498,6 +1503,9 @@ export function createApp() {
   // and credentials survive — this is the fresh-start button.
   app.post('/api/system/purge-applications', async (req, res) => {
     try {
+      if (req.body?.confirm !== 'PURGE') {
+        return res.status(409).json({ ok: false, error: 'confirmation required — POST { confirm: "PURGE" } to proceed', requiresConfirmation: true });
+      }
       const state = loadState();
       const count = (state.applications ?? []).length;
       state.applications = [];
@@ -1710,7 +1718,10 @@ export function createApp() {
 
   app.get('/api/apply/config', (req, res) => {
     const config = getApplyConfig();
-    res.json({ ok: true, config, dailyCap: config.dailyCap, pacing: config.pacing, daily: getSchedulerStatus().daily });
+    // reviewBeforeSending is architecturally true: the workflow engine never
+    // books an application without submit evidence — anything unverified parks
+    // at awaiting_human_review for an explicit human decision.
+    res.json({ ok: true, config, reviewBeforeSending: true, dailyCap: config.dailyCap, pacing: config.pacing, daily: getSchedulerStatus().daily });
   });
 
   app.put('/api/apply/config', (req, res) => {

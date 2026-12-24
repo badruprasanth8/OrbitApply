@@ -25,11 +25,19 @@ describe('purge & data management controls', () => {
   const post = (path: string, body: unknown = {}) =>
     fetch(`${base}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
 
+  it('purge endpoints refuse bare calls without the confirmation token', async () => {
+    const bare = await post('/api/system/purge-applications');
+    expect(bare.ok).toBe(false);
+    expect(String(bare.error ?? '')).toMatch(/confirmation required/i);
+    const bareSandbox = await post('/api/system/purge-sandbox');
+    expect(bareSandbox.ok).toBe(false);
+  });
+
   it('purge-sandbox deletes temp-inbox credentials but keeps real ones', async () => {
     // seed one sandbox + one real credential
     await post('/api/vault/credentials', { portalHost: 'myworkdayjobs.com', company: 'SandboxCo', username: 'orbit_abc123@temp.orbitapply.local', password: 'x'.repeat(18) });
     await post('/api/vault/credentials', { portalHost: 'jobs.lever.co', company: 'RealCo', username: 'aram010522@gmail.com', password: 'y'.repeat(18) });
-    const result = await post('/api/system/purge-sandbox');
+    const result = await post('/api/system/purge-sandbox', { confirm: 'PURGE' });
     expect(result.ok).toBe(true);
     expect(result.credentialsPurged).toBeGreaterThanOrEqual(1);
     const list = await fetch(`${base}/api/vault/credentials`).then((r) => r.json());
@@ -54,7 +62,7 @@ describe('purge & data management controls', () => {
       method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ applications: [...(stateRes.applications ?? []), realApp, sandboxApp] }),
     });
-    await post('/api/system/purge-sandbox');
+    await post('/api/system/purge-sandbox', { confirm: 'PURGE' });
     const after = await fetch(`${base}/api/state`).then((r) => r.json());
     const urls = (after.applications ?? []).map((a: { applyUrl: string }) => a.applyUrl);
     expect(urls.some((u: string) => u.includes('test-ats'))).toBe(false);
@@ -62,7 +70,7 @@ describe('purge & data management controls', () => {
   });
 
   it('purge-applications clears everything and reports count', async () => {
-    const result = await post('/api/system/purge-applications');
+    const result = await post('/api/system/purge-applications', { confirm: 'PURGE' });
     expect(result.ok).toBe(true);
     expect(typeof result.applicationsPurged).toBe('number');
     const after = await fetch(`${base}/api/state`).then((r) => r.json());

@@ -117,7 +117,7 @@ export function OrbitAiChatTab({
 }: {
   profile: ResumeProfile;
   profileId: string;
-  onProfileChange: (p: ResumeProfile) => void;
+  onProfileChange?: (p: ResumeProfile, opts?: { flush?: boolean }) => void;
   onSaveAsCopy?: (tabName: string, p: ResumeProfile) => void;
   notify?: (msg: string) => void;
   onConfigureAi?: () => void;
@@ -172,7 +172,7 @@ export function OrbitAiChatTab({
   };
 
   const saveDraft = () => {
-    onProfileChange(present);
+    onProfileChange?.(present, { flush: true });
     netEdits.current = 0;
     notify?.('Draft saved to active profile');
   };
