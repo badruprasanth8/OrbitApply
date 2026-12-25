@@ -376,8 +376,12 @@ export function generateTailoredCoverNote(profile: ResumeProfile, job: JobListin
   const leadHighlight = profile.experience[0]?.highlights?.[0];
   const impactClause = leadHighlight ? ` Most recently, ${leadHighlight.charAt(0).toLowerCase()}${leadHighlight.slice(1).replace(/\.$/, '')}.` : '';
 
+  const tenure = profile.yearsExperience > 0
+    ? `with ${profile.yearsExperience}+ years of experience`
+    : 'with a strong background';
+
   return (
-    `Hi ${job.company} team — I'm ${profile.fullName}, a ${profile.headline} with ${profile.yearsExperience}+ years of experience. ` +
+    `Hi ${job.company} team — I'm ${profile.fullName}, a ${profile.headline} ${tenure}. ` +
     `Your ${job.title} opening is a strong match for my background: I bring ${skillPhrase}.` +
     impactClause +
     ` I'm excited about the impact I can make in this role and would love to discuss how I can contribute to ${job.company}.`

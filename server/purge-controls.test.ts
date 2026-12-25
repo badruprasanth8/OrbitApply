@@ -31,6 +31,9 @@ describe('purge & data management controls', () => {
     expect(String(bare.error ?? '')).toMatch(/confirmation required/i);
     const bareSandbox = await post('/api/system/purge-sandbox');
     expect(bareSandbox.ok).toBe(false);
+    const bareQa = await post('/api/qa-memory/clear');
+    expect(bareQa.ok).toBe(false);
+    expect(String(bareQa.error ?? '')).toMatch(/confirmation required/i);
   });
 
   it('purge-sandbox deletes temp-inbox credentials but keeps real ones', async () => {
@@ -83,7 +86,7 @@ describe('purge & data management controls', () => {
     const token = pair.token;
     const auth = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
     await fetch(`${base}/api/qa-memory/save`, { method: 'POST', headers: auth, body: JSON.stringify({ question: 'Notice period?', answer: '30 days' }) });
-    const result = await post('/api/qa-memory/clear');
+    const result = await post('/api/qa-memory/clear', { confirm: 'PURGE' });
     expect(result.ok).toBe(true);
     const bank = await fetch(`${base}/api/qa-memory/bank`).then((r) => r.json());
     expect((bank.entries ?? bank.memory ?? []).length).toBe(0);

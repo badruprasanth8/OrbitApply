@@ -20,8 +20,7 @@ const DATA_DIR = process.env.ORBIT_DATA_DIR
   : path.join(__dirname, '..', '..', 'data');
 const DB_FILE = path.join(DATA_DIR, 'orbit-state.db');
 const KEY_FILE = path.join(DATA_DIR, '.vault-key');
-
-const require = createRequire(import.meta.url);
+const JSON_FILE = path.join(DATA_DIR, 'vault-credentials.json');
 
 function loadKey() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -33,8 +32,13 @@ function loadKey() {
   return key;
 }
 
-function openDb() {
-  const Database = require('better-sqlite3');
+// ---------------------------------------------------------------------------
+// Row store: better-sqlite3 when available, JSON file fallback otherwise —
+// mirrors server/state/store.mjs so the vault keeps working (and the UI keeps
+// telling the truth) on platforms where the native binding is missing.
+// ---------------------------------------------------------------------------
+function createSqliteStore() {
+  const Database = createRequire(import.meta.url)('better-sqlite3');
   const db = new Database(DB_FILE);
   db.pragma('journal_mode = WAL');
   db.exec(`
@@ -52,7 +56,102 @@ function openDb() {
       status TEXT
     );
   `);
-  return db;
+  return {
+    all() {
+      return db.prepare('SELECT * FROM ats_credentials ORDER BY createdAt DESC').all();
+    },
+    insert(row) {
+      db.prepare(`INSERT INTO ats_credentials (id, portalHost, portalFamily, company, username, passwordEnc, iv, authTag, createdAt, lastUsedAt, status)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        .run(row.id, row.portalHost, row.portalFamily, row.company, row.username, row.passwordEnc, row.iv, row.authTag, row.createdAt, row.lastUsedAt, row.status);
+    },
+    get(id) {
+      return db.prepare('SELECT * FROM ats_credentials WHERE id = ?').get(id);
+    },
+    latestForHost(portalHost) {
+      return db.prepare('SELECT * FROM ats_credentials WHERE portalHost = ? ORDER BY createdAt DESC LIMIT 1').get(portalHost);
+    },
+    latestActiveForHost(portalHost) {
+      return db.prepare('SELECT * FROM ats_credentials WHERE portalHost = ? AND status = ? ORDER BY createdAt DESC LIMIT 1').get(portalHost, 'active');
+    },
+    update(id, patch) {
+      const cols = Object.keys(patch).map((k) => `${k} = ?`).join(', ');
+      db.prepare(`UPDATE ats_credentials SET ${cols} WHERE id = ?`).run(...Object.values(patch), id);
+    },
+    delete(id) {
+      return db.prepare('DELETE FROM ats_credentials WHERE id = ?').run(id).changes;
+    },
+    deleteWhere(pred) {
+      const ids = this.all().filter(pred).map((r) => r.id);
+      for (const id of ids) this.delete(id);
+      return ids.length;
+    },
+  };
+}
+
+function createJsonStore() {
+  const read = () => {
+    try {
+      if (fs.existsSync(JSON_FILE)) return JSON.parse(fs.readFileSync(JSON_FILE, 'utf8'));
+    } catch { /* corrupted — start clean rather than crash */ }
+    return [];
+  };
+  const write = (rows) => {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    fs.writeFileSync(JSON_FILE, JSON.stringify(rows, null, 2));
+  };
+  const byCreatedDesc = (a, b) => String(b.createdAt).localeCompare(String(a.createdAt));
+  return {
+    all() {
+      return read().slice().sort(byCreatedDesc);
+    },
+    insert(row) {
+      const rows = read();
+      rows.push(row);
+      write(rows);
+    },
+    get(id) {
+      return read().find((r) => r.id === id);
+    },
+    latestForHost(portalHost) {
+      return this.all().find((r) => r.portalHost === portalHost);
+    },
+    latestActiveForHost(portalHost) {
+      return this.all().find((r) => r.portalHost === portalHost && r.status === 'active');
+    },
+    update(id, patch) {
+      const rows = read();
+      const idx = rows.findIndex((r) => r.id === id);
+      if (idx >= 0) {
+        rows[idx] = { ...rows[idx], ...patch };
+        write(rows);
+      }
+    },
+    delete(id) {
+      const rows = read();
+      const next = rows.filter((r) => r.id !== id);
+      write(next);
+      return rows.length - next.length;
+    },
+    deleteWhere(pred) {
+      const rows = read();
+      const next = rows.filter((r) => !pred(r));
+      write(next);
+      return rows.length - next.length;
+    },
+  };
+}
+
+let storeInstance = null;
+function store() {
+  if (storeInstance) return storeInstance;
+  try {
+    storeInstance = createSqliteStore();
+  } catch (err) {
+    console.warn('[orbit-vault] better-sqlite3 unavailable, using JSON fallback:', err?.message ?? err);
+    storeInstance = createJsonStore();
+  }
+  return storeInstance;
 }
 
 function encrypt(key, plaintext) {
@@ -98,12 +197,6 @@ export function detectPortalFamilyFromHost(host) {
   return 'other';
 }
 
-let dbInstance = null;
-function db() {
-  if (!dbInstance) dbInstance = openDb();
-  return dbInstance;
-}
-
 /** Store (or rotate) credentials for a portal host. Returns the redacted record (no password). */
 export async function storeCredential({ portalHost, company, username, password }) {
   const key = loadKey();
@@ -111,15 +204,17 @@ export async function storeCredential({ portalHost, company, username, password 
   const id = `cred-${Date.now().toString(36)}-${crypto.randomInt(1e6).toString(36)}`;
   const now = new Date().toISOString();
   const family = detectPortalFamilyFromHost(portalHost);
-  db().prepare(`INSERT INTO ats_credentials (id, portalHost, portalFamily, company, username, passwordEnc, iv, authTag, createdAt, lastUsedAt, status)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`)
-    .run(id, portalHost, family, company ?? '', username, enc.passwordEnc, enc.iv, enc.authTag, now, now);
+  store().insert({
+    id, portalHost, portalFamily: family, company: company ?? '', username,
+    passwordEnc: enc.passwordEnc, iv: enc.iv, authTag: enc.authTag,
+    createdAt: now, lastUsedAt: now, status: 'active',
+  });
   return { id, portalHost, portalFamily: family, company, username, createdAt: now, status: 'active' };
 }
 
 /** List credentials — redacted by default; `reveal: true` decrypts (local trusted use only). */
 export async function listCredentials({ reveal = false } = {}) {
-  const rows = db().prepare('SELECT * FROM ats_credentials ORDER BY createdAt DESC').all();
+  const rows = store().all();
   if (!reveal) {
     return rows.map(({ passwordEnc, iv, authTag, ...rest }) => ({ ...rest, password: '••••••••' }));
   }
@@ -129,38 +224,33 @@ export async function listCredentials({ reveal = false } = {}) {
 
 /** Fetch + decrypt the credential for a portal host (used by the auto-apply workflow). */
 export async function getCredentialForHost(portalHost) {
-  const row = db().prepare('SELECT * FROM ats_credentials WHERE portalHost = ? AND status = ? ORDER BY createdAt DESC LIMIT 1').get(portalHost, 'active');
+  const row = store().latestActiveForHost(portalHost);
   if (!row) return null;
   const key = loadKey();
-  db().prepare('UPDATE ats_credentials SET lastUsedAt = ? WHERE id = ?').run(new Date().toISOString(), row.id);
+  store().update(row.id, { lastUsedAt: new Date().toISOString() });
   return { id: row.id, portalHost: row.portalHost, portalFamily: row.portalFamily, company: row.company, username: row.username, password: decrypt(key, row) };
 }
 
 /** Rotate: generate a fresh strong password for an existing credential (by id or portalHost). */
 export async function rotateCredential({ portalHost, id } = {}) {
-  const row = id
-    ? db().prepare('SELECT * FROM ats_credentials WHERE id = ?').get(id)
-    : db().prepare('SELECT * FROM ats_credentials WHERE portalHost = ? ORDER BY createdAt DESC LIMIT 1').get(portalHost);
+  const row = id ? store().get(id) : store().latestForHost(portalHost);
   if (!row) return null;
   const key = loadKey();
   const fresh = generateAtsPassword();
   const enc = encrypt(key, fresh);
-  db().prepare('UPDATE ats_credentials SET passwordEnc = ?, iv = ?, authTag = ?, lastUsedAt = ?, status = ? WHERE id = ?')
-    .run(enc.passwordEnc, enc.iv, enc.authTag, new Date().toISOString(), 'active', row.id);
+  store().update(row.id, { passwordEnc: enc.passwordEnc, iv: enc.iv, authTag: enc.authTag, lastUsedAt: new Date().toISOString(), status: 'active' });
   return { id: row.id, portalHost: row.portalHost, portalFamily: row.portalFamily, company: row.company, username: row.username, rotatedAt: new Date().toISOString(), status: 'active' };
 }
 
 /** Delete a single credential row by id. */
 export async function deleteCredential(id) {
-  const info = db().prepare('DELETE FROM ats_credentials WHERE id = ?').run(id);
-  return { deleted: info.changes > 0 };
+  return { deleted: store().delete(id) > 0 };
 }
 
 /** Purge sandbox/test credentials — anything minted for the local temp-email
  * sandbox inboxes. Real user credentials are never matched. Returns count. */
 export async function purgeSandboxCredentials() {
-  const info = db().prepare("DELETE FROM ats_credentials WHERE username LIKE '%@temp.orbitapply.local'").run();
-  return { purged: info.changes };
+  return { purged: store().deleteWhere((r) => String(r.username ?? '').endsWith('@temp.orbitapply.local')) };
 }
 
 /** Round-trip helper used by tests: encrypt then decrypt must reproduce the input. */

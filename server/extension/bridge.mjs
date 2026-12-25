@@ -25,7 +25,7 @@ const TAILORED_DIR = path.join(DATA_DIR, 'tailored');
 // carry `Origin: chrome-extension://<id>`; the local dashboard carries its
 // localhost origin. Anything else is refused. Requests with no Origin header
 // at all (same-machine CLI probes/tests) are allowed through token auth anyway.
-const ALLOWED_ORIGIN = /^chrome-extension:\/\/[a-z]{32}$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+export const ALLOWED_ORIGIN = /^chrome-extension:\/\/[a-z]{32}$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 function loadPairing() {
   try {

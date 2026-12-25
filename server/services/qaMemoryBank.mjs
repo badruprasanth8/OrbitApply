@@ -10,6 +10,7 @@
  * Schema: screening_qa_memory(id PK, questionText, normalizedText, embeddingBlob,
  *                             answerText, category, usageCount, createdAt, updatedAt)
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -19,6 +20,7 @@ const DATA_DIR = process.env.ORBIT_DATA_DIR
   ? path.resolve(process.env.ORBIT_DATA_DIR)
   : path.join(__dirname, '..', '..', 'data');
 const DB_FILE = path.join(DATA_DIR, 'orbit-state.db');
+const JSON_FILE = path.join(DATA_DIR, 'qa-memory.json');
 
 const require = createRequire(import.meta.url);
 
@@ -42,6 +44,55 @@ function openDb() {
     );
   `);
   return db;
+}
+
+/* ---------- storage backend ---------- */
+// better-sqlite3's native binding is unavailable on some platforms (e.g.
+// Android/Termux) — fall back to a JSON file like store.mjs/vault.mjs do so
+// the bank stays functional instead of 500ing every qa-memory endpoint.
+let backend = null;
+
+function storage() {
+  if (!backend) {
+    try {
+      openDb().close();
+      backend = 'sqlite';
+    } catch {
+      backend = 'json';
+    }
+  }
+  return backend;
+}
+
+const serializeRow = (row) => ({
+  ...row,
+  embeddingBlob: row.embeddingBlob ? Buffer.from(row.embeddingBlob).toString('base64') : null,
+});
+const deserializeRow = (row) => ({
+  ...row,
+  embeddingBlob: row.embeddingBlob ? Buffer.from(row.embeddingBlob, 'base64') : null,
+});
+
+function readRows() {
+  if (storage() === 'sqlite') {
+    const db = openDb();
+    const rows = db.prepare('SELECT * FROM screening_qa_memory').all();
+    db.close();
+    return rows;
+  }
+  try {
+    const raw = JSON.parse(fs.readFileSync(JSON_FILE, 'utf8'));
+    return (raw.entries ?? []).map(deserializeRow);
+  } catch {
+    return [];
+  }
+}
+
+function writeRows(rows) {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  const tmp = `${JSON_FILE}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify({ entries: rows.map(serializeRow) }, null, 2));
+  fs.renameSync(tmp, JSON_FILE);
 }
 
 const QUESTION_STOPWORDS = new Set([
@@ -150,9 +201,7 @@ function categorize(questionText) {
  * equality short-circuits at similarity 1.
  */
 export async function lookupAnswer(questionText, { threshold = QA_MATCH_THRESHOLD, embedding = null } = {}) {
-  const db = openDb();
-  const rows = db.prepare('SELECT * FROM screening_qa_memory').all();
-  db.close();
+  const rows = readRows();
   if (rows.length === 0) return { matched: false, answer: null, similarity: 0, entry: null };
 
   const normalized = normalizeQuestion(questionText);
@@ -191,9 +240,20 @@ function publicEntry(row) {
 
 function incrementUsage(id) {
   try {
-    const db = openDb();
-    db.prepare('UPDATE screening_qa_memory SET usageCount = usageCount + 1, updatedAt = ? WHERE id = ?').run(new Date().toISOString(), id);
-    db.close();
+    const now = new Date().toISOString();
+    if (storage() === 'sqlite') {
+      const db = openDb();
+      db.prepare('UPDATE screening_qa_memory SET usageCount = usageCount + 1, updatedAt = ? WHERE id = ?').run(now, id);
+      db.close();
+      return;
+    }
+    const rows = readRows();
+    const row = rows.find((r) => r.id === id);
+    if (row) {
+      row.usageCount = (row.usageCount ?? 0) + 1;
+      row.updatedAt = now;
+      writeRows(rows);
+    }
   } catch {
     /* non-critical */
   }
@@ -205,44 +265,90 @@ function incrementUsage(id) {
  * is preserved. Embedding is stored as a Float32Array blob.
  */
 export async function saveAnswer(questionText, answerText, { category = null, embedding = null } = {}) {
-  const db = openDb();
   const normalized = normalizeQuestion(questionText);
   const now = new Date().toISOString();
   const vec = embedding ?? (await embedQuestion(normalized));
   const blob = vec ? embeddingToBlob(vec) : null;
-  const existing = db.prepare('SELECT * FROM screening_qa_memory WHERE normalizedText = ?').get(normalized);
-  if (existing) {
-    db.prepare('UPDATE screening_qa_memory SET questionText = ?, answerText = ?, embeddingBlob = COALESCE(?, embeddingBlob), category = ?, updatedAt = ? WHERE id = ?')
-      .run(String(questionText), String(answerText), blob, category ?? existing.category ?? categorize(questionText), now, existing.id);
-    const row = db.prepare('SELECT * FROM screening_qa_memory WHERE id = ?').get(existing.id);
+
+  if (storage() === 'sqlite') {
+    const db = openDb();
+    const existing = db.prepare('SELECT * FROM screening_qa_memory WHERE normalizedText = ?').get(normalized);
+    if (existing) {
+      db.prepare('UPDATE screening_qa_memory SET questionText = ?, answerText = ?, embeddingBlob = COALESCE(?, embeddingBlob), category = ?, updatedAt = ? WHERE id = ?')
+        .run(String(questionText), String(answerText), blob, category ?? existing.category ?? categorize(questionText), now, existing.id);
+      const row = db.prepare('SELECT * FROM screening_qa_memory WHERE id = ?').get(existing.id);
+      db.close();
+      return { entry: publicEntry(row), updated: true };
+    }
+    const id = newId();
+    db.prepare('INSERT INTO screening_qa_memory (id, questionText, normalizedText, embeddingBlob, answerText, category, usageCount, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?,?,?)')
+      .run(id, String(questionText), normalized, blob, String(answerText), category ?? categorize(questionText), 1, now, now);
+    const row = db.prepare('SELECT * FROM screening_qa_memory WHERE id = ?').get(id);
     db.close();
-    return { entry: publicEntry(row), updated: true };
+    return { entry: publicEntry(row), updated: false };
   }
-  const id = 'qa-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now().toString(36);
-  db.prepare('INSERT INTO screening_qa_memory (id, questionText, normalizedText, embeddingBlob, answerText, category, usageCount, createdAt, updatedAt) VALUES (?,?,?,?,?,?,?,?,?)')
-    .run(id, String(questionText), normalized, blob, String(answerText), category ?? categorize(questionText), 1, now, now);
-  const row = db.prepare('SELECT * FROM screening_qa_memory WHERE id = ?').get(id);
-  db.close();
+
+  const rows = readRows();
+  const existing = rows.find((r) => r.normalizedText === normalized);
+  if (existing) {
+    existing.questionText = String(questionText);
+    existing.answerText = String(answerText);
+    if (blob) existing.embeddingBlob = blob;
+    existing.category = category ?? existing.category ?? categorize(questionText);
+    existing.updatedAt = now;
+    writeRows(rows);
+    return { entry: publicEntry(existing), updated: true };
+  }
+  const row = {
+    id: newId(),
+    questionText: String(questionText),
+    normalizedText: normalized,
+    embeddingBlob: blob,
+    answerText: String(answerText),
+    category: category ?? categorize(questionText),
+    usageCount: 1,
+    createdAt: now,
+    updatedAt: now,
+  };
+  rows.push(row);
+  writeRows(rows);
   return { entry: publicEntry(row), updated: false };
 }
 
+const newId = () => 'qa-' + Math.random().toString(36).slice(2, 10) + '-' + Date.now().toString(36);
+
+const byUsageThenRecency = (a, b) =>
+  (b.usageCount ?? 0) - (a.usageCount ?? 0) || String(b.updatedAt).localeCompare(String(a.updatedAt));
+
 export async function listMemory() {
-  const db = openDb();
-  const rows = db.prepare('SELECT * FROM screening_qa_memory ORDER BY usageCount DESC, updatedAt DESC').all();
-  db.close();
+  const rows = storage() === 'sqlite'
+    ? (() => { const db = openDb(); const r = db.prepare('SELECT * FROM screening_qa_memory ORDER BY usageCount DESC, updatedAt DESC').all(); db.close(); return r; })()
+    : readRows().sort(byUsageThenRecency);
   return rows.map(publicEntry);
 }
 
 export async function deleteMemoryEntry(id) {
-  const db = openDb();
-  const info = db.prepare('DELETE FROM screening_qa_memory WHERE id = ?').run(id);
-  db.close();
-  return { deleted: info.changes > 0 };
+  if (storage() === 'sqlite') {
+    const db = openDb();
+    const info = db.prepare('DELETE FROM screening_qa_memory WHERE id = ?').run(id);
+    db.close();
+    return { deleted: info.changes > 0 };
+  }
+  const rows = readRows();
+  const kept = rows.filter((r) => r.id !== id);
+  if (kept.length === rows.length) return { deleted: false };
+  writeRows(kept);
+  return { deleted: true };
 }
 
 export async function clearMemory() {
-  const db = openDb();
-  const info = db.prepare('DELETE FROM screening_qa_memory').run();
-  db.close();
-  return { purged: info.changes };
+  if (storage() === 'sqlite') {
+    const db = openDb();
+    const info = db.prepare('DELETE FROM screening_qa_memory').run();
+    db.close();
+    return { purged: info.changes };
+  }
+  const purged = readRows().length;
+  writeRows([]);
+  return { purged };
 }

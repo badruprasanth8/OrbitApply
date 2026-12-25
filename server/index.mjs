@@ -35,7 +35,7 @@ import {
   runE2eSuite,
 } from './test-ats/portals.mjs';
 import { getStagehandEngineStatus, setStagehandState, incrementRuns, incrementOtpVerified } from './automation/engineStatus.mjs';
-import { mountExtensionBridge } from './extension/bridge.mjs';
+import { mountExtensionBridge, ALLOWED_ORIGIN } from './extension/bridge.mjs';
 import { mountEventStream, emitEvent } from './services/eventBus.mjs';
 import {
   getApplyConfig,
@@ -274,55 +274,6 @@ async function scanJobicy(targetRoles) {
   );
 }
 
-// Curated market index — supplemental coverage or full offline fallback.
-function buildMarketIndexJobs(targetRoles, skills) {
-  const roles = targetRoles?.length ? targetRoles : ['Software Engineer'];
-  const skillPool = skills?.length ? skills : ['javascript', 'react', 'node.js'];
-  const templates = [
-    { company: 'Stripe', location: 'Remote — US', remote: true, base: 165000 },
-    { company: 'Shopify', location: 'Remote — Americas', remote: true, base: 150000 },
-    { company: 'Datadog', location: 'New York, NY (Hybrid)', remote: false, base: 160000 },
-    { company: 'Figma', location: 'San Francisco, CA (Hybrid)', remote: false, base: 170000 },
-    { company: 'Vercel', location: 'Remote — Global', remote: true, base: 155000 },
-    { company: 'Notion', location: 'San Francisco, CA', remote: false, base: 165000 },
-    { company: 'Ramp', location: 'New York, NY', remote: false, base: 160000 },
-    { company: 'Cloudflare', location: 'Remote — US', remote: true, base: 150000 },
-  ];
-  const jobs = [];
-  let n = 0;
-  for (const role of roles.slice(0, 3)) {
-    for (const t of templates) {
-      n++;
-      if (n > 14) break;
-      const picked = skillPool.slice(0, Math.min(6, skillPool.length));
-      const extra = ['typescript', 'react', 'node.js', 'aws', 'postgresql', 'graphql', 'docker', 'kubernetes'].filter(
-        (s) => !picked.includes(s)
-      );
-      const requiredSkills = [...picked, ...extra.slice(0, 3)].slice(0, 8);
-      jobs.push({
-        id: `market-${t.company.toLowerCase()}-${role.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
-        title: role,
-        company: t.company,
-        location: t.location,
-        remote: t.remote,
-        salaryMin: t.base,
-        salaryMax: t.base + 45000,
-        salaryLabel: formatSalary(t.base, t.base + 45000),
-        source: ['Workday', 'Greenhouse', 'Lever', 'ServiceNow', 'Taleo', 'LinkedIn Index', 'Direct ATS'][n % 7],
-        dataOrigin: 'market-index',
-        url: `https://www.linkedin.com/jobs/search/?keywords=${encodeURIComponent(role + ' ' + t.company)}`,
-        postedAt: new Date(Date.now() - n * 86400000 * 0.7).toISOString(),
-        description:
-          `${t.company} is hiring a ${role}. You will design, build, and ship high-impact product systems ` +
-          `working with ${requiredSkills.slice(0, 4).join(', ')}. The team values ownership, strong execution, ` +
-          `and measurable outcomes. Competitive compensation, equity, and benefits.`,
-        requiredSkills,
-      });
-    }
-  }
-  return jobs;
-}
-
 function rankJobsForUser(jobs, body) {
   const roles = (body.targetRoles || []).map((r) => r.toLowerCase());
   const userSkills = new Set((body.skills || []).map((s) => s.toLowerCase()));
@@ -350,8 +301,27 @@ export function createApp() {
   void initDbosEngine().catch((err) => {
     console.warn('[dbos] boot initialization failed:', err instanceof Error ? err.message : err);
   });
-  app.use(cors());
+  // CORS: only same-machine origins (the local dashboard, vite dev server,
+  // paired chrome-extension) may read responses. Anything else gets no ACAO
+  // header, so a random website's fetch can never read vault/state payloads.
+  app.use(cors({
+    origin: (origin, cb) => cb(null, !origin || ALLOWED_ORIGIN.test(origin)),
+    optionsSuccessStatus: 204,
+  }));
   app.use(express.json({ limit: '24mb' })); // 24mb: base64-inflated 12MB resume files must reach the extractor's own honest size guard rather than dying as an HTML error page
+
+  // Origin gate for every /api route: the API carries PII and credential
+  // material, so browser requests must provably come from the local dashboard
+  // or a paired extension. Requests with no Origin at all (curl, vitest,
+  // server-side probes) pass — they already need local filesystem access to
+  // do anything the state file wouldn't allow anyway.
+  app.use('/api', (req, res, next) => {
+    const origin = String(req.headers.origin ?? '');
+    if (origin && !ALLOWED_ORIGIN.test(origin)) {
+      return res.status(403).json({ ok: false, error: 'origin-not-allowed' });
+    }
+    next();
+  });
 
   // Workflow resume/apply lanes touch durable journal rows written by older
   // builds. A malformed row or automation bug must produce structured JSON —
@@ -468,17 +438,9 @@ export function createApp() {
       }
     });
 
-    // Supplemental curated market index tailored to user targets.
-    const marketJobs = buildMarketIndexJobs(body.targetRoles, body.skills);
-    const needFullFallback = liveApiCount === 0;
-    const marketToAdd = needFullFallback ? marketJobs : marketJobs.slice(0, 8);
-    allJobs.push(...marketToAdd);
-    for (const portal of ['Workday', 'Greenhouse', 'Lever', 'ServiceNow', 'Taleo', 'LinkedIn Index', 'Direct ATS']) {
-      const pool = needFullFallback ? marketJobs : marketToAdd;
-      const count = pool.filter((j) => j.source === portal).length;
-      if (count > 0) sourcesScanned.push({ name: portal, count, status: needFullFallback ? 'fallback' : 'live' });
-    }
-
+    // No fabricated rows: when every live source is unreachable the response is
+    // an honest empty result with per-source fallback status — the UI renders
+    // the "no scan yet" state rather than invented postings.
     const ranked = rankJobsForUser(allJobs, body).slice(0, 60);
     res.json({
       ok: true,
@@ -1631,13 +1593,27 @@ export function createApp() {
   });
 
   // ---- ATS credential vault (Gap-Closer 1) ----
+  // Plaintext never leaves on a bare GET — decryption requires an explicit
+  // POST + confirmation token, mirroring the purge-control pattern. Error
+  // bodies are static strings so filesystem paths never leak to callers.
   app.get('/api/vault/credentials', async (req, res) => {
     try {
-      const reveal = req.query.reveal === 'true';
       const { listCredentials } = await import('./state/vault.mjs');
-      res.json({ ok: true, credentials: await listCredentials({ reveal }) });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'vault list failed' });
+      res.json({ ok: true, credentials: await listCredentials({ reveal: false }) });
+    } catch {
+      res.status(500).json({ ok: false, error: 'vault list failed' });
+    }
+  });
+
+  app.post('/api/vault/credentials/reveal', async (req, res) => {
+    try {
+      if (req.body?.confirm !== 'REVEAL') {
+        return res.status(409).json({ ok: false, error: 'confirmation required — POST { confirm: "REVEAL" } to proceed', requiresConfirmation: true });
+      }
+      const { listCredentials } = await import('./state/vault.mjs');
+      res.json({ ok: true, credentials: await listCredentials({ reveal: true }) });
+    } catch {
+      res.status(500).json({ ok: false, error: 'vault reveal failed' });
     }
   });
 
@@ -1650,8 +1626,8 @@ export function createApp() {
       const { storeCredential } = await import('./state/vault.mjs');
       const rec = await storeCredential({ portalHost, company, username, password });
       res.json({ ok: true, credential: rec });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'vault store failed' });
+    } catch {
+      res.status(500).json({ ok: false, error: 'vault store failed' });
     }
   });
 
@@ -1668,8 +1644,8 @@ export function createApp() {
       const rec = await rotateCredential({ portalHost, id });
       if (!rec) return res.status(404).json({ ok: false, error: 'credential_not_found' });
       res.json({ ok: true, credential: rec });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'vault rotate failed' });
+    } catch {
+      res.status(500).json({ ok: false, error: 'vault rotate failed' });
     }
   });
 
@@ -1679,8 +1655,8 @@ export function createApp() {
       const result = await deleteCredential(req.params.id);
       if (!result.deleted) return res.status(404).json({ ok: false, error: 'credential_not_found' });
       res.json({ ok: true, deleted: true });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'vault delete failed' });
+    } catch {
+      res.status(500).json({ ok: false, error: 'vault delete failed' });
     }
   });
 
@@ -1746,6 +1722,11 @@ export function createApp() {
   // Reset the screening Q&A memory bank entirely (career-track switch).
   app.post('/api/qa-memory/clear', async (req, res) => {
     try {
+      // destructive action — same server-side confirmation token as the other
+      // purge controls; a bare POST must never wipe saved answers
+      if (req.body?.confirm !== 'PURGE') {
+        return res.status(409).json({ ok: false, error: 'confirmation required — POST { confirm: "PURGE" } to proceed', requiresConfirmation: true });
+      }
       const { clearMemory } = await import('./services/qaMemoryBank.mjs');
       const result = await clearMemory();
       emitEvent('QA_MEMORY_CLEARED', { purged: result.purged });
@@ -1967,35 +1948,9 @@ export function createApp() {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'qa-memory failed' });
     }
   });
-  // ---- MV3 extension companion: semantic field mapping over localhost (Gap: manual browsing) ----
-  app.post('/api/extension/field-map', async (req, res) => {
-    try {
-      const { url = '', fields = [] } = req.body || {};
-      if (!Array.isArray(fields) || fields.length === 0) {
-        return res.status(400).json({ ok: false, error: 'fields array required' });
-      }
-      const state = loadState();
-      const profile = withHumanInputMemory(
-        (Array.isArray(state?.profiles) && state.profiles[0]?.profile) || state?.profile || {}
-      );
-      const normalized = fields.map((f, i) => ({
-        fieldId: f.id || 'ext-field-' + i,
-        name: f.name || '',
-        label: f.label || '',
-        type: f.type || (f.tag === 'select' ? 'select' : 'text'),
-        tag: f.tag || 'input',
-        required: false,
-      }));
-      const analysis = await analyzeAndMapForm({ fields: normalized, profile, job: { title: 'Extension fill', company: url } });
-      const mapping = {};
-      analysis.mappings.forEach((m, i) => {
-        if (m.matchedSlot && m.valueToFill) mapping[String(fields[i]?.index ?? i)] = m.valueToFill;
-      });
-      res.json({ ok: true, mapping, coveragePct: analysis.coveragePct, method: analysis.modelStatus });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'extension field-map failed' });
-    }
-  });
+  // NOTE: the unauthenticated /api/extension/field-map endpoint was removed.
+  // Semantic field mapping for the extension goes through the token-paired
+  // broker (server/extension/bridge.mjs) — prepare-fill + guided fill only.
 
   app.get('/api/apply/scheduler-status', (req, res) => {
     const scheduler = getSchedulerStatus();
@@ -2159,7 +2114,11 @@ export function createApp() {
 const invokedDirectly = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invokedDirectly) {
   const port = process.env.PORT || 4177;
-  createApp().listen(port, () => {
-    console.log(`[orbit-apply-api] listening on http://127.0.0.1:${port}`);
+  // Loopback-only by default: the API carries PII + vault plaintext, so it must
+  // never answer LAN traffic. ORBIT_BIND_HOST overrides for managed deployments
+  // that front it with real auth.
+  const host = process.env.ORBIT_BIND_HOST || '127.0.0.1';
+  createApp().listen(port, host, () => {
+    console.log(`[orbit-apply-api] listening on http://${host}:${port}`);
   });
 }

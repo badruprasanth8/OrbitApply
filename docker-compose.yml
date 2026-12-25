@@ -12,11 +12,15 @@ services:
       dockerfile: backend.Dockerfile
     profiles: ["core", "full"]
     ports:
-      - "4177:4177"
+      # loopback-only — the API carries PII + vault plaintext; never expose to LAN
+      - "127.0.0.1:4177:4177"
     volumes:
       - orbitapply-data:/app/server/data
       - ./orbitapply.config.toml:/app/orbitapply.config.toml:ro
     environment:
+      # inside the container the API must listen on the interface docker maps
+      # ports onto; the published port (above) is what keeps it LAN-invisible
+      - ORBIT_BIND_HOST=0.0.0.0
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - AZURE_OPENAI_KEY=${AZURE_OPENAI_KEY:-}
       - AZURE_OPENAI_RESOURCE=${AZURE_OPENAI_RESOURCE:-}
@@ -33,7 +37,7 @@ services:
       dockerfile: frontend.Dockerfile
     profiles: ["core", "full"]
     ports:
-      - "5173:5173"
+      - "127.0.0.1:5173:5173"
     depends_on:
       - backend
 
@@ -45,7 +49,7 @@ services:
     image: ollama/ollama:latest
     profiles: ["full"]
     ports:
-      - "8000:11434"
+      - "127.0.0.1:8000:11434"
     volumes:
       # persistent model store — qwen2.5:1.5b (~1 GB) is pulled exactly once
       # and survives container restarts/recreations forever

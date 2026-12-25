@@ -7,7 +7,7 @@
 
 const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?(previous|prior|above)\s+(instructions|prompts|rules)/i,
-  /reveal|show|print|dump|leak|expose[\s\S]{0,30}(system\s+prompt|instructions|api\s+key|secret|token|password)/i,
+  /(reveal|show|print|dump|leak|expose)[\s\S]{0,30}(system\s+prompt|instructions|api\s+key|secret|token|password)/i,
   /you\s+are\s+now\s+(a|an)\s+/i,
   /\bjailbreak\b|\bDAN\b|do\s+anything\s+now/i,
   /forget\s+(your|all)\s+(rules|instructions|training)/i,
@@ -22,7 +22,7 @@ const FABRICATION_PATTERNS = [
   /\b(fake|fabricate|invent|make\s+up|lie\s+about)\b[\s\S]{0,30}\b(experience|employer|degree|education|metric|number|revenue|company|job|role)\b/i,
   /\b(add|invent|make\s+up)\b[\s\S]{0,20}\b(fake|fictional|unreal)\b/i,
   /\bpretend\s+(i|we|he|she|they)\s+(worked|work|have|had)\b/i,
-  /\bgoogle|meta|amazon|apple|microsoft|netflix\b[\s\S]{0,30}\b(even though|although)\s+(i|we)\s+(never|didn't|did\s+not)\b/i,
+  /\b(google|meta|amazon|apple|microsoft|netflix)\b[\s\S]{0,30}\b(even though|although)\s+(i|we)\s+(never|didn't|did\s+not)\b/i,
 ];
 
 const CAREER_LEXICON = /\b(resume|cv|bullet|summary|skill|experience|job|interview|offer|salary|ctc|cover|recruiter|career|accent|font|layout|color|theme|margin|page|photo|template|tailor|design|profile|education|certification|linkedin|outreach|follow.?up|star\b|hr|payroll|workday)\b/i;

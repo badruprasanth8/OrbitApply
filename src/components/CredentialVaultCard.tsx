@@ -24,14 +24,22 @@ export function CredentialVaultCard({ notify }: { notify?: (msg: string) => void
   const [copied, setCopied] = useState<string | null>(null);
   const [rotating, setRotating] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
       const res = await fetch('/api/vault/credentials');
-      const data = await res.json();
-      setCredentials(Array.isArray(data?.credentials) ? data.credentials : []);
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.ok) {
+        setLoadError(data?.error ?? `vault request failed (${res.status})`);
+        setCredentials([]);
+      } else {
+        setLoadError(null);
+        setCredentials(Array.isArray(data.credentials) ? data.credentials : []);
+      }
     } catch {
-      /* server offline */
+      setLoadError('server unreachable — is the API running?');
+      setCredentials([]);
     } finally {
       setLoading(false);
     }
@@ -51,10 +59,15 @@ export function CredentialVaultCard({ notify }: { notify?: (msg: string) => void
       return;
     }
     try {
-      const res = await fetch('/api/vault/credentials?reveal=true');
+      const res = await fetch('/api/vault/credentials/reveal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ confirm: 'REVEAL' }),
+      });
       const data = await res.json();
       const full = (data?.credentials ?? []).find((c: VaultCredential) => c.id === cred.id);
       if (full?.password) setRevealed((r) => ({ ...r, [cred.id]: full.password }));
+      else notify?.(data?.error ?? 'Could not decrypt credential');
     } catch {
       notify?.('Could not decrypt credential — server unreachable');
     }
@@ -64,7 +77,11 @@ export function CredentialVaultCard({ notify }: { notify?: (msg: string) => void
     let pw = revealed[cred.id];
     if (!pw) {
       try {
-        const res = await fetch('/api/vault/credentials?reveal=true');
+        const res = await fetch('/api/vault/credentials/reveal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ confirm: 'REVEAL' }),
+        });
         const data = await res.json();
         pw = (data?.credentials ?? []).find((c: VaultCredential) => c.id === cred.id)?.password;
       } catch {
@@ -138,6 +155,11 @@ export function CredentialVaultCard({ notify }: { notify?: (msg: string) => void
 
       {loading ? (
         <div className="text-xs text-[#475569] py-2">Loading vault…</div>
+      ) : loadError ? (
+        <div className="text-xs text-[#B45309] py-2 leading-relaxed flex items-center justify-between gap-2">
+          <span>Vault unavailable — {loadError}</span>
+          <button onClick={() => { setLoading(true); void refresh(); }} className="text-[#0052CC] hover:text-[#0747A6] font-medium shrink-0">retry</button>
+        </div>
       ) : credentials.length === 0 ? (
         <div className="text-xs text-[#475569] py-2 leading-relaxed">
           Empty — credentials appear here automatically when workers create Workday/Taleo/iCIMS portal accounts during auto-apply.

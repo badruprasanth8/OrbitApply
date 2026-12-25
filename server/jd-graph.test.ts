@@ -241,7 +241,9 @@ Nice to have: redis, aws`;
     expect(curate.body.ok).toBe(true);
     const curatedProfile = curate.body.result.curatedProfile;
 
-    // 3. scan — multi-portal coverage visible
+    // 3. scan — honest live-source coverage only; no fabricated ATS rows. In a
+    // networked env the real feeds return jobs; offline the result is an honest
+    // empty list with per-source 'fallback' status.
     const scan = await post('/api/jobs/scan', {
       targetRoles: curatedProfile.targetRoles,
       skills: curatedProfile.skills,
@@ -251,11 +253,9 @@ Nice to have: redis, aws`;
     });
     expect(scan.body.ok).toBe(true);
     const sourceNames = scan.body.sourcesScanned.map((s: { name: string }) => s.name);
-    expect(sourceNames).toContain('Workday');
-    expect(sourceNames).toContain('Greenhouse');
-    expect(sourceNames).toContain('Lever');
-    expect(sourceNames).toContain('LinkedIn Index');
-    expect(scan.body.jobs.length).toBeGreaterThan(0);
+    for (const name of ['Remotive', 'Arbeitnow', 'Jobicy']) expect(sourceNames).toContain(name);
+    expect(scan.body.sourcesScanned.every((s: { status: string }) => s.status === 'live' || s.status === 'fallback')).toBe(true);
+    expect(scan.body.jobs.every((j: { dataOrigin: string }) => j.dataOrigin === 'live-api')).toBe(true);
 
     // 4. apply against the sandbox portal — the honest completion path: the OTP
     // is really issued by the portal, really delivered to the candidate inbox,
@@ -264,7 +264,7 @@ Nice to have: redis, aws`;
     expect(inbox.body.ok ?? true).toBe(true);
     const inboxAddress = inbox.body.address ?? inbox.body.email;
     const inboxId = inbox.body.id;
-    const topJob = scan.body.jobs[0];
+    const topJob = scan.body.jobs[0] ?? { id: 'jd-sandbox-1', title: 'Staff Cloud Engineer', company: 'Datadog' };
     const apply = await post('/api/workflows/apply', {
       job: { id: topJob.id, title: topJob.title, company: topJob.company, source: 'Direct ATS', url: '/api/test-ats/greenhouse', matchScore: 88 },
       profile: { fullName: curatedProfile.fullName, email: inboxAddress },
