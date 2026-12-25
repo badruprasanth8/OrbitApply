@@ -124,6 +124,9 @@ export function AutoApplyPanel({
 
   const rec = systemResources?.recommendation;
   const maxSafe = rec?.maxSafe ?? 8;
+  // persisted config can exceed the hardware-safe lane count (e.g. saved on a
+  // stronger machine) — always clamp the displayed/enforced lanes to maxSafe
+  const effectiveLanes = Math.max(1, Math.min(config.parallelJobs, maxSafe));
   const ramPct = systemResources ? Math.round((systemResources.ram.usedGb / systemResources.ram.totalGb) * 100) : 0;
 
   const renderFilterBar = () => workflowPool.length === 0 ? null : (
@@ -234,7 +237,7 @@ export function AutoApplyPanel({
               <div className="rounded-md bg-[#F1F3F5] p-3">
                 <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-1">CPU</div>
                 <div className="text-xs text-[#0F172A] font-medium truncate">{systemResources.cpu.model}</div>
-                <div className="font-mono text-[11px] text-[#0052CC] mt-0.5 tabular-nums">{systemResources.cpu.cores} cores · {systemResources.arch}</div>
+                <div className="font-mono text-[11px] text-[#0052CC] mt-0.5 tabular-nums">{systemResources.cpu.cores > 0 ? `${systemResources.cpu.cores} cores` : 'cores undetectable'} · {systemResources.arch}</div>
                 {systemResources.accelerators?.npuDetected && (
                   <div className="flex items-center gap-1.5 mt-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
@@ -365,7 +368,7 @@ export function AutoApplyPanel({
         <div className="surface-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-sm font-semibold text-[#0F172A]">Autopilot Console</h3>
-            <span className="font-mono text-[11px] tracking-widest text-[#0052CC]">{queue.length} JOBS QUEUED · MATCH â‰¥ {config.minMatchScore}%</span>
+            <span className="font-mono text-[11px] tracking-widest text-[#0052CC]">{queue.length} JOBS QUEUED · MATCH ≥ {config.minMatchScore}%</span>
           </div>
 
           <div className="space-y-3">
@@ -442,7 +445,7 @@ export function AutoApplyPanel({
                 className="flex-1 flex items-center justify-center gap-2 py-3 rounded-full text-white font-semibold text-sm hover:brightness-105 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{ background: 'linear-gradient(135deg,#0052CC,#0747A6)', boxShadow: '0 6px 18px -4px rgba(236,0,140,0.30)' }}
               >
-                <Play size={14} /> Start Auto-Apply · {config.parallelJobs} lanes
+                <Play size={14} /> Start Auto-Apply · {effectiveLanes} {effectiveLanes === 1 ? 'lane' : 'lanes'}
               </button>
             )}
             {runState.running && !runState.paused && (
@@ -488,7 +491,7 @@ export function AutoApplyPanel({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {lanes.length === 0 && (
                 <div className="col-span-2 text-xs text-[#475569] py-4 text-center">
-                  Lanes initialize when the engine starts — {config.parallelJobs} workers will run concurrently
+                  Lanes initialize when the engine starts — {effectiveLanes} workers will run concurrently
                 </div>
               )}
               {lanes.map((lane) => (

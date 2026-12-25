@@ -135,6 +135,25 @@
   const servicesEl = document.getElementById('services');
   const logOpen = {}; // service key → bool
 
+  // Opened outside the desktop app (file://, plain browser) the preload bridge
+  // does not exist — show an honest unreachable state instead of an empty shell.
+  if (!api) {
+    document.getElementById('brandSub').textContent = 'Backend unreachable';
+    servicesEl.innerHTML =
+      '<div class="svc"><div class="svc-head">' +
+      '<span class="status-dot error"></span>' +
+      '<span class="svc-name">&#9888; Backend unreachable</span>' +
+      '<span class="svc-state error">offline</span></div>' +
+      '<div class="svc-detail">The control panel only works inside the OrbitApply desktop app — the service bridge is not available in this context.</div></div>';
+    for (const id of ['startAll', 'restartAll', 'stopAll', 'openData']) {
+      const btn = document.getElementById(id);
+      if (btn) btn.disabled = true;
+    }
+    const close = document.getElementById('closeBtn');
+    if (close) close.addEventListener('click', () => window.close());
+    return;
+  }
+
   const SERVICE_META = {
     core: { icon: '⚙', actions: ['restart'], logs: true },
     workspace: { icon: '🖥', actions: [], logs: false, quick: true },

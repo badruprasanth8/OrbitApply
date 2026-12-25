@@ -604,10 +604,10 @@ export function ResultsStage({
                     </div>
                     {jobMetaRow(job)}
                     <div className="flex flex-wrap gap-1 mt-2">
-                      {job.matchedSkills.map((s) => (
+                      {[...new Set(job.matchedSkills)].map((s) => (
                         <span key={s} className="px-1.5 py-0.5 rounded bg-emerald-400/10 border border-emerald-400/25 text-[#10B981] text-[11px]">{s}</span>
                       ))}
-                      {job.missingSkills.map((s) => (
+                      {[...new Set(job.missingSkills)].map((s) => (
                         <span key={s} className="px-1.5 py-0.5 rounded bg-[#D97706]/10 border border-amber-400/20 text-[#D97706]/80 text-[11px]">{s}</span>
                       ))}
                     </div>

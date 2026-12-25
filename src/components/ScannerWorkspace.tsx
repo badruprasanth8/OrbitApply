@@ -548,7 +548,14 @@ export function ScannerWorkspace({
       return;
     }
 
-    const laneCount = Math.max(1, Math.min(autoApplyConfig.parallelJobs, queue.length, 16));
+    // clamp to the hardware-safe lane count — the recommender probe is the
+    // honest bound; a stale/persisted config must not oversubscribe the device
+    const laneCount = Math.max(1, Math.min(
+      autoApplyConfig.parallelJobs,
+      queue.length,
+      systemResources?.recommendation?.maxSafe ?? 16,
+      16
+    ));
     runningRef.current = true;
     controlRef.current = { paused: false, stopped: false };
     onStageChange('auto-applying');
@@ -579,7 +586,7 @@ export function ScannerWorkspace({
     onStageChange('results');
     log(wasStopped ? 'ENGINE STOPPED BY USER' : 'ENGINE COMPLETE — all lanes drained', wasStopped ? 'info' : 'success');
     notify(wasStopped ? 'Auto-apply stopped' : 'Auto-apply run complete');
-  }, [accounts, autoApplyConfig, jobs, runWorkerLane, onStageChange, log, notify]);
+  }, [accounts, autoApplyConfig, jobs, systemResources, runWorkerLane, onStageChange, log, notify]);
 
   const pauseRun = useCallback(() => {
     controlRef.current.paused = true;
@@ -1048,7 +1055,7 @@ export function ScannerWorkspace({
                       className={`text-left rounded-lg border p-4 transition-all ${discoveryMode === 'company' ? 'border-[#0052CC] bg-[#EBF4FF]/40 shadow-[0_0_0_1px_#0052CC]' : 'border-[#E2E8F0] bg-white hover:border-[#0052CC]/40'}`}
                     >
                       <div className="text-xs font-semibold text-[#0F172A]">Company-Targeted</div>
-                      <div className="text-[11px] text-[#475569] mt-0.5 leading-relaxed">Pick employers from the Top-companies directory � career pages get crawled for matching roles</div>
+                      <div className="text-[11px] text-[#475569] mt-0.5 leading-relaxed">Pick employers from the Top-companies directory — career pages get crawled for matching roles</div>
                     </button>
                     <button
                       data-testid="mode-job-targeted"
@@ -1064,7 +1071,7 @@ export function ScannerWorkspace({
                     <CompanyDirectoryTable
                       focusLocations={profile.preferredLocations ?? []}
                       notify={notify}
-                      onQueued={() => notify?.('Company queue staged � scanners will crawl their career pages for matching roles')}
+                      onQueued={() => notify?.('Company queue staged — scanners will crawl their career pages for matching roles')}
                     />
                   )}
 

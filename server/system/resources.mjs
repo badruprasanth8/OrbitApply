@@ -92,12 +92,14 @@ export function recommendParallelJobs({ cpuCores, totalRamGb, freeRamGb }) {
   const recommended = sh.recommended;
   const tier = recommended <= 2 ? 'Eco' : recommended <= 4 ? 'Balanced' : recommended <= 7 ? 'Turbo' : 'Hyper';
 
-  const rationale =
-    `${cpuCores} cores: reserve ${sh.reservedCores} for OS/Electron/WebGL -> ${sh.usableCores} usable; ` +
-    `each browser worker needs ~1.5 cores -> ${sh.byCores} workers by CPU. ` +
-    `RAM pool ${sh.ramPool.toFixed(1)} GB (max(78% of ${freeRamGb.toFixed(1)} GB free, 35% of ${totalRamGb.toFixed(1)} GB total)); ` +
-    `~0.75 GB per browser worker -> ${sh.byRam} workers by RAM. ` +
-    `Recommended = min(CPU, RAM) clamped 1..12 = ${recommended} (${tier}).`;
+  const rationale = cpuCores > 0
+    ? `${cpuCores} cores: reserve ${sh.reservedCores} for OS/Electron/WebGL -> ${sh.usableCores} usable; ` +
+      `each browser worker needs ~1.5 cores -> ${sh.byCores} workers by CPU. ` +
+      `RAM pool ${sh.ramPool.toFixed(1)} GB (max(78% of ${freeRamGb.toFixed(1)} GB free, 35% of ${totalRamGb.toFixed(1)} GB total)); ` +
+      `~0.75 GB per browser worker -> ${sh.byRam} workers by RAM. ` +
+      `Recommended = min(CPU, RAM) clamped 1..12 = ${recommended} (${tier}).`
+    : `CPU cores undetectable on this platform — conservative estimate from RAM alone: ` +
+      `${recommended} worker${recommended === 1 ? '' : 's'} (${tier}).`;
 
   return {
     stagehandBrowser: {
@@ -123,7 +125,11 @@ export function getSystemResources() {
   const cpus = os.cpus();
   const totalRamGb = os.totalmem() / 1024 ** 3;
   const freeRamGb = os.freemem() / 1024 ** 3;
-  const cpuCores = cpus.length;
+  // os.cpus() returns [] on some platforms (e.g. Android) — fall back to the
+  // scheduler's real parallelism hint before declaring cores undetectable.
+  const cpuCores = cpus.length > 0
+    ? cpus.length
+    : (typeof os.availableParallelism === 'function' ? os.availableParallelism() : 0);
   const rec = recommendParallelJobs({ cpuCores, totalRamGb, freeRamGb });
 
   return {

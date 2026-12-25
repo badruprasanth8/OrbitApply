@@ -39,7 +39,8 @@ services:
     ports:
       - "127.0.0.1:5173:5173"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 
   model-server:
     # Ollama — battle-tested quantized CPU inference (Q4_K_M) with a native
@@ -71,7 +72,8 @@ services:
       dockerfile: job-runner.Dockerfile
     profiles: ["full"]
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     environment:
       - ORBITAPPLY_BACKEND_URL=http://backend:4177
       - ORBITAPPLY_MAX_WORKERS=auto

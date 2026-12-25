@@ -194,7 +194,17 @@ export class ServiceManager {
     if (modelOk) {
       model.state = 'running';
       if (!model.startedAt) model.startedAt = Date.now();
-      model.detail = model.runtime ? `${model.runtime} · qwen2.5:1.5b` : 'qwen2.5:1.5b';
+      // Report the model the runtime actually loaded (ollama /api/tags), never
+      // a hardcoded name — a user-served model can differ from the compose pull.
+      let modelName = '';
+      try {
+        const res = await fetchFn(`${modelBaseUrl}/api/tags`);
+        if (res.ok) {
+          const body = await res.json();
+          modelName = Array.isArray(body?.models) ? (body.models[0]?.name ?? '') : '';
+        }
+      } catch { /* tags probe is best-effort */ }
+      model.detail = [model.runtime, modelName].filter(Boolean).join(' · ') || 'running';
     } else if (model.state === 'starting') {
       // keep starting — model pull/boot can take minutes on first run
     } else {

@@ -404,7 +404,7 @@ export function LiveA4ResumePreview({
               }
             >
               {scanCtaState === 'scanning' && <Loader2 size={11} className="animate-spin" />}
-              {scanCtaState === 'scanning' ? 'Scanning…' : scanCtaState === 'results' ? 'View Market Results â†’' : 'Looks Good â†’ Scan Market'}
+              {scanCtaState === 'scanning' ? 'Scanning…' : scanCtaState === 'results' ? 'View Market Results →' : 'Looks Good → Scan Market'}
             </button>
           )}
         </div>

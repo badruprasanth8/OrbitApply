@@ -163,33 +163,35 @@ export function AccountsWorkspace({
       ) : (
         <div className="flex-1 overflow-y-auto p-5">
           <div className="max-w-3xl mx-auto space-y-4">
-            {/* Sign-in explainer */}
-            <div className="surface-card p-5">
-              <div className="flex items-center gap-3 mb-2">
-                <Mail size={18} className="text-[#0052CC]" />
-                <h3 className="font-display text-base font-semibold text-[#0F172A]">Sign in on this device</h3>
+            {/* Sign-in explainer — hidden once the account is confirmed signed in */}
+            {account.status !== 'connected' && (
+              <div className="surface-card p-5">
+                <div className="flex items-center gap-3 mb-2">
+                  <Mail size={18} className="text-[#0052CC]" />
+                  <h3 className="font-display text-base font-semibold text-[#0F172A]">Sign in on this device</h3>
+                </div>
+                <p className="text-sm text-[#475569] leading-relaxed">
+                  {account.email ? (
+                    <>Sign in as <span className="text-[#0F172A] font-medium">{account.email}</span> so verification codes and
+                    employer replies reach OrbitApply. The sign-in window opens in your own browser — your password never passes through the app.</>
+                  ) : (
+                    <>Sign in so verification codes and employer replies reach OrbitApply. The sign-in window opens in your own
+                    browser — your password never passes through the app. Set the email address below first.</>
+                  )}
+                </p>
+                <div className="flex flex-wrap items-center gap-2 mt-4">
+                  <button
+                    onClick={launchPopup}
+                    className="px-4 py-2.5 rounded-md bg-[#0052CC] hover:bg-[#0052CC]/90 text-white font-semibold text-sm transition-colors glow-cyan"
+                  >
+                    Open Sign-In Window
+                  </button>
+                  {account.provider === 'email' && (
+                    <span className="text-[11px] text-[#64748B]">OTP forwarding uses the IMAP host below once set.</span>
+                  )}
+                </div>
               </div>
-              <p className="text-sm text-[#475569] leading-relaxed">
-                {account.email ? (
-                  <>Sign in as <span className="text-[#0F172A] font-medium">{account.email}</span> so verification codes and
-                  employer replies reach OrbitApply. The sign-in window opens in your own browser — your password never passes through the app.</>
-                ) : (
-                  <>Sign in so verification codes and employer replies reach OrbitApply. The sign-in window opens in your own
-                  browser — your password never passes through the app. Set the email address below first.</>
-                )}
-              </p>
-              <div className="flex flex-wrap items-center gap-2 mt-4">
-                <button
-                  onClick={launchPopup}
-                  className="px-4 py-2.5 rounded-md bg-[#0052CC] hover:bg-[#0052CC]/90 text-white font-semibold text-sm transition-colors glow-cyan"
-                >
-                  Open Sign-In Window
-                </button>
-                {account.provider === 'email' && (
-                  <span className="text-[11px] text-[#64748B]">OTP forwarding uses the IMAP host below once set.</span>
-                )}
-              </div>
-            </div>
+            )}
 
             {/* Metadata editor */}
             <div className="surface-card p-5">
