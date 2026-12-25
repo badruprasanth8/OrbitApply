@@ -145,3 +145,10 @@ The engine toggle only rendered inside the jobs.length > 0 cluster header. Promo
 - **Remediation applied:** master profile surgically restored byte-identical to the pre-gauntlet backup (design `classic-ats`/`#111827`, pollution removed).
 - **Proper fix (future work):** pin the restore mechanism — deep-diff the state PUT response against backup after restore and fail the run on drift; or run mutating scenarios against an isolated state clone.
 - **Status:** OPEN (infrastructure hardening backlog — product behavior unaffected)
+
+## QA-22 — Subagent UI rewrite round-trip appends trailing whitespace (OPEN, cosmetic)
+
+**Found:** master validation re-certification cycle. The `create-subagent-toggle` BDD scenario POSTs `/api/subagents`, and `writeSubagent` re-serializes `design-layout.md` with a few extra trailing spaces on the guardrails line each cycle (observed in two consecutive validation runs).
+**Impact:** cosmetic only — trailing whitespace in a markdown doc; no behavioral effect. Creates recurring noise in `git status` after each BDD run.
+**Proper fix:** normalize/trim trailing whitespace in `writeSubagent` serialization, and/or have the BDD scenario restore the original file bytes after the toggle test.
+

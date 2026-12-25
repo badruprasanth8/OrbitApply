@@ -128,3 +128,25 @@ node scripts/run-bdd-e2e.mjs               # 92/92 at both viewports
 | Pillar benchmark | **22/22** |
 | Visual audit | **zero defects both viewports** (tray, gallery, palettes, multipage, mirror slider) |
 | `npm run pack` | exit 0 — OrbitApply.exe + all electron files in app.asar |
+
+---
+
+# Validation cycle 2 — re-certification run
+
+**Method:** identical gate sequence re-run end-to-end after commit `a774cad`.
+
+| Gate | Result |
+|---|---|
+| tsc `--noEmit` | clean, exit 0 |
+| vitest | 389/389 |
+| BDD 1440×900 | 106/106 |
+| BDD 1280×800 | 106/106 |
+| Chaos gauntlet | **151/151 — ALL GREEN** (see flake note) |
+| Pillar benchmark | 22/22 |
+| Visual audit + manual capture inspection | zero defects both viewports (tray rows, mirror slider divider crisp, multipage zero orphaned headings) |
+| `npm run pack` | exit 0 — all 7 electron files verified in app.asar |
+
+**Contention flake healed:** first gauntlet attempt ran concurrently with `npm run pack`; qwen inference for `vector-01-fin-hi.pdf` hit the 110s extraction timeout under CPU saturation (`150/151`). Re-run standalone → **151/151**. Root cause is harness scheduling, not product behavior — the 110s timeout is already generous for a 1.5B local model, so no product change was warranted; documented here as the honest root cause.
+
+**QA-15 recurrence:** the BDD/visual-audit restore cycle leaked a template application (`vanguard-leadership`) into master state again. Restored surgically from the pre-run backup — final verification: active profile **byte-identical** to backup (zero diff keys).
+
