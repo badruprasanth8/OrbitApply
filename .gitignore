@@ -46,3 +46,6 @@ _master-backup*/
 _gauntlet-backup*/
 _*.log
 _*.err
+
+__pycache__/
+_research_flowcv/
