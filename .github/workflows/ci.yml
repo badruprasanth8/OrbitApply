@@ -1,20 +1,23 @@
-# OrbitApply CI gate — the full verification suite on every push/PR to main.
+# OrbitApply CI gate — the full verification suite on every push/PR to master,
+# plus a Trivy filesystem scan (vulns, misconfig, secrets) whose SARIF feeds
+# GitHub code scanning.
 # Tests are hermetic by design: vitest.setup.ts isolates ORBIT_DATA_DIR per
 # worker and disables static serving, so no services or secrets are needed.
 name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
-    branches: [main]
+    branches: [master]
 
 permissions:
   contents: read
+  security-events: write # required for the SARIF upload step in trivy-scan
 
 jobs:
-  verify:
-    name: Typecheck + 343-test suite
+  validate:
+    name: Typecheck + test suite + production build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,3 +39,39 @@ jobs:
           # tests must never try to serve dist/ or touch the developer's data dir
           ORBIT_SERVE_STATIC: '0'
           CI: 'true'
+        # export.test.ts drives playwright-core → falls back to channel: 'chrome',
+        # which resolves to the Google Chrome preinstalled on ubuntu-latest.
+
+      - name: Production build (wasm + tsc + rsbuild)
+        run: npm run build
+
+      - name: Dependency audit (informational)
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
+  trivy-scan:
+    name: Trivy security scan (fs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln,misconfig,secret
+          severity: CRITICAL,HIGH
+          format: sarif
+          output: trivy-results.sarif
+          # strict gate: any CRITICAL/HIGH vuln, misconfig, or secret fails CI
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: Upload SARIF to code scanning
+        # soft-fail: private repos without GHAS code scanning can't accept SARIF
+        # uploads — the strict scan step above still gates the build.
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy-results.sarif
