@@ -243,14 +243,21 @@ export function buildRegistry() {
   });
 
   r.register('I post a field-map request to {string}', async (ctx, path) => {
-    const state = await (await fetch(`${api(ctx)}/api/state`)).json();
-    const profile = state?.profiles?.[0]?.profile ?? state?.profile ?? {};
-    const res = await fetch(`${api(ctx)}${path}`, {
+    // Paired-extension path: exchange a real pairing code for a device token,
+    // then call the broker endpoint exactly like the production extension does.
+    const codeRes = await (await fetch(`${api(ctx)}/api/extension/pairing-code`)).json();
+    const pairRes = await (await fetch(`${api(ctx)}/api/extension/pair`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: codeRes.code, deviceName: 'bdd-field-map' }),
+    })).json();
+    const res = await fetch(`${api(ctx)}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', authorization: `Bearer ${pairRes.token}` },
       body: JSON.stringify({
-        profile,
-        job: { title: 'HR Business Partner', company: 'Bloomreach', description: 'HRBP role requiring payroll and HRIS experience' },
-        fields: [{ key: 'cover_note', label: 'Cover note', type: 'textarea' }],
+        jobUrl: 'https://jobs.example.com/bloomreach-hrbp',
+        jobTitle: 'HR Business Partner',
+        company: 'Bloomreach',
+        jdText: 'HRBP role requiring payroll administration and HRIS experience. Responsibilities include onboarding, offboarding, case management and SLA governance.',
       }),
     });
     ctx.vars.lastResponse = res;

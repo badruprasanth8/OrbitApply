@@ -47,7 +47,7 @@
 
   Scenario: Cover notes are never empty in fill payloads
     Given the backend is healthy
-    When I post a field-map request to "/api/extension/field-map"
+    When I post a field-map request to "/api/extension/prepare-fill"
     Then the fill payload carries a non-empty cover note
 
   Scenario: Save-to-memory pill ships in the broker UI
