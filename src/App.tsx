@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Orbit, FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus, Sparkles } from 'lucide-react';
+import { Orbit, FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus, Sparkles, Lock } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { AccountItem, ApplicationRecord, AutoApplyConfig, NamedProfile, ResumeProfile, ScannerStage, WorkspaceMode } from './types';
+import type { AccountItem, ApplicationRecord, AutoApplyConfig, GuidedWorkflowId, NamedProfile, ResumeProfile, ScannerStage, WorkspaceMode } from './types';
 import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB_COLORS, buildPresetProfiles } from './data/defaults';
 import type { ProfileTabOps } from './components/ProfileStage';
 import { getState, putState } from './lib/api';
@@ -13,6 +13,8 @@ import { ApplicationsDrawer } from './components/ApplicationsDrawer';
 import { SettingsPage } from './components/SettingsPage';
 import { PluginSetupModal } from './components/PluginSetupModal';
 import { NotificationBellCenter } from './components/NotificationBellCenter';
+import { CommandPalette, type PaletteCommand } from './components/CommandPalette';
+import { WORKFLOW_SUMMARIES } from './components/WorkflowCommandHub';
 import type { ScannerStageCompositionProps } from './motion/ScannerStageComposition';
 
 const MotionBanner = lazy(() =>
@@ -58,6 +60,8 @@ export default function App() {
   const [autoApplyConfig, setAutoApplyConfig] = useState<AutoApplyConfig>(DEFAULT_AUTO_APPLY_CONFIG);
   const [scannerStage, setScannerStage] = useState<ScannerStage>('profile');
   const [otpAwaitingCount, setOtpAwaitingCount] = useState(0);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [workflowFocus, setWorkflowFocus] = useState<{ id: GuidedWorkflowId; nonce: number } | null>(null);
 
   useEffect(() => {
     const handler = (e: Event) => setOtpAwaitingCount((e as CustomEvent<{ count: number }>).detail?.count ?? 0);
@@ -225,6 +229,18 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // ⌘K / Ctrl+K command palette — fires even from inside inputs (standard palette behavior).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const activeNamedProfile = profiles.find((np) => np.id === activeProfileId) ?? profiles[0];
   const profile = activeNamedProfile.profile;
   const profileGateActive = !profile.fullName.trim() || !profile.email.trim();
@@ -240,6 +256,47 @@ export default function App() {
     },
     [profileGateActive, notify]
   );
+
+  // ⌘K palette commands: pillar navigation (gated items stay visible with a lock glyph)
+  // + every guided workflow from WorkflowCommandHub (deep-linked via workflowFocus).
+  const paletteCommands = useMemo<PaletteCommand[]>(() => {
+    const nav: PaletteCommand[] = RAIL_ITEMS.map((item) => {
+      const locked = profileGateActive && (item.id === 'market' || item.id === 'autopilot');
+      return {
+        id: `go-${item.id}`,
+        group: 'Navigate',
+        title: `Go to ${item.label}`,
+        hint: locked ? 'Locked — add your name + email in Profiles first' : undefined,
+        icon: <RailIcon icon={item.icon} size={15} />,
+        locked,
+        run: () => {
+          if (guardMode(item.id)) setMode(item.id);
+        },
+      };
+    });
+    const workflows: PaletteCommand[] = WORKFLOW_SUMMARIES.map((w) => {
+      const needsProfile = w.id === 'market-scan' || w.id === 'full-autopilot';
+      const locked = profileGateActive && needsProfile;
+      return {
+        id: `wf-${w.id}`,
+        group: 'Guided Workflows',
+        title: w.title,
+        hint: locked ? 'Locked until your profile is ready' : w.blurb,
+        icon: w.icon,
+        locked,
+        run: () => {
+          if (locked) {
+            notify('Build your profile first — this workflow unlocks once it is ready');
+            return;
+          }
+          setWorkflowFocus({ id: w.id, nonce: Date.now() });
+          setMode('workflows');
+        },
+      };
+    });
+    return [...nav, ...workflows];
+  }, [profileGateActive, guardMode, notify]);
+
   const activeAnalysis = useMemo(() => analyzeResume(profile), [profile]);
 
   const setActiveProfileData = useCallback(
@@ -486,10 +543,18 @@ export default function App() {
                         ? 'bg-white text-[#0F172A]'
                         : 'text-[#0F172A]/70 hover:text-[#0F172A]'
                   }`}
-                  title={locked ? `${item.label} — locked until your profile is ready` : `${item.label} (${idx + 1})`}
+                  title={locked ? `${item.label} — locked · add your name + email in Profiles to unlock` : `${item.label} (${idx + 1})`}
                 >
                   <span className="relative">
                     <RailIcon icon={item.icon} />
+                    {locked && (
+                      <span
+                        className="absolute -top-1.5 -right-2.5 w-4 h-4 rounded-full bg-[#E2E8F0] border border-[#CBD5E1] flex items-center justify-center"
+                        aria-hidden="true"
+                      >
+                        <Lock size={9} className="text-[#64748B]" strokeWidth={2.4} />
+                      </span>
+                    )}
                     {item.id === 'autopilot' && otpAwaitingCount > 0 && (
                       <span
                         data-testid="rail-otp-badge"
@@ -527,6 +592,7 @@ export default function App() {
               activeProfileId={activeProfileId}
               tabOps={profileTabOps}
               onTelemetryChange={setTelemetry}
+              workflowFocus={workflowFocus}
               extensionConnected={extensionConnected}
               onConnectEmail={() => {
                 setSettingsDeepLink('email');
@@ -555,6 +621,9 @@ export default function App() {
           </main>
         </div>
       </div>
+
+      {/* ⌘K command palette — navigates pillars + launches guided workflows */}
+      <CommandPalette open={paletteOpen} commands={paletteCommands} onClose={() => setPaletteOpen(false)} />
 
       {/* Opt-in Remotion telemetry reel popover (not part of the persistent layout) */}
       <AnimatePresence>

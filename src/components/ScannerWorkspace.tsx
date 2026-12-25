@@ -4,6 +4,7 @@ import type {
   ApplicationRecord,
   AutoApplyConfig,
   DurableWorkflowRecord,
+  GuidedWorkflowId,
   JobListing,
   MarketInsights,
   NamedProfile,
@@ -65,6 +66,7 @@ export function ScannerWorkspace({
   activeProfileId,
   tabOps,
   onTelemetryChange,
+  workflowFocus,
   extensionConnected,
   onConnectEmail,
   onGetPlugin,
@@ -88,6 +90,7 @@ export function ScannerWorkspace({
   activeProfileId: string;
   tabOps: ProfileTabOps;
   onTelemetryChange?: (props: ScannerStageCompositionProps) => void;
+  workflowFocus?: { id: GuidedWorkflowId; nonce: number } | null;
   extensionConnected?: boolean;
   onConnectEmail?: () => void;
   onGetPlugin?: () => void;
@@ -962,7 +965,10 @@ export function ScannerWorkspace({
 
       {mode === 'workflows' && (
         <div className="max-w-[780px] mx-auto py-5">
+          {/* key remounts the hub only when the ⌘K palette issues a new deep-link pick */}
           <WorkflowCommandHub
+            key={workflowFocus ? `${workflowFocus.id}-${workflowFocus.nonce}` : 'hub'}
+            initialSelection={workflowFocus?.id}
             profile={profile}
             accounts={accounts}
             onChangeProfile={onProfileChange}

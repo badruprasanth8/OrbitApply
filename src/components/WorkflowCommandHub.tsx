@@ -141,6 +141,11 @@ const WORKFLOWS: WorkflowDef[] = [
   },
 ];
 
+// Lightweight export for the ⌘K command palette — full defs (with JSX icons) stay private.
+export const WORKFLOW_SUMMARIES: Array<{ id: GuidedWorkflowId; title: string; blurb: string; icon: ReactNode }> = WORKFLOWS.map(
+  ({ id, title, blurb, icon }) => ({ id, title, blurb, icon }),
+);
+
 function MatchRing({ before, after }: { before: number; after: number }) {
   const color = after >= 70 ? '#34d399' : after >= 45 ? '#fbbf24' : '#f87171';
   const r = 30;
@@ -165,6 +170,7 @@ export function WorkflowCommandHub({
   onSaveAsNewTab,
   onRunScan,
   notify,
+  initialSelection,
 }: {
   profile: ResumeProfile;
   accounts: AccountItem[];
@@ -172,8 +178,10 @@ export function WorkflowCommandHub({
   onSaveAsNewTab?: (tabName: string, profile: ResumeProfile) => void;
   onRunScan?: () => void;
   notify: (msg: string) => void;
+  // ⌘K palette deep-link: mount with a workflow pre-selected instead of the picker list.
+  initialSelection?: GuidedWorkflowId;
 }) {
-  const [selected, setSelected] = useState<GuidedWorkflowId | null>(null);
+  const [selected, setSelected] = useState<GuidedWorkflowId | null>(initialSelection ?? null);
   const [stepIdx, setStepIdx] = useState(0);
   const [stepState, setStepState] = useState<'idle' | 'running' | 'error'>('idle');
   const [doneSteps, setDoneSteps] = useState<number>(0);

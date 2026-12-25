@@ -111,10 +111,81 @@ export function OverviewCommandCenter({
     { label: 'Review & Submit', done: applications.length > 0 },
   ];
 
+  // Avira-style single-verdict hero: one status, one next step. Precedence mirrors
+  // the funnel — nothing works before the profile exists; OTPs are the most urgent
+  // live blocker; then readiness; then the calm "covered" state.
+  const hero = !profile.fullName?.trim() || !profile.email?.trim()
+    ? {
+        tone: 'border-[#FDA4AF]/50 bg-[#FFF1F2]',
+        dot: 'bg-[#F43F5E]',
+        verdict: 'Finish your profile to unlock Jobs & Apply',
+        sub: 'Add your name and email — everything else builds on it',
+        cta: 'Complete Profile',
+        act: onOpenProfiles,
+        testid: 'hero-complete-profile',
+      }
+    : otpWaiting.length > 0
+      ? {
+          tone: 'border-[#F59E0B]/40 bg-[#FFFBEB]',
+          dot: 'bg-[#F59E0B]',
+          verdict: `${otpWaiting.length} application${otpWaiting.length === 1 ? ' is' : 's are'} waiting on your OTP`,
+          sub: 'Auto-apply paused for your verification — nothing submits without you',
+          cta: 'Review Queue',
+          act: onOpenApply,
+          testid: 'hero-review-otp',
+        }
+      : matchedJobCount === 0
+        ? {
+            tone: 'border-[#BFDBFE] bg-[#EFF6FF]',
+            dot: 'bg-[#0052CC]',
+            verdict: `Profile ready — resume scores ${Math.round(readinessPct)}/100`,
+            sub: 'Run a market scan to find roles matched to your verified skills',
+            cta: 'Scan Market',
+            act: onFindRoles,
+            testid: 'hero-scan-market',
+          }
+        : readinessPct < 80
+          ? {
+              tone: 'border-[#F59E0B]/40 bg-[#FFFBEB]',
+              dot: 'bg-[#F59E0B]',
+              verdict: `Good progress — ${matchedJobCount} roles found, resume at ${Math.round(readinessPct)}/100`,
+              sub: 'Strengthen your resume to lift match quality',
+              cta: 'Review Matches',
+              act: onFindRoles,
+              testid: 'hero-review-matches',
+            }
+          : {
+              tone: 'border-[#6EE7B7]/60 bg-[#ECFDF5]',
+              dot: 'bg-[#10B981]',
+              verdict: `You're covered — ${matchedJobCount} matching roles, readiness ${Math.round(readinessPct)}/100`,
+              sub: 'Review matches, tailor per role, and track the pipeline below',
+              cta: 'Review Matches',
+              act: onFindRoles,
+              testid: 'hero-covered',
+            };
+
   return (
     <div className="h-full overflow-y-auto">
       <div className="max-w-[1100px] mx-auto px-6 py-6 space-y-5" data-testid="overview-command-center">
-        {/* 0. Connection warning strip — only when something the workflow depends on is missing */}
+        {/* 0. Status hero — Avira-style single verdict + one primary CTA */}
+        <div
+          className={`rounded-xl border px-5 py-4 flex flex-wrap items-center gap-3 ${hero.tone}`}
+          data-testid="status-hero"
+        >
+          <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${hero.dot}`} aria-hidden="true" />
+          <div className="flex-1 min-w-[240px]">
+            <div className="text-[14px] font-semibold text-[#0F172A] leading-snug">{hero.verdict}</div>
+            <div className="text-[12px] text-[#64748B] leading-snug mt-0.5">{hero.sub}</div>
+          </div>
+          <button
+            data-testid={hero.testid}
+            onClick={hero.act}
+            className="px-4 py-2 rounded-md bg-[#0F172A] text-white text-[13px] font-semibold hover:bg-[#1E293B] transition-colors"
+          >
+            {hero.cta}
+          </button>
+        </div>
+        {/* 0b. Connection warning strip — only when something the workflow depends on is missing */}
         {(emailConnected === false || extensionConnected === false) && (
           <div
             className="rounded-xl border border-[#F59E0B]/40 bg-[#FFFBEB] px-5 py-3.5 flex flex-wrap items-center gap-3"
