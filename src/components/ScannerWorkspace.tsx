@@ -16,6 +16,7 @@ import type {
 } from '../types';
 import { analyzeResume, generateTailoredCoverNote, getWasmEngineState, scoreJobsWithWasm } from '../wasm/engine';
 import { scanJobs, fetchSystemResources, startDurableWorkflow, sendOtpAction, fetchDurableWorkflows } from '../lib/api';
+import { importResumeFile } from '../lib/resumeImport';
 import { ProfileStage, type ProfileTabOps } from './ProfileStage';
 import { OrbitAiChatTab } from './OrbitAiChatTab';
 import { WorkflowCommandHub } from './WorkflowCommandHub';
@@ -144,6 +145,12 @@ export function ScannerWorkspace({
   const [wizardOpen, setWizardOpen] = useState(false);
   const [profilesHubTab, setProfilesHubTab] = useState<'career' | 'templates' | 'contact' | 'activity'>('career');
   const [gallerySelection, setGallerySelection] = useState<ResumeTemplateId | null>(null);
+  const galleryImportRef = useRef<HTMLInputElement>(null);
+  const importResumeIntoGallery = useCallback(async (file: File) => {
+    const { parsed, engine } = await importResumeFile(file, profile);
+    onProfileChange(parsed);
+    notify(`Imported resume from ${file.name}${engine === 'llm' ? ' — AI-assisted extraction' : ''}`);
+  }, [profile, onProfileChange, notify]);
   const [hbsOpen, setHbsOpen] = useState(false);
   const profileEmpty = isProfileEmpty(profile);
 
@@ -876,6 +883,17 @@ export function ScannerWorkspace({
 
             {profilesHubTab === 'templates' && (
               <div className="flex-1 min-h-0 overflow-y-auto space-y-4">
+              <input
+                ref={galleryImportRef}
+                type="file"
+                accept=".pdf,.docx,.txt,.md,.json,.png,.jpg,.jpeg,.webp"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void importResumeIntoGallery(f);
+                  e.target.value = '';
+                }}
+              />
               <TemplateGallery
                 profile={profile}
                 selectedId={gallerySelection ?? currentTemplateId}
@@ -889,6 +907,11 @@ export function ScannerWorkspace({
                   setProfilesHubTab('career');
                 }}
                 confirmLabel="Use This Template →"
+                onImportResume={() => galleryImportRef.current?.click()}
+                onApplyDesign={(cfg) => {
+                  onProfileChange({ ...profile, design: clampDesignConfig(cfg) });
+                  notify('Applied single-column layout — strict top-to-bottom reading order');
+                }}
               />
               <div className="surface-card p-5">
                 <h3 className="text-sm font-bold text-[#0F172A] mb-1">Fine-tune design</h3>

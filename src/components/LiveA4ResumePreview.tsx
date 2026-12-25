@@ -1,10 +1,12 @@
-﻿import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Printer, FileDown, Copy, Wand2, Undo2, Redo2, Loader2, Columns2 } from 'lucide-react';
 import type { ResumeProfile, ResumeDesignConfig } from '../types';
 import { RESUME_TEMPLATES, estimateA4PageFillPct, clampDesignConfig, computeAutoFitConfig, DEFAULT_RESUME_DESIGN } from '../lib/resumeDesign';
 import { buildSheetDocumentHtml } from '../../shared/resumeSheet.mjs';
 import { resolveCustomization } from '../lib/templatePresets';
+import { computeAtsBreakdown } from '../lib/atsBreakdown';
+import { AtsScorePill, AtsBreakdownDrawer } from './AtsBreakdown';
 
 function pt(v: number): string {
   return `${v}pt`;
@@ -182,6 +184,8 @@ export function LiveA4ResumePreview({
   const fill = estimateA4PageFillPct(profile, d);
   const template = RESUME_TEMPLATES.find((t) => t.id === d.templateId) ?? RESUME_TEMPLATES[0];
   const paper = d.paperTint === 'warm-ivory' ? '#FCFBF7' : '#FFFFFF';
+  const [atsOpen, setAtsOpen] = useState(false);
+  const atsScore = useMemo(() => computeAtsBreakdown(profile, d, pageCount).score, [profile, d, pageCount]);
 
   const autoFit = () => {
     if (fill.fillPct <= 100) return;
@@ -280,6 +284,7 @@ export function LiveA4ResumePreview({
           <span className="px-2 py-0.5 rounded-full bg-[#0052CC]/10 border border-[#0052CC]/25 text-[#0052CC] font-mono text-[11px] tracking-wide shrink-0">
             {template.name}
           </span>
+          <AtsScorePill score={atsScore} testId="preview-ats-pill" onClick={() => setAtsOpen(true)} />
           <span className="font-mono text-[11px] tracking-widest text-[#475569] tabular-nums whitespace-nowrap">
             A4 · 794×1123 · Zoom
           </span>
@@ -563,6 +568,25 @@ export function LiveA4ResumePreview({
           ))}
         </div>
       </div>
+
+      {/* ATS check-by-check breakdown — same drawer as the template gallery */}
+      <AtsBreakdownDrawer
+        open={atsOpen}
+        onClose={() => setAtsOpen(false)}
+        profile={profile}
+        design={d}
+        pageCount={pageCount}
+        onAutoFit={fill.status === 'overflow' ? () => { autoFit(); setAtsOpen(false); } : undefined}
+        onSwitchToSingleColumn={
+          d.columns !== 'one'
+            ? () => {
+                onDesignChange({ ...d, columns: 'one' });
+                setAtsOpen(false);
+                notify?.('Switched to single column — strict top-to-bottom reading order');
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

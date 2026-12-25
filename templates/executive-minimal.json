@@ -52,6 +52,7 @@
     "headingStyle": "double-rule",
     "bulletStyle": "disc",
     "datePosition": "right",
+    "edgeBand": "none",
     "hiddenSections": [],
     "sidebarFill": "white",
     "paperTint": "pure-white",

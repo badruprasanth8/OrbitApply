@@ -52,6 +52,7 @@
     "headingStyle": "underline",
     "bulletStyle": "timeline",
     "datePosition": "right",
+    "edgeBand": "none",
     "hiddenSections": [],
     "sidebarFill": "soft-tint",
     "paperTint": "pure-white",

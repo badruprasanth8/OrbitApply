@@ -699,11 +699,12 @@ export function clampDesignConfig(cfg: Partial<ResumeDesignConfig>): ResumeDesig
   merged.fontFamily = pick(merged.fontFamily, BODY_FONTS, 'Inter');
   merged.colorMode = pick(merged.colorMode, ['accent', 'banner', 'soft-tint'] as const, 'accent');
   merged.paperTint = pick(merged.paperTint, ['pure-white', 'warm-ivory'] as const, 'pure-white');
-  merged.headingStyle = pick(merged.headingStyle, ['underline', 'left-bar', 'pill', 'double-rule', 'minimal', 'boxed', 'thick-rule', 'dotted', 'none'] as const, 'underline');
+  merged.headingStyle = pick(merged.headingStyle, ['underline', 'left-bar', 'pill', 'double-rule', 'minimal', 'boxed', 'thick-rule', 'dotted', 'none', 'centered-rules'] as const, 'underline');
   merged.skillStyle = pick(merged.skillStyle, ['soft-pills', 'outline-tags', 'inline-dots', 'compact-list', 'grid', 'bars', 'dots'] as const, 'soft-pills');
   merged.photoLayout = pick(merged.photoLayout, ['sidebar-circle', 'header-right', 'none'] as const, 'none');
   merged.bulletStyle = pick(merged.bulletStyle, ['disc', 'timeline', 'dash', 'none'] as const, 'disc');
-  merged.datePosition = pick(merged.datePosition, ['right', 'below'] as const, 'right');
+  merged.datePosition = pick(merged.datePosition, ['right', 'below', 'left-gutter'] as const, 'right');
+  merged.edgeBand = pick(merged.edgeBand, ['none', 'left', 'right'] as const, 'none');
   merged.sidebarSide = pick(merged.sidebarSide, ['left', 'right'] as const, 'left');
   merged.hiddenSections = Array.isArray(merged.hiddenSections)
     ? merged.hiddenSections.filter((s): s is ResumeSectionKey => ALL_SECTION_KEYS.includes(s as ResumeSectionKey))

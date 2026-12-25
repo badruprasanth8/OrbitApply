@@ -52,6 +52,7 @@
     "headingStyle": "pill",
     "bulletStyle": "disc",
     "datePosition": "right",
+    "edgeBand": "none",
     "hiddenSections": [],
     "sidebarFill": "accent",
     "paperTint": "pure-white",

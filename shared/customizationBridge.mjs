@@ -36,6 +36,8 @@ export const DEFAULT_CUSTOMIZATION = {
   headingStyle: 'underline',
   bulletStyle: 'disc',
   datePosition: 'right',
+  /** decorative accent strip along a page edge, inside the margin zone */
+  edgeBand: 'none',
   hiddenSections: [],
   sidebarFill: 'accent',
   paperTint: 'pure-white',
@@ -125,6 +127,7 @@ export function customizationFromLegacy(design, showPhoto = false) {
   c.headingStyle = d.headingStyle ?? 'underline';
   c.bulletStyle = d.bulletStyle ?? 'disc';
   c.datePosition = d.datePosition ?? 'right';
+  c.edgeBand = ['none', 'left', 'right'].includes(d.edgeBand) ? d.edgeBand : 'none';
   c.sectionOrder = [...(d.sectionOrder ?? DEFAULT_CUSTOMIZATION.sectionOrder)];
   c.hiddenSections = [...(d.hiddenSections ?? [])];
 
@@ -180,6 +183,7 @@ export function legacyFromCustomization(c) {
     headingStyle: c.headingStyle,
     bulletStyle: c.bulletStyle,
     datePosition: c.datePosition,
+    edgeBand: c.edgeBand ?? 'none',
     skillStyle: c.skillDisplay === 'pills' ? 'soft-pills' : c.skillDisplay === 'grid' ? 'grid' : c.skillDisplay === 'bars' ? 'bars' : c.skillDisplay === 'dots' ? 'dots' : 'inline-dots',
     ...(c.paletteColors ? { paletteColors: { ...c.paletteColors } } : {}),
     sectionOrder: [...c.sectionOrder],

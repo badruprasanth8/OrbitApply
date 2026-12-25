@@ -52,6 +52,7 @@
     "headingStyle": "minimal",
     "bulletStyle": "dash",
     "datePosition": "right",
+    "edgeBand": "none",
     "hiddenSections": [],
     "sidebarFill": "soft-tint",
     "paperTint": "pure-white",

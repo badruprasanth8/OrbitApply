@@ -30,6 +30,23 @@ export function pageDims(c) {
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+/* Lucide-style stroke icons for the contact bar — pure inline SVG so they
+ * print/PDF identically. aria-hidden: the adjacent text stays the real
+ * semantic content, so ATS text extraction is unaffected. */
+const CONTACT_ICONS = {
+  email: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>',
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>',
+  location: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  linkedin: '<path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/>',
+  github: '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/>',
+  web: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>',
+};
+function contactIcon(kind, px) {
+  const path = CONTACT_ICONS[kind];
+  if (!path) return '';
+  return `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;display:block;">${path}</svg>`;
+}
+
 /**
  * Inline rich text — a safe markdown-lite subset for bullets, summaries and
  * descriptions: **bold**, *italic*, __underline__, [label](https://url).
@@ -102,6 +119,8 @@ function headingBlockHtml(title, c, widthMm, sectionKey) {
       return `<div data-block="heading"${secAttr} style="${base}border-top:0.5px solid ${col.primary};border-bottom:2px solid ${col.primary};padding-bottom:1.2mm;${font}">${text}</div>`;
     case 'minimal':
       return `<div data-block="heading"${secAttr} style="${base}${font}color:${col.mutedText};">${text}</div>`;
+    case 'centered-rules':
+      return `<div data-block="heading"${secAttr} style="${base}display:flex;align-items:center;gap:2.8mm;"><span style="flex:1;border-top:1px solid ${col.primary}66;"></span><span style="${font}text-align:center;">${text}</span><span style="flex:1;border-top:1px solid ${col.primary}66;"></span></div>`;
     default:
       return `<div data-block="heading"${secAttr} style="${base}border-bottom:1.2px solid ${col.primary};padding-bottom:1mm;${font}">${text}</div>`;
   }
@@ -126,10 +145,11 @@ function entryBlockHtml(entry, c, widthMm, kind) {
   const size = pt(t.baseFontSizePt).toFixed(2);
   const roleSize = pt(t.baseFontSizePt + 0.8).toFixed(2);
   const dateInk = accentOn(c, 'dates') ? col.accent : col.mutedText;
+  const dateText = entry.duration ?? entry.date ?? '';
   const dateLine = c.datePosition === 'right'
-    ? `<span style="float:right;font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${dateInk};font-weight:400;">${esc(entry.duration ?? '')}</span>` : '';
-  const dateBelow = c.datePosition === 'below' && entry.duration
-    ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${dateInk};">${esc(entry.duration)}</div>` : '';
+    ? `<span style="float:right;font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${dateInk};font-weight:400;">${esc(dateText)}</span>` : '';
+  const dateBelow = c.datePosition === 'below' && dateText
+    ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${dateInk};">${esc(dateText)}</div>` : '';
   const title = kind === 'extra'
     ? esc(entry.heading ?? '') + (entry.subheading ? ` — ${esc(entry.subheading)}` : '')
     : esc(entry.role ?? '') + (entry.company ? ` — ${esc(entry.company)}` : '');
@@ -137,6 +157,12 @@ function entryBlockHtml(entry, c, widthMm, kind) {
   const body = kind === 'extra'
     ? (entry.description ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:${t.lineHeight};color:${col.bodyText};margin-top:${sp(c, 0.9)}mm;">${richText(entry.description)}</div>` : '')
     : bulletsHtml(entry.highlights ?? [], c);
+  if (c.datePosition === 'left-gutter') {
+    // Mercury-Flow pattern: dates live in a narrow left rail, title/body right
+    return `<div data-block="entry" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 ${sp(c, 2.6)}mm 0;break-inside:avoid;display:flex;gap:4mm;">` +
+      `<div style="flex:0 0 24mm;font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt - 0.3).toFixed(2)}px;line-height:1.3;color:${dateInk};">${esc(dateText)}</div>` +
+      `<div style="flex:1;min-width:0;"><div style="font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${titleInk};">${title}</div>${body}</div></div>`;
+  }
   return `<div data-block="entry" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 ${sp(c, 2.6)}mm 0;break-inside:avoid;">` +
     `<div style="font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${titleInk};">${dateLine}${title}</div>${dateBelow}${body}</div>`;
 }
@@ -178,8 +204,12 @@ function skillsBlockHtml(skills, c, widthMm, ink) {
 function contactBlockHtml(parts, c, widthMm, ink) {
   const t = c.typography;
   const col = ink ?? c.colors.mutedText;
+  const iconPx = Math.max(8, Math.round(pt(t.baseFontSizePt - 1.4)));
   return `<div data-block="contact" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 2mm 0;">` +
-    parts.map((p) => `<div style="font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt - 0.4).toFixed(2)}px;line-height:1.5;color:${col};word-break:break-word;">${esc(p)}</div>`).join('') + `</div>`;
+    parts.map((p) =>
+      `<div style="display:flex;align-items:flex-start;gap:1.3mm;font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt - 0.4).toFixed(2)}px;line-height:1.5;color:${col};word-break:break-word;">` +
+      `<span style="flex:none;margin-top:0.9mm;color:${col};">${contactIcon(p.kind, iconPx)}</span><span>${esc(p.text)}</span></div>`
+    ).join('') + `</div>`;
 }
 
 function photoHtml(profile, c, sizeMm) {
@@ -212,12 +242,18 @@ function headerBlockHtml(profile, c, widthMm) {
     nameRow +
     `<div style="font-family:${fontStack(t.headingFont)};font-size:${nameSize}px;font-weight:700;letter-spacing:-0.01em;line-height:1.08;color:${ink};">${esc(profile.fullName ?? '')}</div>` +
     (profile.headline ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt + 1.2).toFixed(2)}px;font-weight:600;color:${sub};margin-top:1mm;">${esc(profile.headline)}</div>` : '') +
-    `<div style="font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt - 0.4).toFixed(2)}px;color:${sub};margin-top:1.6mm;">${contactParts.map(esc).join(' &nbsp;·&nbsp; ')}</div>` +
+    `<div style="font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt - 0.4).toFixed(2)}px;color:${sub};margin-top:1.6mm;display:flex;flex-wrap:wrap;gap:0.7mm 3mm;${align === 'center' ? 'justify-content:center;' : ''}">` +
+    contactParts.map((p) =>
+      `<span style="display:inline-flex;align-items:center;gap:1mm;">${contactIcon(p.kind, Math.max(8, Math.round(pt(t.baseFontSizePt - 1.4))))}<span>${esc(p.text)}</span></span>`
+    ).join('') + `</div>` +
     nameRowEnd + `</div>`;
 }
 
 function contactPartsOf(profile) {
-  return [profile.email, profile.phone, profile.location, profile.linkedInUrl, profile.githubUrl, profile.portfolioUrl].filter(Boolean);
+  return [
+    ['email', profile.email], ['phone', profile.phone], ['location', profile.location],
+    ['linkedin', profile.linkedInUrl], ['github', profile.githubUrl], ['web', profile.portfolioUrl],
+  ].filter(([, v]) => Boolean(v)).map(([kind, text]) => ({ kind, text }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -428,6 +464,11 @@ function bootResumePacker() {
         '<span style="' + cellStyle + 'width:33%;text-align:right;">' + right + '</span></div>';
     }
 
+    // decorative edge band — sits in the margin zone, never affects layout
+    var band = cfg.edgeBand && cfg.edgeBand !== 'none'
+      ? '<div style="position:absolute;top:0;bottom:0;' + (cfg.edgeBand === 'right' ? 'right' : 'left') + ':0;width:7mm;background:' + (cfg.edgeBandColor || '#111827') + ';"></div>'
+      : '';
+
     for (var n = 0; n < pageCount; n++) {
       var pg = document.createElement('div');
       pg.className = 'resumePage';
@@ -435,7 +476,7 @@ function bootResumePacker() {
       var content = pages[n].join('');
       var foot = footerHtml(n + 1);
       if (cfg.layout === 'single') {
-        pg.innerHTML = '<div style="padding:' + cfg.marginsMm.top + 'mm ' + cfg.marginsMm.right + 'mm ' + cfg.marginsMm.bottom + 'mm ' + cfg.marginsMm.left + 'mm;box-sizing:border-box;">' + content + '</div>' + foot;
+        pg.innerHTML = band + '<div style="padding:' + cfg.marginsMm.top + 'mm ' + cfg.marginsMm.right + 'mm ' + cfg.marginsMm.bottom + 'mm ' + cfg.marginsMm.left + 'mm;box-sizing:border-box;">' + content + '</div>' + foot;
       } else {
         var sideFirst = cfg.layout !== 'sidebar-right';
         var sideCol = '<div style="width:' + cfg.columnSplit[0] + '%;box-sizing:border-box;background:' + cfg.sidebarBg + ';color:' + cfg.sidebarText + ';padding:' + (n === 0 && cfg.layout === 'two-column' ? '2mm' : cfg.marginsMm.top + 'mm') + ' 4mm 6mm 4mm;' + (cfg.sidebarBg === 'transparent' ? '' : 'min-height:' + (pageH - cfg.marginsMm.top - cfg.marginsMm.bottom) + 'mm;') + '">' + (n === 0 ? sideHtml : '') + '</div>';
@@ -447,7 +488,7 @@ function bootResumePacker() {
             : '<div style="padding:0 ' + cfg.marginsMm.right + 'mm 0 ' + cfg.marginsMm.left + 'mm;box-sizing:border-box;">' + mastheadHtml + '</div>';
         }
         var cols = '<div style="display:flex;flex-direction:row;align-items:stretch;">' + (sideFirst ? sideCol + mainCol : mainCol + sideCol) + '</div>';
-        pg.innerHTML = '<div style="padding:' + (cfg.layout === 'two-column' ? '0' : cfg.marginsMm.top + 'mm ' + cfg.marginsMm.right + 'mm ' + cfg.marginsMm.bottom + 'mm ' + cfg.marginsMm.left + 'mm') + ';box-sizing:border-box;">' + masthead + cols + '</div>' + foot;
+        pg.innerHTML = band + '<div style="padding:' + (cfg.layout === 'two-column' ? '0' : cfg.marginsMm.top + 'mm ' + cfg.marginsMm.right + 'mm ' + cfg.marginsMm.bottom + 'mm ' + cfg.marginsMm.left + 'mm') + ';box-sizing:border-box;">' + masthead + cols + '</div>' + foot;
       }
       pagesRoot.appendChild(pg);
     }
@@ -495,6 +536,8 @@ export function buildSheetDocumentHtml(profile, c) {
     footerFontSizePx: Math.max(8, pt(c.typography.baseFontSizePt - 1.5)),
     fullName: profile.fullName ?? '',
     pageBreakBefore: c.pageBreakBefore ?? [],
+    edgeBand: c.edgeBand ?? 'none',
+    edgeBandColor: c.colors.primary,
   };
   const measureBlocks =
     payload.main.map((h) => h.replace('data-block="', 'data-col="main" data-block="')).join('\n') +

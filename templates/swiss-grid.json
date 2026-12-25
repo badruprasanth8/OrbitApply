@@ -52,6 +52,7 @@
     "headingStyle": "left-bar",
     "bulletStyle": "timeline",
     "datePosition": "right",
+    "edgeBand": "none",
     "hiddenSections": [],
     "sidebarFill": "white",
     "paperTint": "pure-white",

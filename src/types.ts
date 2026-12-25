@@ -82,10 +82,12 @@ export interface ResumeDesignConfig {
   headingFontFamily?: 'DM Sans' | 'Playfair Display' | 'Source Serif 4' | 'Plus Jakarta Sans' | 'Space Grotesk' | 'Georgia' | 'JetBrains Mono' | 'IBM Plex Sans' | 'Merriweather' | 'Libre Baskerville' | 'Inter';
   colorMode?: 'accent' | 'banner' | 'soft-tint';
   paperTint?: 'pure-white' | 'warm-ivory';
-  headingStyle?: 'underline' | 'left-bar' | 'pill' | 'double-rule' | 'minimal' | 'boxed' | 'thick-rule' | 'dotted' | 'none';
+  headingStyle?: 'underline' | 'left-bar' | 'pill' | 'double-rule' | 'minimal' | 'boxed' | 'thick-rule' | 'dotted' | 'none' | 'centered-rules';
   skillStyle?: 'soft-pills' | 'outline-tags' | 'inline-dots' | 'compact-list' | 'grid' | 'bars' | 'dots';
   bulletStyle?: 'disc' | 'timeline' | 'dash' | 'none';
-  datePosition?: 'right' | 'below';
+  datePosition?: 'right' | 'below' | 'left-gutter';
+  /** decorative accent strip along a page edge, inside the margin zone */
+  edgeBand?: 'none' | 'left' | 'right';
   sidebarSide?: 'left' | 'right';
   hiddenSections?: ResumeSectionKey[];
   /** Where a profile headshot renders: circular in the matte sidebar, rounded-square flush-right in the header, or never (ATS-pure). */

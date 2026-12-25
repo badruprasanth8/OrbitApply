@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import type { AccountItem, ExperienceItem, ExtraResumeSection, ResumeAnalysis, ResumeDesignConfig, ResumeProfile, ResumeSectionKey } from '../types';
 import { DEMO_PROFILE, EMPTY_PROFILE, SKILL_SUGGESTIONS } from '../data/defaults';
-import { parseUploadedResumeText } from '../lib/resumeParser';
+import { importResumeFile } from '../lib/resumeImport';
 import { DEFAULT_RESUME_DESIGN, clampDesignConfig, enhanceBulletWithAi, createHistoryStack } from '../lib/resumeDesign';
 import { PhotoUploader } from './PhotoUploader';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
@@ -266,11 +266,7 @@ export function ProfileStage({
   const importFile = async (file: File) => {
     // pdfjs extraction for binary PDFs (file.text() on a PDF yields garbage),
     // then hybrid extraction: local model when connected, deterministic always
-    const { extractResumeTextSmart } = await import('../lib/pdfText');
-    const { hybridExtractResume } = await import('../lib/hybridExtract');
-    const smart = await extractResumeTextSmart(file);
-    const text = smart.text;
-    const { parsed, engine } = await hybridExtractResume(text, profile, parseUploadedResumeText);
+    const { parsed, engine } = await importResumeFile(file, profile);
     setHistory((h) => h.push(parsed));
     onChangeProfile(parsed);
     notify(`Imported resume from ${file.name}${engine === 'llm' ? ' — AI-assisted extraction' : ''}`);

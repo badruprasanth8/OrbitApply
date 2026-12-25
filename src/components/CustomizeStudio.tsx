@@ -523,6 +523,18 @@ export function CustomizeStudio({
             ]}
           />
         </div>
+        <div className="mb-3.5">
+          <SegRow
+            label="EDGE BAND"
+            value={d.edgeBand ?? 'none'}
+            onChange={(v) => set({ edgeBand: v })}
+            options={[
+              { id: 'none', label: 'None' },
+              { id: 'left', label: 'Left' },
+              { id: 'right', label: 'Right' },
+            ]}
+          />
+        </div>
         <ColumnSplitSlider design={d} onChange={(nd) => set(nd)} />
       </Card>
 
@@ -666,6 +678,7 @@ export function CustomizeStudio({
               { id: 'dotted', label: 'Dotted' },
               { id: 'minimal', label: 'Minimal' },
               { id: 'none', label: 'None' },
+              { id: 'centered-rules', label: 'Centered Rules' },
             ]}
           />
           <div className="grid grid-cols-2 gap-3">
@@ -709,6 +722,7 @@ export function CustomizeStudio({
               options={[
                 { id: 'right', label: 'Right' },
                 { id: 'below', label: 'Below' },
+                { id: 'left-gutter', label: 'Left Gutter' },
               ]}
             />
           </div>

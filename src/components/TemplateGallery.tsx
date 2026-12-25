@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Check, ZoomIn } from 'lucide-react';
+import { X, Check, ZoomIn, Upload } from 'lucide-react';
 import type { ResumeProfile, ResumeTemplateId, ResumeDesignConfig } from '../types';
 import { RESUME_TEMPLATES, estimateA4PageFillPct, clampDesignConfig, templateArchetypeTags, templateIsPhotoCapable } from '../lib/resumeDesign';
 import { analyzeResume } from '../wasm/engine';
 import { buildSheetDocumentHtml } from '../../shared/resumeSheet.mjs';
 import { getTemplatePreset } from '../lib/templatePresets';
 import { customizationFromLegacy } from '../types/resumeCustomization';
+import { AtsScorePill, AtsBreakdownDrawer } from './AtsBreakdown';
 
 /** IntersectionObserver lazy-mounted thumbnail: the heavy self-laying-out
  *  document only compiles + mounts when the card scrolls into view — opening
@@ -88,15 +89,21 @@ export function TemplateGallery({
   onSelect,
   onConfirm,
   confirmLabel,
+  onImportResume,
+  onApplyDesign,
 }: {
   profile: ResumeProfile;
   selectedId: ResumeTemplateId | null;
   onSelect: (id: ResumeTemplateId) => void;
   onConfirm?: () => void;
   confirmLabel?: string;
+  onImportResume?: () => void;
+  /** one-click design fix from the ATS drawer — applies a patched config */
+  onApplyDesign?: (config: ResumeDesignConfig) => void;
 }) {
   const [filter, setFilter] = useState<ArchetypeFilter>('all');
   const [zoomId, setZoomId] = useState<ResumeTemplateId | null>(null);
+  const [breakdownId, setBreakdownId] = useState<ResumeTemplateId | null>(null);
 
   const templates = useMemo(
     () => RESUME_TEMPLATES.filter((t) => matchesArchetype(t, filter)),
@@ -109,6 +116,13 @@ export function TemplateGallery({
   }, [profile]);
 
   const zoomTemplate = zoomId ? RESUME_TEMPLATES.find((t) => t.id === zoomId) : null;
+  const breakdownTemplate = breakdownId ? RESUME_TEMPLATES.find((t) => t.id === breakdownId) : null;
+  // "More like this" — same-archetype siblings under the zoom preview (FlowCV pattern)
+  const related = useMemo(() => {
+    if (!zoomTemplate) return [];
+    const tags = templateArchetypeTags(zoomTemplate);
+    return RESUME_TEMPLATES.filter((t) => t.id !== zoomTemplate.id && templateArchetypeTags(t).some((a) => tags.includes(a))).slice(0, 4);
+  }, [zoomTemplate]);
 
   return (
     <div className="h-full flex flex-col" data-testid="template-gallery">
@@ -130,6 +144,15 @@ export function TemplateGallery({
           );
         })}
         <span className="flex-1" />
+        {onImportResume && (
+          <button
+            data-testid="gallery-import-resume"
+            onClick={onImportResume}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-md border border-[#E2E8F0] bg-white text-xs font-medium text-[#475569] hover:border-[#0052CC]/50 hover:text-[#0052CC] transition-colors"
+          >
+            <Upload size={12} /> Import existing resume
+          </button>
+        )}
         {onConfirm && (
           <button
             data-testid="gallery-confirm"
@@ -210,14 +233,7 @@ export function TemplateGallery({
                     >
                       {templateIsPhotoCapable(t) ? 'Photo' : 'ATS-Pure'}
                     </span>
-                    <span
-                      className={`text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
-                        score >= 70 ? 'bg-[#ECFDF5] text-[#047857]' : score >= 45 ? 'bg-[#FFFBEB] text-[#B45309]' : 'bg-[#FEF2F2] text-[#BE123C]'
-                      }`}
-                      title="WASM ATS readability score for this layout"
-                    >
-                      {score}%
-                    </span>
+                    <AtsScorePill score={score} testId={`gallery-ats-${t.id}`} onClick={() => setBreakdownId(t.id)} />
                   </div>
                 </div>
               </motion.div>
@@ -252,7 +268,10 @@ export function TemplateGallery({
                 </span>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-bold text-[#0F172A]">{zoomTemplate.name}</div>
-                  <div className="text-[11px] text-[#475569]">{zoomTemplate.category} · ATS readability {scores.get(zoomTemplate.id)}%</div>
+                  <div className="text-[11px] text-[#475569] flex items-center gap-2 mt-0.5">
+                    {zoomTemplate.category}
+                    <AtsScorePill score={scores.get(zoomTemplate.id) ?? 0} testId="gallery-zoom-ats" onClick={() => setBreakdownId(zoomTemplate.id)} />
+                  </div>
                 </div>
                 <button
                   onClick={() => {
@@ -273,11 +292,48 @@ export function TemplateGallery({
                     <LazyTemplateThumb profile={profile} design={clampDesignConfig(zoomTemplate.config)} templateId={zoomTemplate.id} thumbScale={1} />
                   </div>
                 </div>
+                {related.length > 0 && (
+                  <div className="mt-4">
+                    <div className="text-[10px] font-mono font-semibold uppercase tracking-widest text-[#475569] mb-2">More like this</div>
+                    <div className="flex gap-3">
+                      {related.map((t) => (
+                        <button
+                          key={t.id}
+                          data-testid={`gallery-related-${t.id}`}
+                          onClick={() => setZoomId(t.id)}
+                          className="group flex-1 min-w-0 text-left"
+                          title={`${t.name} — ${t.category}`}
+                        >
+                          <div className="overflow-hidden rounded border border-[#E2E8F0] bg-white group-hover:border-[#0052CC]/60 transition-colors" style={{ height: 129 }}>
+                            <LazyTemplateThumb profile={profile} design={clampDesignConfig(t.config)} templateId={t.id} thumbScale={0.115} />
+                          </div>
+                          <div className="mt-1 text-[10px] text-[#475569] truncate group-hover:text-[#0052CC]">{t.name}</div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </motion.div>
           </>
         )}
       </AnimatePresence>
+
+      {/* ATS check-by-check breakdown — shared by card pills and the zoom header */}
+      <AtsBreakdownDrawer
+        open={breakdownTemplate !== null}
+        onClose={() => setBreakdownId(null)}
+        profile={profile}
+        design={clampDesignConfig(breakdownTemplate?.config ?? {})}
+        onSwitchToSingleColumn={
+          onApplyDesign && breakdownTemplate && (breakdownTemplate.config.columns ?? 'one') !== 'one'
+            ? () => {
+                onApplyDesign({ ...clampDesignConfig(breakdownTemplate.config), columns: 'one' });
+                setBreakdownId(null);
+              }
+            : undefined
+        }
+      />
     </div>
   );
 }

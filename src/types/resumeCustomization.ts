@@ -22,9 +22,10 @@ export type ResumeHeaderStyle = 'centered' | 'left-aligned' | 'banner' | 'split'
 export type ResumePhotoShape = 'circle' | 'rounded' | 'square';
 export type ResumePhotoSize = 'small' | 'medium' | 'large';
 export type ResumeSkillDisplay = 'pills' | 'comma-list' | 'grid' | 'bars' | 'dots';
-export type ResumeHeadingStyle = 'underline' | 'left-bar' | 'pill' | 'double-rule' | 'minimal' | 'boxed' | 'thick-rule' | 'dotted' | 'none';
+export type ResumeHeadingStyle = 'underline' | 'left-bar' | 'pill' | 'double-rule' | 'minimal' | 'boxed' | 'thick-rule' | 'dotted' | 'none' | 'centered-rules';
 export type ResumeBulletStyle = 'disc' | 'timeline' | 'dash' | 'none';
-export type ResumeDatePosition = 'right' | 'below';
+export type ResumeDatePosition = 'right' | 'below' | 'left-gutter';
+export type ResumeEdgeBand = 'none' | 'left' | 'right';
 export type ResumePageFormat = 'A4' | 'Letter';
 
 /** granular accent application — which elements pick up the accent color */
@@ -94,6 +95,8 @@ export interface ResumeCustomization {
   headingStyle: ResumeHeadingStyle;
   bulletStyle: ResumeBulletStyle;
   datePosition: ResumeDatePosition;
+  /** decorative accent strip along a page edge, inside the margin zone */
+  edgeBand: ResumeEdgeBand;
   hiddenSections: string[];
   /** sidebar layouts: whether the sidebar carries a full-bleed color fill */
   sidebarFill: 'accent' | 'soft-tint' | 'white';
