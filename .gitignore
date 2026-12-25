@@ -49,3 +49,6 @@ _*.err
 
 __pycache__/
 _research_flowcv/
+
+# audit/screenshot artifacts committed before ignore rules
+qa-shots/

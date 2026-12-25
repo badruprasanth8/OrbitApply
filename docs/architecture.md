@@ -1,0 +1,33 @@
+# Architecture
+
+OrbitApply is four cooperating modules; data never leaves the machine unless you configure a cloud AI provider. For the narrative deep-dive see `docs/content/02-system-architecture.md` — this page is the file-level map.
+
+## Module map
+
+| Module | Where | Job |
+|--------|-------|-----|
+| Web workspace | `src/` (vite :5173) | React UI: profiles, 24-template studio, Orbit AI, jobs, settings |
+| Local engine | `server/index.mjs` (:4177) | State store (SQLite → JSON fallback), DBOS durable workflows, exports, scans |
+| Sheet engine | `shared/resumeSheet.mjs` | ONE parametric A4 renderer — identical HTML for preview, print, PDF |
+| Customization bridge | `shared/customizationBridge.mjs` | legacy `design` ⇄ typed `ResumeCustomization` (client+server identical) |
+| Fill broker | `extension/` MV3 + `server/extension/bridge.mjs` | token-paired extension that fills fields — never submits |
+| Automation | `server/automation/` | Playwright guided fill; pauses on CAPTCHA/OTP/human gates |
+| AI orchestration | `server/mcp/`, `subagents/`, `roles/`, `skills/` | Trust Shield → Router → KG Hydrator → Gateway → Hard Rule Engine |
+
+## Data flow (resume → PDF)
+
+`profile.design` → `resolveCustomization` (`src/lib/templatePresets.ts`, merges the generated preset with the live design) → `buildSheetDocumentHtml` → a self-laying-out document whose embedded packer measures blocks off-screen and packs them into fixed-size `.resumePage` divs. The preview iframe (`LiveA4ResumePreview.tsx`), direct print, and the headless PDF exporter (`server/services/parametricExporter.mjs`) run the **same** document bytes — pagination parity is structural.
+
+Template presets are generated: `templates/*.json` ← `scripts/gen-template-presets.mjs` ← `RESUME_TEMPLATES` in `src/lib/resumeDesign.ts` → `src/lib/generated/templatePresets.generated.ts`. A contract test asserts the JSON and registry cannot drift.
+
+## Workflows & the honesty gate
+
+Auto-apply runs are durable (`server/workflows/dbosEngine.mjs`) and pause at real statuses — `awaiting_human_input`, `awaiting_email_otp`, `awaiting_human_captcha`, `awaiting_human_review` — resumed via `POST /api/workflows/:id/human-input` / `:id/otp`. No application row is written without positive submit evidence.
+
+## Surfaces you may be looking for
+
+- Gallery / zoom / related row: `src/components/TemplateGallery.tsx`
+- ATS pill + drawer: `src/components/AtsBreakdown.tsx` + `src/lib/atsBreakdown.ts`
+- Design controls: `src/components/CustomizeStudio.tsx`, `DesignControlPanel.tsx`
+- Vault: `server/state/vault.mjs` + `src/components/CredentialVaultCard.tsx`
+- Electron shell & tray: `electron/` (`serviceManager.mjs` probes the live model; `controlPanel.html` degrades cleanly under `file://`)
