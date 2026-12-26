@@ -188,18 +188,68 @@ async function recognizeAngle(worker, bytes, rotateRadians) {
   };
 }
 
-export async function recognizeImageText(worker, bytes) {
+async function loadSharp() {
+  try {
+    const mod = await import('sharp');
+    return mod.default ?? mod;
+  } catch {
+    return null;
+  }
+}
+
+export async function normalizeImageOrientation(bytes) {
+  const sharp = await loadSharp();
+  if (!sharp) return null;
+  try {
+    const image = sharp(Buffer.from(bytes));
+    const metadata = await image.metadata();
+    if (!metadata.orientation || metadata.orientation === 1) return null;
+    return await image.rotate().toBuffer();
+  } catch {
+    return null;
+  }
+}
+
+export async function rotateImageForOcr(bytes, degrees) {
+  const sharp = await loadSharp();
+  if (!sharp) return null;
+  try {
+    return await sharp(Buffer.from(bytes)).rotate(degrees).toBuffer();
+  } catch {
+    return null;
+  }
+}
+
+export async function recognizeImageText(worker, bytes, rotators = { normalizeImageOrientation, rotateImageForOcr }) {
   const first = await recognizeAngle(worker, bytes, 0);
   if (first.confidence >= 70 && first.text.length >= 20) return first;
 
-  // tesseract.js reads only big-endian EXIF orientation and its rotateAuto is
-  // intended for small skew, not 90-degree page rotation. Try the three right
-  // angles only when the upright pass is weak, then prefer the highest-confidence
-  // result that contains enough text to plausibly be a resume.
+  // tesseract.js reads only big-endian EXIF orientation and rotateRadians is
+  // a same-canvas deskew operation, so quarter-turns can clip the header. When
+  // sharp is available, normalize EXIF and physically expand quarter-turns;
+  // otherwise retain the portable tesseract fallback below.
   const attempts = [first];
-  for (const angle of [Math.PI / 2, Math.PI, -Math.PI / 2]) {
+  let base = bytes;
+  const exifNormalized = await rotators.normalizeImageOrientation(bytes).catch(() => null);
+  if (exifNormalized) {
+    base = exifNormalized;
     try {
-      attempts.push(await recognizeAngle(worker, bytes, angle));
+      const upright = await recognizeAngle(worker, base, 0);
+      if (upright.confidence >= 70 && upright.text.length >= 20) return upright;
+      attempts.push(upright);
+    } catch {
+      // Rotation is a best-effort fallback; the original upright result remains usable.
+    }
+  }
+
+  for (const [angle, degrees] of [[Math.PI / 2, 90], [Math.PI, 180], [-Math.PI / 2, -90]]) {
+    try {
+      const physicallyRotated = await rotators.rotateImageForOcr(base, degrees).catch(() => null);
+      const attempt = physicallyRotated
+        ? await recognizeAngle(worker, physicallyRotated, 0)
+        : await recognizeAngle(worker, base, angle);
+      if (attempt.confidence >= 90 && attempt.text.length >= 500) return attempt;
+      attempts.push(attempt);
     } catch {
       // Rotation is a best-effort fallback; the original upright result remains usable.
     }
@@ -240,7 +290,7 @@ async function ocrImage(bytes) {
       // tesseract.js rethrows worker rejections from its message listener unless
       // errorHandler is present, and some language-download failures leave its
       // initialization promise pending forever. Keep both paths bounded and
-      // portable (no sharp/native dependency) so hostile images cannot crash or
+      // portable OCR fallback so hostile images cannot crash or
       // stall the API process.
       ocrWorker = await createOcrWorkerWithTimeout(() => createWorker('eng', 1, { cacheMethod: 'write', errorHandler: () => {} }));
     }

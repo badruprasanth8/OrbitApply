@@ -33,6 +33,40 @@ describe('resume file extractor adversarial image handling', () => {
     expect(result.confidence).toBe(91);
   });
 
+  it('uses physically expanded quarter-turns when image rotation support is available', async () => {
+    const fullText = 'Maya Chen Senior Product Engineer TypeScript '.repeat(20);
+    const fakeWorker = {
+      recognize: async (bytes: Buffer, options: any = {}) => ({
+        data: bytes.toString() === 'physically-rotated'
+          ? { text: fullText, confidence: 94 }
+          : { text: 'sideways noise', confidence: 41 },
+      }),
+    };
+    const result = await recognizeImageText(fakeWorker, Buffer.from('image'), {
+      normalizeImageOrientation: async () => null,
+      rotateImageForOcr: async (_bytes: Buffer, degrees: number) => degrees === 90 ? Buffer.from('physically-rotated') : null,
+    });
+    expect(result.text).toBe(fullText.trim());
+    expect(result.confidence).toBe(94);
+  });
+
+  it('normalizes EXIF orientation before trying quarter-turn fallbacks', async () => {
+    const fullText = 'Maya Chen Senior Product Engineer TypeScript '.repeat(20);
+    const fakeWorker = {
+      recognize: async (bytes: Buffer) => ({
+        data: bytes.toString() === 'oriented'
+          ? { text: fullText, confidence: 92 }
+          : { text: 'sideways noise', confidence: 39 },
+      }),
+    };
+    const result = await recognizeImageText(fakeWorker, Buffer.from('image'), {
+      normalizeImageOrientation: async () => Buffer.from('oriented'),
+      rotateImageForOcr: async () => null,
+    });
+    expect(result.text).toBe(fullText.trim());
+    expect(result.confidence).toBe(92);
+  });
+
   it('rejects degraded OCR output instead of silently parsing garbage', () => {
     const result = assessOcrQuality('E x . HS SH Baorp broken scan noise', 31);
     expect(result.ok).toBe(false);
