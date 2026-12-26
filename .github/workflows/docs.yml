@@ -1,0 +1,37 @@
+name: Documentation
+
+on:
+  push:
+    branches: [master]
+    paths: ['docs-site/**', '.github/workflows/docs.yml']
+  pull_request:
+    branches: [master]
+    paths: ['docs-site/**', '.github/workflows/docs.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  hugo-build:
+    name: Hugo documentation build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Hugo 0.152.2
+        run: |
+          curl -fsSL "https://github.com/gohugoio/hugo/releases/download/v0.152.2/hugo_0.152.2_linux-amd64.tar.gz" -o /tmp/hugo.tgz
+          echo "52b6eda6c00f4449d96f0cbfd7300e834c26179c4fe68e0510ef566db52dba04  /tmp/hugo.tgz" | sha256sum --check -
+          mkdir -p "$PWD/.bin"
+          tar -xzf /tmp/hugo.tgz -C "$PWD/.bin" hugo
+          echo "$PWD/.bin" >> "$GITHUB_PATH"
+
+      - name: Build Hugo documentation
+        run: npm run validate:docs
+
+      - name: Upload documentation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: resume-scan-docs
+          path: dist-docs/
+          if-no-files-found: error

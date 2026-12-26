@@ -24,7 +24,9 @@
     "dist:dir": "npm run build:vite && electron-builder --dir",
     "pack": "npm run build:vite && electron-builder --dir",
     "generate:templates": "node scripts/gen-template-presets.mjs",
-    "validate:templates": "node scripts/validate-template-renders.mjs"
+    "validate:templates": "node scripts/validate-template-renders.mjs",
+    "docs:build": "cd docs-site && hugo --minify --destination ../dist-docs",
+    "validate:docs": "npm run docs:build"
   },
   "dependencies": {
     "@browserbasehq/stagehand": "3.7.5",
