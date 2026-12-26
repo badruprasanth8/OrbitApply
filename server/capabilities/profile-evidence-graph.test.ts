@@ -68,6 +68,29 @@ describe(`${LANE} capability lane`, () => {
     }
   });
 
+  it('parses adjacent explicit fields without swallowing the next value', async () => {
+    const experience = await executeCapability({
+      id: 'add-experience',
+      message: 'add experience role is Support Engineer company is Acme duration is 2022 to Present',
+      profile: profile(), sessionId: 'parse-exp', profileId: 'p1',
+    });
+    expect(experience.patch.profile.experienceOp).toMatchObject({ role: 'Support Engineer', company: 'Acme', duration: '2022 to Present' });
+
+    const identity = await executeCapability({
+      id: 'update-identity',
+      message: 'update identity fields email is maya@example.com and phone is +1 555 0100',
+      profile: profile(), sessionId: 'parse-id', profileId: 'p1',
+    });
+    expect(identity.patch.profile.identity).toMatchObject({ email: 'maya@example.com', phone: '+1 555 0100' });
+
+    const education = await executeCapability({
+      id: 'update-education',
+      message: 'update education is BSc Computer Science, State University, 2020',
+      profile: profile(), sessionId: 'parse-edu', profileId: 'p1',
+    });
+    expect(education.patch.profile.education).toBe('BSc Computer Science, State University, 2020');
+  });
+
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
     const cap = caps.find((c: any) => c.id === id);
     const result = await executeCapability({

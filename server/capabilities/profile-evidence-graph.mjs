@@ -6,10 +6,39 @@ const str = (v) => String(v ?? '').trim();
 const lower = (v) => String(v ?? '').toLowerCase();
 const list = (v) => Array.isArray(v) ? v.filter(Boolean) : [];
 
+const FIELD_NAMES = [
+  'experience id', 'portfolio url', 'linkedin url', 'full name', 'add skill', 'education text',
+  'role', 'title', 'position', 'company', 'employer', 'duration', 'dates', 'period', 'name', 'headline',
+  'email', 'phone', 'mobile', 'location', 'city', 'linkedin', 'portfolio', 'website', 'education', 'degree', 'id', 'skill',
+].sort((a, b) => b.length - a.length);
+const escapeRx = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const FIELD_PATTERN = FIELD_NAMES.map(escapeRx).join('|');
+
+function fieldsFromMessage(message) {
+  const text = String(message ?? '');
+  const rx = new RegExp(`(?:^|[\\s,(])(${FIELD_PATTERN})\\s*(?:is|to|=|:)\\s*`, 'gi');
+  const markers = [];
+  let match;
+  while ((match = rx.exec(text))) {
+    markers.push({ key: match[1].toLowerCase(), start: match.index, valueStart: rx.lastIndex });
+  }
+  const out = {};
+  for (let i = 0; i < markers.length; i += 1) {
+    const marker = markers[i];
+    const end = markers[i + 1]?.start ?? text.length;
+    const value = text.slice(marker.valueStart, end)
+      .trim()
+      .replace(/(?:\s*(?:,|\band\b|\bthen\b)\s*)+$/i, '')
+      .trim();
+    if (value && out[marker.key] === undefined) out[marker.key] = value;
+  }
+  return out;
+}
+
 function fieldFromMessage(message, names) {
-  for (const name of names) {
-    const rx = new RegExp(`${name}\\s*(?:is|to|=|:)\\s*([^,;\\n]+)`, 'i');
-    const hit = String(message ?? '').match(rx)?.[1]?.trim();
+  const fields = fieldsFromMessage(message);
+  for (const name of [...names].sort((a, b) => b.length - a.length)) {
+    const hit = fields[String(name).toLowerCase()];
     if (hit) return hit;
   }
   return null;
