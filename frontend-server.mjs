@@ -79,7 +79,18 @@ function proxyApi(req, res) {
       const responseHeaders = { ...upstreamRes.headers };
       delete responseHeaders.connection;
       res.writeHead(upstreamRes.statusCode ?? 502, responseHeaders);
+      upstreamRes.on('error', () => res.end());
+      upstreamRes.on('aborted', () => res.end());
       upstreamRes.pipe(res);
+    });
+    if (req.url === '/api/events' || String(req.headers.accept ?? '').includes('text/event-stream')) {
+      // The backend emits a keepalive every 25s. Docker can blackhole the old
+      // container socket on restart without RST, so silence must close the SSE
+      // response and let the browser's reconnect logic run.
+      upstream.setTimeout(35_000, () => upstream.destroy(new Error('upstream event stream idle timeout')));
+    }
+    res.on('close', () => {
+      if (!res.writableEnded) upstream.destroy();
     });
     upstream.on('error', (err) => {
       if (!res.headersSent) send(res, 502, JSON.stringify({ ok: false, error: `backend unavailable: ${err.code ?? err.message}` }), 'application/json; charset=utf-8');
