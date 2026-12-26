@@ -539,7 +539,7 @@ export function buildSheetDocumentHtml(profile, c) {
     marginsMm: c.marginsMm,
     widthMm: dims.widthMm,
     heightMm: dims.heightMm,
-    sidebarBg: c.layout.startsWith('sidebar') ? c.colors.sidebarBg : (c.layout === 'two-column' ? c.colors.accent + '12' : 'transparent'),
+    sidebarBg: c.layout.startsWith('sidebar') || (c.layout === 'two-column' && c.sidebarFill === 'accent') ? c.colors.sidebarBg : (c.layout === 'two-column' ? c.colors.accent + '12' : 'transparent'),
     sidebarText: c.colors.sidebarText,
     footer: { show: Boolean(f.show), pageNumbers: f.pageNumbers !== false, text: f.text ?? '', includeName: Boolean(f.includeName) },
     footerColor: c.colors.mutedText,

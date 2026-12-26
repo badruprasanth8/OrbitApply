@@ -12,7 +12,7 @@ import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { RESUME_TEMPLATES, clampDesignConfig } from '../lib/resumeDesign';
 import { DEMO_PROFILE } from '../data/defaults';
 import { resolveCustomization } from '../lib/templatePresets';
-import { buildMeasurePayload } from '../../shared/resumeSheet.mjs';
+import { buildMeasurePayload, buildSheetDocumentHtml } from '../../shared/resumeSheet.mjs';
 import type { ResumeDesignConfig } from '../types';
 
 describe('TC-01 — validated 24-icon dual-variant SVG system', () => {
@@ -123,6 +123,21 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
       expect(sideHtml, `${template.id} must render identity in its sidebar`).toContain(profile.fullName);
       expect(sideHtml, `${template.id} must render headline in its sidebar`).toContain(profile.headline.replace(/&/g, '&amp;'));
     }
+  });
+
+
+  it('accent two-column sidebars use the dark sidebar background behind white text', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'editorial-slate');
+    expect(template).toBeDefined();
+    const customization = resolveCustomization(clampDesignConfig(template!.config), false);
+    expect(customization.layout).toBe('two-column');
+    expect(customization.sidebarFill).toBe('accent');
+    const html = buildSheetDocumentHtml(profile, customization);
+    const configJson = html.match(/<script type="application\/json" id="resume-layout-config">([\s\S]*?)<\/script>/)?.[1];
+    expect(configJson).toBeTruthy();
+    const cfg = JSON.parse(configJson!);
+    expect(cfg.sidebarBg).toBe(customization.colors.sidebarBg);
+    expect(cfg.sidebarText).toBe(customization.colors.sidebarText);
   });
 
   it('two-column templates do not duplicate masthead identity inside the sidebar', () => {
