@@ -62,7 +62,10 @@ export function resolveProviderRequest(provider = activeLlmProvider()) {
     case 'local_model_server':
       return {
         url: `${provider.baseUrl.replace(/\/$/, '')}/v1/chat/completions`,
-        headers: { 'content-type': 'application/json' },
+        headers: {
+          'content-type': 'application/json',
+          ...(provider.apiKey ? { authorization: `Bearer ${provider.apiKey}` } : {}),
+        },
         model: provider.model,
       };
     case 'byo_hbs_paste':

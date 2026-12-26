@@ -76,6 +76,10 @@ describe('platform config (orbitapply.config.toml)', () => {
 
     const local = resolveProviderRequest({ id: 'local_model_server', baseUrl: 'http://127.0.0.1:8000', model: 'qwen2.5-1.5b-instruct' });
     expect(local?.url).toBe('http://127.0.0.1:8000/v1/chat/completions');
+    expect(local?.headers.authorization).toBeUndefined();
+
+    const authenticatedLocal = resolveProviderRequest({ id: 'local_model_server', baseUrl: 'https://inference.example.com', apiKey: 'k', model: 'qwen2.5:1.5b' });
+    expect(authenticatedLocal?.headers.authorization).toBe('Bearer k');
   });
 
   it('flags low-spec hardware at the configured floors', () => {
