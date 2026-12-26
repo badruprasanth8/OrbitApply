@@ -207,16 +207,24 @@ export const handlers = {
     if (explicitId && !existing.some((item) => str(item.id) === explicitId)) {
       return capabilityText(capability, `Experience id “${explicitId}” does not exist in this profile. I will not create or overwrite an entry from an ambiguous edit; use an existing id or omit it to edit the first experience.`, { data: { action: 'needs-user-input', unknownExperienceId: explicitId } });
     }
-    const ordinalId = !explicitId && /\b(?:first|1st)\s+(?:experience|job|role|entry)\b/i.test(experienceParts(ctx.message).fieldText) ? existing[0]?.id : null;
+    const structuredOrdinal = /\b(?:first|1st)\s+(?:experience|job|role|entry)\b/i.test(experienceParts(ctx.message).fieldText);
+    const trailingOrdinal = /(?:^|[,;.\r\n]\s*)(?:target\s+|for\s+|in\s+)?(?:first|1st)\s+(?:experience|job|role|entry)\s*[.!?]?\s*$/i.test(commandText(ctx.message));
+    const ordinalId = !explicitId && (structuredOrdinal || trailingOrdinal) ? existing[0]?.id : null;
     if (!explicitId && !ordinalId && existing.length > 1) {
       return capabilityText(capability, 'Multiple experience entries exist, so I need a valid target experience id before editing. I will not guess which job to overwrite.', { data: { action: 'needs-user-input' } });
     }
     const id = explicitId ?? ordinalId ?? existing[0]?.id;
     if (!exp || !id) return capabilityText(capability, 'I need the target experience id (or at least one existing experience) plus explicit replacement facts. I will not infer edits from context alone.', { data: { action: 'needs-user-input' } });
-    if (explicitId && Array.isArray(exp.highlights)) {
-      const trailingIdRx = new RegExp(`\\s*(?:[,;|]\\s*)?(?<![A-Za-z0-9_])(?:experience\\s+id|id)(?:\\s+(?:to|is)\\s+|\\s*[:=]\\s*)${escapeRx(explicitId)}[.!?]?\\s*$`, 'i');
+    if ((explicitId || trailingOrdinal) && Array.isArray(exp.highlights)) {
+      const trailingIdRx = explicitId ? new RegExp(`\\s*(?:[,;|]\\s*)?(?<![A-Za-z0-9_])(?:experience\\s+id|id)(?:\\s+(?:to|is)\\s+|\\s*[:=]\\s*)${escapeRx(explicitId)}[.!?]?\\s*$`, 'i') : null;
+      const trailingOrdinalRx = /\s*(?:[,;|]\s*)?(?:target\s+|for\s+|in\s+)?(?:first|1st)\s+(?:experience|job|role|entry)\s*[.!?]?\s*$/i;
       exp.highlights = exp.highlights
-        .map((highlight) => String(highlight).replace(trailingIdRx, '').trim())
+        .map((highlight) => {
+          let text = String(highlight);
+          if (trailingIdRx) text = text.replace(trailingIdRx, '');
+          if (trailingOrdinal) text = text.replace(trailingOrdinalRx, '');
+          return text.trim();
+        })
         .filter(Boolean);
       if (!exp.highlights.length) delete exp.highlights;
     }

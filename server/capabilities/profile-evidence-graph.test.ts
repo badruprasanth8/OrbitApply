@@ -452,6 +452,13 @@ describe(`${LANE} capability lane`, () => {
       profile: profile(), sessionId: 'parse-sentence-punctuated-email', profileId: 'p1',
     });
     expect(sentencePunctuatedEmail.patch.profile.identity).toEqual({ email: 'john@example.com', phone: '+1 555 0100' });
+
+    const trailingOrdinalTarget = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience role is Support Engineer; highlights: Built reliable systems; first experience',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-trailing-ordinal-target', profileId: 'p1',
+    });
+    expect(trailingOrdinalTarget.patch.profile.experienceOp).toMatchObject({ id: 'e1', highlights: ['Built reliable systems'] });
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
