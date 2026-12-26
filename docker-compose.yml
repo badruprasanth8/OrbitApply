@@ -88,7 +88,8 @@ services:
     environment:
       - OLLAMA_HOST=http://model-server:11434
       - ORBITAPPLY_LLM_MODEL
-    command: ["sh", "-c", "ollama pull \"$${ORBITAPPLY_LLM_MODEL:-qwen2.5:1.5b}\""]
+    entrypoint: ["sh", "-c"]
+    command: ["ollama pull \"$${ORBITAPPLY_LLM_MODEL:-qwen2.5:1.5b}\""]
 
   job-runner:
     build:
