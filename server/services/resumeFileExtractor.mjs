@@ -283,6 +283,10 @@ export function assessOcrQuality(text, confidence) {
   return { ok: true, ocrConfidence: score, warnings: [] };
 }
 
+export function isCorruptImageOcrError(detail) {
+  return /attempting to read image|pixRead|invalid image|corrupt|RuntimeError: Aborted/i.test(String(detail ?? ''));
+}
+
 async function ocrImage(bytes) {
   try {
     const { createWorker } = await import('tesseract.js');
@@ -300,7 +304,7 @@ async function ocrImage(bytes) {
     return { ok: true, text, engine: 'tesseract-ocr', ocrConfidence: quality.ocrConfidence, warnings: quality.warnings };
   } catch (err) {
     const detail = String(err?.message ?? err);
-    if (/attempting to read image|pixRead|invalid image|corrupt/i.test(detail)) {
+    if (isCorruptImageOcrError(detail)) {
       return { ok: false, error: 'not a readable image — upload a valid PNG, JPG or WebP file', code: 'corrupt-image' };
     }
     return { ok: false, error: 'OCR failed: ' + detail.slice(0, 140), code: 'ocr-failed' };

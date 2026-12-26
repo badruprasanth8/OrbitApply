@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const { assessOcrQuality, createOcrWorkerWithTimeout, extractTextFromFile, recognizeImageText, sniffType }: any = await import('./services/resumeFileExtractor.mjs');
+const { assessOcrQuality, createOcrWorkerWithTimeout, isCorruptImageOcrError, extractTextFromFile, recognizeImageText, sniffType }: any = await import('./services/resumeFileExtractor.mjs');
 
 describe('resume file extractor adversarial image handling', () => {
   it('sniffs WebP magic bytes as a supported image type', () => {
@@ -65,6 +65,11 @@ describe('resume file extractor adversarial image handling', () => {
     });
     expect(result.text).toBe(fullText.trim());
     expect(result.confidence).toBe(92);
+  });
+
+  it('classifies truncated-image runtime aborts as clean corruption guidance', () => {
+    expect(isCorruptImageOcrError('RuntimeError: Aborted(-1). Build with -sASSERTIONS for more info.')).toBe(true);
+    expect(isCorruptImageOcrError('worker initialization timed out')).toBe(false);
   });
 
   it('rejects degraded OCR output instead of silently parsing garbage', () => {
