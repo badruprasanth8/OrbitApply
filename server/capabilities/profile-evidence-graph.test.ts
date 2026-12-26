@@ -180,6 +180,28 @@ describe(`${LANE} capability lane`, () => {
       profile: profile(), sessionId: 'parse-degree-to', profileId: 'p1',
     });
     expect(degreeTo.patch.profile.education).toBe('Bachelor’s degree to be completed in 2027');
+
+    const highlightTitle = await executeCapability({
+      id: 'add-experience',
+      message: 'role is Support Engineer highlights: Improved dashboard where title is visible',
+      profile: profile(), sessionId: 'parse-highlight-title', profileId: 'p1',
+    });
+    expect(highlightTitle.patch.profile.experienceOp).toMatchObject({ role: 'Support Engineer', highlights: ['Improved dashboard where title is visible'] });
+
+    const companyTo = await executeCapability({
+      id: 'edit-experience',
+      message: 'role is Senior Support Engineer company to Acme',
+      profile: profile(), sessionId: 'parse-company-to', profileId: 'p1',
+    });
+    expect(companyTo.patch.profile.experienceOp).toMatchObject({ role: 'Senior Support Engineer', company: 'Acme' });
+
+    for (const [sessionId, message] of [
+      ['parse-highlights-are', 'role is Support Engineer company is Acme duration is 2022 to Present highlights are Built reliable systems'],
+      ['parse-highlights-semicolon', 'role is Support Engineer company is Acme duration is 2022 to Present;highlights: Built reliable systems'],
+    ]) {
+      const result = await executeCapability({ id: 'edit-experience', message, profile: profile(), sessionId, profileId: 'p1' });
+      expect(result.patch.profile.experienceOp).toMatchObject({ duration: '2022 to Present', highlights: ['Built reliable systems'] });
+    }
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
