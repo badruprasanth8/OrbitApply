@@ -1028,10 +1028,20 @@ function bootResumePacker() {
     window.__resumePageCount = pageCount;
   }
 
-  if (document.fonts && document.fonts.ready) {
-    document.fonts.ready.then(function () { requestAnimationFrame(pack); });
-  } else {
+  var packed = false;
+  function packOnce() {
+    if (packed) return;
+    packed = true;
     pack();
+  }
+  if (document.fonts && document.fonts.ready) {
+    var fontFallback = setTimeout(packOnce, 1200);
+    document.fonts.ready.then(function () {
+      clearTimeout(fontFallback);
+      requestAnimationFrame(packOnce);
+    }).catch(packOnce);
+  } else {
+    packOnce();
   }
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootResumePacker);
