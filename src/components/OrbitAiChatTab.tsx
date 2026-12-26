@@ -11,6 +11,7 @@ import { applyCopilotPatchToProfile } from '../lib/copilotPatch';
 import { COPILOT_CATEGORY_LIST, DEFAULT_CATEGORY, getCategory, type CopilotCategoryId } from '../lib/copilotCategories';
 import { deepLink } from '../lib/deepLink';
 import { SubagentManagerModal } from './SubagentManagerModal';
+import { CapabilityBrowser } from './CapabilityBrowser';
 import { InsightCard, type InsightPayload } from './InsightCard';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { SwarmCanvas, type SwarmTarget } from './SwarmCanvas';
@@ -442,6 +443,7 @@ export function OrbitAiChatTab({
   const [jdDraft, setJdDraft] = useState('');
   const [manageOpen, setManageOpen] = useState(false);
   const [subagentsOpen, setSubagentsOpen] = useState(false);
+  const [capabilitiesOpen, setCapabilitiesOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // trailing "@partial" token drives the autocomplete menu
@@ -529,6 +531,14 @@ export function OrbitAiChatTab({
             className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
           >
             <SlidersHorizontal size={11} /> Skills
+          </button>
+          <button
+            onClick={() => setCapabilitiesOpen(true)}
+            data-testid="open-capability-browser"
+            title="Browse every declarative Trust-Shield-validated AI capability"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
+          >
+            <ShieldCheck size={11} /> Capabilities
           </button>
           <a
             href={docsBase}
@@ -1225,6 +1235,11 @@ export function OrbitAiChatTab({
         onToggle={toggleSkill}
         onCreated={() => refreshSkills()}
         notify={notify}
+      />
+      <CapabilityBrowser
+        open={capabilitiesOpen}
+        onClose={() => setCapabilitiesOpen(false)}
+        onPrompt={(prompt) => activateChip({ label: 'capability', prompt, behavior: 'compose' })}
       />
     </div>
   );
