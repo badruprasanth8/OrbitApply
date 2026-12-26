@@ -68,7 +68,7 @@ The corresponding OrbitApply implementation work is:
 - header style decoupled from two-column body layout
 - reusable JSON design-system artifacts
 - a 54-template generated matrix instead of hand-maintained isolated blobs
-- validation that executes the real packer in Chromium, including vertical clipping, dense 140-skill continuation, manual sidebar breaks, long-title wrapping, and proficiency-bar inventories
+- validation that executes the real packer in Chromium, including vertical clipping, dense 140-skill continuation, manual sidebar breaks, long-title wrapping, unbroken contact-link wrapping, and proficiency-bar inventories
 - readable accent-mode sidebar fills and non-duplicated masthead contact/photo ownership
 - editable DOCX column preservation for mixed two-column templates
 

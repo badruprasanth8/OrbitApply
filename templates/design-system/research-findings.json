@@ -118,6 +118,7 @@
         "140-skill dense sidebar continuation and complete DOM presence",
         "dense proficiency-bar clipping regression",
         "long unbroken title/date overlap regression",
+        "unbroken masthead contact-link wrapping regression",
         "manual sidebar page-break regression"
       ]
     },
