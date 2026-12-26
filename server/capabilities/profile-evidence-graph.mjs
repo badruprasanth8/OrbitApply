@@ -33,15 +33,15 @@ function fieldsFromMessage(message, ambiguityKeys = FIELD_NAMES, extraToKeys = [
   const looseToKeys = [...baseToKeys, ...extraToKeys].filter((key) => scopedKeys.includes(key)).map(escapeRx).join('|');
   const toAssignment = toKeys ? `(?:(${toKeys})\\s+to\\s+)` : '(?!)';
   const isAssignment = `(${fieldPattern})\\s*(?:(?:is|are)\\s+|[:=]\\s*)`;
-  const rx = new RegExp(`(?:^|([,;.\\r\\n]\\s*|[\\s,(]|\\.\\s+(?:update|set|change|replace|add)\\s+(?:identity\\s+|experience\\s+|education\\s+)?))(?:${toAssignment}|${isAssignment})`, 'gi');
+  const rx = new RegExp(`(?:^|([,;\\r\\n]\\s*|[\\s,(]|\\.\\s+(?:update|set|change|replace|add)\\s+(?:identity\\s+|experience\\s+|education\\s+)?))(?:${toAssignment}|${isAssignment})`, 'gi');
   const looseAssignment = new RegExp(`(?:${looseToKeys ? `(?:${looseToKeys})\\s+to\\s+|` : ''}(?:${scopedPattern})\\s*(?:(?:is|are)\\s+|[:=]\\s*))`, 'i');
   const markers = [];
   let match;
   while ((match = rx.exec(text))) {
     const boundary = match[1];
-    const explicitlyDelimited = boundary === undefined || /[,;.\r\n]/.test(boundary);
+    const explicitlyDelimited = boundary === undefined || /[,;\r\n]/.test(boundary) || /^\./.test(boundary);
     if (markers.length === 0 || explicitlyDelimited) {
-      markers.push({ key: (match[2] ?? match[3]).toLowerCase(), start: match.index, valueStart: rx.lastIndex });
+      markers.push({ key: (match[2] ?? match[3]).toLowerCase(), start: match.index, valueStart: rx.lastIndex, corrective: typeof boundary === 'string' && boundary.startsWith('.') });
     }
   }
   const out = {};
@@ -56,7 +56,7 @@ function fieldsFromMessage(message, ambiguityKeys = FIELD_NAMES, extraToKeys = [
       out.__ambiguous = true;
       continue;
     }
-    if (value && out[marker.key] === undefined) out[marker.key] = value;
+    if (value && (out[marker.key] === undefined || marker.corrective)) out[marker.key] = value;
   }
   return out;
 }
@@ -73,7 +73,7 @@ function fieldFromMessage(message, names, ambiguityKeys = names, extraToKeys = [
 function parseSkill(message) {
   const text = commandText(message);
   const direct = text.match(/add\s+skill\s+(.+?)(?=\s+(?:with\s+evidence|as\s+a\s+verified|as\s+a\s+user(?:-|\s)supplied|to\s+(?:my\s+)?profile)\b|[;,|\r\n]|$)/i)?.[1]?.trim();
-  const usableDirect = direct && !/^(?:with|as|to)\b/i.test(direct) ? direct : null;
+  const usableDirect = direct && !/^(?:with|as|to)(?:\s|$)/i.test(direct) ? direct : null;
   return fieldFromMessage(message, ['add skill', 'skill'], SKILL_FIELD_NAMES, [], FIELD_NAMES)
     ?? usableDirect
     ?? text.match(/add\s+([a-z0-9+#.\- ]{2,60})\s+(?:as|to)\s+(?:a\s+)?skill/i)?.[1]?.trim()
@@ -87,20 +87,20 @@ function parseEducationText(message) {
   let match;
   while ((match = rx.exec(text))) matches.push({ index: match.index, end: rx.lastIndex });
   if (!matches.length) return null;
-  const commanded = matches.find((candidate) => /(?:update|set|change|replace)(?:\s+my)?\s*$/i.test(text.slice(Math.max(0, candidate.index - 30), candidate.index)));
+  const commanded = matches.find((candidate) => /(?:^|[.!?\r\n]\s*)(?:please\s+)?(?:update|set|change|replace)(?:\s+my)?\s*$/i.test(text.slice(Math.max(0, candidate.index - 40), candidate.index)));
   const selected = commanded ?? matches[0];
   const value = text.slice(selected.end).trim();
   return value || null;
 }
 
 function splitTrailingExperienceId(text) {
-  const match = /(?:^|[,;.\r\n]\s*)(?:experience\s+id|id)\s+(?:to\s+|is\s+|[:=]\s*)([A-Za-z0-9_-]{1,80})\s*$/i.exec(text);
+  const match = /(?:^|[,;\r\n]\s*)(?:experience\s+id|id)(?:\s+(?:to|is)\s+|\s*[:=]\s*)([A-Za-z0-9_-]{1,80})\s*$/i.exec(text);
   if (!match) return { text, id: null };
   return { text, id: match[1] };
 }
 
 function splitExperienceHighlight(text) {
-  const match = /(?:^|[,;.\r\n]\s*)highlights?\s*(?:(?:are|is)\s+|[:=]\s*)/i.exec(text);
+  const match = /(?:^|[,;\r\n]\s*)highlights?\s*(?:(?:are|is)\s+|[:=]\s*)/i.exec(text);
   if (!match) return { fieldText: text, highlightText: null };
   const start = match.index;
   const valueStart = match.index + match[0].length;
@@ -112,7 +112,7 @@ function splitExperienceHighlight(text) {
   if (hasExplicitRoleBefore) {
     return { fieldText: `${before}${idSuffix} `, highlightText: after };
   }
-  const nextField = /(?:^|[,;.\r\n]\s*)(?:(?:experience\s+id|id)\s+(?:to\s+|is\s+|[:=]\s*)|(?:company|employer)\s+to\s+|(?:role|position|title|company|employer|duration|dates|period|at)\s*(?:is\s+|[:=]\s*))/i.exec(after);
+  const nextField = /(?:^|[,;\r\n]\s*)(?:(?:experience\s+id|id)(?:\s+(?:to|is)\s+|\s*[:=]\s*)|(?:company|employer)\s+to\s+|(?:role|position|title|company|employer|duration|dates|period|at)\s*(?:is\s+|[:=]\s*))/i.exec(after);
   if (nextField) {
     return {
       fieldText: `${before} ${after.slice(nextField.index)}${idSuffix}`,
@@ -204,8 +204,10 @@ export const handlers = {
     const id = explicitId ?? existing[0]?.id;
     if (!exp || !id) return capabilityText(capability, 'I need the target experience id (or at least one existing experience) plus explicit replacement facts. I will not infer edits from context alone.', { data: { action: 'needs-user-input' } });
     if (explicitId && Array.isArray(exp.highlights)) {
-      const trailingIdRx = new RegExp(`^(?:experience\\s+id|id)\\s+(?:to|is)\\s+${escapeRx(explicitId)}$`, 'i');
-      exp.highlights = exp.highlights.filter((highlight) => !trailingIdRx.test(String(highlight).trim()));
+      const trailingIdRx = new RegExp(`\\s*(?:[,;|]\\s*)?(?:experience\\s+id|id)(?:\\s+(?:to|is)\\s+|\\s*[:=]\\s*)${escapeRx(explicitId)}\\s*$`, 'i');
+      exp.highlights = exp.highlights
+        .map((highlight) => String(highlight).replace(trailingIdRx, '').trim())
+        .filter(Boolean);
       if (!exp.highlights.length) delete exp.highlights;
     }
     return mutationThroughTool({ capability, ctx, tool: 'add_or_edit_experience', args: cleanExperience({ ...exp, id }) });

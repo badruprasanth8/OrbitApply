@@ -332,6 +332,46 @@ describe(`${LANE} capability lane`, () => {
       profile: profile(), sessionId: 'parse-sentence-identity', profileId: 'p1',
     });
     expect(sentenceIdentity.patch.profile.identity).toEqual({ location: 'Boston' });
+
+    const courseworkEducation = await executeCapability({
+      id: 'update-education',
+      message: 'education is BSc Computer Science, coursework included Organizational Change\nDegree: MBA Operations',
+      profile: profile(), sessionId: 'parse-coursework-education', profileId: 'p1',
+    });
+    expect(courseworkEducation.patch.profile.education).toBe('BSc Computer Science, coursework included Organizational Change\nDegree: MBA Operations');
+
+    const correctiveIdentity = await executeCapability({
+      id: 'update-identity',
+      message: 'My location is Seattle. Update identity location is Boston',
+      profile: profile(), sessionId: 'parse-corrective-identity', profileId: 'p1',
+    });
+    expect(correctiveIdentity.patch.profile.identity).toEqual({ location: 'Boston' });
+
+    const narrativeCompanyHighlight = await executeCapability({
+      id: 'add-experience',
+      message: 'highlights: Increased revenue. Company is a fintech startup; role is Support Engineer',
+      profile: profile(), sessionId: 'parse-narrative-company-highlight', profileId: 'p1',
+    });
+    expect(narrativeCompanyHighlight.patch.profile.experienceOp.company).toBeUndefined();
+    expect(narrativeCompanyHighlight.patch.profile.experienceOp.highlights).toEqual(['Increased revenue. Company is a fintech startup']);
+
+    for (const [suffix, sessionId] of [['id: e2', 'parse-colon-target-id'], ['id = e2', 'parse-equals-target-id']]) {
+      const targetIdHighlight = await executeCapability({
+        id: 'edit-experience',
+        message: `edit experience role is Support Engineer; highlights: Built reliable systems, ${suffix}`,
+        profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId, profileId: 'p1',
+      });
+      expect(targetIdHighlight.patch.profile.experienceOp).toMatchObject({
+        id: 'e2', highlights: ['Built reliable systems'],
+      });
+    }
+
+    const as400Skill = await executeCapability({
+      id: 'add-skill-with-evidence',
+      message: 'Add skill AS/400',
+      profile: profile(), sessionId: 'parse-as400-skill', profileId: 'p1',
+    });
+    expect(as400Skill.patch.profile.addSkill).toBe('AS/400');
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
