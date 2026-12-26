@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const { createOcrWorkerWithTimeout, extractTextFromFile, recognizeImageText, sniffType }: any = await import('./services/resumeFileExtractor.mjs');
+const { assessOcrQuality, createOcrWorkerWithTimeout, extractTextFromFile, recognizeImageText, sniffType }: any = await import('./services/resumeFileExtractor.mjs');
 
 describe('resume file extractor adversarial image handling', () => {
   it('sniffs WebP magic bytes as a supported image type', () => {
@@ -31,6 +31,20 @@ describe('resume file extractor adversarial image handling', () => {
     const result = await recognizeImageText(fakeWorker, Buffer.from('image'));
     expect(result.text).toBe('Asha Rao — senior engineer');
     expect(result.confidence).toBe(91);
+  });
+
+  it('rejects degraded OCR output instead of silently parsing garbage', () => {
+    const result = assessOcrQuality('E x . HS SH Baorp broken scan noise', 31);
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('ocr-low-confidence');
+    expect(result.error).toContain('too degraded');
+  });
+
+  it('warns for marginal OCR while preserving usable extracted text', () => {
+    const result = assessOcrQuality('Maya Chen Senior Product Engineer TypeScript', 58);
+    expect(result.ok).toBe(true);
+    expect(result.warnings[0].code).toBe('ocr-low-confidence');
+    expect(result.warnings[0].message).toContain('review extracted fields');
   });
 
   it('names WebP in the unsupported-type guidance', async () => {

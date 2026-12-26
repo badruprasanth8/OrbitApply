@@ -1441,6 +1441,7 @@ export function createApp() {
         return res.json({
           ok: true, type: extraction.type, engine: extraction.engine,
           textLength: extraction.text.length, injectionMarkers: extraction.injectionMarkers,
+          ocrConfidence: extraction.ocrConfidence, warnings: extraction.warnings ?? [],
           text: extraction.text.slice(0, 20000),
         });
       }
@@ -1482,6 +1483,7 @@ export function createApp() {
       res.json({
         ok: true, engine: extraction.engine ?? extraction.type, model: provider.model,
         type: extraction.type, injectionMarkers: extraction.injectionMarkers, profile: guarded.profile,
+        ocrConfidence: extraction.ocrConfidence, warnings: extraction.warnings ?? [],
         provenanceDropped: guarded.dropped,
       });
     } catch (err) {

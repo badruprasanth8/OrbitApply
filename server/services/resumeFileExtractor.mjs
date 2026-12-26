@@ -209,6 +209,30 @@ export async function recognizeImageText(worker, bytes) {
   return readable.reduce((best, attempt) => (attempt.confidence > best.confidence ? attempt : best), readable[0]);
 }
 
+export function assessOcrQuality(text, confidence) {
+  const len = String(text ?? '').trim().length;
+  const score = Number(confidence ?? 0);
+  if (len < 20) {
+    return { ok: false, error: 'OCR could not read enough text — try a sharper, higher-resolution image', code: 'ocr-empty', ocrConfidence: score };
+  }
+  if (score < 45) {
+    return {
+      ok: false,
+      error: `OCR confidence is too low (${Math.round(score)}%) — the image is too degraded to parse honestly; upload a sharper, higher-resolution scan`,
+      code: 'ocr-low-confidence',
+      ocrConfidence: score,
+    };
+  }
+  if (score < 75) {
+    return {
+      ok: true,
+      ocrConfidence: score,
+      warnings: [{ code: 'ocr-low-confidence', message: `OCR confidence is low (${Math.round(score)}%) — review extracted fields carefully or upload a sharper scan` }],
+    };
+  }
+  return { ok: true, ocrConfidence: score, warnings: [] };
+}
+
 async function ocrImage(bytes) {
   try {
     const { createWorker } = await import('tesseract.js');
@@ -220,11 +244,10 @@ async function ocrImage(bytes) {
       // stall the API process.
       ocrWorker = await createOcrWorkerWithTimeout(() => createWorker('eng', 1, { cacheMethod: 'write', errorHandler: () => {} }));
     }
-    const { text } = await recognizeImageText(ocrWorker, bytes);
-    if (text.length < 20) {
-      return { ok: false, error: 'OCR could not read enough text — try a sharper, higher-resolution image', code: 'ocr-empty' };
-    }
-    return { ok: true, text, engine: 'tesseract-ocr' };
+    const { text, confidence } = await recognizeImageText(ocrWorker, bytes);
+    const quality = assessOcrQuality(text, confidence);
+    if (!quality.ok) return quality;
+    return { ok: true, text, engine: 'tesseract-ocr', ocrConfidence: quality.ocrConfidence, warnings: quality.warnings };
   } catch (err) {
     const detail = String(err?.message ?? err);
     if (/attempting to read image|pixRead|invalid image|corrupt/i.test(detail)) {
@@ -283,6 +306,8 @@ export async function extractTextFromFile({ fileName, bytes }) {
       injectionMarkers: markers,
       type: sniff.type,
       engine: result.engine ?? sniff.type,
+      ...(result.ocrConfidence != null ? { ocrConfidence: result.ocrConfidence } : {}),
+      ...(result.warnings ? { warnings: result.warnings } : {}),
     };
   } catch (err) {
     return { ok: false, error: 'extraction crashed safely: ' + String(err?.message ?? err).slice(0, 140), code: 'crash-contained' };
