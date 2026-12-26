@@ -127,6 +127,18 @@ describe('TC-07 — LiveA4ResumePreview renders all 54 templates × 3 icon style
   });
 
 
+  it('accent-mode split sidebars keep dark text on a light rail', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig({ ...template.config, colorMode: 'accent' }), false);
+    expect(customization.layout).toBe('sidebar-left');
+    expect(customization.sidebarFill).toBe('white');
+    const html = buildSheetDocumentHtml(profile, customization);
+    const configJson = html.match(/<script type="application\/json" id="resume-layout-config">([\s\S]*?)<\/script>/)?.[1];
+    const cfg = JSON.parse(configJson!);
+    expect(cfg.sidebarBg).toBe('transparent');
+    expect(cfg.sidebarBg).not.toBe(customization.colors.sidebarBg);
+  });
+
   it('accent two-column sidebars use the dark sidebar background behind white text', () => {
     const template = RESUME_TEMPLATES.find((t) => t.id === 'editorial-slate');
     expect(template).toBeDefined();

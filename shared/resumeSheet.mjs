@@ -649,6 +649,15 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else bootResumePacker();
 `;
 
+export function sidebarBackgroundFor(c) {
+  const hasRail = c.layout.startsWith('sidebar') || c.layout === 'two-column';
+  if (!hasRail) return 'transparent';
+  if (c.sidebarFill === 'accent' || c.sidebarFill === 'soft-tint') return c.colors.sidebarBg;
+  // two-column accent mode keeps a faint harmonic wash; split sidebars in
+  // white mode must stay light because their ink is dark.
+  return c.layout === 'two-column' ? c.colors.accent + '12' : 'transparent';
+}
+
 /**
  * Build the complete self-contained, self-laying-out A4 document.
  * Shell rules (@page, .resumePage print behavior) live in one embedded style
@@ -666,7 +675,7 @@ export function buildSheetDocumentHtml(profile, c) {
     marginsMm: c.marginsMm,
     widthMm: dims.widthMm,
     heightMm: dims.heightMm,
-    sidebarBg: c.layout.startsWith('sidebar') || (c.layout === 'two-column' && c.sidebarFill === 'accent') ? c.colors.sidebarBg : (c.layout === 'two-column' ? c.colors.accent + '12' : 'transparent'),
+    sidebarBg: sidebarBackgroundFor(c),
     sidebarText: c.colors.sidebarText,
     footer: { show: Boolean(f.show), pageNumbers: f.pageNumbers !== false, text: f.text ?? '', includeName: Boolean(f.includeName) },
     footerColor: c.colors.mutedText,
