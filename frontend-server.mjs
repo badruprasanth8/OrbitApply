@@ -121,11 +121,23 @@ function serveStatic(req, res) {
   fs.createReadStream(file).pipe(res);
 }
 
-http.createServer((req, res) => {
+const server = http.createServer((req, res) => {
   if (!allowedRequestHost(req)) return send(res, 403, 'host not allowed');
   if (req.url?.startsWith('/api/') || req.url === '/docs' || req.url?.startsWith('/docs/')) return proxyApi(req, res);
   if (!['GET', 'HEAD'].includes(req.method ?? '')) return send(res, 405, 'method not allowed');
   serveStatic(req, res);
-}).listen(port, '0.0.0.0', () => {
+});
+server.listen(port, '0.0.0.0', () => {
   console.log(`[orbit-apply-web] listening on :${port}, proxying /api to ${backendUrl.origin}`);
 });
+let shuttingDown = false;
+const shutdown = (signal) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`[orbit-apply-web] ${signal} received; closing listener`);
+  server.close(() => process.exit(0));
+  setTimeout(() => server.closeAllConnections?.(), 1000).unref();
+  setTimeout(() => process.exit(0), 2500).unref();
+};
+process.once('SIGTERM', () => shutdown('SIGTERM'));
+process.once('SIGINT', () => shutdown('SIGINT'));
