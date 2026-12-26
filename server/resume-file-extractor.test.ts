@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-const { extractTextFromFile, sniffType }: any = await import('./services/resumeFileExtractor.mjs');
+const { createOcrWorkerWithTimeout, extractTextFromFile, sniffType }: any = await import('./services/resumeFileExtractor.mjs');
 
 describe('resume file extractor adversarial image handling', () => {
   it('sniffs WebP magic bytes as a supported image type', () => {
@@ -14,6 +14,10 @@ describe('resume file extractor adversarial image handling', () => {
     expect(result.ok).toBe(false);
     expect(result.code).toBe('corrupt-image');
     expect(result.error).toContain('valid PNG, JPG or WebP');
+  });
+
+  it('bounds OCR engine initialization instead of waiting indefinitely', async () => {
+    await expect(createOcrWorkerWithTimeout(() => new Promise(() => {}), 20)).rejects.toThrow('initialization timed out');
   });
 
   it('names WebP in the unsupported-type guidance', async () => {

@@ -159,16 +159,34 @@ function extractDocxText(bytes) {
 }
 
 /* ---------------- image OCR (tesseract.js — fully local) ---------------- */
+const OCR_INIT_TIMEOUT_MS = 30000;
 let ocrWorker = null;
+
+export async function createOcrWorkerWithTimeout(factory, timeoutMs = OCR_INIT_TIMEOUT_MS) {
+  let timer;
+  try {
+    return await Promise.race([
+      factory(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('OCR engine initialization timed out — check local OCR data/cache')), timeoutMs);
+        timer.unref?.();
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function ocrImage(bytes) {
   try {
     const { createWorker } = await import('tesseract.js');
     if (!ocrWorker) {
       // tesseract.js rethrows worker rejections from its message listener unless
-      // errorHandler is present. Keep the rejection on recognize() (handled by
-      // the catch below) without letting a malformed image kill the API process.
-      // This must stay dependency-free/native-free for Termux and Android hosts.
-      ocrWorker = await createWorker('eng', 1, { cacheMethod: 'write', errorHandler: () => {} });
+      // errorHandler is present, and some language-download failures leave its
+      // initialization promise pending forever. Keep both paths bounded and
+      // portable (no sharp/native dependency) so hostile images cannot crash or
+      // stall the API process.
+      ocrWorker = await createOcrWorkerWithTimeout(() => createWorker('eng', 1, { cacheMethod: 'write', errorHandler: () => {} }));
     }
     const { data } = await ocrWorker.recognize(Buffer.from(bytes));
     const text = String(data?.text ?? '').trim();
