@@ -167,10 +167,10 @@ function entryBlockHtml(entry, c, widthMm, kind) {
     `<div style="font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${titleInk};">${dateLine}${title}</div>${dateBelow}${body}</div>`;
 }
 
-function paragraphBlockHtml(text, c, widthMm, blockKind) {
+function paragraphBlockHtml(text, c, widthMm, blockKind, ink = null) {
   const t = c.typography;
   const col = c.colors;
-  return `<div data-block="${blockKind}" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 ${sp(c, 2.4)}mm 0;font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt).toFixed(2)}px;line-height:${t.lineHeight};color:${col.bodyText};">${richText(text)}</div>`;
+  return `<div data-block="${blockKind}" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 ${sp(c, 2.4)}mm 0;font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt).toFixed(2)}px;line-height:${t.lineHeight};color:${ink ?? col.bodyText};">${richText(text)}</div>`;
 }
 
 function skillsBlockHtml(skills, c, widthMm, ink) {
@@ -302,6 +302,16 @@ function sidebarBlocks(profile, c, widthMm) {
     `<div data-block="heading" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 2mm 0;padding-top:2.8mm;font-family:${fontStack(t.headingFont)};font-size:${pt(t.baseFontSizePt + 1).toFixed(2)}px;font-weight:700;letter-spacing:0.06em;color:${col};border-bottom:1px solid ${ink ? 'rgba(255,255,255,0.3)' : col + '44'};padding-bottom:1mm;">${esc(t.headingUppercase ? txt.toUpperCase() : txt)}</div>`;
   const photo = photoHtml(profile, c, 24);
   if (photo) blocks.push(`<div data-block="photo" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 3mm 0;text-align:center;">${photo.replace('display:block', 'display:inline-block')}</div>`);
+  if (profile.fullName || profile.headline) {
+    const nameSize = pt(t.baseFontSizePt + t.nameSizeOffsetPt).toFixed(2);
+    const sub = ink ? 'rgba(255,255,255,0.82)' : c.colors.mutedText;
+    blocks.push(
+      `<div data-block="sidebar-header" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 3mm 0;">` +
+      `<div style="font-family:${fontStack(t.headingFont)};font-size:${nameSize}px;font-weight:700;line-height:1.08;color:${col};">${esc(profile.fullName ?? '')}</div>` +
+      (profile.headline ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt + 1).toFixed(2)}px;font-weight:600;line-height:1.3;color:${sub};margin-top:1mm;">${esc(profile.headline)}</div>` : '') +
+      `</div>`,
+    );
+  }
   const parts = contactPartsOf(profile);
   if (parts.length) {
     blocks.push(sideHeading('Contact'));
@@ -313,7 +323,7 @@ function sidebarBlocks(profile, c, widthMm) {
   }
   if (!c.hiddenSections.includes('education') && profile.education) {
     blocks.push(sideHeading('Education'));
-    blocks.push(paragraphBlockHtml(profile.education, c, widthMm, 'para'));
+    blocks.push(paragraphBlockHtml(profile.education, c, widthMm, 'para', ink));
   }
   return blocks;
 }

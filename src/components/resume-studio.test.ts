@@ -11,6 +11,8 @@ import { ProviderIcon } from './ProviderIcon';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { RESUME_TEMPLATES, clampDesignConfig } from '../lib/resumeDesign';
 import { DEMO_PROFILE } from '../data/defaults';
+import { resolveCustomization } from '../lib/templatePresets';
+import { buildMeasurePayload } from '../../shared/resumeSheet.mjs';
 import type { ResumeDesignConfig } from '../types';
 
 describe('TC-01 — validated 24-icon dual-variant SVG system', () => {
@@ -106,5 +108,20 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
     expect(html).toContain('Print');
     expect(html).toContain('Copy Text');
     expect(html).toContain('Atlantic Slate');
+  });
+
+  it('sidebar-layout templates keep the candidate name and headline in the rendered measure payload', () => {
+    const sidebarTemplates = RESUME_TEMPLATES.filter((template) => {
+      const customization = resolveCustomization(clampDesignConfig(template.config), false);
+      return customization.layout === 'sidebar-left' || customization.layout === 'sidebar-right';
+    });
+    expect(sidebarTemplates.length).toBeGreaterThan(0);
+    for (const template of sidebarTemplates) {
+      const customization = resolveCustomization(clampDesignConfig(template.config), false);
+      const payload = buildMeasurePayload(profile, customization);
+      const sideHtml = payload.side.join('\n');
+      expect(sideHtml, `${template.id} must render identity in its sidebar`).toContain(profile.fullName);
+      expect(sideHtml, `${template.id} must render headline in its sidebar`).toContain(profile.headline.replace(/&/g, '&amp;'));
+    }
   });
 });
