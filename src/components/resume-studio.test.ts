@@ -209,12 +209,14 @@ describe('TC-07 — LiveA4ResumePreview renders all 50 templates × 3 icon style
       showPhoto: false,
       extraSections: [{ id: 'langs', key: 'languages' as const, title: 'Languages', items: [
         { id: 'l1', heading: 'English', subheading: '', date: '', description: 'Not fluent' },
+        { id: 'l2', heading: 'Spanish', subheading: '', date: '', description: 'Not a fluent speaker' },
       ] }],
     };
     const payload = buildMeasurePayload(languageProfile, customization);
     const html = [...payload.main, ...payload.side].join('\n');
     expect(html).not.toContain('border-radius:50%');
     expect(html).toContain('Not fluent');
+    expect(html).toContain('Not a fluent speaker');
   });
 
   it('custom language subheadings take precedence over scoreable descriptions', () => {

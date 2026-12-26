@@ -448,8 +448,9 @@ function languageLevelScore(levelText) {
   const pattern = /native|c2|fluent|advanced|c1|conversational|intermediate|b2|b1|basic|a1|a2|beginner/g;
   let match;
   while ((match = pattern.exec(text))) {
-    const before = text.slice(0, match.index).trimEnd();
-    const negated = /(?:^|\b)(?:not|no|never|non)(?:[-\s]+(?:yet|fully|really))?[-\s]*$/.test(before);
+    const before = text.slice(0, match.index);
+    const clause = before.split(/[.;,|•]/).pop() ?? before;
+    const negated = /\b(?:not|no|never|non)(?:-|\b)/.test(clause);
     if (negated) continue;
     const token = match[0];
     if (token === 'native' || token === 'c2' || token === 'fluent') return 5;
