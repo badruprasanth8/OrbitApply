@@ -188,7 +188,7 @@ async function recognizeAngle(worker, bytes, rotateRadians) {
   };
 }
 
-async function recognizeImageText(worker, bytes) {
+export async function recognizeImageText(worker, bytes) {
   const first = await recognizeAngle(worker, bytes, 0);
   if (first.confidence >= 70 && first.text.length >= 20) return first;
 
@@ -204,7 +204,7 @@ async function recognizeImageText(worker, bytes) {
       // Rotation is a best-effort fallback; the original upright result remains usable.
     }
   }
-  const readable = attempts.filter((attempt) => attempt.text.length >= 100);
+  const readable = attempts.filter((attempt) => attempt.text.length >= 20);
   if (!readable.length) return first;
   return readable.reduce((best, attempt) => (attempt.confidence > best.confidence ? attempt : best), readable[0]);
 }
