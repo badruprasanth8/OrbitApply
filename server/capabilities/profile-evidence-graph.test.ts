@@ -542,6 +542,14 @@ describe(`${LANE} capability lane`, () => {
       profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'Globex' }, { id: 'e2', role: 'Target', company: 'Globex Labs' }] }, sessionId: 'parse-employer-prefix', profileId: 'p1',
     });
     expect(employerPrefix.patch.profile.experienceOp).toMatchObject({ id: 'e2', role: 'Lead' });
+
+    const duplicateTargetId = await executeCapability({
+      id: 'edit-experience',
+      message: 'Could you revise the first experience at Globex role is Lead',
+      profile: { ...profile(), experience: [{ id: 'dup', role: 'A', company: 'Other' }, { id: 'dup', role: 'B', company: 'Globex' }] }, sessionId: 'parse-duplicate-target-id', profileId: 'p1',
+    });
+    expect(duplicateTargetId.patch.profile).toBeUndefined();
+    expect(duplicateTargetId.summary).toContain('duplicated');
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {

@@ -262,6 +262,9 @@ export const handlers = {
     }
     const id = explicitId ?? ordinalId ?? existing[0]?.id;
     if (!exp || !id) return capabilityText(capability, 'I need the target experience id (or at least one existing experience) plus explicit replacement facts. I will not infer edits from context alone.', { data: { action: 'needs-user-input' } });
+    if (existing.filter((item) => str(item.id) === str(id)).length > 1) {
+      return capabilityText(capability, 'The target experience id is duplicated in the profile, so I cannot safely choose a job to edit. Give the duplicate entries unique ids first.', { data: { action: 'needs-user-input', duplicateExperienceId: true } });
+    }
     if ((explicitId || trailingOrdinal) && Array.isArray(exp.highlights)) {
       const trailingIdRx = explicitId ? new RegExp(`\\s*(?:[,;|]\\s*)?(?<![A-Za-z0-9_])(?:experience\\s+id|id)(?:\\s+(?:to|is)\\s+|\\s*[:=]\\s*)${escapeRx(explicitId)}[.!?]?\\s*$`, 'i') : null;
       const trailingOrdinalRx = /(?:^|\s*[,;|]\s*|(?<=[.!?])\s*)(?:target\s+|for\s+|in\s+)?(?:first|1st)\s+(?:experience|job|role|entry)\s*[.!?]?\s*$/i;
