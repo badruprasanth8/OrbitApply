@@ -132,7 +132,7 @@ describe(`${LANE} capability lane`, () => {
     const targeted = await executeCapability({
       id: 'edit-experience',
       message: 'edit experience id to e2; role is Support Engineer; company is Acme; duration is 2022 to Present',
-      profile: profile(), sessionId: 'parse-to-id', profileId: 'p1',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-to-id', profileId: 'p1',
     });
     expect(targeted.patch.profile.experienceOp.id).toBe('e2');
 
@@ -267,6 +267,42 @@ describe(`${LANE} capability lane`, () => {
     });
     expect(undelimitedHighlight.noOp).toBe(true);
     expect(undelimitedHighlight.patch).toEqual({});
+
+    const trailingTargetId = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience role is Support Engineer; highlights: Built reliable systems; id to e2',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-trailing-target-id', profileId: 'p1',
+    });
+    expect(trailingTargetId.patch.profile.experienceOp).toMatchObject({ id: 'e2', role: 'Support Engineer', highlights: ['Built reliable systems'] });
+
+    const identityUnrelatedCompany = await executeCapability({
+      id: 'update-identity',
+      message: 'update identity location is Boston; company is Acme',
+      profile: profile(), sessionId: 'parse-identity-unrelated-company', profileId: 'p1',
+    });
+    expect(identityUnrelatedCompany.patch.profile.identity).toEqual({ location: 'Boston' });
+
+    const skillUnrelatedCompany = await executeCapability({
+      id: 'add-skill-with-evidence',
+      message: 'add skill Kubernetes; company is Acme',
+      profile: profile(), sessionId: 'parse-skill-unrelated-company', profileId: 'p1',
+    });
+    expect(skillUnrelatedCompany.patch.profile.addSkill).toBe('Kubernetes');
+
+    const educationTextIs = await executeCapability({
+      id: 'update-education',
+      message: 'education text is MBA Operations',
+      profile: profile(), sessionId: 'parse-education-text-is', profileId: 'p1',
+    });
+    expect(educationTextIs.patch.profile.education).toBe('MBA Operations');
+
+    const unknownId = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience id to missing9; role is X',
+      profile: profile(), sessionId: 'parse-unknown-id', profileId: 'p1',
+    });
+    expect(unknownId.noOp).toBe(true);
+    expect(unknownId.patch).toEqual({});
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {

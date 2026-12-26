@@ -71,15 +71,25 @@ function fieldFromMessage(message, names, ambiguityKeys = names, extraToKeys = [
 }
 
 function parseSkill(message) {
-  return fieldFromMessage(message, ['add skill', 'skill'], SKILL_FIELD_NAMES) ?? String(message ?? '').match(/add\s+([a-z0-9+#.\- ]{2,60})\s+(?:as|to)\s+(?:a\s+)?skill/i)?.[1]?.trim() ?? null;
+  const text = commandText(message);
+  return fieldFromMessage(message, ['add skill', 'skill'], SKILL_FIELD_NAMES, [], FIELD_NAMES)
+    ?? text.match(/add\s+skill\s+(.+?)(?=\s+(?:with\s+evidence|as\s+a\s+verified|as\s+a\s+user(?:-|\s)supplied|to\s+(?:my\s+)?profile)\b|[;,|\r\n]|$)/i)?.[1]?.trim()
+    ?? text.match(/add\s+([a-z0-9+#.\- ]{2,60})\s+(?:as|to)\s+(?:a\s+)?skill/i)?.[1]?.trim()
+    ?? null;
 }
 
 function parseEducationText(message) {
   const text = commandText(message);
-  const match = /(?:^|[\s,(])(?:(education\s+text)\s+to\s+|(education|degree)\s*(?:(?:is|are)\s+|[:=]\s*))/i.exec(text);
+  const match = /(?:^|[\s,(])(?:(education\s+text)\s+(?:to|is|are)\s+|(education|degree)\s*(?:(?:is|are)\s+|[:=]\s*))/i.exec(text);
   if (!match) return null;
   const value = text.slice(match.index + match[0].length).trim();
   return value || null;
+}
+
+function splitTrailingExperienceId(text) {
+  const match = /(?:^|[,;\r\n]\s*)(?:experience\s+id|id)\s+(?:to\s+|is\s+|[:=]\s*)([A-Za-z0-9_-]{1,80})\s*$/i.exec(text);
+  if (!match) return { text, id: null };
+  return { text: text.slice(0, match.index).trim(), id: match[1] };
 }
 
 function splitExperienceHighlight(text) {
@@ -88,15 +98,17 @@ function splitExperienceHighlight(text) {
   const start = match.index;
   const valueStart = match.index + match[0].length;
   const before = text.slice(0, start);
-  const after = text.slice(valueStart);
+  const trailingId = splitTrailingExperienceId(text.slice(valueStart));
+  const after = trailingId.text;
+  const idSuffix = trailingId.id ? `; id is ${trailingId.id}` : '';
   const hasExplicitRoleBefore = /(?:^|[\s,(;|])(?:role|position|title)\s*(?:(?:is)\s+|[:=]\s*)/i.test(before);
   if (hasExplicitRoleBefore) {
-    return { fieldText: `${before} `, highlightText: after };
+    return { fieldText: `${before}${idSuffix} `, highlightText: after };
   }
   const nextField = /(?:^|[,;\r\n]\s*)(?:(?:experience\s+id|id)\s+(?:to\s+|is\s+|[:=]\s*)|(?:company|employer)\s+to\s+|(?:role|position|title|company|employer|duration|dates|period|at)\s*(?:is\s+|[:=]\s*))/i.exec(after);
   if (nextField) {
     return {
-      fieldText: `${before} ${after.slice(nextField.index)}`,
+      fieldText: `${before} ${after.slice(nextField.index)}${idSuffix}`,
       highlightText: after.slice(0, nextField.index),
     };
   }
@@ -134,13 +146,13 @@ function profileEvidenceMap(profile) {
 
 function mutateIdentity({ capability, ctx }) {
   const args = {};
-  const fullName = fieldFromMessage(ctx.message, ['full name', 'name'], IDENTITY_FIELD_NAMES);
-  const headline = fieldFromMessage(ctx.message, ['headline', 'title'], IDENTITY_FIELD_NAMES);
-  const email = fieldFromMessage(ctx.message, ['email'], IDENTITY_FIELD_NAMES);
-  const phone = fieldFromMessage(ctx.message, ['mobile', 'phone'], IDENTITY_FIELD_NAMES);
-  const location = fieldFromMessage(ctx.message, ['location', 'city'], IDENTITY_FIELD_NAMES);
-  const linkedInUrl = fieldFromMessage(ctx.message, ['linkedin url', 'linkedin'], IDENTITY_FIELD_NAMES);
-  const portfolioUrl = fieldFromMessage(ctx.message, ['portfolio url', 'portfolio', 'website'], IDENTITY_FIELD_NAMES);
+  const fullName = fieldFromMessage(ctx.message, ['full name', 'name'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const headline = fieldFromMessage(ctx.message, ['headline', 'title'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const email = fieldFromMessage(ctx.message, ['email'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const phone = fieldFromMessage(ctx.message, ['mobile', 'phone'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const location = fieldFromMessage(ctx.message, ['location', 'city'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const linkedInUrl = fieldFromMessage(ctx.message, ['linkedin url', 'linkedin'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const portfolioUrl = fieldFromMessage(ctx.message, ['portfolio url', 'portfolio', 'website'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
   Object.assign(args, Object.fromEntries(Object.entries({ fullName, headline, email, phone, location, linkedInUrl, portfolioUrl }).filter(([, v]) => v)));
   if (!Object.keys(args).length) {
     return capabilityText(capability, 'No explicit identity fields were detected. Use a form like “email is maya@example.com, phone is +1…, location is Bengaluru”.', { data: { action: 'needs-user-input' } });
@@ -177,7 +189,12 @@ export const handlers = {
 
   'edit-experience': ({ capability, ctx }) => {
     const exp = parseExperience(ctx.message);
-    const id = fieldFromMessage(experienceParts(ctx.message).fieldText, ['experience id', 'id'], EXPERIENCE_FIELD_NAMES, ['company', 'employer'], FIELD_NAMES) ?? list(ctx.profile?.experience)[0]?.id;
+    const explicitId = fieldFromMessage(experienceParts(ctx.message).fieldText, ['experience id', 'id'], EXPERIENCE_FIELD_NAMES, ['company', 'employer'], FIELD_NAMES);
+    const existing = list(ctx.profile?.experience);
+    if (explicitId && !existing.some((item) => str(item.id) === explicitId)) {
+      return capabilityText(capability, `Experience id “${explicitId}” does not exist in this profile. I will not create or overwrite an entry from an ambiguous edit; use an existing id or omit it to edit the first experience.`, { data: { action: 'needs-user-input', unknownExperienceId: explicitId } });
+    }
+    const id = explicitId ?? existing[0]?.id;
     if (!exp || !id) return capabilityText(capability, 'I need the target experience id (or at least one existing experience) plus explicit replacement facts. I will not infer edits from context alone.', { data: { action: 'needs-user-input' } });
     return mutationThroughTool({ capability, ctx, tool: 'add_or_edit_experience', args: cleanExperience({ ...exp, id }) });
   },
