@@ -445,10 +445,18 @@ function contactPartsOf(profile, c = null) {
 function languageLevelScore(levelText) {
   const text = String(levelText ?? '').trim().toLowerCase();
   if (!text) return null;
-  if (/native|c2|fluent/.test(text)) return 5;
-  if (/advanced|c1/.test(text)) return 4;
-  if (/conversational|intermediate|b2|b1/.test(text)) return 3;
-  if (/basic|a1|a2|beginner/.test(text)) return 2;
+  const pattern = /native|c2|fluent|advanced|c1|conversational|intermediate|b2|b1|basic|a1|a2|beginner/g;
+  let match;
+  while ((match = pattern.exec(text))) {
+    const before = text.slice(0, match.index).trimEnd();
+    const negated = /(?:^|\b)(?:not|no|never|non)(?:[-\s]+(?:yet|fully|really))?[-\s]*$/.test(before);
+    if (negated) continue;
+    const token = match[0];
+    if (token === 'native' || token === 'c2' || token === 'fluent') return 5;
+    if (token === 'advanced' || token === 'c1') return 4;
+    if (token === 'conversational' || token === 'intermediate' || token === 'b2' || token === 'b1') return 3;
+    return 2;
+  }
   return null;
 }
 
