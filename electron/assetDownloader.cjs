@@ -43,7 +43,14 @@ function downloadFile(url, dest, onBytes) {
       https.get(u, { headers: { 'User-Agent': 'orbit-apply-desktop' } }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirectsLeft > 0) {
           res.resume();
-          return request(res.headers.location, redirectsLeft - 1);
+          // CDN redirects may be relative; https.get requires an absolute URL.
+          let redirectUrl;
+          try {
+            redirectUrl = new URL(res.headers.location, u).toString();
+          } catch (err) {
+            return reject(err);
+          }
+          return request(redirectUrl, redirectsLeft - 1);
         }
         if (res.statusCode !== 200) {
           res.resume();

@@ -48,8 +48,8 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
   const refresh = async () => {
     try {
       const [statusRes, configRes] = await Promise.all([
-        fetch('http://localhost:4177/api/services/status').then((r) => r.json()),
-        fetch('http://localhost:4177/api/config/platform').then((r) => r.json()),
+        fetch('/api/services/status').then((r) => r.json()),
+        fetch('/api/config/platform').then((r) => r.json()),
       ]);
       if (statusRes?.ok) {
         setServices(statusRes.services ?? []);
@@ -75,7 +75,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
     setActiveProvider(id);
     setSavingProvider(true);
     try {
-      const res = await fetch('http://localhost:4177/api/config/platform', {
+      const res = await fetch('/api/config/platform', {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ patch: { llm: { active_provider: id } } }),
@@ -199,7 +199,7 @@ function ProviderConfigForm({ provider, notify }: { provider: ProviderInfo | nul
         ...(isAzure ? { deployment: model.trim() } : { model: model.trim() }),
       };
       if (apiKey.trim()) body.api_key = apiKey.trim();
-      const res = await fetch('http://localhost:4177/api/config/platform', {
+      const res = await fetch('/api/config/platform', {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ patch: { llm: { [provider.id]: body } } }),
@@ -221,7 +221,7 @@ function ProviderConfigForm({ provider, notify }: { provider: ProviderInfo | nul
     setTesting(true);
     setTestResult(null);
     try {
-      const res = await fetch('http://localhost:4177/api/config/platform/test-provider', {
+      const res = await fetch('/api/config/platform/test-provider', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ providerId: provider.id }),

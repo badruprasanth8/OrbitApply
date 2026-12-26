@@ -74,7 +74,7 @@ export function OverviewCommandCenter({
 
   useEffect(() => {
     let cancelled = false;
-    fetch('http://localhost:4177/api/workflows')
+    fetch('/api/workflows')
       .then((r) => r.json())
       .then((json) => {
         if (!cancelled && Array.isArray(json?.workflows)) setWorkflows(json.workflows);

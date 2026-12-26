@@ -34,6 +34,9 @@ export function sniffType(fileName, bytes) {
     if (bytes.subarray(8, 12).toString('latin1') === 'WEBP') return { type: 'image-webp', ext };
   }
   if (head[0] === 0x4d && head[1] === 0x5a) return { type: 'executable', ext }; // MZ — renamed exe
+  // Plain text has no magic bytes; accept the extension only when the payload
+  // does not look like a binary file renamed to .txt.
+  if (ext === 'txt' && !bytes.includes(0)) return { type: 'text', ext };
   return { type: 'unknown', ext };
 }
 
@@ -199,11 +202,18 @@ export async function extractTextFromFile({ fileName, bytes }) {
     switch (sniff.type) {
       case 'pdf': result = await extractPdfText(bytes); break;
       case 'docx': result = extractDocxText(bytes); break;
+      case 'text': {
+        const text = Buffer.from(bytes).toString('utf8');
+        result = text.trim().length >= 20
+          ? { ok: true, text }
+          : { ok: false, error: 'the document is empty — nothing to extract', code: 'empty' };
+        break;
+      }
       case 'image-png':
       case 'image-jpg':
       case 'image-webp': result = await ocrImage(bytes); break;
       default:
-        return { ok: false, error: `unsupported file type (.${sniff.ext || 'unknown'}) — upload PDF, DOCX, PNG or JPG`, code: 'unsupported-type', type: sniff.type };
+        return { ok: false, error: `unsupported file type (.${sniff.ext || 'unknown'}) — upload PDF, DOCX, TXT, PNG or JPG`, code: 'unsupported-type', type: sniff.type };
     }
     if (!result.ok) return { ...result, type: sniff.type };
 

@@ -229,9 +229,8 @@ export function OrbitAiChatTab({
   const [category, setCategory] = useState<CopilotCategoryId>(DEFAULT_CATEGORY);
   const activeCategory = getCategory(category);
   const [examplesOpen, setExamplesOpen] = useState(true);
-  // docs portal is served by the backend — same-origin in production/electron,
-  // explicit backend port against the vite dev server
-  const docsBase = `${window.location.port === '5173' ? 'http://127.0.0.1:4177' : ''}/docs`;
+  // docs portal is served by the backend; dev and production frontends proxy /docs.
+  const docsBase = '/docs';
 
   /* ---- deep-link hydration: ?mode=orbitai&cat=X&prompt=Y from the docs
      portal's "Try in Orbit AI →" buttons. Parsed once at module load (see

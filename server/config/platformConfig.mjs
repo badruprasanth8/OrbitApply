@@ -113,7 +113,9 @@ export function activeLlmProvider() {
   return {
     id,
     label: id.replace(/_/g, ' '),
-    baseUrl: providerConfig.base_url ?? '',
+    // Containers need a service-network URL while the TOML remains the
+    // host-native configuration; explicit env wins over the file.
+    baseUrl: process.env.ORBITAPPLY_LLM_BASE_URL ?? providerConfig.base_url ?? '',
     model: providerConfig.model ?? providerConfig.deployment ?? '',
     deployment: providerConfig.deployment ?? '',
     apiVersion: providerConfig.api_version ?? '',

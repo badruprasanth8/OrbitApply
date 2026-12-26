@@ -12,6 +12,28 @@
  */
 import { activeLlmProvider, loadPlatformConfig } from '../config/platformConfig.mjs';
 
+// Local quantized CPU inference does not scale horizontally: concurrent
+// requests thrash cores and every request becomes slower. Serialize local
+// calls by default so excess traffic waits honestly instead of hanging.
+let localActive = 0;
+const localWaiters = [];
+function localConcurrencyLimit() {
+  return Math.max(1, Number(process.env.ORBITAPPLY_LLM_CONCURRENCY ?? 1) || 1);
+}
+async function acquireLocalSlot() {
+  if (localActive < localConcurrencyLimit()) {
+    localActive += 1;
+    return;
+  }
+  await new Promise((resolve) => localWaiters.push(resolve));
+  localActive += 1;
+}
+function releaseLocalSlot() {
+  localActive = Math.max(0, localActive - 1);
+  const next = localWaiters.shift();
+  if (next) next();
+}
+
 /** Resolve the chat-completions endpoint + headers for the active provider. */
 export function resolveProviderRequest(provider = activeLlmProvider()) {
   switch (provider.id) {
@@ -101,6 +123,8 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
       ...(jsonMode ? { response_format: { type: 'json_object' }, format: 'json' } : {}),
     };
   }
+  const usesLocalSlot = provider.id === 'local_model_server';
+  if (usesLocalSlot) await acquireLocalSlot();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs ?? provider.timeoutMs ?? 30000);
   try {
@@ -116,6 +140,7 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
     return { ok: false, provider: provider.id, error: String(err?.message ?? err) };
   } finally {
     clearTimeout(timer);
+    if (usesLocalSlot) releaseLocalSlot();
   }
 }
 

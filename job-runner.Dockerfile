@@ -5,6 +5,7 @@ COPY package.json package-lock.json ./
 # browsers go to a shared path — installing under /root would hide them from
 # the non-root runtime user
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 RUN npm ci --omit=dev && npx playwright install --with-deps chromium \
     && chown -R node:node /ms-playwright /app
 COPY server ./server
