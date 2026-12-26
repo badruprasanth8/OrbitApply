@@ -160,6 +160,7 @@ describe('TC-07 — LiveA4ResumePreview renders all 54 templates × 3 icon style
       const customization = resolveCustomization(clampDesignConfig(template.config), false);
       const payload = buildMeasurePayload(profile, customization);
       expect(payload.side.join('\n'), `${template.id} must not duplicate identity in its sidebar`).not.toContain('data-block="sidebar-header"');
+      expect(payload.side.join('\n'), `${template.id} must not duplicate masthead contact details`).not.toContain('data-block="contact"');
     }
   });
 

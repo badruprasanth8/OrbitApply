@@ -358,7 +358,10 @@ function sidebarBlocks(profile, c, widthMm) {
     );
   }
   const parts = contactPartsOf(profile);
-  if (parts.length) {
+  // Split sidebars own contact because they have no separate masthead. In
+  // two-column/masthead compositions the page-spanning header already renders
+  // the same email/phone/links, so repeating them in the rail is visual noise.
+  if (parts.length && isSplitSidebar) {
     blocks.push(sideHeading('Contact'));
     blocks.push(contactBlockHtml(parts, c, widthMm, ink ?? c.colors.mutedText));
   }
