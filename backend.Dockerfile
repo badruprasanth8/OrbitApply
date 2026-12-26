@@ -13,6 +13,10 @@ COPY job-runner ./job-runner
 COPY shared ./shared
 COPY templates ./templates
 COPY docs ./docs
+COPY --chown=node:node extension ./extension
+COPY --chown=node:node roles ./roles
+COPY --chown=node:node subagents ./subagents
+COPY --chown=node:node skills ./skills
 COPY orbitapply.config.toml ./
 # non-root runtime — the API writes vault/db under /app/server/data, so the
 # named volume must start life owned by the node user
