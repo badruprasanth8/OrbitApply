@@ -497,7 +497,8 @@ function simpleDisplayBlockHtml(extra, key, profile, c, widthMm, ink = null) {
       const customLevel = !dots && customText
         ? `<span style="margin-left:auto;color:${muted};font-size:${subSize}px;">${esc(customText)}</span>`
         : '';
-      return `<div data-split-item style="display:flex;align-items:center;gap:2mm;min-width:0;padding:0.7mm 0;font-family:${fontStack(c.typography.bodyFont)};font-size:${fontSize}px;line-height:${c.typography.lineHeight};color:${bodyInk};"><span style="font-weight:600;min-width:0;overflow-wrap:anywhere;">${title}</span>${dots}${customLevel}</div>`;
+      const dateHtml = it.date ? `<span style="color:${muted};font-size:${subSize}px;">${esc(it.date)}</span>` : '';
+      return `<div data-split-item style="display:flex;align-items:center;gap:2mm;min-width:0;padding:0.7mm 0;font-family:${fontStack(c.typography.bodyFont)};font-size:${fontSize}px;line-height:${c.typography.lineHeight};color:${bodyInk};"><span style="font-weight:600;min-width:0;overflow-wrap:anywhere;">${title}</span>${dateHtml}${dots}${customLevel}</div>`;
     }
     return `<div data-split-item style="min-width:0;padding:0.55mm 0;font-family:${fontStack(c.typography.bodyFont)};font-size:${fontSize}px;line-height:${c.typography.lineHeight};color:${bodyInk};overflow-wrap:anywhere;"><span style="color:${muted};">•</span> <span style="font-weight:600;">${title}</span>${detail ? `<div style="font-size:${subSize}px;color:${muted};margin-left:2.2mm;">${detail}</div>` : ''}</div>`;
   };

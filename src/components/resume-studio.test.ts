@@ -208,12 +208,13 @@ describe('TC-07 — LiveA4ResumePreview renders all 50 templates × 3 icon style
       ...profile,
       showPhoto: false,
       extraSections: [{ id: 'langs', key: 'languages' as const, title: 'Languages', items: [
-        { id: 'l1', heading: 'English', subheading: '', date: '', description: 'Fluent' },
+        { id: 'l1', heading: 'English', subheading: '', date: '2024', description: 'Fluent' },
       ] }],
     };
     const payload = buildMeasurePayload(languageProfile, customization);
     const html = [...payload.main, ...payload.side].join('\n');
     expect((html.match(/border-radius:50%/g) ?? []).length).toBe(5);
+    expect(html).toContain('2024');
   });
 
   it('two-column mastheads do not duplicate the photo inside the sidebar rail', () => {
