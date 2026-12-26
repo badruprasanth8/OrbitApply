@@ -264,10 +264,6 @@ export function OrbitAiChatTab({
   const send = async (rawMessage: string) => {
     let message = rawMessage.trim();
     if (!message || thinking) return;
-    if (providerBlocked) {
-      notify?.('Connect an AI provider first — Orbit AI never fakes edits without a live model');
-      return;
-    }
     setInput('');
     setPlusOpen(false);
     msgId += 1;
@@ -786,7 +782,7 @@ export function OrbitAiChatTab({
 
         {/* ============ COMPOSER ============ */}
         <div className="shrink-0 border-t border-[#E2E8F0] bg-white px-3 py-2.5">
-          {/* honest provider gate — never fake edits without a live model */}
+          {/* provider warning — deterministic/offline capabilities remain available */}
           <AnimatePresence>
             {providerBlocked && (
               <motion.div
@@ -801,7 +797,7 @@ export function OrbitAiChatTab({
                   <div className="flex-1 min-w-0">
                     <div className="text-[12px] font-semibold text-[#B45309]">AI Model Provider Not Connected</div>
                     <div className="text-[11px] text-[#92400E] leading-snug mt-0.5">
-                      Orbit AI cannot run intelligent edits until you connect a local model server or cloud API key.
+                      Deterministic/offline capabilities still run. Connect a local model server or cloud API key for generative edits.
                       {provider?.detail ? <span className="block mt-0.5 text-[10px] opacity-80">{provider.detail}</span> : null}
                     </div>
                   </div>
@@ -940,8 +936,8 @@ export function OrbitAiChatTab({
                 }
                 if (e.key === 'Escape') setPlusOpen(false);
               }}
-              placeholder={providerBlocked ? 'Connect an AI provider to enable Orbit AI' : "Describe what you'd like to edit or type @ to invoke a skill…"}
-              disabled={thinking || providerBlocked}
+              placeholder="Describe what you'd like to edit or type @ to invoke a skill…"
+              disabled={thinking}
               rows={1}
               data-testid="orbit-ai-input"
               className="w-full resize-none bg-transparent border-0 px-3 pt-1.5 pb-1 text-[13px] text-[#0F172A] outline-none placeholder:text-[#9AA3AF] disabled:opacity-60"
@@ -1126,8 +1122,8 @@ export function OrbitAiChatTab({
               {/* send */}
               <button
                 onClick={() => void send(input)}
-                disabled={thinking || !input.trim() || providerBlocked}
-                title={providerBlocked ? 'Connect an AI provider to enable Orbit AI' : 'Send'}
+                disabled={thinking || !input.trim()}
+                title="Send"
                 data-testid="orbit-ai-send"
                 className="w-8 h-8 rounded-full bg-[#0052CC] text-white flex items-center justify-center hover:bg-[#0043A8] transition-colors disabled:opacity-40 shrink-0"
                 aria-label="Send"
