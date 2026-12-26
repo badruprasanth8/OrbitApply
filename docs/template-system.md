@@ -13,11 +13,11 @@ OrbitApply's template catalog is generated from reusable design-system data rath
 | `templates/design-system/legacy-template-map.json` | Compatibility mapping from the original 24 ids into the new matrix |
 | `templates/design-system/catalog-matrix.json` | Full 9×6 catalog matrix: template id, archetype, colorway, voice, density, notes, and legacy design config |
 | `templates/design-system/research-findings.json` | Machine-readable FlowCV reverse-engineering findings and OrbitApply implementation decisions |
-
-`japanese-colorways.json`, `layout-archetypes.json`, `typography-voices.json`, and `legacy-template-map.json` are authoritative generator inputs. `sanzo-wada-palettes.json`, `catalog-matrix.json`, `templates/<id>.json`, and the two `src/lib/generated/*.ts` files are regenerated outputs; edit the inputs or `src/data/colorPalettes.ts`, never the generated files.
 | `templates/<id>.json` | Server-consumable parametric preset for each template |
 | `src/lib/generated/templateCatalog.generated.ts` | Static browser catalog generated from the same matrix |
 | `src/lib/generated/templatePresets.generated.ts` | Static browser customization registry generated from the same presets |
+
+`japanese-colorways.json`, `layout-archetypes.json`, `typography-voices.json`, and `legacy-template-map.json` are authoritative generator inputs. `sanzo-wada-palettes.json`, `catalog-matrix.json`, `templates/<id>.json`, and the two `src/lib/generated/*.ts` files are regenerated outputs; edit the inputs or `src/data/colorPalettes.ts`, never the generated files.
 
 Regenerate everything with:
 
@@ -68,7 +68,9 @@ The corresponding OrbitApply implementation work is:
 - header style decoupled from two-column body layout
 - reusable JSON design-system artifacts
 - a 54-template generated matrix instead of hand-maintained isolated blobs
-- validation that executes the real packer in Chromium
+- validation that executes the real packer in Chromium, including vertical clipping, dense 140-skill continuation, manual sidebar breaks, long-title wrapping, and proficiency-bar inventories
+- readable accent-mode sidebar fills and non-duplicated masthead contact/photo ownership
+- editable DOCX column preservation for mixed two-column templates
 
 No proprietary FlowCV assets, images, markup, or templates are copied. The design language is original: sumi ink, aizome indigo, washi-like warm neutrals, tea/celadon ceramics, maple/wisteria accents, bamboo greens, and kintsugi-like metallic restraint.
 

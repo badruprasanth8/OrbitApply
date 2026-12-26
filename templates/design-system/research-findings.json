@@ -112,9 +112,13 @@
         "declared/rendered page parity",
         "blank pages",
         "horizontal overflow",
+        "vertical clipping of content blocks/items",
         "console/page errors",
         "main DOM text presence",
-        "90-skill dense sidebar continuation"
+        "140-skill dense sidebar continuation and complete DOM presence",
+        "dense proficiency-bar clipping regression",
+        "long unbroken title/date overlap regression",
+        "manual sidebar page-break regression"
       ]
     },
     "pdfExportValidation": {
