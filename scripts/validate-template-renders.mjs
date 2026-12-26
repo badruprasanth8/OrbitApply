@@ -107,7 +107,20 @@ async function renderAndInspect(browser, preset, profile, label, shotPath = null
           }
           return hits ? i + 1 : 0;
         }).filter(Boolean),
+        verticalOverflowPages: pages.map((p, i) => {
+          const pr = p.getBoundingClientRect();
+          let hits = 0;
+          // Content blocks/items only: the colored sidebar shell intentionally
+          // extends to the physical bottom and may be clipped behind overflow:hidden
+          // after a masthead; that is paint, not lost resume content.
+          for (const el of Array.from(p.querySelectorAll('[data-block],[data-split-item]'))) {
+            const r = el.getBoundingClientRect();
+            if (r.height > 0 && r.bottom > pr.bottom + 3) hits++;
+          }
+          return hits ? i + 1 : 0;
+        }).filter(Boolean),
         text: pages.map((p) => (p.textContent || '').replace(/\s+/g, ' ').trim()).join('\n---PAGE---\n'),
+        skillsPresent: new Set((pages.map((p) => p.textContent || '').join('\n').match(/Advanced Skill \d\d/g) ?? [])).size,
         sideContinuation: pages.slice(1).map((p) => /Advanced Skill (7[0-9]|8[0-9]|90)/.test(p.textContent || '')).some(Boolean),
       };
     });
@@ -140,6 +153,7 @@ try {
     if (!standard.pages) failures.push(`${entry.id}: no pages rendered`);
     if (standard.blankPages.length) failures.push(`${entry.id}: blank page(s) ${standard.blankPages.join(',')}`);
     if (standard.overflowPages.length) failures.push(`${entry.id}: horizontal overflow on page(s) ${standard.overflowPages.join(',')}`);
+    if (standard.verticalOverflowPages.length) failures.push(`${entry.id}: vertical overflow on page(s) ${standard.verticalOverflowPages.join(',')}`);
     if (standard.errors?.length) failures.push(`${entry.id}: ${standard.errors[0]}`);
     if (!standard.text.includes('Senior Product Engineer')) failures.push(`${entry.id}: missing main experience text in DOM order`);
     report.push(row);
@@ -153,10 +167,22 @@ try {
     if (dense.declared !== dense.pages) failures.push(`${entry.id}: dense declared ${dense.declared} pages but rendered ${dense.pages}`);
     if (dense.blankPages.length) failures.push(`${entry.id}: dense blank page(s) ${dense.blankPages.join(',')}`);
     if (dense.overflowPages.length) failures.push(`${entry.id}: dense horizontal overflow on page(s) ${dense.overflowPages.join(',')}`);
+    if (dense.verticalOverflowPages.length) failures.push(`${entry.id}: dense vertical overflow on page(s) ${dense.verticalOverflowPages.join(',')}`);
+    if (dense.skillsPresent !== 90) failures.push(`${entry.id}: dense rendered ${dense.skillsPresent}/90 stress skills`);
     if (dense.errors?.length) failures.push(`${entry.id}: dense ${dense.errors[0]}`);
     if (dense.pages < 2) failures.push(`${entry.id}: dense sidebar stress unexpectedly stayed on one page`);
     if (!dense.sideContinuation) failures.push(`${entry.id}: sidebar continuation skills missing after page 1`);
   }
+
+  // Regression for proficiency-bar inventories: row spacing must be part of
+  // each measured slice, otherwise Chromium clips rows at the fixed page edge.
+  const sidebarSource = catalog.find((e) => e.preset.customization.layout === 'sidebar-left');
+  if (!sidebarSource) throw new Error('no sidebar-left preset available for bars regression');
+  const barsPreset = JSON.parse(JSON.stringify(sidebarSource.preset));
+  barsPreset.customization.skillDisplay = 'bars';
+  const bars = await renderAndInspect(browser, barsPreset, denseProfile, 'dense-bars');
+  if (bars.verticalOverflowPages.length) failures.push('bars regression: vertical overflow on page(s) ' + bars.verticalOverflowPages.join(','));
+  if (bars.skillsPresent !== 90) failures.push(`bars regression: rendered ${bars.skillsPresent}/90 stress skills`);
 } finally {
   await browser.close();
 }

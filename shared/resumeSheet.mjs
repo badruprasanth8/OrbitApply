@@ -226,7 +226,7 @@ function skillsBlockHtml(skills, c, widthMm, ink) {
       `<div data-split-item="skill" style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">• ${esc(s)}</div>`).join('') + `</div>`;
   } else if (c.skillDisplay === 'bars') {
     inner = skills.map((s) =>
-      `<div data-split-item="skill" style="margin-top:1.4mm;"><div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">${esc(s)}</div>` +
+      `<div data-split-item="skill" style="padding-top:1.4mm;"><div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">${esc(s)}</div>` +
       `<div style="height:1.6mm;background:${ink ? 'rgba(255,255,255,0.25)' : c.colors.mutedText + '33'};border-radius:2px;margin-top:0.6mm;"><div style="width:78%;height:100%;background:${c.colors.accent};border-radius:2px;"></div></div></div>`).join('');
   } else if (c.skillDisplay === 'dots') {
     // stylistic proficiency dots — uniform fill level (no per-skill proficiency
@@ -234,7 +234,7 @@ function skillsBlockHtml(skills, c, widthMm, ink) {
     const dotRow = Array.from({ length: 5 }).map((_, i) =>
       `<span style="display:inline-block;width:1.7mm;height:1.7mm;border-radius:50%;margin-left:0.7mm;background:${i < 4 ? c.colors.accent : (ink ? 'rgba(255,255,255,0.25)' : c.colors.mutedText + '44')};"></span>`).join('');
     inner = skills.map((s) =>
-      `<div data-split-item="skill" style="display:flex;align-items:center;justify-content:space-between;margin-top:1.2mm;"><span style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">${esc(s)}</span><span style="white-space:nowrap;">${dotRow}</span></div>`).join('');
+      `<div data-split-item="skill" style="display:flex;align-items:center;justify-content:space-between;padding-top:1.2mm;"><span style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">${esc(s)}</span><span style="white-space:nowrap;">${dotRow}</span></div>`).join('');
   } else {
     inner = skills.map((s) =>
       `<span data-split-item="skill" style="display:inline-block;font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};border:1px solid ${ink ? 'rgba(255,255,255,0.4)' : c.colors.accent + '55'};background:${ink ? 'rgba(255,255,255,0.12)' : c.colors.accent + '0F'};border-radius:999px;padding:0.6mm 2.6mm;margin:0 1.2mm 1.4mm 0;">${esc(s)}</span>`).join('');
