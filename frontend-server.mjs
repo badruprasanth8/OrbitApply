@@ -8,6 +8,25 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, 'dist');
 const port = Number(process.env.PORT || 5173);
 const backendUrl = new URL(process.env.ORBITAPPLY_BACKEND_URL || 'http://backend:4177');
+const allowedHostnames = new Set(
+  (process.env.ORBITAPPLY_ALLOWED_HOSTS ?? 'localhost,127.0.0.1,::1,0.0.0.0,frontend')
+    .split(',')
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean),
+);
+
+function hostnameFromHeader(host) {
+  try {
+    return new URL(`http://${host}`).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  } catch {
+    return null;
+  }
+}
+
+function allowedRequestHost(req) {
+  const hostname = hostnameFromHeader(String(req.headers.host ?? ''));
+  return hostname != null && allowedHostnames.has(hostname);
+}
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -73,9 +92,10 @@ function proxyApi(req, res) {
 }
 
 function serveStatic(req, res) {
-  const url = new URL(req.url, 'http://localhost');
+  let url;
   let pathname;
   try {
+    url = new URL(req.url, 'http://localhost');
     pathname = decodeURIComponent(url.pathname);
   } catch {
     return send(res, 400, 'malformed path');
@@ -91,6 +111,7 @@ function serveStatic(req, res) {
 }
 
 http.createServer((req, res) => {
+  if (!allowedRequestHost(req)) return send(res, 403, 'host not allowed');
   if (req.url?.startsWith('/api/') || req.url === '/docs' || req.url?.startsWith('/docs/')) return proxyApi(req, res);
   if (!['GET', 'HEAD'].includes(req.method ?? '')) return send(res, 405, 'method not allowed');
   serveStatic(req, res);

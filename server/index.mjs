@@ -79,6 +79,26 @@ function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
+const allowedBackendHostnames = new Set(
+  (process.env.ORBITAPPLY_ALLOWED_HOSTS ?? 'localhost,127.0.0.1,::1,0.0.0.0,backend,host.docker.internal')
+    .split(',')
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean),
+);
+
+function hostnameFromHeader(host) {
+  try {
+    return new URL(`http://${host}`).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  } catch {
+    return null;
+  }
+}
+
+function allowedRequestHost(req) {
+  const hostname = hostnameFromHeader(String(req.headers.host ?? ''));
+  return hostname != null && allowedBackendHostnames.has(hostname);
+}
+
 function defaultState() {
   return {
     accounts: [],
@@ -364,6 +384,14 @@ export function createApp() {
   void initDbosEngine().catch((err) => {
     console.warn('[dbos] boot initialization failed:', err instanceof Error ? err.message : err);
   });
+  // DNS-rebinding guard: the local-first API is not a public web service by
+  // default. Browsers may omit Origin on same-origin GETs, so the Host header
+  // must also name a local/operator-approved hostname.
+  app.use((req, res, next) => {
+    if (!allowedRequestHost(req)) return res.status(403).json({ ok: false, error: 'host-not-allowed' });
+    next();
+  });
+
   // CORS: only same-machine origins (the local dashboard, vite dev server,
   // paired chrome-extension) may read responses. Anything else gets no ACAO
   // header, so a random website's fetch can never read vault/state payloads.
