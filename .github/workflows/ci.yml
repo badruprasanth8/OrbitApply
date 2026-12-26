@@ -68,9 +68,18 @@ jobs:
           exit-code: '1'
           ignore-unfixed: true
 
+      - name: Save SARIF for triage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-results
+          path: trivy-results.sarif
+          if-no-files-found: ignore
+
       - name: Upload SARIF to code scanning
         # soft-fail: private repos without GHAS code scanning can't accept SARIF
         # uploads — the strict scan step above still gates the build.
+        if: always()
         continue-on-error: true
         uses: github/codeql-action/upload-sarif@v3
         with:
