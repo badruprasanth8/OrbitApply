@@ -236,6 +236,24 @@ describe('TC-07 — LiveA4ResumePreview renders all 50 templates × 3 icon style
     expect(html).not.toContain('Conversational in writing');
   });
 
+  it('mixed language proficiency labels render as text instead of order-dependent dots', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), false);
+    for (const label of ['C1 / fluent', 'Fluent / C1']) {
+      const languageProfile = {
+        ...profile,
+        showPhoto: false,
+        extraSections: [{ id: 'langs', key: 'languages' as const, title: 'Languages', items: [
+          { id: 'l1', heading: 'English', subheading: '', date: '', description: label },
+        ] }],
+      };
+      const payload = buildMeasurePayload(languageProfile, customization);
+      const html = [...payload.main, ...payload.side].join('\n');
+      expect(html, label).not.toContain('border-radius:50%');
+      expect(html, label).toContain(label);
+    }
+  });
+
   it('recognized language proficiency in the description still renders as dots', () => {
     const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
     const customization = resolveCustomization(clampDesignConfig(template.config), false);

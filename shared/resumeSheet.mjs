@@ -446,6 +446,7 @@ function languageLevelScore(levelText) {
   const text = String(levelText ?? '').trim().toLowerCase();
   if (!text) return null;
   const pattern = /native|c2|fluent|advanced|c1|conversational|intermediate|b2|b1|basic|a1|a2|beginner/g;
+  const scores = new Set();
   let match;
   while ((match = pattern.exec(text))) {
     const before = text.slice(0, match.index);
@@ -453,12 +454,12 @@ function languageLevelScore(levelText) {
     const negated = /\b(?:not|no|never|non)(?:-|\b)/.test(clause);
     if (negated) continue;
     const token = match[0];
-    if (token === 'native' || token === 'c2' || token === 'fluent') return 5;
-    if (token === 'advanced' || token === 'c1') return 4;
-    if (token === 'conversational' || token === 'intermediate' || token === 'b2' || token === 'b1') return 3;
-    return 2;
+    if (token === 'native' || token === 'c2' || token === 'fluent') scores.add(5);
+    else if (token === 'advanced' || token === 'c1') scores.add(4);
+    else if (token === 'conversational' || token === 'intermediate' || token === 'b2' || token === 'b1') scores.add(3);
+    else scores.add(2);
   }
-  return null;
+  return scores.size === 1 ? [...scores][0] : null;
 }
 
 function languageLevelDots(levelText, ink) {
