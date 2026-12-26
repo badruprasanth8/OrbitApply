@@ -9,7 +9,7 @@ const list = (v) => Array.isArray(v) ? v.filter(Boolean) : [];
 const FIELD_NAMES = [
   'experience id', 'portfolio url', 'linkedin url', 'full name', 'add skill', 'education text',
   'role', 'title', 'position', 'company', 'employer', 'duration', 'dates', 'period', 'name', 'headline',
-  'email', 'phone', 'mobile', 'location', 'city', 'linkedin', 'portfolio', 'website', 'education', 'degree', 'highlights', 'highlight', 'id', 'skill', 'at',
+  'email', 'phone', 'mobile', 'location', 'city', 'linkedin', 'portfolio', 'website', 'education', 'degree', 'id', 'skill', 'at',
 ].sort((a, b) => b.length - a.length);
 const escapeRx = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const FIELD_PATTERN = FIELD_NAMES.map(escapeRx).join('|');
@@ -20,7 +20,7 @@ function commandText(message) {
 
 function fieldsFromMessage(message) {
   const text = commandText(message);
-  const rx = new RegExp(`(?:^|[\\s,(])(${FIELD_PATTERN})\\s*(?:(?:is)\\s+|[:=]\\s*)`, 'gi');
+  const rx = new RegExp(`(?:^|[\\s,(])(${FIELD_PATTERN})\\s*(?:(?:is|to)\\s+|[:=]\\s*)`, 'gi');
   const markers = [];
   let match;
   while ((match = rx.exec(text))) {
@@ -54,10 +54,12 @@ function parseSkill(message) {
 
 function parseExperience(message) {
   const text = commandText(message);
-  const role = fieldFromMessage(text, ['role', 'title', 'position']);
-  const company = fieldFromMessage(text, ['company', 'employer', 'at']);
-  const duration = fieldFromMessage(text, ['duration', 'dates', 'period']);
-  const highlights = text.match(/highlights?\s*(?:are|is|:)\s*([^\n]+)/i)?.[1]?.split(/\s*(?:;|\|)\s*/).map((s) => s.trim()).filter(Boolean);
+  const highlightMatch = text.match(/highlights?\s*(?:are|is|:)\s*([^\n]+)/i);
+  const fieldText = highlightMatch ? text.replace(highlightMatch[0], ' ') : text;
+  const role = fieldFromMessage(fieldText, ['role', 'title', 'position']);
+  const company = fieldFromMessage(fieldText, ['company', 'employer', 'at']);
+  const duration = fieldFromMessage(fieldText, ['duration', 'dates', 'period']);
+  const highlights = highlightMatch?.[1]?.split(/\s*(?:;|\|)\s*/).map((s) => s.trim()).filter(Boolean);
   if (!role) return null;
   return { role, company, duration, highlights: highlights?.length ? highlights : undefined };
 }

@@ -128,6 +128,29 @@ describe(`${LANE} capability lane`, () => {
     expect(aliased.patch.profile.experienceOp).toMatchObject({ role: 'Support Engineer', company: 'Acme' });
   });
 
+  it('supports explicit to syntax without misreading highlights inside education', async () => {
+    const targeted = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience id to e2 role is Support Engineer company is Acme duration is 2022 to Present',
+      profile: profile(), sessionId: 'parse-to-id', profileId: 'p1',
+    });
+    expect(targeted.patch.profile.experienceOp.id).toBe('e2');
+
+    const educationTo = await executeCapability({
+      id: 'update-education',
+      message: 'set education text to MBA Operations National University 2024',
+      profile: profile(), sessionId: 'parse-edu-to', profileId: 'p1',
+    });
+    expect(educationTo.patch.profile.education).toBe('MBA Operations National University 2024');
+
+    const educationHighlights = await executeCapability({
+      id: 'update-education',
+      message: 'update education is BSc Computer Science\nHighlights: Dean list',
+      profile: profile(), sessionId: 'parse-edu-highlights', profileId: 'p1',
+    });
+    expect(educationHighlights.patch.profile.education).toBe('BSc Computer Science\nHighlights: Dean list');
+  });
+
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
     const cap = caps.find((c: any) => c.id === id);
     const result = await executeCapability({
