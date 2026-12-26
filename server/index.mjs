@@ -968,7 +968,7 @@ export function createApp() {
         sessionId: String(req.body?.sessionId ?? ''),
         profileId: String(req.body?.profileId ?? ''),
         expectedRevision: typeof req.body?.expectedRevision === 'number' ? req.body.expectedRevision : undefined,
-        approved: Boolean(req.body?.approved),
+        approved: req.body?.approved === true,
       });
       res.json({ ok: true, result });
     } catch (err) {

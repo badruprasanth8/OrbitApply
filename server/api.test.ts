@@ -59,6 +59,24 @@ describe('orbit-apply api', () => {
     expect(after.accounts[0].email).toBe('me@gmail.com');
   });
 
+  it('capability approval accepts only explicit boolean true', async () => {
+    const res = await fetch(`${base}/api/capabilities/archive-application/execute`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: 'archive finished workflows after approval',
+        profile: { fullName: 'Ada Lovelace' },
+        sessionId: `approval-${Date.now()}`,
+        profileId: 'p1',
+        approved: 'false',
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.result.approvalRequired).toBe(true);
+    expect(body.result.noOp).toBe(true);
+  });
+
   it('POST /api/applications/apply validates and persists an application', async () => {
     const badRes = await fetch(`${base}/api/applications/apply`, {
       method: 'POST',
