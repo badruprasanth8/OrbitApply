@@ -459,6 +459,21 @@ describe(`${LANE} capability lane`, () => {
       profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-trailing-ordinal-target', profileId: 'p1',
     });
     expect(trailingOrdinalTarget.patch.profile.experienceOp).toMatchObject({ id: 'e1', highlights: ['Built reliable systems'] });
+
+    const conflictingTargets = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience role is Support Engineer; highlights: Built reliable systems; id to e2; first experience',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-conflicting-targets', profileId: 'p1',
+    });
+    expect(conflictingTargets.noOp).toBe(true);
+    expect(conflictingTargets.patch).toEqual({});
+
+    const ordinalNarrativeBullet = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience role is Support Engineer; highlights: Helped graduates land their first job; first experience',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-ordinal-narrative-bullet', profileId: 'p1',
+    });
+    expect(ordinalNarrativeBullet.patch.profile.experienceOp.highlights).toEqual(['Helped graduates land their first job']);
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
