@@ -175,7 +175,7 @@ export function SettingsPage({
               <h3 className="text-sm font-bold text-[#0F172A] mb-1">Submission pace</h3>
               <p className="text-xs text-[#64748B] leading-relaxed mb-3">
                 Choose how many applications go out at once in the Apply tab — Gentle (1 at a time), Balanced (2), or Fast (4).
-                OrbitApply never hits the same employer portal twice at the same time, whatever you pick.
+                resume-scan never hits the same employer portal twice at the same time, whatever you pick.
               </p>
               <div className="flex items-center gap-2 text-xs text-[#334155]">
                 <Check size={13} className="text-emerald-600" /> The pace selector sits at the top of the Apply tab, next to Pause All.
@@ -200,7 +200,7 @@ export function SettingsPage({
               <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Applications go only to the employers you approve, containing only what you reviewed.</li>
               <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> AI enhancement never invents facts — missing numbers become placeholders you fill in.</li>
               <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Portal passwords are encrypted on-device (AES-256) and never leave it in readable form.</li>
-              <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> No analytics, tracking, or telemetry is sent to OrbitApply or anyone else.</li>
+              <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> No analytics, tracking, or telemetry is sent to resume-scan or anyone else.</li>
             </ul>
           </div>
         )}
@@ -263,7 +263,7 @@ function CopilotDetail({ notify }: { notify: (msg: string) => void }) {
       <div className="surface-card p-6">
         <h3 className="text-sm font-bold text-[#0F172A] mb-2">Pair the browser extension</h3>
         <p className="text-[13px] text-[#334155] leading-relaxed mb-4">
-          The OrbitApply Copilot extension fills application forms inside your own Chrome — using your real browser sessions,
+          The resume-scan Copilot extension fills application forms inside your own Chrome — using your real browser sessions,
           so portals see you, not an automation framework. You always review and click submit yourself.
         </p>
         <button
@@ -276,8 +276,8 @@ function CopilotDetail({ notify }: { notify: (msg: string) => void }) {
         <PluginSetupModal open={setupOpen} onClose={() => setSetupOpen(false)} notify={notify} />
         <ol className="text-[13px] text-[#334155] leading-relaxed space-y-1.5 mb-5 list-decimal list-inside">
           <li>In Chrome, open <span className="font-mono text-xs bg-[#F1F5F9] px-1.5 py-0.5 rounded">chrome://extensions</span> and enable Developer mode</li>
-          <li>Click <b>Load unpacked</b> and choose the <span className="font-mono text-xs bg-[#F1F5F9] px-1.5 py-0.5 rounded">extension/</span> folder inside OrbitApply</li>
-          <li>Click the OrbitApply icon in the toolbar and enter this code:</li>
+          <li>Click <b>Load unpacked</b> and choose the <span className="font-mono text-xs bg-[#F1F5F9] px-1.5 py-0.5 rounded">extension/</span> folder inside resume-scan</li>
+          <li>Click the resume-scan icon in the toolbar and enter this code:</li>
         </ol>
         <div className="flex items-center gap-3">
           <div className="font-mono text-2xl font-bold tracking-[0.35em] text-[#0052CC] bg-[#EFF6FF] border border-[#0052CC]/20 rounded-xl px-5 py-3" data-testid="pairing-code">
@@ -320,7 +320,7 @@ function CopilotDetail({ notify }: { notify: (msg: string) => void }) {
       <div className="surface-card p-6">
         <h3 className="text-sm font-bold text-[#0F172A] mb-2">How filling works</h3>
         <ul className="space-y-2 text-[13px] text-[#334155] leading-relaxed">
-          <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Open any supported application page (Lever, Greenhouse, Workday, Ashby, SmartRecruiters, Workable) — a blue Fill with OrbitApply button appears.</li>
+          <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Open any supported application page (Lever, Greenhouse, Workday, Ashby, SmartRecruiters, Workable) — a blue Fill with resume-scan button appears.</li>
           <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> One click fills every empty field with your verified profile and attaches your tailored resume — filled fields glow cobalt so you can review exactly what was written.</li>
           <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> You read it, fix anything, and click submit yourself. Every fill is logged in your local audit trail.</li>
         </ul>

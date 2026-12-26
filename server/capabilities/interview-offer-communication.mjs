@@ -482,7 +482,7 @@ export const handlers = {
     ];
 
     const summary = askSend
-      ? '[Deterministic negotiation draft — approval required for external send] Prepared a grounded counter-offer draft, but OrbitApply never sends external emails automatically. Review and send it yourself after approval.'
+      ? '[Deterministic negotiation draft — approval required for external send] Prepared a grounded counter-offer draft, but resume-scan never sends external emails automatically. Review and send it yourself after approval.'
       : '[Deterministic negotiation draft] Prepared a grounded compensation negotiation strategy and counter-offer email draft anchored to your verified profile impact.';
 
     return capabilityText(capability, summary, {
@@ -521,7 +521,7 @@ export const handlers = {
     const subject = company ? `Following up on our interview — ${company}` : 'Following up on our recent interview';
 
     const summary = askSend
-      ? '[Deterministic follow-up draft — approval required for external send] Drafted your post-interview follow-up note locally. OrbitApply does not send external emails without your explicit review and send action.'
+      ? '[Deterministic follow-up draft — approval required for external send] Drafted your post-interview follow-up note locally. resume-scan does not send external emails without your explicit review and send action.'
       : `[Deterministic follow-up draft] Drafted a grounded post-interview follow-up note${recipient ? ` for ${recipient}` : ''}. Review before sending.`;
 
     return capabilityText(capability, summary, {
@@ -565,7 +565,7 @@ export const handlers = {
     const subject = recipient ? `Thank you for the interview, ${recipient}` : 'Thank you for the interview conversation';
 
     const summary = askSend
-      ? '[Deterministic thank-you draft — approval required for external send] Drafted your thank-you note locally. OrbitApply never sends external emails automatically.'
+      ? '[Deterministic thank-you draft — approval required for external send] Drafted your thank-you note locally. resume-scan never sends external emails automatically.'
       : `[Deterministic thank-you draft] Drafted a post-interview thank-you note${recipient ? ` for ${recipient}` : ''} grounded in your verified profile.`;
 
     return capabilityText(capability, summary, {
@@ -611,7 +611,7 @@ export const handlers = {
     const subject = company ? `Thank you for the update — ${company}` : 'Thank you for the interview update';
 
     const summary = askSend
-      ? '[Deterministic rejection reply — approval required for external send] Drafted a graceful rejection response locally. OrbitApply never sends external emails automatically.'
+      ? '[Deterministic rejection reply — approval required for external send] Drafted a graceful rejection response locally. resume-scan never sends external emails automatically.'
       : `[Deterministic rejection reply] Drafted a graceful, relationship-preserving rejection response${company ? ` for ${company}` : ''}.`;
 
     return capabilityText(capability, summary, {

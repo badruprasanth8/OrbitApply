@@ -479,7 +479,7 @@ export function exportResumeAsStandaloneHtml(profile: ResumeProfile, design: Res
     '<html lang="en">',
     '<head>',
     '<meta charset="utf-8" />',
-    '<title>' + esc(profile.fullName || 'Resume') + ' &mdash; OrbitApply Export</title>',
+    '<title>' + esc(profile.fullName || 'Resume') + ' &mdash; resume-scan Export</title>',
     '<style>',
     cssLines,
     '</style>',

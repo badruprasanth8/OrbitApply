@@ -1097,7 +1097,7 @@ export function ScannerWorkspace({
                       className={`text-left rounded-lg border p-4 transition-all ${discoveryMode === 'job' ? 'border-[#0052CC] bg-[#EBF4FF]/40 shadow-[0_0_0_1px_#0052CC]' : 'border-[#E2E8F0] bg-white hover:border-[#0052CC]/40'}`}
                     >
                       <div className="text-xs font-semibold text-[#0F172A]">Job-Targeted Intelligent</div>
-                      <div className="text-[11px] text-[#475569] mt-0.5 leading-relaxed">OrbitApply ranks all matching roles across any company inside your selected locations + work modes</div>
+                      <div className="text-[11px] text-[#475569] mt-0.5 leading-relaxed">resume-scan ranks all matching roles across any company inside your selected locations + work modes</div>
                     </button>
                   </div>
 

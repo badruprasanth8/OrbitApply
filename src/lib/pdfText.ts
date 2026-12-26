@@ -174,7 +174,7 @@ export async function extractResumeTextSmart(file: File): Promise<SmartExtractio
   }
   // offline resilience: vector PDFs and DOCX still extract entirely in-browser
   if (/\.(png|jpe?g|webp)$/i.test(file.name)) {
-    throw new Error('OCR needs the OrbitApply backend running — start the app and try again');
+    throw new Error('OCR needs the resume-scan backend running — start the app and try again');
   }
   return { text: await extractResumeText(file), engine: 'client-fallback' };
 }

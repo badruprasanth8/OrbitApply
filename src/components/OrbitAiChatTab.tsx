@@ -361,7 +361,7 @@ export function OrbitAiChatTab({
       ]);
     } catch {
       msgId += 1;
-      setMessages((m) => [...m, { id: msgId, role: 'assistant', text: 'Copilot unreachable — is the OrbitApply server running?', failed: true }]);
+      setMessages((m) => [...m, { id: msgId, role: 'assistant', text: 'Copilot unreachable — is the resume-scan server running?', failed: true }]);
     } finally {
       setThinking(false);
     }

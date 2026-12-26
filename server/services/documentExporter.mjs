@@ -138,7 +138,7 @@ export async function exportDocxBuffer(profile, design = {}) {
     : [...headerParas, ...skillParas, ...mainParas];
 
   const doc = new Document({
-    creator: 'OrbitApply',
+    creator: 'resume-scan',
     title: `${profile.fullName ?? 'Resume'} — Resume`,
     sections: [{
       properties: {

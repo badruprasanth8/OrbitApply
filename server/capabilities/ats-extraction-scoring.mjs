@@ -340,7 +340,7 @@ export const handlers = {
     if (penalty) findings.push(finding('score-page-fit', 'warn', `Page fill is about ${fit.fillPct}%, which costs ${plural(penalty, 'point')}.`));
     return report(
       capability,
-      `ATS readiness score: ${score}/100 (${band}). This is OrbitApply's own rule-based estimate, not a score from any employer's system.`,
+      `ATS readiness score: ${score}/100 (${band}). This is resume-scan's own rule-based estimate, not a score from any employer's system.`,
       findings,
       { score, band, status: score >= 80 ? 'pass' : score >= 60 ? 'warn' : 'fail', pageFitPenalty: penalty, components: components.map(({ advice: _advice, ...c }) => c) },
     );

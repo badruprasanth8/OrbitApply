@@ -1,6 +1,8 @@
 # Declarative AI capability system
 
-OrbitApply's AI feature surface is data-driven. A capability is a YAML manifest in `capabilities/<lane>/<id>.yaml`; the runtime hot-reloads bundled manifests and user overlays from `$ORBIT_DATA_DIR/capabilities` on every request. Adding a capability must never require editing router arrays, UI chip arrays, or copilot category maps.
+resume-scan's AI feature surface is data-driven. A capability is a YAML manifest in `capabilities/<lane>/<id>.yaml`; the runtime hot-reloads bundled manifests and user overlays from `$ORBIT_DATA_DIR/capabilities` on every request. Adding a capability must never require editing router arrays, UI chip arrays, or copilot category maps.
+
+The shipped catalog contains **120 validated capabilities across 12 lanes**. The declarative router takes precedence over the legacy deterministic copilot fallback, so behavior is selected from versioned manifests rather than hard-coded command branches. Parsed registries are cached by file path/mtime/size fingerprint; edits and overlays still hot-reload because any filesystem change invalidates the cache.
 
 ## Non-negotiable trust pipeline
 

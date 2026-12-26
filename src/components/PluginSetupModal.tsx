@@ -106,7 +106,7 @@ export function PluginSetupModal({
     {
       icon: KeyRound,
       title: 'Enter the pairing code',
-      body: 'Click the OrbitApply icon in the Chrome toolbar and type this code:',
+      body: 'Click the resume-scan icon in the Chrome toolbar and type this code:',
     },
   ];
 

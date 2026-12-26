@@ -177,7 +177,7 @@ export const handlers = {
     if (skills.length === 0) {
       return capabilityText(
         capability,
-        'Your profile has no verified skills to reorder. Add your real skills first — OrbitApply will never inject unverified skills from a job description.',
+        'Your profile has no verified skills to reorder. Add your real skills first — resume-scan will never inject unverified skills from a job description.',
         { data: { deterministic: true, applied: false, reason: 'no-verified-skills' } },
       );
     }
@@ -465,7 +465,7 @@ export const handlers = {
     const capped = enforceOutreachCap(rawNote, 300);
     return capabilityText(
       capability,
-      `Drafted a deterministic recruiter outreach message (${capped.text.length}/300 chars). Review and approve before sending externally — OrbitApply never auto-sends outreach.`,
+      `Drafted a deterministic recruiter outreach message (${capped.text.length}/300 chars). Review and approve before sending externally — resume-scan never auto-sends outreach.`,
       {
         draftOnly: true,
         approvalRequired: !ctx.approved,
@@ -527,7 +527,7 @@ export const handlers = {
         draft = `My target minimum compensation is ${profile.minSalary}, open to discussing total compensation, fixed/variable structure, and role scope.`;
       } else {
         missingFacts.push('minSalary');
-        draft = 'Please add your verified compensation expectation in your profile before answering salary questions — OrbitApply will not guess your target pay.';
+        draft = 'Please add your verified compensation expectation in your profile before answering salary questions — resume-scan will not guess your target pay.';
       }
     } else if (/(notice period|start date|availability|earliest)/i.test(qLower)) {
       if (profile.noticePeriod) {
@@ -624,7 +624,7 @@ export const handlers = {
 
     return capabilityText(
       capability,
-      'Drafted a deterministic referral request message grounded in your verified profile. Review and send manually — OrbitApply never messages contacts automatically.',
+      'Drafted a deterministic referral request message grounded in your verified profile. Review and send manually — resume-scan never messages contacts automatically.',
       {
         draftOnly: true,
         approvalRequired: !ctx.approved,

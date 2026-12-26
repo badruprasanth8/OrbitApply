@@ -173,9 +173,9 @@ export function AccountsWorkspace({
                 <p className="text-sm text-[#475569] leading-relaxed">
                   {account.email ? (
                     <>Sign in as <span className="text-[#0F172A] font-medium">{account.email}</span> so verification codes and
-                    employer replies reach OrbitApply. The sign-in window opens in your own browser — your password never passes through the app.</>
+                    employer replies reach resume-scan. The sign-in window opens in your own browser — your password never passes through the app.</>
                   ) : (
-                    <>Sign in so verification codes and employer replies reach OrbitApply. The sign-in window opens in your own
+                    <>Sign in so verification codes and employer replies reach resume-scan. The sign-in window opens in your own
                     browser — your password never passes through the app. Set the email address below first.</>
                   )}
                 </p>

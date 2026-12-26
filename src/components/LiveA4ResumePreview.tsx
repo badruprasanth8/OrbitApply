@@ -247,7 +247,7 @@ export function LiveA4ResumePreview({
         notify?.('Editable Word document downloaded — open in Word or Google Docs');
       }
     } catch {
-      notify?.('Export failed — is the OrbitApply server running?');
+      notify?.('Export failed — is the resume-scan server running?');
     } finally {
       setExporting(null);
     }

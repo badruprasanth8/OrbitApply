@@ -116,7 +116,7 @@ export function OrbitAiCopilot({
         ]);
       }
     } catch {
-      setError('Copilot unreachable — is the OrbitApply server running?');
+      setError('Copilot unreachable — is the resume-scan server running?');
     } finally {
       setThinking(false);
     }
