@@ -416,6 +416,27 @@ describe(`${LANE} capability lane`, () => {
     });
     expect(embeddedValidWord.noOp).toBe(true);
     expect(embeddedValidWord.patch).toEqual({});
+
+    const firstExperienceOrdinal = await executeCapability({
+      id: 'edit-experience',
+      message: 'revise the first experience role is Senior QA Engineer; company is Globex',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-first-experience-ordinal', profileId: 'p1',
+    });
+    expect(firstExperienceOrdinal.patch.profile.experienceOp).toMatchObject({ id: 'e1', role: 'Senior QA Engineer', company: 'Globex' });
+
+    const punctuatedTargetId = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience role is Support Engineer; highlights: Built reliable systems. ID is e2.',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-punctuated-target-id', profileId: 'p1',
+    });
+    expect(punctuatedTargetId.patch.profile.experienceOp).toMatchObject({ id: 'e2', highlights: ['Built reliable systems.'] });
+
+    const multilineNamePunctuation = await executeCapability({
+      id: 'update-identity',
+      message: 'full name is John Smith Jr.\nemail is john@example.com',
+      profile: profile(), sessionId: 'parse-multiline-name-punctuation', profileId: 'p1',
+    });
+    expect(multilineNamePunctuation.patch.profile.identity).toEqual({ fullName: 'John Smith Jr.', email: 'john@example.com' });
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {

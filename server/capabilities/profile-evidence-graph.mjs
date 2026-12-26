@@ -94,7 +94,7 @@ function parseEducationText(message) {
 }
 
 function splitTrailingExperienceId(text) {
-  const match = /(?:^|[,;.\r\n]\s*)(?:experience\s+id|id)(?:\s+(?:to|is)\s+|\s*[:=]\s*)([A-Za-z0-9_-]{1,80})\s*$/i.exec(text);
+  const match = /(?:^|[,;.\r\n]\s*)(?:experience\s+id|id)(?:\s+(?:to|is)\s+|\s*[:=]\s*)([A-Za-z0-9_-]{1,80})[.!?]?\s*$/i.exec(text);
   if (!match) return { text, id: null };
   return { text, id: match[1] };
 }
@@ -153,7 +153,7 @@ function profileEvidenceMap(profile) {
 
 function normalizeIdentityCommand(message) {
   const keyPattern = FIELD_NAMES.map(escapeRx).join('|');
-  return commandText(message).replace(new RegExp(`\\.\\s+(?=(?:${keyPattern})(?:\\s+(?:to|is|are)\\s+|\\s*[:=]\\s*))`, 'gi'), '; ');
+  return commandText(message).replace(new RegExp(`\\.[ \\t]+(?=(?:${keyPattern})(?:\\s+(?:to|is|are)\\s+|\\s*[:=]\\s*))`, 'gi'), '; ');
 }
 
 function mutateIdentity({ capability, ctx }) {
@@ -207,13 +207,14 @@ export const handlers = {
     if (explicitId && !existing.some((item) => str(item.id) === explicitId)) {
       return capabilityText(capability, `Experience id “${explicitId}” does not exist in this profile. I will not create or overwrite an entry from an ambiguous edit; use an existing id or omit it to edit the first experience.`, { data: { action: 'needs-user-input', unknownExperienceId: explicitId } });
     }
-    if (!explicitId && existing.length > 1) {
+    const ordinalId = !explicitId && /\b(?:first|1st)\s+(?:experience|job|role|entry)\b/i.test(commandText(ctx.message)) ? existing[0]?.id : null;
+    if (!explicitId && !ordinalId && existing.length > 1) {
       return capabilityText(capability, 'Multiple experience entries exist, so I need a valid target experience id before editing. I will not guess which job to overwrite.', { data: { action: 'needs-user-input' } });
     }
-    const id = explicitId ?? existing[0]?.id;
+    const id = explicitId ?? ordinalId ?? existing[0]?.id;
     if (!exp || !id) return capabilityText(capability, 'I need the target experience id (or at least one existing experience) plus explicit replacement facts. I will not infer edits from context alone.', { data: { action: 'needs-user-input' } });
     if (explicitId && Array.isArray(exp.highlights)) {
-      const trailingIdRx = new RegExp(`\\s*(?:[,;|]\\s*)?(?<![A-Za-z0-9_])(?:experience\\s+id|id)(?:\\s+(?:to|is)\\s+|\\s*[:=]\\s*)${escapeRx(explicitId)}\\s*$`, 'i');
+      const trailingIdRx = new RegExp(`\\s*(?:[,;|]\\s*)?(?<![A-Za-z0-9_])(?:experience\\s+id|id)(?:\\s+(?:to|is)\\s+|\\s*[:=]\\s*)${escapeRx(explicitId)}[.!?]?\\s*$`, 'i');
       exp.highlights = exp.highlights
         .map((highlight) => String(highlight).replace(trailingIdRx, '').trim())
         .filter(Boolean);
