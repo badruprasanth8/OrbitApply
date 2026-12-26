@@ -11,7 +11,7 @@ import { AtsScorePill, AtsBreakdownDrawer } from './AtsBreakdown';
 
 /** IntersectionObserver lazy-mounted thumbnail: the heavy self-laying-out
  *  document only compiles + mounts when the card scrolls into view — opening
- *  the 24-template gallery stays instantaneous. scale(0.298) live preview. */
+ *  the 50-template gallery stays instantaneous. scale(0.298) live preview. */
 function LazyTemplateThumb({ profile, design, templateId, thumbScale = 0.298 }: { profile: ResumeProfile; design: ResumeDesignConfig; templateId: string; thumbScale?: number }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);

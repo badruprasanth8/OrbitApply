@@ -1,3 +1,5 @@
+import type { GENERATED_TEMPLATE_IDS } from './lib/generated/templateCatalog.generated';
+
 export type AccountProvider = 'google' | 'hotmail' | 'email' | 'linkedin';
 
 export type WorkspaceMode = 'status' | 'studio' | 'orbitai' | 'workflows' | 'market' | 'autopilot' | 'analytics' | 'ailab';
@@ -26,32 +28,7 @@ export interface ExperienceItem {
   highlights: string[];
 }
 
-export type ResumeTemplateId =
-  | 'classic-ats'
-  | 'atlantic-split'
-  | 'editorial-slate'
-  | 'tech-mono'
-  | 'executive-minimal'
-  | 'plum-studio'
-  | 'nordic-clean'
-  | 'swiss-grid'
-  | 'emerald-split'
-  | 'terracotta-warm'
-  | 'royal-violet'
-  | 'harvard-academic'
-  | 'silicon-compact'
-  | 'obsidian-gold'
-  | 'coral-horizon'
-  | 'geneva-minimal'
-  | 'stockholm-duo'
-  | 'saffron-studio'
-  | 'bordeaux-boardroom'
-  | 'vanguard-leadership'
-  | 'systems-architect'
-  | 'opensource-dev'
-  | 'europass-editorial'
-  | 'research-vita';
-
+export type ResumeTemplateId = (typeof GENERATED_TEMPLATE_IDS)[number];
 export type ResumeTemplateCategory = 'Simple' | 'Modern' | 'Creative' | 'Executive' | 'Technical' | 'International';
 
 export type ResumeSectionKey = 'summary' | 'experience' | 'skills' | 'projects' | 'education' | 'certificates' | 'languages' | 'awards' | 'interests' | 'courses' | 'publications' | 'references' | 'custom';
@@ -61,6 +38,62 @@ export interface ExtraResumeSection {
   key: ResumeSectionKey;
   title: string;
   items: Array<{ id: string; heading: string; subheading: string; date: string; description: string }>;
+}
+
+/** Exact parametric rendering tokens carried by template presets. These are
+ * renderer inputs (never copied HTML/CSS/assets) that let one shared engine
+ * reproduce measured catalog layouts faithfully. */
+export interface ResumeStyleTokens {
+  pageBg?: string;
+  bodyText?: string;
+  mutedText?: string;
+  headerBg?: string;
+  headerText?: string;
+  headerSubtext?: string;
+  headerAlign?: 'left' | 'center';
+  headerPhotoPosition?: 'left' | 'right' | 'center';
+  contactOrder?: Array<'email' | 'phone' | 'location' | 'linkedin' | 'github' | 'web'>;
+  contactArrangement?: 'wrap' | 'grid' | 'column';
+  contactDisplay?: 'icon' | 'bullet' | 'verticalBar' | 'none';
+  accentuateName?: boolean;
+  photoSizeMm?: number;
+  mixSequence?: Array<{ type: 'full'; section: string } | { type: 'columns'; left: string[]; right: string[] }>;
+  mergeProfileWithHeader?: boolean;
+  photoPositionInColumn?: 'left' | 'center' | 'right';
+  photoShape?: 'circle' | 'rounded' | 'square' | 'portrait';
+  decorativeBorder?: 'none' | 'neon-frame' | 'vivid-frame' | 'botanical-left' | 'botanical-corners' | 'botanical-full' | 'simple-frame';
+  headerShowRule?: boolean;
+  jobTitlePosition?: 'below' | 'sameLine';
+  jobTitleStyle?: 'normal' | 'italic';
+  nameFontFamily?: string;
+  nameFontPt?: number;
+  jobTitleFontPt?: number;
+  sectionHeadingFontPt?: number;
+  entryTitleFontPt?: number;
+  headingAlign?: 'left' | 'center';
+  headingVariant?: 'line' | 'thinLine' | 'underline' | 'topBottomLine' | 'thickShortUnderline' | 'zigZagLine' | 'simple' | 'box';
+  headingBoxBg?: string;
+  headingBoxText?: string;
+  sidebarHeadingBoxBg?: string;
+  sidebarHeadingBoxText?: string;
+  entryBodyIndentMm?: number;
+  entrySubtitleStyle?: 'normal' | 'italic' | 'bold';
+  entryDisplayMode?: 'dateLocationRight' | 'dateLocationLeft' | 'dateLocationBelow' | 'dateContentLocation' | 'fullWidth';
+  jobTitleBeforeEmployer?: boolean;
+  skillGridColumns?: 2 | 3;
+  skillBubbleStyle?: 'soft' | 'solid';
+  languageDisplayMode?: 'grid' | 'level' | 'text';
+  languageGridColumns?: number;
+  languageSubinfoSeparator?: 'dash' | 'colon' | 'bracket';
+  certificateSubinfoSeparator?: 'dash' | 'colon' | 'bracket';
+  interestSubinfoSeparator?: 'dash' | 'colon' | 'bracket';
+  certificateDisplayMode?: 'grid' | 'text';
+  certificateGridColumns?: number;
+  interestDisplayMode?: 'grid' | 'text';
+  interestGridColumns?: number;
+  interestTextSeparator?: string;
+  railSections?: string[];
+  mainSections?: string[];
 }
 
 export interface ResumeDesignConfig {
@@ -74,12 +107,12 @@ export interface ResumeDesignConfig {
   lineHeight: number;
   marginXMm: number;
   marginYMm: number;
-  fontFamily: 'DM Sans' | 'Inter' | 'Plus Jakarta Sans' | 'IBM Plex Sans' | 'Space Grotesk' | 'Source Serif 4' | 'Georgia' | 'JetBrains Mono' | 'Source Sans 3' | 'Lato' | 'Merriweather' | 'Libre Baskerville';
+  fontFamily: string;
   accentColor: string;
   headingIconStyle: 'none' | 'outline' | 'filled';
   headingUppercase: boolean;
   sectionOrder: ResumeSectionKey[];
-  headingFontFamily?: 'DM Sans' | 'Playfair Display' | 'Source Serif 4' | 'Plus Jakarta Sans' | 'Space Grotesk' | 'Georgia' | 'JetBrains Mono' | 'IBM Plex Sans' | 'Merriweather' | 'Libre Baskerville' | 'Inter';
+  headingFontFamily?: string;
   colorMode?: 'accent' | 'banner' | 'soft-tint';
   paperTint?: 'pure-white' | 'warm-ivory';
   headingStyle?: 'underline' | 'left-bar' | 'pill' | 'double-rule' | 'minimal' | 'boxed' | 'thick-rule' | 'dotted' | 'none' | 'centered-rules';
@@ -104,6 +137,7 @@ export interface ResumeDesignConfig {
       one click; round-trips verbatim like accentTargets/footer and wins over
       the derived single-accent colors in the customization bridge. */
   paletteColors?: { primary?: string; accent?: string; sidebarBg?: string; sidebarText?: string; tintedBg?: string };
+  styleTokens?: ResumeStyleTokens;
 }
 
 export interface ResumeProfile {

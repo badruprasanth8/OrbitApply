@@ -22,7 +22,9 @@
     "dist:mac": "npm run build:vite && electron-builder --mac",
     "dist:linux": "npm run build:vite && electron-builder --linux",
     "dist:dir": "npm run build:vite && electron-builder --dir",
-    "pack": "npm run build:vite && electron-builder --dir"
+    "pack": "npm run build:vite && electron-builder --dir",
+    "generate:templates": "node scripts/gen-template-presets.mjs",
+    "validate:templates": "node scripts/validate-template-renders.mjs"
   },
   "dependencies": {
     "@browserbasehq/stagehand": "3.7.5",

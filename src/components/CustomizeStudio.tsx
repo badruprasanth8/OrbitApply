@@ -37,8 +37,8 @@ const SECTION_LABELS: Record<ResumeSectionKey, { label: string; icon: ResumeIcon
   custom: { label: 'Custom', icon: 'custom' },
 };
 
-const BODY_FONTS = ['DM Sans', 'Inter', 'Plus Jakarta Sans', 'IBM Plex Sans', 'Space Grotesk', 'Source Serif 4', 'Georgia', 'JetBrains Mono', 'Source Sans 3', 'Lato', 'Merriweather', 'Libre Baskerville'] as const;
-const HEADING_FONTS = ['DM Sans', 'Playfair Display', 'Source Serif 4', 'Plus Jakarta Sans', 'Space Grotesk', 'Georgia', 'JetBrains Mono', 'IBM Plex Sans', 'Merriweather', 'Libre Baskerville', 'Inter'] as const;
+const BODY_FONTS = ['DM Sans', 'Inter', 'Plus Jakarta Sans', 'IBM Plex Sans', 'Space Grotesk', 'Source Serif 4', 'Georgia', 'JetBrains Mono', 'Source Sans 3', 'Lato', 'Merriweather', 'Libre Baskerville', 'Shippori Mincho', 'Zen Kaku Gothic New'] as const;
+const HEADING_FONTS = ['DM Sans', 'Playfair Display', 'Source Serif 4', 'Plus Jakarta Sans', 'Space Grotesk', 'Georgia', 'JetBrains Mono', 'IBM Plex Sans', 'Merriweather', 'Libre Baskerville', 'Inter', 'Shippori Mincho', 'Zen Kaku Gothic New'] as const;
 
 /* ---------- authentic miniature wireframe driven by the template's real config ---------- */
 function TemplateWireframe({ template }: { template: ResumeTemplateMeta }) {

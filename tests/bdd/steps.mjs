@@ -550,10 +550,9 @@ export function buildRegistry() {
   r.register('the template gallery shows at least {int} templates', async (ctx, count) => {
     // the gallery renders one gallery-card per RESUME_TEMPLATES registry entry —
     // verify both ends of that contract against the real sources
-    const design = await readSrc('src/lib/resumeDesign.ts');
-    const block = design.slice(design.indexOf('RESUME_TEMPLATES'));
-    const n = (block.match(/\bid:\s*'/g) ?? []).length;
-    assert(n >= Number(count), `RESUME_TEMPLATES registry has ${n} templates, expected >= ${count}`);
+    const index = JSON.parse(await readSrc('templates/index.json'));
+    const n = (index.templates ?? []).length;
+    assert(n >= Number(count), `template index has ${n} templates, expected >= ${count}`);
     const gallery = await readSrc('src/components/TemplateGallery.tsx');
     assert(gallery.includes('gallery-card-'), 'TemplateGallery does not render gallery-card entries');
   });

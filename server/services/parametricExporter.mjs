@@ -45,7 +45,12 @@ export function resolveServerCustomization(body) {
   const showPhoto = Boolean(body?.profile?.showPhoto);
   const bridged = customizationFromLegacy(design, showPhoto);
   const preset = design.templateId ? loadTemplatePreset(design.templateId) : null;
-  return preset ? mergeCustomization(preset.customization, bridged) : bridged;
+  if (!preset) return bridged;
+  const hasOverrides = Object.keys(design ?? {}).some((k) => k !== 'templateId');
+  if (!hasOverrides) {
+    return { ...preset.customization, showPhoto: showPhoto && preset.customization.showPhoto };
+  }
+  return mergeCustomization(preset.customization, bridged);
 }
 
 export function compileSheetHtml(profile, customization) {

@@ -2,123 +2,253 @@
   "templates": [
     {
       "id": "classic-ats",
-      "name": "Classic ATS",
+      "name": "Classic Clear",
       "file": "templates/classic-ats.json"
     },
     {
-      "id": "nordic-clean",
-      "name": "Nordic Clean",
-      "file": "templates/nordic-clean.json"
-    },
-    {
-      "id": "harvard-academic",
-      "name": "Harvard Academic",
-      "file": "templates/harvard-academic.json"
-    },
-    {
-      "id": "geneva-minimal",
-      "name": "Geneva Minimal",
-      "file": "templates/geneva-minimal.json"
-    },
-    {
       "id": "atlantic-split",
-      "name": "Atlantic Slate",
+      "name": "Atlantic Blue",
       "file": "templates/atlantic-split.json"
     },
     {
+      "id": "mercury-flow",
+      "name": "Mercury Flow",
+      "file": "templates/mercury-flow.json"
+    },
+    {
+      "id": "true-blue",
+      "name": "True Blue",
+      "file": "templates/true-blue.json"
+    },
+    {
       "id": "editorial-slate",
-      "name": "Editorial Slate",
+      "name": "Editorial Rule",
       "file": "templates/editorial-slate.json"
     },
     {
-      "id": "swiss-grid",
-      "name": "Swiss Grid",
-      "file": "templates/swiss-grid.json"
+      "id": "quicksilver",
+      "name": "Quicksilver",
+      "file": "templates/quicksilver.json"
     },
     {
-      "id": "emerald-split",
-      "name": "Emerald Split",
-      "file": "templates/emerald-split.json"
+      "id": "saffron-line",
+      "name": "Saffron Line",
+      "file": "templates/saffron-line.json"
     },
     {
-      "id": "stockholm-duo",
-      "name": "Stockholm Duo",
-      "file": "templates/stockholm-duo.json"
+      "id": "steady-form",
+      "name": "Steady Form",
+      "file": "templates/steady-form.json"
     },
     {
-      "id": "plum-studio",
-      "name": "Plum Atelier",
-      "file": "templates/plum-studio.json"
+      "id": "precision-line",
+      "name": "Precision Line",
+      "file": "templates/precision-line.json"
     },
     {
-      "id": "terracotta-warm",
-      "name": "Terracotta Warm",
-      "file": "templates/terracotta-warm.json"
+      "id": "hunter-green",
+      "name": "Hunter Green",
+      "file": "templates/hunter-green.json"
     },
     {
-      "id": "royal-violet",
-      "name": "Royal Violet",
-      "file": "templates/royal-violet.json"
+      "id": "cobalt-edge",
+      "name": "Cobalt Edge",
+      "file": "templates/cobalt-edge.json"
     },
     {
-      "id": "coral-horizon",
-      "name": "Coral Horizon",
-      "file": "templates/coral-horizon.json"
+      "id": "silver-banner",
+      "name": "Silver Banner",
+      "file": "templates/silver-banner.json"
     },
     {
-      "id": "saffron-studio",
-      "name": "Saffron Studio",
-      "file": "templates/saffron-studio.json"
+      "id": "slate-focus",
+      "name": "Slate Focus",
+      "file": "templates/slate-focus.json"
+    },
+    {
+      "id": "classic-serif",
+      "name": "Classic Serif",
+      "file": "templates/classic-serif.json"
+    },
+    {
+      "id": "condensed-rule",
+      "name": "Condensed Rule",
+      "file": "templates/condensed-rule.json"
+    },
+    {
+      "id": "atlantic-horizon",
+      "name": "Atlantic Horizon",
+      "file": "templates/atlantic-horizon.json"
+    },
+    {
+      "id": "azure-line",
+      "name": "Azure Line",
+      "file": "templates/azure-line.json"
+    },
+    {
+      "id": "refined",
+      "name": "Refined",
+      "file": "templates/refined.json"
+    },
+    {
+      "id": "sage-green",
+      "name": "Sage Green",
+      "file": "templates/sage-green.json"
+    },
+    {
+      "id": "classic-portrait",
+      "name": "Classic Portrait",
+      "file": "templates/classic-portrait.json"
+    },
+    {
+      "id": "leaves",
+      "name": "Leaves",
+      "file": "templates/leaves.json"
+    },
+    {
+      "id": "atlantic-standard",
+      "name": "Atlantic Standard",
+      "file": "templates/atlantic-standard.json"
+    },
+    {
+      "id": "classic-pure",
+      "name": "Classic Pure",
+      "file": "templates/classic-pure.json"
+    },
+    {
+      "id": "obsidian-edge",
+      "name": "Obsidian Edge",
+      "file": "templates/obsidian-edge.json"
+    },
+    {
+      "id": "even-line",
+      "name": "Even Line",
+      "file": "templates/even-line.json"
+    },
+    {
+      "id": "corporate",
+      "name": "Corporate",
+      "file": "templates/corporate.json"
     },
     {
       "id": "executive-minimal",
-      "name": "Executive Minimal",
+      "name": "Executive",
       "file": "templates/executive-minimal.json"
     },
     {
-      "id": "obsidian-gold",
-      "name": "Obsidian Gold",
-      "file": "templates/obsidian-gold.json"
+      "id": "atlantic-crest",
+      "name": "Atlantic Crest",
+      "file": "templates/atlantic-crest.json"
     },
     {
-      "id": "bordeaux-boardroom",
-      "name": "Bordeaux Boardroom",
-      "file": "templates/bordeaux-boardroom.json"
+      "id": "calm-blue",
+      "name": "Calm Blue",
+      "file": "templates/calm-blue.json"
     },
     {
-      "id": "vanguard-leadership",
-      "name": "Vanguard Leadership",
-      "file": "templates/vanguard-leadership.json"
+      "id": "compact-serif",
+      "name": "Compact Serif",
+      "file": "templates/compact-serif.json"
+    },
+    {
+      "id": "pure-baseline",
+      "name": "Pure Baseline",
+      "file": "templates/pure-baseline.json"
+    },
+    {
+      "id": "neutral-gray",
+      "name": "Neutral Gray",
+      "file": "templates/neutral-gray.json"
+    },
+    {
+      "id": "neon-green",
+      "name": "Neon Green",
+      "file": "templates/neon-green.json"
+    },
+    {
+      "id": "happy",
+      "name": "Happy",
+      "file": "templates/happy.json"
+    },
+    {
+      "id": "split-rule",
+      "name": "Split Rule",
+      "file": "templates/split-rule.json"
     },
     {
       "id": "tech-mono",
-      "name": "Tech Mono",
+      "name": "Mono Underline",
       "file": "templates/tech-mono.json"
     },
     {
-      "id": "silicon-compact",
-      "name": "Silicon Compact",
-      "file": "templates/silicon-compact.json"
+      "id": "classic-slate",
+      "name": "Classic Slate",
+      "file": "templates/classic-slate.json"
     },
     {
-      "id": "systems-architect",
-      "name": "Systems Architect",
-      "file": "templates/systems-architect.json"
+      "id": "sandstone-dual",
+      "name": "Sandstone Dual",
+      "file": "templates/sandstone-dual.json"
     },
     {
-      "id": "opensource-dev",
-      "name": "Open-Source Dev",
-      "file": "templates/opensource-dev.json"
+      "id": "coral-navy",
+      "name": "Coral Navy",
+      "file": "templates/coral-navy.json"
     },
     {
-      "id": "europass-editorial",
-      "name": "Europass Editorial",
-      "file": "templates/europass-editorial.json"
+      "id": "confident-grid",
+      "name": "Confident Grid",
+      "file": "templates/confident-grid.json"
     },
     {
-      "id": "research-vita",
-      "name": "Research Vita",
-      "file": "templates/research-vita.json"
+      "id": "compact-grid",
+      "name": "Compact Grid",
+      "file": "templates/compact-grid.json"
+    },
+    {
+      "id": "royal-blue",
+      "name": "Royal Blue",
+      "file": "templates/royal-blue.json"
+    },
+    {
+      "id": "designer",
+      "name": "Designer",
+      "file": "templates/designer.json"
+    },
+    {
+      "id": "minty",
+      "name": "Minty",
+      "file": "templates/minty.json"
+    },
+    {
+      "id": "flower",
+      "name": "Flower",
+      "file": "templates/flower.json"
+    },
+    {
+      "id": "cobalt-header",
+      "name": "Cobalt Header",
+      "file": "templates/cobalt-header.json"
+    },
+    {
+      "id": "olive-ash",
+      "name": "Olive Ash",
+      "file": "templates/olive-ash.json"
+    },
+    {
+      "id": "mercury-panel",
+      "name": "Mercury Panel",
+      "file": "templates/mercury-panel.json"
+    },
+    {
+      "id": "rose-letter",
+      "name": "Rose Letter",
+      "file": "templates/rose-letter.json"
+    },
+    {
+      "id": "maroon-rule",
+      "name": "Maroon Rule",
+      "file": "templates/maroon-rule.json"
     }
   ]
 }

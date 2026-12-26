@@ -1,6 +1,6 @@
 /**
  * Template preset access — `templates/*.json` are the pure-JSON source of
- * truth for the 24-template gallery. The client consumes them through the
+ * truth for the 50-template FlowCV replica gallery. The client consumes them through the
  * generated static registry (synced by scripts/gen-template-presets.mjs,
  * equality enforced by a contract test); the server reads the JSON files
  * from disk. Both sides trace back to the same files.
@@ -31,6 +31,13 @@ export function resolveCustomization(design: Partial<ResumeDesignConfig> | null 
   const preset = templateId ? presets.get(templateId) : null;
   const bridged = customizationFromLegacy(design, showPhoto);
   if (!preset) return bridged;
+  // A bare { templateId } export/preview request must use the JSON preset
+  // verbatim: the total legacy bridge otherwise fills every unspecified key
+  // with defaults and silently erases the preset it was supposed to anchor.
+  const hasOverrides = Object.keys(design ?? {}).some((k) => k !== 'templateId');
+  if (!hasOverrides) {
+    return { ...preset.customization, showPhoto: Boolean(showPhoto) && preset.customization.showPhoto };
+  }
   return mergeCustomization(preset.customization, bridged);
 }
 

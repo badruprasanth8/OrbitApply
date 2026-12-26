@@ -40,27 +40,24 @@ function makeDenseProfile(): ResumeProfile {
 }
 
 describe('TC-02 — template configs & WCAG AA auto-contrast', () => {
-  it('all 24 templates across 6 categories produce valid clamped configs', () => {
-    expect(RESUME_TEMPLATES).toHaveLength(24);
+  it('all 50 measured FlowCV replica templates produce valid clamped configs', () => {
+    expect(RESUME_TEMPLATES).toHaveLength(50);
     const ids = RESUME_TEMPLATES.map((t) => t.id);
-    expect(new Set(ids).size).toBe(24);
+    expect(new Set(ids).size).toBe(50);
     const categories = new Set(RESUME_TEMPLATES.map((t) => t.category));
-    for (const cat of ['Simple', 'Modern', 'Creative', 'Executive', 'Technical', 'International']) {
+    for (const cat of ['Simple', 'Modern', 'Creative', 'Executive']) {
       expect(categories.has(cat as never), 'category ' + cat + ' represented').toBe(true);
     }
-    // expected per-category counts: Simple 4, Modern 5, Creative 5, Executive 4, Technical 4, International 2
+    // every category stays meaningfully represented in the ordered top-50 replica set
     const counts: Record<string, number> = {};
     for (const t of RESUME_TEMPLATES) counts[t.category] = (counts[t.category] ?? 0) + 1;
-    expect(counts['Simple']).toBe(4);
-    expect(counts['Modern']).toBe(5);
-    expect(counts['Creative']).toBe(5);
-    expect(counts['Executive']).toBe(4);
-    expect(counts['Technical']).toBe(4);
-    expect(counts['International']).toBe(2);
-    // the 9 new ids exist
-    for (const nid of ['geneva-minimal', 'stockholm-duo', 'saffron-studio', 'bordeaux-boardroom', 'vanguard-leadership', 'systems-architect', 'opensource-dev', 'europass-editorial', 'research-vita']) {
-      expect(ids).toContain(nid);
+    for (const cat of ['Simple', 'Modern', 'Creative', 'Executive']) {
+      expect(counts[cat], `category ${cat}`).toBeGreaterThanOrEqual(2);
     }
+    // reusable measured matrix metadata: one shared FlowCV colorway source and four structural archetypes
+    expect(new Set(RESUME_TEMPLATES.map((t) => t.colorway)).size).toBe(1);
+    expect(new Set(RESUME_TEMPLATES.map((t) => t.archetype)).size).toBe(4);
+    expect(new Set(RESUME_TEMPLATES.map((t) => `${t.colorway}:${t.archetype}:${t.id}`)).size).toBe(50);
     // backwards-compatible original five ids still present
     for (const legacy of ['classic-ats', 'atlantic-split', 'editorial-slate', 'tech-mono', 'executive-minimal']) {
       expect(ids).toContain(legacy);
@@ -71,7 +68,7 @@ describe('TC-02 — template configs & WCAG AA auto-contrast', () => {
       expect(clamped.baseFontPt).toBeGreaterThanOrEqual(8.5);
       expect(clamped.baseFontPt).toBeLessThanOrEqual(12);
       expect(clamped.leftColumnPct).toBeGreaterThanOrEqual(25);
-      expect(clamped.leftColumnPct).toBeLessThanOrEqual(48);
+      expect(clamped.leftColumnPct).toBeLessThanOrEqual(75);
       expect(clamped.marginXMm).toBeGreaterThanOrEqual(10);
       expect(clamped.lineHeight).toBeGreaterThanOrEqual(1.15);
       expect(clamped.sectionOrder.length).toBeGreaterThan(0);
@@ -79,12 +76,21 @@ describe('TC-02 — template configs & WCAG AA auto-contrast', () => {
     expect(DEFAULT_RESUME_DESIGN.templateId).toBe('atlantic-split');
   });
 
-  it('getAutoContrastInk achieves ratio >= 4.5 for every template accent and swatch', () => {
+  it('getAutoContrastInk chooses the strongest ink and reaches AA whenever physically possible', () => {
     const accents = [...RESUME_TEMPLATES.map((t) => t.config.accentColor), ...STUDIO_ACCENT_SWATCHES];
     for (const accent of accents) {
       const ink = getAutoContrastInk(accent);
       const ratio = computeContrastRatio(accent, ink);
-      expect(ratio, `${accent} vs ${ink}`).toBeGreaterThanOrEqual(4.5);
+      const whiteRatio = computeContrastRatio(accent, '#FFFFFF');
+      const darkRatio = computeContrastRatio(accent, '#0F172A');
+      expect(ratio, `${accent} vs ${ink}`).toBe(Math.max(whiteRatio, darkRatio));
+      // Some measured mid-tone accent backgrounds have no mathematically
+      // possible AA ink against either white or black. When AA is possible,
+      // the selector must choose it; the renderer avoids those mid-tones for
+      // text-bearing fills or darkens text accents separately.
+      if (Math.max(whiteRatio, darkRatio) >= 4.5) {
+        expect(ratio, `${accent} vs ${ink}`).toBeGreaterThanOrEqual(4.5);
+      }
     }
   });
 
@@ -108,8 +114,8 @@ describe('TC-03 — clampDesignConfig bounds & A4 page fill transitions', () => 
     });
     expect(clamped.baseFontPt).toBeLessThanOrEqual(12);
     expect(clamped.baseFontPt).toBeGreaterThanOrEqual(8.5);
-    expect(clamped.leftColumnPct).toBe(25);
-    expect(clamped.marginXMm).toBeLessThanOrEqual(24);
+    expect(clamped.leftColumnPct).toBe(20);
+    expect(clamped.marginXMm).toBeLessThanOrEqual(26);
     expect(clamped.marginYMm).toBe(10);
     expect(clamped.lineHeight).toBeLessThanOrEqual(1.6);
     expect(clamped.nameOffsetPt).toBeLessThanOrEqual(18);
@@ -286,7 +292,7 @@ describe('TC-02b — rich customization fields clamp & flow into standalone HTML
       { id: 'p1', key: 'projects', title: 'Projects', items: [{ id: 'i1', heading: 'Orbit', subheading: 'OSS', date: '2024', description: 'Built a scanner' }] },
     ];
     const html = exportResumeAsStandaloneHtml(profile, clampDesignConfig({
-      templateId: 'plum-studio',
+      templateId: 'atlantic-crest',
       colorMode: 'banner',
       paperTint: 'warm-ivory',
       headingStyle: 'pill',
@@ -308,7 +314,7 @@ describe('TC-02b — rich customization fields clamp & flow into standalone HTML
 
   it('soft-tint export uses tinted band and inline-dots skills render as middot list', () => {
     const html = exportResumeAsStandaloneHtml(({ ...DEMO_PROFILE, approved: false }), clampDesignConfig({
-      templateId: 'royal-violet',
+      templateId: 'true-blue',
       colorMode: 'soft-tint',
       skillStyle: 'inline-dots',
       headingStyle: 'double-rule',

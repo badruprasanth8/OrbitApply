@@ -1,0 +1,117 @@
+{
+  "schemaVersion": 2,
+  "sources": [
+    {
+      "name": "FlowCV public template system analysis",
+      "url": "https://flowcv.com/",
+      "dataset": "https://app.flowcv.com/pubcache/published-resume-templates",
+      "inspectedAt": "2026-12-26",
+      "sessionArtifacts": {
+        "analysisReport": "~/flowcv-template-analysis.md (not committed)",
+        "inventoryCsv": "~/flowcv-template-inventory.csv (not committed)",
+        "contactSheet": "~/flowcv-all-150-contact-sheet.jpg (not committed)"
+      }
+    }
+  ],
+  "flowcvQuantitativeFindings": {
+    "publishedTemplateCount": 150,
+    "uniqueCustomizationConfigs": 149,
+    "exactDuplicatePair": [
+      "Editorial Rule",
+      "Finance"
+    ],
+    "layoutCounts": {
+      "oneColumn": 87,
+      "twoColumn": 43,
+      "mixed": 20
+    },
+    "detailsPositionCounts": {
+      "top": 122,
+      "left": 23,
+      "right": 5
+    },
+    "photoEnabledCount": 64,
+    "distinctBodyFonts": 33,
+    "mostCommonBodyFonts": {
+      "Source Sans Pro": 27,
+      "Alegreya": 14,
+      "Jost": 10,
+      "Zilla Slab": 9,
+      "Work Sans": 8
+    },
+    "headingStyleCounts": {
+      "line": 44,
+      "box": 35,
+      "thickShortUnderline": 16,
+      "thinLine": 15,
+      "simple": 15,
+      "underline": 12,
+      "topBottomLine": 12,
+      "zigZagLine": 1
+    },
+    "pageFormat": "A4 for all inspected published templates"
+  },
+  "replicaScope": {
+    "templateCount": 50,
+    "selection": "first 50 templates in the ordered published catalog; all 50 names and normalized customization signatures are unique",
+    "compatibilityIds": [
+      "classic-ats",
+      "atlantic-split",
+      "editorial-slate",
+      "tech-mono",
+      "executive-minimal"
+    ],
+    "sourceMatrix": "templates/design-system/flowcv-replica-matrix.json",
+    "generatedCatalog": "templates/design-system/catalog-matrix.json",
+    "generatedClientRegistry": "src/lib/generated/templatePresets.generated.ts"
+  },
+  "normalizedMeasurementsCaptured": [
+    "details position, active layout, column widths, rail/main section assignment, exact mixed-layout section sequence",
+    "font family, body/name/job-title/section-heading/entry-title point sizes, line height",
+    "horizontal/vertical margins and normalized spacing scale",
+    "header alignment, photo visibility/shape/size/grayscale/position, job-title placement and style, contact arrangement and marker display",
+    "entry display mode and job-title/employer ordering",
+    "skill, language, certificate and interest display widgets including grid columns and level display",
+    "heading capitalization, icons and exact line/box/simple/short-rule/zigzag variant",
+    "light/strong color zones, page/body/text/heading/sidebar colors, accent targets",
+    "merge-profile-with-header expert behavior",
+    "entry body indentation, subtitle typography, full-width/date-content-location display semantics, and date/location placement",
+    "personal-details contact ordering, arrangement, and marker display",
+    "language/certificate/interest subinfo separators and text/grid/level display modes"
+  ],
+  "implementationDecisions": {
+    "renderer": "single shared parametric renderer used by preview, print, PDF and DOCX paths; no copied FlowCV HTML, CSS, images, fonts files, resume content or brand assets",
+    "topMastheadColumns": "top two-column templates use transparent measured content columns rather than incorrectly painting a sidebar rail",
+    "splitSidebars": "left sidebar templates are full-bleed colored rails with exact measured column percentages and internal margins",
+    "mixedLayouts": "mixed templates are full-width flows; localized side-by-side zones are rendered only where the measured sequence declares them",
+    "typography": "measured font names are loaded, including legacy Source Sans Pro/Source Serif Pro and Comfortaa creative name font",
+    "accessibility": "decorative accent colors remain measured; accent-colored text is darkened only when needed for WCAG AA readability",
+    "decorativeBorders": "botanical/art borders are original CSS geometric approximations informed by the measured visual role; proprietary FlowCV artwork is not copied"
+  },
+  "validationContract": {
+    "commands": [
+      "npx tsc --noEmit",
+      "npm test",
+      "npm run validate:templates",
+      "npm run build"
+    ],
+    "renderChecks": [
+      "packer completion",
+      "declared/rendered page parity",
+      "blank pages",
+      "horizontal overflow",
+      "vertical clipping",
+      "console/page errors",
+      "dense sidebar continuation",
+      "manual page breaks",
+      "long unbroken titles/contact URLs",
+      "proficiency-bar splitting"
+    ],
+    "latestExpectedCatalogCount": 50
+  },
+  "knownFidelityLimits": [
+    "decorative leaf/floral artwork is approximated with original CSS geometry rather than copied image assets",
+    "resume placeholder photos and profession-specific sample copy are not copied; user content determines the final density",
+    "education is constrained by OrbitApply's current plain-text profile model rather than a fully structured education-entry model"
+  ]
+}

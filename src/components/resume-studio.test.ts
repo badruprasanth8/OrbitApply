@@ -61,7 +61,7 @@ describe('TC-01 — validated 24-icon dual-variant SVG system', () => {
   });
 });
 
-describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon styles', () => {
+describe('TC-07 — LiveA4ResumePreview renders all 50 templates × 3 icon styles', () => {
   const profile = { ...DEMO_PROFILE, approved: false };
 
   it('renders exact 794px width and 1123px min-height A4 surface', () => {
@@ -74,7 +74,7 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
     expect(html).toContain('794×1123');
   });
 
-  it('renders the isolated iframe A4 surface across all 24 templates and all 3 icon styles', () => {
+  it('renders the isolated iframe A4 surface across all 50 templates and all 3 icon styles', () => {
     // single-source-of-truth renderer: the preview surface is an isolated <iframe srcDoc>
     // whose document is compiled from the SAME parametric engine (shared/resumeSheet.mjs
     // + templates/*.json presets) that print, PDF and DOCX export use — static markup cannot contain the compiled document
@@ -107,7 +107,7 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
     expect(html).toContain('Word (.docx)');
     expect(html).toContain('Print');
     expect(html).toContain('Copy Text');
-    expect(html).toContain('Atlantic Slate');
+    expect(html).toContain('Atlantic Blue');
   });
 
   it('sidebar-layout templates keep the candidate name and headline in the rendered measure payload', () => {
@@ -127,11 +127,23 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
   });
 
 
-  it('accent two-column sidebars use the dark sidebar background behind white text', () => {
-    const template = RESUME_TEMPLATES.find((t) => t.id === 'editorial-slate');
+  it('accent-mode split sidebars keep dark text on a light rail', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig({ ...template.config, colorMode: 'accent' }), false);
+    expect(customization.layout).toBe('sidebar-left');
+    expect(customization.sidebarFill).toBe('white');
+    const html = buildSheetDocumentHtml(profile, customization);
+    const configJson = html.match(/<script type="application\/json" id="resume-layout-config">([\s\S]*?)<\/script>/)?.[1];
+    const cfg = JSON.parse(configJson!);
+    expect(cfg.sidebarBg).toBe('transparent');
+    expect(cfg.sidebarBg).not.toBe(customization.colors.sidebarBg);
+  });
+
+  it('accent split sidebars use the measured dark sidebar background behind light text', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split');
     expect(template).toBeDefined();
     const customization = resolveCustomization(clampDesignConfig(template!.config), false);
-    expect(customization.layout).toBe('two-column');
+    expect(customization.layout).toBe('sidebar-left');
     expect(customization.sidebarFill).toBe('accent');
     const html = buildSheetDocumentHtml(profile, customization);
     const configJson = html.match(/<script type="application\/json" id="resume-layout-config">([\s\S]*?)<\/script>/)?.[1];
@@ -148,6 +160,153 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
       const customization = resolveCustomization(clampDesignConfig(template.config), false);
       const payload = buildMeasurePayload(profile, customization);
       expect(payload.side.join('\n'), `${template.id} must not duplicate identity in its sidebar`).not.toContain('data-block="sidebar-header"');
+      expect(payload.side.join('\n'), `${template.id} must not duplicate masthead contact details`).not.toContain('data-block="contact"');
     }
+  });
+
+  it('simple certificate/language/interest widgets preserve saved dates', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), false);
+    const datedProfile = {
+      ...profile,
+      extraSections: [{ id: 'certs', key: 'certificates' as const, title: 'Certifications', items: [{ id: 'c1', heading: 'AWS Certified Developer', subheading: 'Associate', date: '2024', description: '' }] }],
+    };
+    const html = [...buildMeasurePayload(datedProfile, customization).main, ...buildMeasurePayload(datedProfile, customization).side].join('\n');
+    expect(html).toContain('AWS Certified Developer');
+    expect(html).toContain('Associate');
+    expect(html).toContain('2024');
+  });
+
+  it('hidden summaries are also suppressed from merged mastheads', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'cobalt-header')!;
+    const customization = { ...resolveCustomization(clampDesignConfig(template.config), false), hiddenSections: ['summary'] };
+    const payload = buildMeasurePayload({ ...profile, summary: 'hidden summary sentinel' }, customization);
+    expect([...payload.main, ...payload.side].join('\n')).not.toContain('hidden summary sentinel');
+  });
+
+  it('blank or unknown language levels do not invent proficiency dots', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), false);
+    const languageProfile = {
+      ...profile,
+      showPhoto: false,
+      extraSections: [{ id: 'langs', key: 'languages' as const, title: 'Languages', items: [
+        { id: 'l1', heading: 'English', subheading: '', date: '', description: '' },
+        { id: 'l2', heading: 'Tamil', subheading: 'Mother tongue', date: '', description: '' },
+      ] }],
+    };
+    const payload = buildMeasurePayload(languageProfile, customization);
+    const html = [...payload.main, ...payload.side].join('\n');
+    expect(html).not.toContain('border-radius:50%');
+    expect(html).toContain('Mother tongue');
+  });
+
+  it('negated language notes do not produce fluency dots', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), false);
+    const languageProfile = {
+      ...profile,
+      showPhoto: false,
+      extraSections: [{ id: 'langs', key: 'languages' as const, title: 'Languages', items: [
+        { id: 'l1', heading: 'English', subheading: '', date: '', description: 'Not fluent' },
+        { id: 'l2', heading: 'Spanish', subheading: '', date: '', description: 'Not a fluent speaker' },
+      ] }],
+    };
+    const payload = buildMeasurePayload(languageProfile, customization);
+    const html = [...payload.main, ...payload.side].join('\n');
+    expect(html).not.toContain('border-radius:50%');
+    expect(html).toContain('Not fluent');
+    expect(html).toContain('Not a fluent speaker');
+  });
+
+  it('custom language subheadings take precedence over scoreable descriptions', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), false);
+    const languageProfile = {
+      ...profile,
+      showPhoto: false,
+      extraSections: [{ id: 'langs', key: 'languages' as const, title: 'Languages', items: [
+        { id: 'l1', heading: 'Tamil', subheading: 'Mother tongue', date: '', description: 'Conversational in writing' },
+      ] }],
+    };
+    const payload = buildMeasurePayload(languageProfile, customization);
+    const html = [...payload.main, ...payload.side].join('\n');
+    expect(html).not.toContain('border-radius:50%');
+    expect(html).toContain('Mother tongue');
+    expect(html).not.toContain('Conversational in writing');
+  });
+
+  it('mixed language proficiency labels render as text instead of order-dependent dots', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), false);
+    for (const label of ['C1 / fluent', 'Fluent / C1']) {
+      const languageProfile = {
+        ...profile,
+        showPhoto: false,
+        extraSections: [{ id: 'langs', key: 'languages' as const, title: 'Languages', items: [
+          { id: 'l1', heading: 'English', subheading: '', date: '', description: label },
+        ] }],
+      };
+      const payload = buildMeasurePayload(languageProfile, customization);
+      const html = [...payload.main, ...payload.side].join('\n');
+      expect(html, label).not.toContain('border-radius:50%');
+      expect(html, label).toContain(label);
+    }
+  });
+
+  it('proficiency-looking phrases do not receive inferred dot ratings', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), false);
+    const languageProfile = {
+      ...profile,
+      showPhoto: false,
+      extraSections: [{ id: 'langs', key: 'languages' as const, title: 'Languages', items: [
+        { id: 'l1', heading: 'English', subheading: '', date: '', description: 'Fluent in writing' },
+      ] }],
+    };
+    const payload = buildMeasurePayload(languageProfile, customization);
+    const html = [...payload.main, ...payload.side].join('\n');
+    expect(html).not.toContain('border-radius:50%');
+    expect(html).toContain('Fluent in writing');
+  });
+
+  it('recognized language proficiency in the description still renders as dots', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), false);
+    const languageProfile = {
+      ...profile,
+      showPhoto: false,
+      extraSections: [{ id: 'langs', key: 'languages' as const, title: 'Languages', items: [
+        { id: 'l1', heading: 'English', subheading: '', date: '2024', description: 'Fluent' },
+      ] }],
+    };
+    const payload = buildMeasurePayload(languageProfile, customization);
+    const html = [...payload.main, ...payload.side].join('\n');
+    expect((html.match(/border-radius:50%/g) ?? []).length).toBe(5);
+    expect(html).toContain('2024');
+  });
+
+  it('invalid inline photo data is omitted instead of rendering a broken image frame', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), true);
+    const brokenProfile = { ...profile, showPhoto: true, photoUrl: 'data:image/png;base64,not-valid-image-data' };
+    const brokenPayload = buildMeasurePayload(brokenProfile, customization);
+    expect([...brokenPayload.main, ...brokenPayload.side].join('\n')).not.toContain('<img');
+
+    const validPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const validProfile = { ...profile, showPhoto: true, photoUrl: validPng };
+    const validPayload = buildMeasurePayload(validProfile, customization);
+    expect([...validPayload.main, ...validPayload.side].join('\n')).toContain('<img');
+  });
+
+  it('two-column mastheads do not duplicate the photo inside the sidebar rail', () => {
+    const photoProfile = { ...profile, showPhoto: true, photoUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" />' };
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-crest')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), true);
+    expect(customization.layout).toBe('two-column');
+    expect(customization.showPhoto).toBe(true);
+    const payload = buildMeasurePayload(photoProfile, customization);
+    expect(payload.main.join('\n')).toContain('<img');
+    expect(payload.side.join('\n')).not.toContain('data-block="photo"');
   });
 });

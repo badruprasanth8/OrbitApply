@@ -54,21 +54,28 @@ export const DEFAULT_CUSTOMIZATION = {
 };
 
 function clampPct(n) {
-  return Math.max(20, Math.min(48, Math.round(n)));
+  return Math.max(20, Math.min(75, Math.round(n)));
 }
 
 export function customizationFromLegacy(design, showPhoto = false) {
   const d = design ?? {};
   const c = JSON.parse(JSON.stringify(DEFAULT_CUSTOMIZATION));
   const columns = d.columns ?? 'one';
+  const modeForHeader = d.colorMode ?? 'accent';
   if (columns === 'one') {
     c.layout = 'single';
-    c.headerStyle = 'left-aligned';
+    c.headerStyle = modeForHeader === 'banner' ? 'banner' : 'left-aligned';
   } else if (columns === 'mix') {
+    // modern two-column/mixed compositions keep a page-spanning top masthead.
+    // colorMode controls whether that masthead is a filled banner, never the
+    // mere fact of choosing a two-column body.
     c.layout = 'two-column';
-    c.headerStyle = 'banner';
+    c.headerStyle = modeForHeader === 'banner' ? 'banner' : 'left-aligned';
+  } else if ((d.headerPosition ?? 'left') === 'top') {
+    c.layout = 'two-column';
+    c.headerStyle = modeForHeader === 'banner' ? 'banner' : 'left-aligned';
   } else {
-    c.layout = (d.sidebarSide ?? 'left') === 'right' ? 'sidebar-right' : 'sidebar-left';
+    c.layout = (d.sidebarSide ?? d.headerPosition ?? 'left') === 'right' ? 'sidebar-right' : 'sidebar-left';
     c.headerStyle = 'split';
   }
   const pct = clampPct(d.leftColumnPct ?? 34);
@@ -95,6 +102,7 @@ export function customizationFromLegacy(design, showPhoto = false) {
   c.colors.sidebarText = mode === 'banner' ? '#FFFFFF' : '#0F172A';
   c.colors.pageBg = d.paperTint === 'warm-ivory' ? '#FDFBF7' : '#FFFFFF';
   c.sidebarFill = mode === 'banner' ? 'accent' : mode === 'soft-tint' ? 'soft-tint' : 'white';
+  c.paperTint = d.paperTint === 'warm-ivory' ? 'warm-ivory' : 'pure-white';
 
   // harmonic palette override — a Sanzo Wada palette click carries the full
   // five-role color system verbatim through the legacy design object, the
@@ -118,13 +126,17 @@ export function customizationFromLegacy(design, showPhoto = false) {
       c.colors.sidebarBg = pc.sidebarBg;
       if (mode === 'banner') c.sidebarFill = 'accent';
     }
-    if (hex(pc.sidebarText)) { c.colors.sidebarText = pc.sidebarText; }
+    if (hex(pc.sidebarText) && mode !== 'soft-tint') { c.colors.sidebarText = pc.sidebarText; }
     if (hex(pc.tintedBg) && mode === 'soft-tint') {
       c.colors.sidebarBg = pc.tintedBg;
+      // tintedBg is a light washi-like panel, not the dark banner ground the
+      // palette's sidebarText role was designed for — keep ink dark here.
+      c.colors.sidebarText = '#0F172A';
     }
   }
 
   c.headingStyle = d.headingStyle ?? 'underline';
+  c.headingIconStyle = d.headingIconStyle ?? 'outline';
   c.bulletStyle = d.bulletStyle ?? 'disc';
   c.datePosition = d.datePosition ?? 'right';
   c.edgeBand = ['none', 'left', 'right'].includes(d.edgeBand) ? d.edgeBand : 'none';
@@ -147,6 +159,17 @@ export function customizationFromLegacy(design, showPhoto = false) {
   // shape can carry a distinct five-role harmonic color system
   if (d.paletteColors && typeof d.paletteColors === 'object') {
     c.paletteColors = { ...d.paletteColors };
+  }
+
+  // exact parametric render tokens — template presets use these for measured
+  // catalog fidelity (header/photo/entry geometry, zone colors, column section
+  // assignment). They round-trip verbatim through the legacy design object.
+  if (d.styleTokens && typeof d.styleTokens === 'object') {
+    c.styleTokens = JSON.parse(JSON.stringify(d.styleTokens));
+    const hex = (v) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim() : null);
+    if (hex(c.styleTokens.pageBg)) c.colors.pageBg = hex(c.styleTokens.pageBg);
+    if (hex(c.styleTokens.bodyText)) c.colors.bodyText = hex(c.styleTokens.bodyText);
+    if (hex(c.styleTokens.mutedText)) c.colors.mutedText = hex(c.styleTokens.mutedText);
   }
 
   // extended parametric keys — these have no legacy representation of their
@@ -181,6 +204,7 @@ export function legacyFromCustomization(c) {
     colorMode: c.sidebarFill === 'accent' ? 'banner' : c.sidebarFill === 'soft-tint' ? 'soft-tint' : 'accent',
     paperTint: c.paperTint,
     headingStyle: c.headingStyle,
+    headingIconStyle: c.headingIconStyle,
     bulletStyle: c.bulletStyle,
     datePosition: c.datePosition,
     edgeBand: c.edgeBand ?? 'none',
@@ -196,6 +220,7 @@ export function legacyFromCustomization(c) {
     photoGrayscale: Boolean(c.photoGrayscale),
     footer: { ...(c.footer ?? {}) },
     pageBreakBefore: [...(c.pageBreakBefore ?? [])],
+    ...(c.styleTokens ? { styleTokens: JSON.parse(JSON.stringify(c.styleTokens)) } : {}),
   };
 }
 
@@ -210,5 +235,7 @@ export function mergeCustomization(base, patch) {
   out.accentTargets = { ...(base.accentTargets ?? {}), ...(patch?.accentTargets ?? {}) };
   out.footer = { ...(base.footer ?? {}), ...(patch?.footer ?? {}) };
   out.pageBreakBefore = patch?.pageBreakBefore ? [...patch.pageBreakBefore] : [...(base.pageBreakBefore ?? [])];
+  out.styleTokens = { ...(base.styleTokens ?? {}), ...(patch?.styleTokens ?? {}) };
+  if (!Object.keys(out.styleTokens).length) delete out.styleTokens;
   return out;
 }

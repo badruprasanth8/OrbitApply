@@ -126,6 +126,8 @@ const FONT_PAIRINGS: Array<{ id: string; name: string; heading: ResumeDesignConf
   { id: 'merriweather-lato', name: 'Merriweather + Lato', heading: 'Merriweather', body: 'Lato', blurb: 'warm literary rhythm' },
   { id: 'jetbrains-inter', name: 'JetBrains Mono + Inter', heading: 'JetBrains Mono', body: 'Inter', blurb: 'technical monospace accents' },
   { id: 'baskerville-dmsans', name: 'Libre Baskerville + DM Sans', heading: 'Libre Baskerville', body: 'DM Sans', blurb: 'classic book typography' },
+  { id: 'mincho-gothic', name: 'Shippori Mincho + Zen Gothic', heading: 'Shippori Mincho', body: 'Zen Kaku Gothic New', blurb: 'Japanese book typography with crisp body text' },
+  { id: 'zen-gothic', name: 'Zen Gothic + Zen Gothic', heading: 'Zen Kaku Gothic New', body: 'Zen Kaku Gothic New', blurb: 'clean contemporary Japanese sans voice' },
 ];
 
 export function FontPairingPresets({ design, onChange }: PanelProps) {

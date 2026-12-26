@@ -1,0 +1,183 @@
+{
+  "id": "flower",
+  "name": "Flower",
+  "tagline": "Amiri mix-column design matched to the measured Flower reference",
+  "category": "Creative",
+  "colorway": "flowcv-measured",
+  "archetype": "mix-column",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "single",
+    "columnSplit": [
+      50,
+      50
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 20,
+      "bottom": 20,
+      "left": 26,
+      "right": 26
+    },
+    "typography": {
+      "headingFont": "Amiri",
+      "bodyFont": "Amiri",
+      "baseFontSizePt": 11,
+      "lineHeight": 1.35,
+      "nameSizeOffsetPt": 14,
+      "sectionHeadingOffsetPt": 3,
+      "headingUppercase": false
+    },
+    "colors": {
+      "primary": "#f4f8f2",
+      "accent": "#f4f8f2",
+      "sidebarBg": "#425c47",
+      "sidebarText": "#ffffff",
+      "bodyText": "#eef5ee",
+      "mutedText": "#c9d8ca",
+      "pageBg": "#18291f"
+    },
+    "headerStyle": "left-aligned",
+    "showPhoto": true,
+    "photoShape": "rounded",
+    "skillDisplay": "comma-list",
+    "sectionOrder": [
+      "summary",
+      "certificates",
+      "skills",
+      "experience",
+      "education",
+      "languages",
+      "projects",
+      "awards",
+      "interests",
+      "courses",
+      "publications",
+      "references",
+      "custom"
+    ],
+    "headingStyle": "double-rule",
+    "bulletStyle": "disc",
+    "datePosition": "right",
+    "edgeBand": "none",
+    "hiddenSections": [],
+    "sidebarFill": "white",
+    "paperTint": "warm-ivory",
+    "spacingFactor": 1.2,
+    "accentTargets": {
+      "bullets": true,
+      "headings": true,
+      "dates": false,
+      "entryTitle": true,
+      "name": true,
+      "headingLine": true
+    },
+    "photoSize": "medium",
+    "photoGrayscale": false,
+    "footer": {
+      "show": false,
+      "pageNumbers": true,
+      "text": "",
+      "includeName": false
+    },
+    "pageBreakBefore": [],
+    "headingIconStyle": "filled",
+    "paletteColors": {
+      "primary": "#f4f8f2",
+      "accent": "#f4f8f2",
+      "sidebarBg": "#425c47",
+      "sidebarText": "#ffffff",
+      "tintedBg": "#1c2e23"
+    },
+    "styleTokens": {
+      "pageBg": "#18291f",
+      "bodyText": "#eef5ee",
+      "mutedText": "#c9d8ca",
+      "headerBg": "transparent",
+      "headerText": "#ffffff",
+      "headerSubtext": "#dde2de",
+      "headerAlign": "left",
+      "headerPhotoPosition": "left",
+      "contactOrder": [
+        "email",
+        "location",
+        "phone"
+      ],
+      "contactArrangement": "wrap",
+      "contactDisplay": "icon",
+      "accentuateName": true,
+      "photoSizeMm": 36,
+      "mergeProfileWithHeader": false,
+      "headerShowRule": false,
+      "jobTitlePosition": "below",
+      "jobTitleStyle": "italic",
+      "nameFontFamily": "Amiri",
+      "nameFontPt": 25,
+      "jobTitleFontPt": 17.5,
+      "sectionHeadingFontPt": 14,
+      "entryTitleFontPt": 11,
+      "headingAlign": "center",
+      "headingVariant": "topBottomLine",
+      "headingBoxBg": "#1c2e23",
+      "headingBoxText": "#eef5ee",
+      "sidebarHeadingBoxBg": "#556c59",
+      "sidebarHeadingBoxText": "#ffffff",
+      "entryBodyIndentMm": 0,
+      "entrySubtitleStyle": "italic",
+      "entryDisplayMode": "dateLocationRight",
+      "jobTitleBeforeEmployer": true,
+      "skillGridColumns": 3,
+      "skillBubbleStyle": "soft",
+      "languageDisplayMode": "text",
+      "languageGridColumns": 3,
+      "languageSubinfoSeparator": "dash",
+      "certificateDisplayMode": "text",
+      "certificateGridColumns": 3,
+      "certificateSubinfoSeparator": "dash",
+      "interestDisplayMode": "grid",
+      "interestGridColumns": 3,
+      "interestSubinfoSeparator": "dash",
+      "interestTextSeparator": " • ",
+      "railSections": [
+        "summary",
+        "certificates",
+        "skills"
+      ],
+      "mainSections": [
+        "experience",
+        "education",
+        "languages"
+      ],
+      "mixSequence": [
+        {
+          "type": "full",
+          "section": "summary"
+        },
+        {
+          "type": "full",
+          "section": "experience"
+        },
+        {
+          "type": "full",
+          "section": "education"
+        },
+        {
+          "type": "columns",
+          "left": [
+            "languages"
+          ],
+          "right": [
+            "skills"
+          ]
+        },
+        {
+          "type": "full",
+          "section": "certificates"
+        }
+      ],
+      "decorativeBorder": "botanical-full",
+      "photoShape": "circle",
+      "photoPositionInColumn": "right"
+    }
+  }
+}
