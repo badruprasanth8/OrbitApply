@@ -9,7 +9,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = path.join(HERE, '..', '..', 'data');
+const DATA_DIR = process.env.ORBIT_DATA_DIR
+  ? path.resolve(process.env.ORBIT_DATA_DIR)
+  : path.join(HERE, '..', '..', 'data');
 const ARTIFACTS_DIR = path.join(DATA_DIR, 'run-artifacts');
 
 // Per-ATS-domain launch mutex — never hit the same portal concurrently from one IP.
