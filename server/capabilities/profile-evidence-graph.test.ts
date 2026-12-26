@@ -500,6 +500,19 @@ describe(`${LANE} capability lane`, () => {
       profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-ordinal-employer-name', profileId: 'p1',
     });
     expect(ordinalEmployerName.patch.profile.experienceOp).toMatchObject({ id: 'e2', company: 'First Job Foundation' });
+
+    for (const [message, sessionId] of [
+      ['edit experience role is X; highlights: update the first job taught me ownership', 'parse-ordinal-command-in-highlight'],
+      ['edit experience id to e2 for first experience; role is Lead', 'parse-ordinal-inside-id-value'],
+      ['edit experience id to e2; role is X; highlights: Built systems; id to e1; company is Acme', 'parse-second-existing-id-in-highlights'],
+    ]) {
+      const ambiguousTarget = await executeCapability({
+        id: 'edit-experience', message,
+        profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId, profileId: 'p1',
+      });
+      expect(ambiguousTarget.noOp).toBe(true);
+      expect(ambiguousTarget.patch).toEqual({});
+    }
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
