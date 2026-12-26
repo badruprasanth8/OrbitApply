@@ -253,6 +253,13 @@ describe(`${LANE} capability lane`, () => {
     });
     expect(multilineEducation.patch.profile.education).toBe('BSc Computer Science\nLocation: Boston\nGraduated: 2027');
 
+    const labeledEducation = await executeCapability({
+      id: 'update-education',
+      message: 'set education text to BSc Computer Science\nEducation: National University\nLocation: Boston',
+      profile: profile(), sessionId: 'parse-labeled-education', profileId: 'p1',
+    });
+    expect(labeledEducation.patch.profile.education).toBe('BSc Computer Science\nEducation: National University\nLocation: Boston');
+
     const undelimitedHighlight = await executeCapability({
       id: 'edit-experience',
       message: 'role is Support Engineer; company is Acme; duration is 2022 to Present highlights: Built reliable systems',

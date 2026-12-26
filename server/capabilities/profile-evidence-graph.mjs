@@ -74,6 +74,14 @@ function parseSkill(message) {
   return fieldFromMessage(message, ['add skill', 'skill'], SKILL_FIELD_NAMES) ?? String(message ?? '').match(/add\s+([a-z0-9+#.\- ]{2,60})\s+(?:as|to)\s+(?:a\s+)?skill/i)?.[1]?.trim() ?? null;
 }
 
+function parseEducationText(message) {
+  const text = commandText(message);
+  const match = /(?:^|[\s,(])(?:(education\s+text)\s+to\s+|(education|degree)\s*(?:(?:is|are)\s+|[:=]\s*))/i.exec(text);
+  if (!match) return null;
+  const value = text.slice(match.index + match[0].length).trim();
+  return value || null;
+}
+
 function splitExperienceHighlight(text) {
   const match = /(?:^|[,;\r\n]\s*)highlights?\s*(?:(?:are|is)\s+|[:=]\s*)/i.exec(text);
   if (!match) return { fieldText: text, highlightText: null };
@@ -181,7 +189,7 @@ export const handlers = {
   },
 
   'update-education': ({ capability, ctx }) => {
-    const education = fieldFromMessage(ctx.message, ['education text', 'education', 'degree'], EDUCATION_FIELD_NAMES);
+    const education = parseEducationText(ctx.message);
     if (!education) return capabilityText(capability, 'Provide the exact education text to save, for example “education is BSc Computer Science, State University, 2020”.', { data: { action: 'needs-user-input' } });
     return mutationThroughTool({ capability, ctx, tool: 'update_education', args: { education } });
   },
