@@ -161,7 +161,7 @@ function mutateIdentity({ capability, ctx }) {
   const message = normalizeIdentityCommand(ctx.message);
   const fullName = fieldFromMessage(message, ['full name', 'name'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
   const headline = fieldFromMessage(message, ['headline', 'title'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
-  const email = fieldFromMessage(message, ['email'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const email = fieldFromMessage(message, ['email'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES)?.replace(/[.!?]+$/, '');
   const phone = fieldFromMessage(message, ['mobile', 'phone'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
   const location = fieldFromMessage(message, ['location', 'city'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
   const linkedInUrl = fieldFromMessage(message, ['linkedin url', 'linkedin'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
@@ -207,7 +207,7 @@ export const handlers = {
     if (explicitId && !existing.some((item) => str(item.id) === explicitId)) {
       return capabilityText(capability, `Experience id “${explicitId}” does not exist in this profile. I will not create or overwrite an entry from an ambiguous edit; use an existing id or omit it to edit the first experience.`, { data: { action: 'needs-user-input', unknownExperienceId: explicitId } });
     }
-    const ordinalId = !explicitId && /\b(?:first|1st)\s+(?:experience|job|role|entry)\b/i.test(commandText(ctx.message)) ? existing[0]?.id : null;
+    const ordinalId = !explicitId && /\b(?:first|1st)\s+(?:experience|job|role|entry)\b/i.test(experienceParts(ctx.message).fieldText) ? existing[0]?.id : null;
     if (!explicitId && !ordinalId && existing.length > 1) {
       return capabilityText(capability, 'Multiple experience entries exist, so I need a valid target experience id before editing. I will not guess which job to overwrite.', { data: { action: 'needs-user-input' } });
     }

@@ -437,6 +437,21 @@ describe(`${LANE} capability lane`, () => {
       profile: profile(), sessionId: 'parse-multiline-name-punctuation', profileId: 'p1',
     });
     expect(multilineNamePunctuation.patch.profile.identity).toEqual({ fullName: 'John Smith Jr.', email: 'john@example.com' });
+
+    const ordinalInsideHighlight = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience role is Support Engineer; highlights: My first role taught me support operations',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-ordinal-inside-highlight', profileId: 'p1',
+    });
+    expect(ordinalInsideHighlight.noOp).toBe(true);
+    expect(ordinalInsideHighlight.patch).toEqual({});
+
+    const sentencePunctuatedEmail = await executeCapability({
+      id: 'update-identity',
+      message: 'email is john@example.com.\nphone is +1 555 0100',
+      profile: profile(), sessionId: 'parse-sentence-punctuated-email', profileId: 'p1',
+    });
+    expect(sentencePunctuatedEmail.patch.profile.identity).toEqual({ email: 'john@example.com', phone: '+1 555 0100' });
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
