@@ -61,14 +61,21 @@ export function customizationFromLegacy(design, showPhoto = false) {
   const d = design ?? {};
   const c = JSON.parse(JSON.stringify(DEFAULT_CUSTOMIZATION));
   const columns = d.columns ?? 'one';
+  const modeForHeader = d.colorMode ?? 'accent';
   if (columns === 'one') {
     c.layout = 'single';
-    c.headerStyle = 'left-aligned';
+    c.headerStyle = modeForHeader === 'banner' ? 'banner' : 'left-aligned';
   } else if (columns === 'mix') {
+    // modern two-column/mixed compositions keep a page-spanning top masthead.
+    // colorMode controls whether that masthead is a filled banner, never the
+    // mere fact of choosing a two-column body.
     c.layout = 'two-column';
-    c.headerStyle = 'banner';
+    c.headerStyle = modeForHeader === 'banner' ? 'banner' : 'left-aligned';
+  } else if ((d.headerPosition ?? 'left') === 'top') {
+    c.layout = 'two-column';
+    c.headerStyle = modeForHeader === 'banner' ? 'banner' : 'left-aligned';
   } else {
-    c.layout = (d.sidebarSide ?? 'left') === 'right' ? 'sidebar-right' : 'sidebar-left';
+    c.layout = (d.sidebarSide ?? d.headerPosition ?? 'left') === 'right' ? 'sidebar-right' : 'sidebar-left';
     c.headerStyle = 'split';
   }
   const pct = clampPct(d.leftColumnPct ?? 34);
@@ -95,6 +102,7 @@ export function customizationFromLegacy(design, showPhoto = false) {
   c.colors.sidebarText = mode === 'banner' ? '#FFFFFF' : '#0F172A';
   c.colors.pageBg = d.paperTint === 'warm-ivory' ? '#FDFBF7' : '#FFFFFF';
   c.sidebarFill = mode === 'banner' ? 'accent' : mode === 'soft-tint' ? 'soft-tint' : 'white';
+  c.paperTint = d.paperTint === 'warm-ivory' ? 'warm-ivory' : 'pure-white';
 
   // harmonic palette override — a Sanzo Wada palette click carries the full
   // five-role color system verbatim through the legacy design object, the
@@ -118,9 +126,12 @@ export function customizationFromLegacy(design, showPhoto = false) {
       c.colors.sidebarBg = pc.sidebarBg;
       if (mode === 'banner') c.sidebarFill = 'accent';
     }
-    if (hex(pc.sidebarText)) { c.colors.sidebarText = pc.sidebarText; }
+    if (hex(pc.sidebarText) && mode !== 'soft-tint') { c.colors.sidebarText = pc.sidebarText; }
     if (hex(pc.tintedBg) && mode === 'soft-tint') {
       c.colors.sidebarBg = pc.tintedBg;
+      // tintedBg is a light washi-like panel, not the dark banner ground the
+      // palette's sidebarText role was designed for — keep ink dark here.
+      c.colors.sidebarText = '#0F172A';
     }
   }
 

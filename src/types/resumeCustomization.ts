@@ -108,6 +108,8 @@ export interface ResumeCustomization {
   footer: ResumeFooter;
   /** section keys that always start on a fresh page */
   pageBreakBefore: string[];
+  /** original five-role harmonic palette, retained so template/palette round-trips can reapply the exact color system */
+  paletteColors?: { primary?: string; accent?: string; sidebarBg?: string; sidebarText?: string; tintedBg?: string };
 }
 
 export const DEFAULT_CUSTOMIZATION: ResumeCustomization = SHARED_DEFAULT as ResumeCustomization;

@@ -11,6 +11,8 @@ declare module '*/shared/resumeSheet.mjs' {
     sideWidthMm: number;
   };
   export function buildSheetDocumentHtml(profile: unknown, customization: unknown): string;
+  export function contrastRatioHex(a: string, b: string): number;
+  export function accentTextColor(customization: unknown, bg?: string | null): string;
 }
 
 declare module '*/shared/customizationBridge.mjs' {

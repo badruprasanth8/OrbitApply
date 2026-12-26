@@ -65,7 +65,7 @@ export function richText(s) {
 }
 
 function fontStack(name) {
-  const serif = ['Georgia', 'Source Serif 4', 'Playfair Display', 'Merriweather', 'Libre Baskerville'].includes(name);
+  const serif = ['Georgia', 'Source Serif 4', 'Playfair Display', 'Merriweather', 'Libre Baskerville', 'Shippori Mincho'].includes(name);
   const mono = name === 'JetBrains Mono';
   return `'${name}', ${mono ? 'monospace' : serif ? 'Georgia, serif' : "'Segoe UI', 'Helvetica Neue', sans-serif"}`;
 }
@@ -76,6 +76,45 @@ function luminanceInk(hex) {
   const g = parseInt(c.slice(2, 4), 16) / 255;
   const b = parseInt(c.slice(4, 6), 16) / 255;
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) > 0.55 ? '#0F172A' : '#FFFFFF';
+}
+
+function relativeLuminance(hex) {
+  const c = String(hex).replace('#', '').slice(0, 6);
+  if (!/^[0-9a-fA-F]{6}$/.test(c)) return 0;
+  const channel = (v) => {
+    const x = parseInt(v, 16) / 255;
+    return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(c.slice(0, 2)) + 0.7152 * channel(c.slice(2, 4)) + 0.0722 * channel(c.slice(4, 6));
+}
+
+export function contrastRatioHex(a, b) {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/** Sanzo Wada accent colors are often decorative pastels/metallics. They are
+ * beautiful for rules, chips and bullets, but many do not meet WCAG text
+ * contrast on white/washi paper. Text accents therefore fall back to the
+ * palette's dark primary unless the accent itself is readable. */
+function mixHexColors(a, b, bWeight) {
+  const pa = String(a).replace('#', '').slice(0, 6);
+  const pb = String(b).replace('#', '').slice(0, 6);
+  const channel = (i) => Math.round(parseInt(pa.slice(i, i + 2), 16) * (1 - bWeight) + parseInt(pb.slice(i, i + 2), 16) * bWeight);
+  return `#${[0, 2, 4].map((i) => channel(i).toString(16).padStart(2, '0')).join('')}`;
+}
+
+export function accentTextColor(c, bg = null) {
+  const paper = bg ?? c.colors.pageBg ?? '#FFFFFF';
+  if (contrastRatioHex(c.colors.accent, paper) >= 4.5) return c.colors.accent;
+  // Preserve the colorway's hue by darkening the decorative accent toward
+  // its harmonic primary just enough for AA text contrast.
+  for (const weight of [0.5, 0.65, 0.8]) {
+    const mixed = mixHexColors(c.colors.accent, c.colors.primary, weight);
+    if (contrastRatioHex(mixed, paper) >= 4.5) return mixed;
+  }
+  return c.colors.primary;
 }
 
 /** pt → px at browser reference density (96px/in, 72pt/in) */
@@ -98,7 +137,7 @@ function headingBlockHtml(title, c, widthMm, sectionKey) {
   const col = c.colors;
   const size = pt(t.baseFontSizePt + t.sectionHeadingOffsetPt + 1.5).toFixed(2);
   const text = esc(t.headingUppercase ? title.toUpperCase() : title);
-  const ink = accentOn(c, 'headings') ? col.accent : col.primary;
+  const ink = accentOn(c, 'headings') ? accentTextColor(c) : col.primary;
   const font = `font-family:${fontStack(t.headingFont)};font-size:${size}px;font-weight:700;letter-spacing:0.04em;color:${ink};`;
   const secAttr = sectionKey ? ` data-section="${esc(sectionKey)}"` : '';
   const base = `width:${widthMm}mm;box-sizing:border-box;margin:0 0 ${sp(c, 2.2)}mm 0;padding-top:${sp(c, 2.6)}mm;`;
@@ -132,7 +171,7 @@ function bulletsHtml(items, c) {
   const size = pt(t.baseFontSizePt).toFixed(2);
   const lh = t.lineHeight;
   const mark = c.bulletStyle === 'dash' ? '–' : c.bulletStyle === 'timeline' ? '│' : c.bulletStyle === 'none' ? '' : '•';
-  const markCol = accentOn(c, 'bullets') ? col.accent : col.bodyText;
+  const markCol = accentOn(c, 'bullets') ? accentTextColor(c) : col.bodyText;
   const indent = mark ? 'padding-left:3.2mm;text-indent:-3.2mm;' : '';
   return items.filter(Boolean).map((b) =>
     `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:${lh};color:${col.bodyText};${indent}margin-top:${sp(c, 0.9)}mm;">${mark ? `<span style="color:${markCol};">${mark}</span> ` : ''}${richText(b)}</div>`
@@ -144,16 +183,14 @@ function entryBlockHtml(entry, c, widthMm, kind) {
   const col = c.colors;
   const size = pt(t.baseFontSizePt).toFixed(2);
   const roleSize = pt(t.baseFontSizePt + 0.8).toFixed(2);
-  const dateInk = accentOn(c, 'dates') ? col.accent : col.mutedText;
+  const dateInk = accentOn(c, 'dates') ? accentTextColor(c) : col.mutedText;
   const dateText = entry.duration ?? entry.date ?? '';
-  const dateLine = c.datePosition === 'right'
-    ? `<span style="float:right;font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${dateInk};font-weight:400;">${esc(dateText)}</span>` : '';
   const dateBelow = c.datePosition === 'below' && dateText
     ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${dateInk};">${esc(dateText)}</div>` : '';
   const title = kind === 'extra'
     ? esc(entry.heading ?? '') + (entry.subheading ? ` — ${esc(entry.subheading)}` : '')
     : esc(entry.role ?? '') + (entry.company ? ` — ${esc(entry.company)}` : '');
-  const titleInk = accentOn(c, 'entryTitle') ? col.accent : col.bodyText;
+  const titleInk = accentOn(c, 'entryTitle') ? accentTextColor(c) : col.bodyText;
   const body = kind === 'extra'
     ? (entry.description ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:${t.lineHeight};color:${col.bodyText};margin-top:${sp(c, 0.9)}mm;">${richText(entry.description)}</div>` : '')
     : bulletsHtml(entry.highlights ?? [], c);
@@ -163,8 +200,11 @@ function entryBlockHtml(entry, c, widthMm, kind) {
       `<div style="flex:0 0 24mm;font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt - 0.3).toFixed(2)}px;line-height:1.3;color:${dateInk};">${esc(dateText)}</div>` +
       `<div style="flex:1;min-width:0;"><div style="font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${titleInk};">${title}</div>${body}</div></div>`;
   }
+  const headingLine = c.datePosition === 'right' && dateText
+    ? `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:4mm;font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${titleInk};"><span style="min-width:0;flex:1;">${title}</span><span style="flex:none;font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${dateInk};font-weight:400;text-align:right;">${esc(dateText)}</span></div>`
+    : `<div style="font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${titleInk};">${title}</div>`;
   return `<div data-block="entry" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 ${sp(c, 2.6)}mm 0;break-inside:avoid;">` +
-    `<div style="font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${titleInk};">${dateLine}${title}</div>${dateBelow}${body}</div>`;
+    `${headingLine}${dateBelow}${body}</div>`;
 }
 
 function paragraphBlockHtml(text, c, widthMm, blockKind, ink = null) {
@@ -179,13 +219,14 @@ function skillsBlockHtml(skills, c, widthMm, ink) {
   const textCol = ink ?? c.colors.bodyText;
   let inner;
   if (c.skillDisplay === 'comma-list') {
-    inner = `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:${t.lineHeight};color:${textCol};">${esc(skills.join(' · '))}</div>`;
+    inner = `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:${t.lineHeight};color:${textCol};">` + skills.map((s, i) =>
+      `<span data-split-item="skill">${esc(s)}${i < skills.length - 1 ? ' · ' : ''}</span>`).join('') + `</div>`;
   } else if (c.skillDisplay === 'grid') {
     inner = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:1mm 3mm;">` + skills.map((s) =>
-      `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">• ${esc(s)}</div>`).join('') + `</div>`;
+      `<div data-split-item="skill" style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">• ${esc(s)}</div>`).join('') + `</div>`;
   } else if (c.skillDisplay === 'bars') {
     inner = skills.map((s) =>
-      `<div style="margin-top:1.4mm;"><div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">${esc(s)}</div>` +
+      `<div data-split-item="skill" style="margin-top:1.4mm;"><div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">${esc(s)}</div>` +
       `<div style="height:1.6mm;background:${ink ? 'rgba(255,255,255,0.25)' : c.colors.mutedText + '33'};border-radius:2px;margin-top:0.6mm;"><div style="width:78%;height:100%;background:${c.colors.accent};border-radius:2px;"></div></div></div>`).join('');
   } else if (c.skillDisplay === 'dots') {
     // stylistic proficiency dots — uniform fill level (no per-skill proficiency
@@ -193,12 +234,12 @@ function skillsBlockHtml(skills, c, widthMm, ink) {
     const dotRow = Array.from({ length: 5 }).map((_, i) =>
       `<span style="display:inline-block;width:1.7mm;height:1.7mm;border-radius:50%;margin-left:0.7mm;background:${i < 4 ? c.colors.accent : (ink ? 'rgba(255,255,255,0.25)' : c.colors.mutedText + '44')};"></span>`).join('');
     inner = skills.map((s) =>
-      `<div style="display:flex;align-items:center;justify-content:space-between;margin-top:1.2mm;"><span style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">${esc(s)}</span><span style="white-space:nowrap;">${dotRow}</span></div>`).join('');
+      `<div data-split-item="skill" style="display:flex;align-items:center;justify-content:space-between;margin-top:1.2mm;"><span style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};">${esc(s)}</span><span style="white-space:nowrap;">${dotRow}</span></div>`).join('');
   } else {
     inner = skills.map((s) =>
-      `<span style="display:inline-block;font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};border:1px solid ${ink ? 'rgba(255,255,255,0.4)' : c.colors.accent + '55'};background:${ink ? 'rgba(255,255,255,0.12)' : c.colors.accent + '0F'};border-radius:999px;padding:0.6mm 2.6mm;margin:0 1.2mm 1.4mm 0;">${esc(s)}</span>`).join('');
+      `<span data-split-item="skill" style="display:inline-block;font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${textCol};border:1px solid ${ink ? 'rgba(255,255,255,0.4)' : c.colors.accent + '55'};background:${ink ? 'rgba(255,255,255,0.12)' : c.colors.accent + '0F'};border-radius:999px;padding:0.6mm 2.6mm;margin:0 1.2mm 1.4mm 0;">${esc(s)}</span>`).join('');
   }
-  return `<div data-block="skills" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 2.4mm 0;">${inner}</div>`;
+  return `<div data-block="skills" data-splittable="line-items" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 2.4mm 0;">${inner}</div>`;
 }
 
 function contactBlockHtml(parts, c, widthMm, ink) {
@@ -229,7 +270,7 @@ function headerBlockHtml(profile, c, widthMm) {
   const contactParts = contactPartsOf(profile);
   const banner = c.headerStyle === 'banner';
   const bg = banner ? col.primary : 'transparent';
-  const ink = banner ? luminanceInk(col.primary) : (accentOn(c, 'name') ? col.accent : col.primary);
+  const ink = banner ? luminanceInk(col.primary) : (accentOn(c, 'name') ? accentTextColor(c) : col.primary);
   const sub = banner ? (ink === '#FFFFFF' ? 'rgba(255,255,255,0.85)' : 'rgba(15,23,42,0.72)') : col.mutedText;
   const align = c.headerStyle === 'centered' ? 'center' : 'left';
   const pad = banner ? 'padding:7mm 8mm 5.5mm 8mm;' : 'padding:0 0 3mm 0;';
@@ -301,8 +342,12 @@ function sidebarBlocks(profile, c, widthMm) {
   const sideHeading = (txt) =>
     `<div data-block="heading" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 2mm 0;padding-top:2.8mm;font-family:${fontStack(t.headingFont)};font-size:${pt(t.baseFontSizePt + 1).toFixed(2)}px;font-weight:700;letter-spacing:0.06em;color:${col};border-bottom:1px solid ${ink ? 'rgba(255,255,255,0.3)' : col + '44'};padding-bottom:1mm;">${esc(t.headingUppercase ? txt.toUpperCase() : txt)}</div>`;
   const photo = photoHtml(profile, c, 24);
-  if (photo) blocks.push(`<div data-block="photo" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 3mm 0;text-align:center;">${photo.replace('display:block', 'display:inline-block')}</div>`);
-  if ((c.layout === 'sidebar-left' || c.layout === 'sidebar-right') && (profile.fullName || profile.headline)) {
+  const isSplitSidebar = c.layout === 'sidebar-left' || c.layout === 'sidebar-right';
+  // In two-column/masthead compositions the page-spanning header already owns
+  // the photo slot. Repeating it at the top of the rail creates a duplicated
+  // portrait; only split sidebars (which have no separate main header) own it.
+  if (photo && isSplitSidebar) blocks.push(`<div data-block="photo" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 3mm 0;text-align:center;">${photo.replace('display:block', 'display:inline-block')}</div>`);
+  if (isSplitSidebar && (profile.fullName || profile.headline)) {
     const nameSize = pt(t.baseFontSizePt + t.nameSizeOffsetPt).toFixed(2);
     const sub = ink ? 'rgba(255,255,255,0.82)' : c.colors.mutedText;
     blocks.push(
@@ -401,10 +446,65 @@ function bootResumePacker() {
 
     var breaksBefore = cfg.pageBreakBefore || [];
 
+    // Oversized splittable blocks (notably long skill inventories) are divided
+    // into visual line slices BEFORE packing. Without this a single atomic
+    // block taller than one page would be clipped by the fixed physical sheet.
+    function lineSlices(el) {
+      var children = Array.prototype.slice.call(el.querySelectorAll('[data-split-item]'));
+      if (children.length < 2) return [el];
+      var rows = [];
+      children.forEach(function (child) {
+        var top = child.getBoundingClientRect().top;
+        var row = null;
+        for (var r = 0; r < rows.length; r++) {
+          if (Math.abs(rows[r].top - top) < 2) { row = rows[r]; break; }
+        }
+        if (!row) { row = { top: top, items: [] }; rows.push(row); }
+        row.items.push(child);
+      });
+      rows.sort(function (a, b) { return a.top - b.top; });
+      if (rows.length < 2) return [el];
+      return rows.map(function (row, rowIndex) {
+        var clone = el.cloneNode(false);
+        clone.removeAttribute('data-splittable');
+        var parent = row.items[0].parentElement;
+        if (parent && parent !== el) {
+          var wrap = parent.cloneNode(false);
+          wrap.innerHTML = row.items.map(function (child) { return child.outerHTML; }).join('');
+          clone.appendChild(wrap);
+        } else {
+          clone.innerHTML = row.items.map(function (child) { return child.outerHTML; }).join('');
+        }
+        if (rowIndex < rows.length - 1) clone.style.marginBottom = '0mm';
+        return clone;
+      });
+    }
+
+    function expandItems(blockEls) {
+      var out = [];
+      blockEls.forEach(function (el) {
+        var base = { kind: el.getAttribute('data-block'), section: el.getAttribute('data-section') };
+        var h = measure(el);
+        if (h <= usableH || el.getAttribute('data-splittable') !== 'line-items') {
+          out.push({ html: el.outerHTML, h: h, kind: base.kind, section: base.section });
+          return;
+        }
+        var pieces = lineSlices(el);
+        if (pieces.length < 2) {
+          out.push({ html: el.outerHTML, h: h, kind: base.kind, section: base.section });
+          return;
+        }
+        pieces.forEach(function (piece) {
+          measureRoot.appendChild(piece);
+          out.push({ html: piece.outerHTML, h: measure(piece), kind: base.kind, section: base.section });
+        });
+        if (el.parentNode) el.parentNode.removeChild(el);
+      });
+      return out;
+    }
+
     var mainBlocks = Array.prototype.slice.call(measureRoot.querySelectorAll('[data-col="main"]'));
-    var items = mainBlocks.map(function (el) {
-      return { html: el.outerHTML, h: measure(el), kind: el.getAttribute('data-block'), section: el.getAttribute('data-section') };
-    });
+    var items = expandItems(mainBlocks);
 
     // editorial masthead geometry: for the two-column family the header block
     // is measured at full content width — it is the page-spanning masthead and
@@ -418,44 +518,56 @@ function bootResumePacker() {
       items = items.slice(1);
     }
 
-    var pages = [];
-    var cur = [];
-    var curH = mastheadH; // page 1's main column starts below the masthead
-    var pendingHeading = null;
-    function flush() { pages.push(cur); cur = []; curH = 0; }
-    for (var i = 0; i < items.length; i++) {
-      var it = items[i];
-      if (it.kind === 'heading') {
-        // manual page break: this section starts on a fresh sheet
-        if (it.section && breaksBefore.indexOf(it.section) !== -1 && curH > 0) flush();
-        pendingHeading = it; continue;
+    function packColumn(inputItems, firstPageOffset) {
+      var packed = [];
+      var cur = [];
+      var curH = firstPageOffset || 0;
+      var pendingHeading = null;
+      function flush() { packed.push(cur); cur = []; curH = 0; }
+      for (var i = 0; i < inputItems.length; i++) {
+        var it = inputItems[i];
+        if (it.kind === 'heading') {
+          // manual page break: this section starts on a fresh sheet
+          if (it.section && breaksBefore.indexOf(it.section) !== -1 && (cur.length || curH > 0)) flush();
+          pendingHeading = it; continue;
+        }
+        var needH = it.h + (pendingHeading ? pendingHeading.h : 0);
+        if (curH > 0 && curH + needH > usableH) flush();
+        if (pendingHeading) {
+          cur.push(pendingHeading.html);
+          curH += pendingHeading.h;
+          pendingHeading = null;
+        }
+        cur.push(it.html);
+        curH += it.h;
       }
-      var needH = it.h + (pendingHeading ? pendingHeading.h : 0);
-      if (curH > 0 && curH + needH > usableH) flush();
-      if (pendingHeading) {
-        cur.push(pendingHeading.html);
-        curH += pendingHeading.h;
-        pendingHeading = null;
-      }
-      cur.push(it.html);
-      curH += it.h;
-    }
-    if (pendingHeading) cur.push(pendingHeading.html);
-    if (cur.length || !pages.length) flush();
+      if (pendingHeading) cur.push(pendingHeading.html);
+      if (cur.length || !packed.length) flush();
 
-    // orphan-heading guard: a heading must never be the last block on a page
-    for (var p = 0; p < pages.length - 1; p++) {
-      var pg = pages[p];
-      if (pg.length && pg[pg.length - 1].indexOf('data-block="heading"') !== -1) {
-        pages[p + 1].unshift(pg.pop());
+      // orphan-heading guard: a heading must never be the last block on a page
+      for (var p = 0; p < packed.length - 1; p++) {
+        var pg = packed[p];
+        if (pg.length && pg[pg.length - 1].indexOf('data-block="heading"') !== -1) {
+          packed[p + 1].unshift(pg.pop());
+        }
       }
+      return packed;
     }
 
+    var pages = packColumn(items, mastheadH);
+
+    // Sidebar content is an independent column flow, not page-one-only chrome:
+    // contact/skills/education continue onto later sheets while the colored
+    // sidebar shell remains behind them. The first two-column page reserves
+    // the same masthead height as the main column; later pages use full height.
     var sideBlocks = Array.prototype.slice.call(measureRoot.querySelectorAll('[data-col="side"]'));
-    var sideHtml = sideBlocks.map(function (el) { return el.outerHTML }).join('');
+    var sideItems = expandItems(sideBlocks);
+    var sidePages = sideItems.length ? packColumn(sideItems, cfg.layout === 'two-column' ? mastheadH : 0) : [];
+    var pageCount = Math.max(pages.length, sidePages.length, 1);
+    while (pages.length < pageCount) pages.push([]);
+    while (sidePages.length < pageCount) sidePages.push([]);
 
     pagesRoot.innerHTML = '';
-    var pageCount = pages.length;
 
     // footer — absolutely positioned inside the bottom margin zone of every
     // page, so it never disturbs pagination. slots: left = name, center =
@@ -489,8 +601,23 @@ function bootResumePacker() {
         pg.innerHTML = band + '<div style="padding:' + cfg.marginsMm.top + 'mm ' + cfg.marginsMm.right + 'mm ' + cfg.marginsMm.bottom + 'mm ' + cfg.marginsMm.left + 'mm;box-sizing:border-box;">' + content + '</div>' + foot;
       } else {
         var sideFirst = cfg.layout !== 'sidebar-right';
-        var sideCol = '<div style="width:' + cfg.columnSplit[0] + '%;box-sizing:border-box;background:' + cfg.sidebarBg + ';color:' + cfg.sidebarText + ';padding:' + (n === 0 && cfg.layout === 'two-column' ? '2mm' : cfg.marginsMm.top + 'mm') + ' 4mm 6mm 4mm;' + (cfg.sidebarBg === 'transparent' ? '' : 'min-height:' + (pageH - cfg.marginsMm.top - cfg.marginsMm.bottom) + 'mm;') + '">' + (n === 0 ? sideHtml : '') + '</div>';
-        var mainCol = '<div style="width:' + cfg.columnSplit[1] + '%;box-sizing:border-box;padding:0 0 0 5mm;">' + content + '</div>';
+        // two-column bodies are full-bleed (their outer page padding is zero),
+        // so a decorative edge band would otherwise cover the first/last few
+        // millimetres of text. Reserve that strip inside the column adjacent
+        // to the band. Sidebar layouts already have physical page margins and
+        // therefore do not need this compensation.
+        var sidePadLeft = 4;
+        var sidePadRight = 4;
+        var mainPadLeft = 5;
+        var mainPadRight = 0;
+        if (cfg.layout === 'two-column' && cfg.edgeBand === 'left') {
+          if (sideFirst) sidePadLeft += 7; else mainPadLeft += 7;
+        }
+        if (cfg.layout === 'two-column' && cfg.edgeBand === 'right') {
+          if (sideFirst) mainPadRight += 7; else sidePadRight += 7;
+        }
+        var sideCol = '<div style="width:' + cfg.columnSplit[0] + '%;box-sizing:border-box;background:' + cfg.sidebarBg + ';color:' + cfg.sidebarText + ';padding:' + (n === 0 && cfg.layout === 'two-column' ? '2mm' : cfg.marginsMm.top + 'mm') + ' ' + sidePadRight + 'mm 6mm ' + sidePadLeft + 'mm;' + (cfg.sidebarBg === 'transparent' ? '' : 'min-height:' + (pageH - cfg.marginsMm.top - cfg.marginsMm.bottom) + 'mm;') + '">' + (sidePages[n] || []).join('') + '</div>';
+        var mainCol = '<div style="width:' + cfg.columnSplit[1] + '%;box-sizing:border-box;padding:0 ' + mainPadRight + 'mm 0 ' + mainPadLeft + 'mm;">' + content + '</div>';
         var masthead = '';
         if (n === 0 && cfg.layout === 'two-column') {
           masthead = cfg.headerStyle === 'banner'
@@ -557,7 +684,7 @@ export function buildSheetDocumentHtml(profile, c) {
 <html><head>
 <meta charset="utf-8" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Source+Serif+4:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;600;700&family=Lato:wght@400;700&family=Merriweather:wght@400;700&family=Libre+Baskerville:wght@400;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Source+Serif+4:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Sans+3:wght@400;600;700&family=Lato:wght@400;700&family=Merriweather:wght@400;700&family=Libre+Baskerville:wght@400;700&family=Shippori+Mincho:wght@400;500;600;700&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap" rel="stylesheet" />
 <style>
   html, body { margin: 0; padding: 0; background: ${esc(c.colors.pageBg)}; }
   @page { size: ${dims.widthMm}mm ${dims.heightMm}mm; margin: 0; }
