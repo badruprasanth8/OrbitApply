@@ -55,3 +55,6 @@ qa-shots/
 
 # Hugo documentation build output
 dist-docs/
+
+# Hugo local build lock
+docs-site/.hugo_build.lock

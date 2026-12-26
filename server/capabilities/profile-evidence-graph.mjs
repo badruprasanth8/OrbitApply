@@ -1,0 +1,132 @@
+/** Profile evidence graph lane: only explicit user/profile facts mutate; every output carries evidence or an honest missing-evidence status. */
+import { capabilityText, mutationThroughTool, evidenceLines, profileCompletion, fingerprint } from './shared.mjs';
+import { loadEmployerRegistry } from '../services/employerRegistry.mjs';
+
+const str = (v) => String(v ?? '').trim();
+const lower = (v) => String(v ?? '').toLowerCase();
+const list = (v) => Array.isArray(v) ? v.filter(Boolean) : [];
+
+function fieldFromMessage(message, names) {
+  for (const name of names) {
+    const rx = new RegExp(`${name}\\s*(?:is|to|=|:)\\s*([^,;\\n]+)`, 'i');
+    const hit = String(message ?? '').match(rx)?.[1]?.trim();
+    if (hit) return hit;
+  }
+  return null;
+}
+
+function parseSkill(message) {
+  return fieldFromMessage(message, ['skill', 'add skill']) ?? String(message ?? '').match(/add\s+([a-z0-9+#.\- ]{2,60})\s+(?:as|to)\s+(?:a\s+)?skill/i)?.[1]?.trim() ?? null;
+}
+
+function parseExperience(message) {
+  const text = String(message ?? '');
+  const role = fieldFromMessage(text, ['role', 'title', 'position']);
+  const company = fieldFromMessage(text, ['company', 'employer', 'at']);
+  const duration = fieldFromMessage(text, ['duration', 'dates', 'period']);
+  const highlights = text.match(/highlights?\s*(?:are|is|:)\s*([^\n]+)/i)?.[1]?.split(/\s*(?:;|\|)\s*/).map((s) => s.trim()).filter(Boolean);
+  if (!role) return null;
+  return { role, company, duration, highlights: highlights?.length ? highlights : undefined };
+}
+
+function profileEvidenceMap(profile) {
+  const skills = list(profile?.skills).map((s) => String(s));
+  const lines = evidenceLines(profile, 30);
+  return skills.map((skill) => {
+    const needle = lower(skill);
+    const evidence = lines.filter((line) => lower(line.text).includes(needle) || lower(line.source).includes(needle));
+    return { skill, evidenceCount: evidence.length, evidence: evidence.slice(0, 3) };
+  });
+}
+
+function mutateIdentity({ capability, ctx }) {
+  const args = {};
+  const fullName = fieldFromMessage(ctx.message, ['name', 'full name']);
+  const headline = fieldFromMessage(ctx.message, ['headline', 'title']);
+  const email = fieldFromMessage(ctx.message, ['email']);
+  const phone = fieldFromMessage(ctx.message, ['phone', 'mobile']);
+  const location = fieldFromMessage(ctx.message, ['location', 'city']);
+  const linkedInUrl = fieldFromMessage(ctx.message, ['linkedin', 'linkedin url']);
+  const portfolioUrl = fieldFromMessage(ctx.message, ['portfolio', 'website', 'portfolio url']);
+  Object.assign(args, Object.fromEntries(Object.entries({ fullName, headline, email, phone, location, linkedInUrl, portfolioUrl }).filter(([, v]) => v)));
+  if (!Object.keys(args).length) {
+    return capabilityText(capability, 'No explicit identity fields were detected. Use a form like “email is maya@example.com, phone is +1…, location is Bengaluru”.', { data: { action: 'needs-user-input' } });
+  }
+  return mutationThroughTool({ capability, ctx, tool: 'update_identity', args });
+}
+
+export const handlers = {
+  'import-resume': ({ capability, ctx }) => {
+    const raw = str(ctx.profile?.rawResumeText);
+    const chars = raw.length;
+    return capabilityText(capability,
+      chars
+        ? `Imported-resume evidence is present: ${chars} characters of source text are available for citation and extraction review. I did not re-import or overwrite the profile from chat.`
+        : 'No uploaded resume text is available in this execution context. Upload a PDF, DOCX, TXT, or supported image through the resume importer; I will not invent extracted fields from the filename or prompt.',
+      { data: { action: chars ? 'evidence-present' : 'upload-required', sourceChars: chars, profileFingerprint: fingerprint(ctx.profile) } });
+  },
+
+  'extract-photo': ({ capability, ctx }) => {
+    const photo = str(ctx.profile?.photoUrl);
+    const usable = /^data:image\/(png|jpeg|jpg|webp);base64,|^https?:\/\//i.test(photo);
+    return capabilityText(capability,
+      usable ? 'A usable profile photo is present and can be rendered by photo-enabled templates.' : 'No usable photo is attached. Upload a square or portrait image through the profile editor; broken or empty photo references should remain hidden rather than rendering a broken frame.',
+      { data: { usable, action: usable ? 'photo-present' : 'photo-required' } });
+  },
+
+  'update-identity': mutateIdentity,
+
+  'add-experience': ({ capability, ctx }) => {
+    const exp = parseExperience(ctx.message);
+    if (!exp) return capabilityText(capability, 'I need explicit user-supplied experience facts. Example: “role is Support Engineer, company is Acme, duration is 2022 to Present, highlights: resolved customer tickets”.', { data: { action: 'needs-user-input' } });
+    return mutationThroughTool({ capability, ctx, tool: 'add_or_edit_experience', args: exp });
+  },
+
+  'edit-experience': ({ capability, ctx }) => {
+    const exp = parseExperience(ctx.message);
+    const id = fieldFromMessage(ctx.message, ['id', 'experience id']) ?? list(ctx.profile?.experience)[0]?.id;
+    if (!exp || !id) return capabilityText(capability, 'I need the target experience id (or at least one existing experience) plus explicit replacement facts. I will not infer edits from context alone.', { data: { action: 'needs-user-input' } });
+    return mutationThroughTool({ capability, ctx, tool: 'add_or_edit_experience', args: { ...exp, id } });
+  },
+
+  'add-skill-with-evidence': ({ capability, ctx }) => {
+    const skill = parseSkill(ctx.message);
+    if (!skill) return capabilityText(capability, 'Tell me the exact skill you explicitly claim, for example “skill is Kubernetes”. I only add user-supplied skills.', { data: { action: 'needs-user-input' } });
+    return mutationThroughTool({ capability, ctx, tool: 'add_skill_with_evidence', args: { skill, evidence: `User explicitly stated in copilot: ${str(ctx.message).slice(0, 220)}` } });
+  },
+
+  'update-education': ({ capability, ctx }) => {
+    const education = fieldFromMessage(ctx.message, ['education', 'degree', 'education text']);
+    if (!education) return capabilityText(capability, 'Provide the exact education text to save, for example “education is BSc Computer Science, State University, 2020”.', { data: { action: 'needs-user-input' } });
+    return mutationThroughTool({ capability, ctx, tool: 'update_education', args: { education } });
+  },
+
+  'verify-employer': ({ capability, ctx }) => {
+    const registry = loadEmployerRegistry();
+    const companies = [...new Set(list(ctx.profile?.experience).map((e) => str(e.company)).filter(Boolean))];
+    const rows = companies.map((company) => {
+      const matches = registry.entries.filter((e) => lower(e.name) === lower(company) || lower(e.name).includes(lower(company)) || lower(company).includes(lower(e.name)));
+      return { company, status: matches.length ? 'registry-match' : 'not-in-open-registry', matches: matches.slice(0, 3) };
+    });
+    const verified = rows.filter((r) => r.status === 'registry-match').length;
+    return capabilityText(capability,
+      rows.length ? `Employer verification checked ${rows.length} profile employer(s) against the open registry: ${verified} matched, ${rows.length - verified} need manual verification. A registry miss is not proof the employer is fake.` : 'No employers are present in the profile to verify.',
+      { data: { rows, registrySize: registry.entries.length, skippedRegistryFiles: registry.skipped.length, deterministic: true } });
+  },
+
+  'evidence-citation-map': ({ capability, ctx }) => {
+    const rows = profileEvidenceMap(ctx.profile);
+    const cited = rows.filter((r) => r.evidenceCount > 0).length;
+    return capabilityText(capability,
+      `Evidence citation map: ${cited}/${rows.length} skills have direct textual evidence in experience bullets. Skills without citations are not deleted automatically; verify or add evidence first.`,
+      { data: { rows, cited, total: rows.length, deterministic: true } });
+  },
+
+  'profile-completion-coach': ({ capability, ctx }) => {
+    const completion = profileCompletion(ctx.profile);
+    const next = completion.missing.slice(0, 3).map((m) => m.advice).join(' ');
+    return capabilityText(capability,
+      `Profile completion is ${completion.score}%. ${next || 'Core profile evidence is complete; keep details accurate and current.'}`,
+      { data: { ...completion, deterministic: true } });
+  },
+};

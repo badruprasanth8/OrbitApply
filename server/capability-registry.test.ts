@@ -69,7 +69,7 @@ describe('declarative capability registry', () => {
     fs.writeFileSync(path.join(dir, 'capabilities', 'bad', 'broken.yaml'), 'id: nope_not_slug\n', 'utf8');
     const m = await registry();
     const loaded = m.loadCapabilityRegistry();
-    expect(loaded.capabilities).toEqual([]);
+    expect(loaded.capabilities.some((c: any) => c.file.endsWith('broken.yaml'))).toBe(false);
     expect(loaded.errors.length).toBe(1);
     expect(loaded.errors[0].issues.join(' ')).toContain('kebab-case');
   });

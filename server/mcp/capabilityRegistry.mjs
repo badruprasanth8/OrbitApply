@@ -86,6 +86,28 @@ function yamlFilesRecursive(dir) {
   }
 }
 
+let registryCache = null;
+
+/**
+ * Directory scan + stat is cheap; parsing every YAML manifest for every route
+ * is not. Keep the hot-reload contract by fingerprinting path/mtime/size on
+ * every read, but reuse the parsed registry until any file changes.
+ */
+function registryFingerprint() {
+  const parts = [`data-dir:${dataDir()}`];
+  for (const source of registrySources()) {
+    for (const file of yamlFilesRecursive(source.dir)) {
+      try {
+        const st = fs.statSync(file);
+        parts.push(`${file}:${st.mtimeMs}:${st.size}`);
+      } catch {
+        parts.push(`${file}:missing`);
+      }
+    }
+  }
+  return parts.join('|');
+}
+
 function normalizeManifest(raw, file, builtin) {
   const parsed = capabilityManifestSchema.safeParse(raw);
   if (!parsed.success) {
@@ -115,6 +137,9 @@ function normalizeManifest(raw, file, builtin) {
  * file without letting a bad user overlay break the copilot.
  */
 export function loadCapabilityRegistry() {
+  const fingerprint = registryFingerprint();
+  if (registryCache?.fingerprint === fingerprint) return registryCache.registry;
+
   const byId = new Map();
   const errors = [];
   for (const source of registrySources()) {
@@ -136,7 +161,9 @@ export function loadCapabilityRegistry() {
   }
   const capabilities = [...byId.values()].sort((a, b) => a.lane.localeCompare(b.lane) || a.id.localeCompare(b.id));
   const lanes = [...new Set(capabilities.map((c) => c.lane))].sort();
-  return { capabilities, errors, lanes };
+  const registry = { capabilities, errors, lanes };
+  registryCache = { fingerprint, registry };
+  return registry;
 }
 
 export function listCapabilities() {
@@ -174,7 +201,8 @@ function lexicalScore(message, capability) {
   for (const example of capability.routing.examples) {
     const tokens = example.toLowerCase().split(/[^a-z0-9+#]+/).filter((t) => t.length > 2);
     const matched = tokens.filter((t) => text.includes(t)).length;
-    if (tokens.length > 0 && matched / tokens.length >= 0.65) score += 4;
+    if (tokens.length > 0 && text.trim() === example.toLowerCase().trim()) score += 10;
+    else if (tokens.length > 0 && matched / tokens.length >= 0.65) score += 4;
   }
   for (const negative of capability.routing.negativeExamples) {
     const tokens = negative.toLowerCase().split(/[^a-z0-9+#]+/).filter((t) => t.length > 2);

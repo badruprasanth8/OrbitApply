@@ -1211,17 +1211,19 @@ export function createApp() {
         allowedTools = toolsForCategory(category);
       }
 
-      // Deterministic local router first — styling/layout commands resolve
-      // instantaneously even fully offline, and never hallucinate.
+      // Legacy deterministic router remains as a fully-offline fallback, but
+      // declarative YAML capabilities take precedence so behavior is data-driven
+      // rather than hard-coded.
       const localCalls = routeLocalCommand(message);
       let engine = 'local-router';
       let calls = localCalls;
 
-      // Dynamic capability path: when the legacy command router has no match,
-      // route from hot-reloaded YAML manifests and execute through the shared
-      // Trust Shield/evidence/rule-engine pipeline. Handler-missing lanes fall
-      // through to the legacy implementation honestly during migration.
-      if (!calls) {
+      // Dynamic capability path: route from hot-reloaded YAML manifests and
+      // execute through the shared Trust Shield/evidence/rule-engine pipeline.
+      // Handler-missing lanes fall through to the legacy implementation honestly
+      // during migration.
+      const dynamicCapabilitiesFirst = true;
+      if (dynamicCapabilitiesFirst) {
         try {
           const { routeCapability } = await import('./mcp/capabilityRegistry.mjs');
           const { executeRoutedCapability, CapabilityExecutionError } = await import('./mcp/capabilityExecutor.mjs');

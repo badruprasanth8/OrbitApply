@@ -119,7 +119,7 @@ export async function executeCapability({ id, capability = null, message = '', p
       patch: {},
       approvalRequired: true,
       summary: `${cap.title} requires explicit approval before any external side effect. Review the target, payload, and evidence first.`,
-      validation: summarizeValidation(cap, { approval: 'required' }),
+      validation: summarizeValidation(cap, { approval: 'required', trace }),
     };
   }
 
