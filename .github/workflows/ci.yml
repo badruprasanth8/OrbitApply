@@ -47,6 +47,9 @@ jobs:
         # export.test.ts drives playwright-core → falls back to channel: 'chrome',
         # which resolves to the Google Chrome preinstalled on ubuntu-latest.
 
+      - name: Template renderer structural validation
+        run: npm run validate:templates
+
       - name: Production build (wasm + tsc + rsbuild)
         run: npm run build
 
