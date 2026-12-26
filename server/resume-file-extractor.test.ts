@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+
+const { extractTextFromFile, sniffType }: any = await import('./services/resumeFileExtractor.mjs');
+
+describe('resume file extractor adversarial image handling', () => {
+  it('sniffs WebP magic bytes as a supported image type', () => {
+    const bytes = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP')]);
+    expect(sniffType('resume.webp', bytes).type).toBe('image-webp');
+  });
+
+  it('rejects corrupt WebP without crashing the API process', async () => {
+    const corrupt = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBP'), Buffer.alloc(24)]);
+    const result = await extractTextFromFile({ fileName: 'corrupt.webp', bytes: corrupt });
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('corrupt-image');
+    expect(result.error).toContain('valid PNG, JPG or WebP');
+  });
+
+  it('names WebP in the unsupported-type guidance', async () => {
+    const result = await extractTextFromFile({ fileName: 'fake.pdf', bytes: Buffer.from('<html>not a document</html>') });
+    expect(result.ok).toBe(false);
+    expect(result.code).toBe('unsupported-type');
+    expect(result.error).toContain('WebP');
+  });
+});

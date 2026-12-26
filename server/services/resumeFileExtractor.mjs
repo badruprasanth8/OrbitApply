@@ -162,11 +162,21 @@ function extractDocxText(bytes) {
 let ocrWorker = null;
 async function ocrImage(bytes) {
   try {
+    // Normalize every raster input through sharp before tesseract sees it.
+    // malformed webp/jpeg bytes otherwise fail inside tesseract's worker thread,
+    // outside the promise rejection path, and can terminate the API process.
+    const { default: sharp } = await import('sharp');
+    let imageBytes;
+    try {
+      imageBytes = await sharp(Buffer.from(bytes)).rotate().png().toBuffer();
+    } catch {
+      return { ok: false, error: 'not a readable image — upload a valid PNG, JPG or WebP file', code: 'corrupt-image' };
+    }
     const { createWorker } = await import('tesseract.js');
     if (!ocrWorker) {
       ocrWorker = await createWorker('eng', 1, { cacheMethod: 'write' });
     }
-    const { data } = await ocrWorker.recognize(Buffer.from(bytes));
+    const { data } = await ocrWorker.recognize(imageBytes);
     const text = String(data?.text ?? '').trim();
     if (text.length < 20) {
       return { ok: false, error: 'OCR could not read enough text — try a sharper, higher-resolution image', code: 'ocr-empty' };
@@ -213,7 +223,7 @@ export async function extractTextFromFile({ fileName, bytes }) {
       case 'image-jpg':
       case 'image-webp': result = await ocrImage(bytes); break;
       default:
-        return { ok: false, error: `unsupported file type (.${sniff.ext || 'unknown'}) — upload PDF, DOCX, TXT, PNG or JPG`, code: 'unsupported-type', type: sniff.type };
+        return { ok: false, error: `unsupported file type (.${sniff.ext || 'unknown'}) — upload PDF, DOCX, TXT, PNG, JPG or WebP`, code: 'unsupported-type', type: sniff.type };
     }
     if (!result.ok) return { ...result, type: sniff.type };
 
