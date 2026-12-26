@@ -103,8 +103,8 @@ export async function exportDocxBuffer(profile, design = {}) {
   const mainParas = [...summaryParas, ...expParas, ...eduParas, ...extraParas];
   const sidebarParas = [...skillParas];
 
-  // two-column layouts become a native borderless Word table — fully editable
-  const useTable = d.columns === 'two' && sidebarParas.length > 0;
+  // two/mixed-column layouts become a native borderless Word table — fully editable
+  const useTable = (d.columns === 'two' || d.columns === 'mix') && sidebarParas.length > 0;
   const noBorders = {
     top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
     bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },

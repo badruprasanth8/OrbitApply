@@ -136,6 +136,29 @@ describe('POST /api/export/docx', () => {
     await fs.unlink(tmp).catch(() => {});
   }, 30000);
 
+  it('keeps mixed-layout skills in a native Word column table', async () => {
+    const res = await fetch(`${base}/api/export/docx`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile: PROFILE, design: { columns: 'mix' } }),
+    });
+    expect(res.status).toBe(200);
+    const buf = Buffer.from(await res.arrayBuffer());
+    const { promises: fs } = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const tmp = path.join(os.tmpdir(), `export-mix-test-${Date.now()}.docx`);
+    await fs.writeFile(tmp, buf);
+    const { execSync } = await import('node:child_process');
+    const out = execSync(
+      `python -c "import zipfile; z = zipfile.ZipFile(r'${tmp}'); print(z.read('word/document.xml').decode('utf-8'))"`,
+      { encoding: 'utf-8', maxBuffer: 1024 * 1024 },
+    );
+    expect(out).toContain('<w:tbl>');
+    expect(out).toContain('SKILLS');
+    await fs.unlink(tmp).catch(() => {});
+  }, 30000);
+
   it('rejects missing profile honestly', async () => {
     const res = await fetch(`${base}/api/export/docx`, {
       method: 'POST',
