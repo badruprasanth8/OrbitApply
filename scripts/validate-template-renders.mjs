@@ -87,6 +87,12 @@ const longTitleProfile = {
   }],
 };
 
+const sidebarBreakProfile = {
+  ...baseProfile,
+  showPhoto: false,
+  skills: Array.from({ length: 5 }, (_, i) => `Advanced Skill ${String(i + 1).padStart(2, '0')}`),
+};
+
 function loadCatalog() {
   const index = JSON.parse(readFileSync(join(ROOT, 'templates/index.json'), 'utf8')).templates;
   return index.map((entry) => {
@@ -132,6 +138,7 @@ async function renderAndInspect(browser, preset, profile, label, shotPath = null
           return hits ? i + 1 : 0;
         }).filter(Boolean),
         text: pages.map((p) => (p.textContent || '').replace(/\s+/g, ' ').trim()).join('\n---PAGE---\n'),
+        pageTexts: pages.map((p) => (p.textContent || '').replace(/\s+/g, ' ').trim()),
         skillsPresent: new Set((pages.map((p) => p.textContent || '').join('\n').match(/Advanced Skill \d\d/g) ?? [])).size,
         sideContinuation: pages.slice(1).map((p) => /Advanced Skill (7[0-9]|8[0-9]|90)/.test(p.textContent || '')).some(Boolean),
         longTitleOverflow: Array.from(document.querySelectorAll('.resumePage div')).some((el) => (
@@ -197,10 +204,19 @@ try {
   const longTitle = await renderAndInspect(browser, rightDateSource.preset, longTitleProfile, 'long-title');
   if (longTitle.longTitleOverflow) failures.push(`${rightDateSource.id}: long entry title overflows toward right-aligned date`);
 
+  const sidebarSource = catalog.find((e) => e.preset.customization.layout === 'sidebar-left');
+  if (!sidebarSource) throw new Error('no sidebar-left preset available for sidebar regressions');
+
+  // Manual section page breaks apply to sidebar headings too: skills must
+  // leave the contact page when pinned to a fresh sheet, even if they would fit.
+  const breakPreset = JSON.parse(JSON.stringify(sidebarSource.preset));
+  breakPreset.customization.pageBreakBefore = ['skills'];
+  const manualBreak = await renderAndInspect(browser, breakPreset, sidebarBreakProfile, 'manual-sidebar-break');
+  if ((manualBreak.pageTexts[0] ?? '').includes('Advanced Skill 01')) failures.push(`${sidebarSource.id}: sidebar skills ignored manual page break`);
+  if (!manualBreak.pageTexts.slice(1).some((t) => t.includes('Advanced Skill 01'))) failures.push(`${sidebarSource.id}: sidebar skills missing after manual page break`);
+
   // Regression for proficiency-bar inventories: row spacing must be part of
   // each measured slice, otherwise Chromium clips rows at the fixed page edge.
-  const sidebarSource = catalog.find((e) => e.preset.customization.layout === 'sidebar-left');
-  if (!sidebarSource) throw new Error('no sidebar-left preset available for bars regression');
   const barsPreset = JSON.parse(JSON.stringify(sidebarSource.preset));
   barsPreset.customization.skillDisplay = 'bars';
   const bars = await renderAndInspect(browser, barsPreset, denseProfile, 'dense-bars');

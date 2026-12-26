@@ -339,8 +339,8 @@ function sidebarBlocks(profile, c, widthMm) {
   const blocks = [];
   const t = c.typography;
   const col = ink ?? c.colors.primary;
-  const sideHeading = (txt) =>
-    `<div data-block="heading" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 2mm 0;padding-top:2.8mm;font-family:${fontStack(t.headingFont)};font-size:${pt(t.baseFontSizePt + 1).toFixed(2)}px;font-weight:700;letter-spacing:0.06em;color:${col};border-bottom:1px solid ${ink ? 'rgba(255,255,255,0.3)' : col + '44'};padding-bottom:1mm;">${esc(t.headingUppercase ? txt.toUpperCase() : txt)}</div>`;
+  const sideHeading = (txt, sectionKey = null) =>
+    `<div data-block="heading"${sectionKey ? ` data-section="${esc(sectionKey)}"` : ''} style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 2mm 0;padding-top:2.8mm;font-family:${fontStack(t.headingFont)};font-size:${pt(t.baseFontSizePt + 1).toFixed(2)}px;font-weight:700;letter-spacing:0.06em;color:${col};border-bottom:1px solid ${ink ? 'rgba(255,255,255,0.3)' : col + '44'};padding-bottom:1mm;">${esc(t.headingUppercase ? txt.toUpperCase() : txt)}</div>`;
   const photo = photoHtml(profile, c, 24);
   const isSplitSidebar = c.layout === 'sidebar-left' || c.layout === 'sidebar-right';
   // In two-column/masthead compositions the page-spanning header already owns
@@ -363,11 +363,11 @@ function sidebarBlocks(profile, c, widthMm) {
     blocks.push(contactBlockHtml(parts, c, widthMm, ink ?? c.colors.mutedText));
   }
   if (!c.hiddenSections.includes('skills') && (profile.skills ?? []).length) {
-    blocks.push(sideHeading('Skills'));
+    blocks.push(sideHeading('Skills', 'skills'));
     blocks.push(skillsBlockHtml(profile.skills, c, widthMm, ink));
   }
   if (!c.hiddenSections.includes('education') && profile.education) {
-    blocks.push(sideHeading('Education'));
+    blocks.push(sideHeading('Education', 'education'));
     blocks.push(paragraphBlockHtml(profile.education, c, widthMm, 'para', ink));
   }
   return blocks;
