@@ -122,6 +122,7 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
       const sideHtml = payload.side.join('\n');
       expect(sideHtml, `${template.id} must render identity in its sidebar`).toContain(profile.fullName);
       expect(sideHtml, `${template.id} must render headline in its sidebar`).toContain(profile.headline.replace(/&/g, '&amp;'));
+      expect(sideHtml, `${template.id} must wrap long unbroken names`).toContain('overflow-wrap:anywhere');
     }
   });
 

@@ -307,7 +307,7 @@ function sidebarBlocks(profile, c, widthMm) {
     const sub = ink ? 'rgba(255,255,255,0.82)' : c.colors.mutedText;
     blocks.push(
       `<div data-block="sidebar-header" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 3mm 0;">` +
-      `<div style="font-family:${fontStack(t.headingFont)};font-size:${nameSize}px;font-weight:700;line-height:1.08;color:${col};">${esc(profile.fullName ?? '')}</div>` +
+      `<div style="font-family:${fontStack(t.headingFont)};font-size:${nameSize}px;font-weight:700;line-height:1.08;color:${col};overflow-wrap:anywhere;word-break:break-word;">${esc(profile.fullName ?? '')}</div>` +
       (profile.headline ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt + 1).toFixed(2)}px;font-weight:600;line-height:1.3;color:${sub};margin-top:1mm;">${esc(profile.headline)}</div>` : '') +
       `</div>`,
     );
