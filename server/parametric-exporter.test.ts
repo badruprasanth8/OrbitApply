@@ -22,10 +22,10 @@ describe('parametric PDF export network policy', () => {
 describe('template preset resolution', () => {
   it('a bare templateId uses the reusable JSON preset instead of legacy defaults', () => {
     const c = resolveServerCustomization({ design: { templateId: 'tech-mono' }, profile: { showPhoto: false } });
-    expect(c.layout).toBe('two-column');
+    expect(c.layout).toBe('single');
     expect(c.headerStyle).toBe('left-aligned');
-    expect(c.sidebarFill).toBe('soft-tint');
-    expect(c.colors.sidebarText).toBe('#0F172A');
-    expect(c.typography.bodyFont).toBe('Zen Kaku Gothic New');
+    expect(c.sidebarFill).toBe('white');
+    expect(c.colors.sidebarText).toBe('#ffffff');
+    expect(c.typography.bodyFont).toBe('Asap');
   });
 });

@@ -1,6 +1,6 @@
 /**
  * Template preset access — `templates/*.json` are the pure-JSON source of
- * truth for the 54-template gallery. The client consumes them through the
+ * truth for the 50-template FlowCV replica gallery. The client consumes them through the
  * generated static registry (synced by scripts/gen-template-presets.mjs,
  * equality enforced by a contract test); the server reads the JSON files
  * from disk. Both sides trace back to the same files.

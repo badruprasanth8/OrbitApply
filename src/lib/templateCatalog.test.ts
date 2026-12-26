@@ -9,11 +9,11 @@ import { accentTextColor, contrastRatioHex } from '../../shared/resumeSheet.mjs'
 const root = process.cwd();
 const readJson = (path: string) => JSON.parse(readFileSync(join(root, path), 'utf8'));
 
-describe('reusable Japanese template catalog artifacts', () => {
+describe('reusable FlowCV replica template catalog artifacts', () => {
   it('keeps generated client presets byte-consistent with templates/*.json', () => {
     const index = readJson('templates/index.json').templates;
-    expect(index).toHaveLength(54);
-    expect(GENERATED_TEMPLATE_PRESETS).toHaveLength(54);
+    expect(index).toHaveLength(50);
+    expect(GENERATED_TEMPLATE_PRESETS).toHaveLength(50);
     for (const entry of index) {
       const disk = readJson(entry.file);
       const generated = GENERATED_TEMPLATE_PRESETS.find((p) => p.id === entry.id);
@@ -25,8 +25,8 @@ describe('reusable Japanese template catalog artifacts', () => {
 
   it('keeps the browser catalog aligned with the reusable catalog matrix', () => {
     const matrix = readJson('templates/design-system/catalog-matrix.json');
-    expect(matrix.templateCount).toBe(54);
-    expect(matrix.templates).toHaveLength(54);
+    expect(matrix.templateCount).toBe(50);
+    expect(matrix.templates).toHaveLength(50);
     expect(RESUME_TEMPLATES.map((t) => t.id)).toEqual(matrix.templates.map((t: { id: string }) => t.id));
     for (const row of matrix.templates) {
       expect(row.designNotes.length).toBeGreaterThanOrEqual(3);
@@ -36,14 +36,16 @@ describe('reusable Japanese template catalog artifacts', () => {
     }
   });
 
-  it('documents all nine colorways and six layout archetypes as reusable JSON', () => {
-    const colorways = readJson('templates/design-system/japanese-colorways.json').colorways;
-    const archetypes = readJson('templates/design-system/layout-archetypes.json').archetypes;
+  it('documents the measured top-50 source matrix as reusable JSON', () => {
+    const matrix = readJson('templates/design-system/flowcv-replica-matrix.json');
     const findings = readJson('templates/design-system/research-findings.json');
-    expect(colorways.map((c: { id: string }) => c.id)).toEqual(['aizome', 'kintsugi', 'matcha', 'fuji', 'kaki', 'momiji', 'celadon', 'bamboo', 'sumi']);
-    expect(archetypes.map((a: { id: string }) => a.id)).toEqual(['ats-classic', 'zen-editorial', 'left-sidebar', 'right-sidebar', 'masthead-band', 'compact-grid']);
+    expect(matrix.templateCount).toBe(50);
+    expect(matrix.templates).toHaveLength(50);
+    expect(new Set(matrix.templates.map((t: { name: string }) => t.name)).size).toBe(50);
     expect(findings.flowcvQuantitativeFindings.publishedTemplateCount).toBe(150);
-    expect(findings.orbitImplementationDecisions.matrix).toContain('54 templates');
+    expect(matrix.templates[0].typography).toBeDefined();
+    expect(matrix.templates[0].layout).toBeDefined();
+    expect(matrix.templates[0].colors).toBeDefined();
   });
 
   it('keeps accent-targeted text at WCAG AA contrast on every preset', () => {
@@ -80,12 +82,8 @@ describe('reusable Japanese template catalog artifacts', () => {
     }
   });
 
-  it('documents variant rules in reusable JSON and keeps every matrix cell structurally distinct', () => {
+  it('keeps every measured matrix cell structurally distinct', () => {
     const matrix = readJson('templates/design-system/catalog-matrix.json');
-    const archetypesDocument = readJson('templates/design-system/layout-archetypes.json');
-    for (const archetype of archetypesDocument.archetypes) {
-      expect(Object.keys(archetype.variantRules ?? {}).length, `${archetype.id} variantRules`).toBeGreaterThan(0);
-    }
     const structuralSignatures = matrix.templates.map((t: any) => {
       const c = { ...t.config };
       delete c.paletteColors;
@@ -94,6 +92,6 @@ describe('reusable Japanese template catalog artifacts', () => {
       delete c.headingFontFamily;
       return JSON.stringify(c);
     });
-    expect(new Set(structuralSignatures).size).toBe(54);
+    expect(new Set(structuralSignatures).size).toBe(50);
   });
 });

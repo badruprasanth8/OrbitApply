@@ -61,7 +61,7 @@ describe('TC-01 — validated 24-icon dual-variant SVG system', () => {
   });
 });
 
-describe('TC-07 — LiveA4ResumePreview renders all 54 templates × 3 icon styles', () => {
+describe('TC-07 — LiveA4ResumePreview renders all 50 templates × 3 icon styles', () => {
   const profile = { ...DEMO_PROFILE, approved: false };
 
   it('renders exact 794px width and 1123px min-height A4 surface', () => {
@@ -74,7 +74,7 @@ describe('TC-07 — LiveA4ResumePreview renders all 54 templates × 3 icon style
     expect(html).toContain('794×1123');
   });
 
-  it('renders the isolated iframe A4 surface across all 54 templates and all 3 icon styles', () => {
+  it('renders the isolated iframe A4 surface across all 50 templates and all 3 icon styles', () => {
     // single-source-of-truth renderer: the preview surface is an isolated <iframe srcDoc>
     // whose document is compiled from the SAME parametric engine (shared/resumeSheet.mjs
     // + templates/*.json presets) that print, PDF and DOCX export use — static markup cannot contain the compiled document
@@ -107,7 +107,7 @@ describe('TC-07 — LiveA4ResumePreview renders all 54 templates × 3 icon style
     expect(html).toContain('Word (.docx)');
     expect(html).toContain('Print');
     expect(html).toContain('Copy Text');
-    expect(html).toContain('Atlantic Aizome');
+    expect(html).toContain('Atlantic Blue');
   });
 
   it('sidebar-layout templates keep the candidate name and headline in the rendered measure payload', () => {
@@ -139,11 +139,11 @@ describe('TC-07 — LiveA4ResumePreview renders all 54 templates × 3 icon style
     expect(cfg.sidebarBg).not.toBe(customization.colors.sidebarBg);
   });
 
-  it('accent two-column sidebars use the dark sidebar background behind white text', () => {
-    const template = RESUME_TEMPLATES.find((t) => t.id === 'editorial-slate');
+  it('accent split sidebars use the measured dark sidebar background behind light text', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split');
     expect(template).toBeDefined();
     const customization = resolveCustomization(clampDesignConfig(template!.config), false);
-    expect(customization.layout).toBe('two-column');
+    expect(customization.layout).toBe('sidebar-left');
     expect(customization.sidebarFill).toBe('accent');
     const html = buildSheetDocumentHtml(profile, customization);
     const configJson = html.match(/<script type="application\/json" id="resume-layout-config">([\s\S]*?)<\/script>/)?.[1];
@@ -166,7 +166,7 @@ describe('TC-07 — LiveA4ResumePreview renders all 54 templates × 3 icon style
 
   it('two-column mastheads do not duplicate the photo inside the sidebar rail', () => {
     const photoProfile = { ...profile, showPhoto: true, photoUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" />' };
-    const template = RESUME_TEMPLATES.find((t) => t.id === 'obsidian-gold')!;
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-crest')!;
     const customization = resolveCustomization(clampDesignConfig(template.config), true);
     expect(customization.layout).toBe('two-column');
     expect(customization.showPhoto).toBe(true);

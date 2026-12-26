@@ -9,7 +9,7 @@
  * `shared/customizationBridge.mjs` (plain ESM) so client and server run the
  * identical bridge — this file is the typed client-facing wrapper.
  */
-import type { ResumeDesignConfig } from '../types';
+import type { ResumeDesignConfig, ResumeStyleTokens } from '../types';
 import {
   DEFAULT_CUSTOMIZATION as SHARED_DEFAULT,
   customizationFromLegacy as bridgeFromLegacy,
@@ -32,6 +32,7 @@ export type ResumePageFormat = 'A4' | 'Letter';
 export interface ResumeAccentTargets {
   bullets: boolean;
   headings: boolean;
+  headingLine: boolean;
   dates: boolean;
   entryTitle: boolean;
   name: boolean;
@@ -93,6 +94,7 @@ export interface ResumeCustomization {
   skillDisplay: ResumeSkillDisplay;
   sectionOrder: string[];
   headingStyle: ResumeHeadingStyle;
+  headingIconStyle?: 'none' | 'outline' | 'filled';
   bulletStyle: ResumeBulletStyle;
   datePosition: ResumeDatePosition;
   /** decorative accent strip along a page edge, inside the margin zone */
@@ -110,6 +112,7 @@ export interface ResumeCustomization {
   pageBreakBefore: string[];
   /** original five-role harmonic palette, retained so template/palette round-trips can reapply the exact color system */
   paletteColors?: { primary?: string; accent?: string; sidebarBg?: string; sidebarText?: string; tintedBg?: string };
+  styleTokens?: ResumeStyleTokens;
 }
 
 export const DEFAULT_CUSTOMIZATION: ResumeCustomization = SHARED_DEFAULT as ResumeCustomization;

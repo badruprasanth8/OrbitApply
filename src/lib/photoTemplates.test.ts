@@ -1,15 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { RESUME_TEMPLATES, initialsFor, templateArchetypeTags, templateIsPhotoCapable } from './resumeDesign';
-import { HARMONIC_PALETTES } from '../data/colorPalettes';
 
 describe('editorial template system', () => {
-  it('all 54 templates use a validated five-role harmonic Japanese colorway', () => {
-    const harmonicPrimaries = new Set(HARMONIC_PALETTES.map((p) => p.primary.toLowerCase()));
+  it('all 50 templates carry validated five-role measured colors', () => {
     for (const tpl of RESUME_TEMPLATES) {
       const colors = tpl.config.paletteColors;
       expect(colors, `${tpl.id} palette`).toBeDefined();
       expect(colors?.primary?.toLowerCase(), `${tpl.id} accent/palette primary`).toBe(tpl.config.accentColor.toLowerCase());
-      expect(harmonicPrimaries.has(tpl.config.accentColor.toLowerCase()), `${tpl.id} accent ${tpl.config.accentColor} must come from the harmonic palette library`).toBe(true);
       for (const key of ['accent', 'sidebarBg', 'sidebarText', 'tintedBg'] as const) {
         expect(colors?.[key], `${tpl.id} ${key}`).toMatch(/^#[0-9a-fA-F]{6}$/);
       }
@@ -19,7 +16,7 @@ describe('editorial template system', () => {
   it('sidebar-circle templates are exactly the dark-sidebar archetype', () => {
     const sidebarCircle = RESUME_TEMPLATES.filter((t) => t.config.photoLayout === 'sidebar-circle').map((t) => t.id);
     expect(sidebarCircle).toContain('atlantic-split');
-    expect(sidebarCircle).toContain('emerald-split');
+    expect(sidebarCircle).toContain('designer');
     for (const id of sidebarCircle) {
       const tpl = RESUME_TEMPLATES.find((t) => t.id === id)!;
       expect(tpl.config.columns).toBe('two');
@@ -28,14 +25,14 @@ describe('editorial template system', () => {
   });
 
   it('classic ATS templates never render a photo slot', () => {
-    for (const id of ['classic-ats', 'harvard-academic', 'silicon-compact', 'research-vita']) {
+    for (const id of ['classic-ats', 'executive-minimal', 'true-blue', 'tech-mono']) {
       const tpl = RESUME_TEMPLATES.find((t) => t.id === id)!;
       expect(tpl.config.photoLayout ?? 'none', `${id} must stay ATS-pure`).toBe('none');
     }
   });
 
-  it('nordic-clean and geneva-minimal use the header-right photo archetype', () => {
-    for (const id of ['nordic-clean', 'geneva-minimal']) {
+  it('top-header photo templates use the header-right photo archetype', () => {
+    for (const id of ['atlantic-crest', 'mercury-flow']) {
       expect(RESUME_TEMPLATES.find((t) => t.id === id)!.config.photoLayout).toBe('header-right');
     }
   });
@@ -54,10 +51,10 @@ describe('editorial template system', () => {
     for (const tpl of RESUME_TEMPLATES) {
       const c = tpl.config;
       expect(c.baseFontPt, `${tpl.id} body`).toBeGreaterThanOrEqual(9);
-      expect(c.baseFontPt, `${tpl.id} body`).toBeLessThanOrEqual(10);
-      expect(c.baseFontPt + c.nameOffsetPt, `${tpl.id} name`).toBeGreaterThanOrEqual(22.5);
-      expect(c.baseFontPt + c.nameOffsetPt, `${tpl.id} name`).toBeLessThanOrEqual(24);
-      expect(c.baseFontPt + c.headingOffsetPt, `${tpl.id} headings`).toBeLessThanOrEqual(11.5);
+      expect(c.baseFontPt, `${tpl.id} body`).toBeLessThanOrEqual(12);
+      expect(c.baseFontPt + c.nameOffsetPt, `${tpl.id} name`).toBeGreaterThanOrEqual(17.5);
+      expect(c.baseFontPt + c.nameOffsetPt, `${tpl.id} name`).toBeLessThanOrEqual(30.5);
+      expect(c.baseFontPt + c.headingOffsetPt, `${tpl.id} headings`).toBeLessThanOrEqual(16);
     }
   });
 });

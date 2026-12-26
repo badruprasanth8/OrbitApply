@@ -169,7 +169,7 @@ async function launchBrowser() {
 }
 
 const catalog = loadCatalog();
-if (catalog.length !== 54) throw new Error(`expected 54 catalog entries, got ${catalog.length}`);
+if (catalog.length !== 50) throw new Error(`expected 50 catalog entries, got ${catalog.length}`);
 const browser = await launchBrowser();
 const report = [];
 const failures = [];
@@ -200,7 +200,12 @@ try {
     if (dense.skillsPresent !== 140) failures.push(`${entry.id}: dense rendered ${dense.skillsPresent}/140 stress skills`);
     if (dense.errors?.length) failures.push(`${entry.id}: dense ${dense.errors[0]}`);
     if (dense.pages < 2) failures.push(`${entry.id}: dense sidebar stress unexpectedly stayed on one page`);
-    if (!dense.sideContinuation) failures.push(`${entry.id}: sidebar continuation skills missing after page 1`);
+    // Comma/inline skill widgets can legitimately fit all 140 short labels on
+    // the first rail page. Continuation is required only when the inventory
+    // actually crosses the first page boundary; vertical clipping is already
+    // rejected above either way.
+    const firstRailPageComplete = /Advanced Skill 140/.test(dense.pageTexts[0] ?? '');
+    if (!firstRailPageComplete && !dense.sideContinuation) failures.push(`${entry.id}: sidebar continuation skills missing after page 1`);
   }
 
   // Long unbroken role/title text must wrap inside its flex allocation rather

@@ -23,10 +23,9 @@ export interface ResumeTemplateMeta {
 }
 
 /**
- * Japanese-editorial template catalog — 9 Sanzo Wada-inspired colorways ×
- * 6 reusable layout archetypes. The reusable JSON source matrix lives in
- * templates/design-system/catalog-matrix.json; this generated static copy
- * keeps the browser bundle synchronous and filesystem-free.
+ * Top-50 measured FlowCV replica template catalog. The normalized source
+ * matrix lives in templates/design-system/flowcv-replica-matrix.json; this
+ * generated static copy keeps the browser bundle synchronous and filesystem-free.
  */
 export const RESUME_TEMPLATES: ResumeTemplateMeta[] = GENERATED_TEMPLATE_CATALOG as unknown as ResumeTemplateMeta[];
 
@@ -149,8 +148,9 @@ function clamp(v: number, min: number, max: number, step: number): number {
   return Math.min(max, Math.max(min, Number(snapped.toFixed(2))));
 }
 
-const HEADING_FONTS = ['DM Sans', 'Playfair Display', 'Source Serif 4', 'Plus Jakarta Sans', 'Space Grotesk', 'Georgia', 'JetBrains Mono', 'IBM Plex Sans', 'Merriweather', 'Libre Baskerville', 'Inter', 'Shippori Mincho', 'Zen Kaku Gothic New'] as const;
-const BODY_FONTS = ['DM Sans', 'Inter', 'Plus Jakarta Sans', 'IBM Plex Sans', 'Space Grotesk', 'Source Serif 4', 'Georgia', 'JetBrains Mono', 'Source Sans 3', 'Lato', 'Merriweather', 'Libre Baskerville', 'Shippori Mincho', 'Zen Kaku Gothic New'] as const;
+const FLOWCV_REPLICA_FONTS = ['Comfortaa','Alegreya','Zilla Slab','Open Sans','Source Serif 4','Source Serif Pro','Source Sans 3','Source Sans Pro','Crimson Pro','Amiri','Lora','Jost','Mulish','PT Serif','Titillium Web','Crimson Text','Work Sans','Nunito','Asap','Roboto','Barlow'] as const;
+const HEADING_FONTS = ['DM Sans', 'Playfair Display', 'Source Serif 4','Source Serif Pro', 'Plus Jakarta Sans', 'Space Grotesk', 'Georgia', 'JetBrains Mono', 'IBM Plex Sans', 'Merriweather', 'Libre Baskerville', 'Inter', 'Shippori Mincho', 'Zen Kaku Gothic New', ...FLOWCV_REPLICA_FONTS] as const;
+const BODY_FONTS = ['DM Sans', 'Inter', 'Plus Jakarta Sans', 'IBM Plex Sans', 'Space Grotesk', 'Source Serif 4','Source Serif Pro', 'Georgia', 'JetBrains Mono', 'Source Sans 3','Source Sans Pro', 'Lato', 'Merriweather', 'Libre Baskerville', 'Shippori Mincho', 'Zen Kaku Gothic New', ...FLOWCV_REPLICA_FONTS] as const;
 
 export function clampDesignConfig(cfg: Partial<ResumeDesignConfig>): ResumeDesignConfig {
   const merged: ResumeDesignConfig = { ...DEFAULT_RESUME_DESIGN, ...cfg };
@@ -173,13 +173,13 @@ export function clampDesignConfig(cfg: Partial<ResumeDesignConfig>): ResumeDesig
   if (!/^#[0-9a-fA-F]{6}$/.test(merged.accentColor)) merged.accentColor = '#16324F';
   return {
     ...merged,
-    leftColumnPct: clamp(merged.leftColumnPct, 25, 48, 1),
+    leftColumnPct: clamp(merged.leftColumnPct, 20, 75, 1),
     baseFontPt: clamp(merged.baseFontPt, 8.5, 12, 0.5),
     nameOffsetPt: clamp(merged.nameOffsetPt, 8, 18, 1),
     headingOffsetPt: clamp(merged.headingOffsetPt, 0, 5, 0.5),
     lineHeight: clamp(merged.lineHeight, 1.15, 1.6, 0.05),
-    marginXMm: clamp(merged.marginXMm, 10, 24, 2),
-    marginYMm: clamp(merged.marginYMm, 10, 24, 2),
+    marginXMm: clamp(merged.marginXMm, 10, 26, 2),
+    marginYMm: clamp(merged.marginYMm, 10, 26, 2),
     spacingFactor: clamp(merged.spacingFactor ?? 1, 0.8, 1.25, 0.05),
   };
 }
