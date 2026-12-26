@@ -303,6 +303,35 @@ describe(`${LANE} capability lane`, () => {
     });
     expect(unknownId.noOp).toBe(true);
     expect(unknownId.patch).toEqual({});
+
+    const educationPreface = await executeCapability({
+      id: 'update-education',
+      message: 'my education text is outdated. update education text is MBA Operations',
+      profile: profile(), sessionId: 'parse-education-preface', profileId: 'p1',
+    });
+    expect(educationPreface.patch.profile.education).toBe('MBA Operations');
+
+    const bareSkillInstruction = await executeCapability({
+      id: 'add-skill-with-evidence',
+      message: 'Add skill with evidence',
+      profile: profile(), sessionId: 'parse-bare-skill-instruction', profileId: 'p1',
+    });
+    expect(bareSkillInstruction.noOp).toBe(true);
+    expect(bareSkillInstruction.patch).toEqual({});
+
+    const optionalIdHighlight = await executeCapability({
+      id: 'add-experience',
+      message: 'role is Support Engineer; highlights: Built systems, ID is optional',
+      profile: profile(), sessionId: 'parse-optional-id-highlight', profileId: 'p1',
+    });
+    expect(optionalIdHighlight.patch.profile.experienceOp.highlights).toEqual(['Built systems, ID is optional']);
+
+    const sentenceIdentity = await executeCapability({
+      id: 'update-identity',
+      message: 'company is Acme. update identity location is Boston',
+      profile: profile(), sessionId: 'parse-sentence-identity', profileId: 'p1',
+    });
+    expect(sentenceIdentity.patch.profile.identity).toEqual({ location: 'Boston' });
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
