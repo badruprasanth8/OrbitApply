@@ -285,7 +285,7 @@ function headerBlockHtml(profile, c, widthMm) {
     (profile.headline ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt + 1.2).toFixed(2)}px;font-weight:600;color:${sub};margin-top:1mm;">${esc(profile.headline)}</div>` : '') +
     `<div style="font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt - 0.4).toFixed(2)}px;color:${sub};margin-top:1.6mm;display:flex;flex-wrap:wrap;gap:0.7mm 3mm;${align === 'center' ? 'justify-content:center;' : ''}">` +
     contactParts.map((p) =>
-      `<span style="display:inline-flex;align-items:center;gap:1mm;">${contactIcon(p.kind, Math.max(8, Math.round(pt(t.baseFontSizePt - 1.4))))}<span>${esc(p.text)}</span></span>`
+      `<span style="display:inline-flex;align-items:center;gap:1mm;max-width:100%;min-width:0;">${contactIcon(p.kind, Math.max(8, Math.round(pt(t.baseFontSizePt - 1.4))))}<span style="min-width:0;overflow-wrap:anywhere;word-break:break-word;">${esc(p.text)}</span></span>`
     ).join('') + `</div>` +
     nameRowEnd + `</div>`;
 }

@@ -87,6 +87,12 @@ const longTitleProfile = {
   }],
 };
 
+const longContactProfile = {
+  ...baseProfile,
+  showPhoto: false,
+  portfolioUrl: `https://portfolio.example.com/${'abcdefghij1234567890'.repeat(18)}unbrokenportfolioend`,
+};
+
 const sidebarBreakProfile = {
   ...baseProfile,
   showPhoto: false,
@@ -203,6 +209,17 @@ try {
   if (!rightDateSource) throw new Error('no right-date multi-column preset available for title regression');
   const longTitle = await renderAndInspect(browser, rightDateSource.preset, longTitleProfile, 'long-title');
   if (longTitle.longTitleOverflow) failures.push(`${rightDateSource.id}: long entry title overflows toward right-aligned date`);
+
+  // Contact links use inline-flex rows in mastheads. A truly unbroken URL
+  // segment must wrap inside the header rather than extend past overflow:hidden.
+  const mastheadSource = catalog.find((e) => e.preset.customization.layout === 'two-column');
+  const compactSource = catalog.find((e) => e.id === 'tech-mono');
+  if (!mastheadSource || !compactSource) throw new Error('no masthead/compact presets available for contact regression');
+  for (const source of [mastheadSource, compactSource]) {
+    const longContact = await renderAndInspect(browser, source.preset, longContactProfile, 'long-contact');
+    if (longContact.overflowPages.length) failures.push(`${source.id}: unbroken contact URL overflows page(s) ${longContact.overflowPages.join(',')}`);
+    if (!longContact.text.includes('unbrokenportfolioend')) failures.push(`${source.id}: unbroken contact URL tail missing`);
+  }
 
   const sidebarSource = catalog.find((e) => e.preset.customization.layout === 'sidebar-left');
   if (!sidebarSource) throw new Error('no sidebar-left preset available for sidebar regressions');
