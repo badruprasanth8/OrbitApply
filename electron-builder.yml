@@ -17,6 +17,8 @@ directories:
 files:
   - electron/**/*
   - server/**/*
+  - capabilities/**/*
+  - templates/**/*
   - skills/**/*
   - employers/**/*
   - extension/**/*
@@ -26,6 +28,8 @@ files:
 
 asarUnpack:
   - server/**/*
+  - capabilities/**/*
+  - templates/**/*
   - skills/**/*
   - employers/**/*
   - extension/**/*
