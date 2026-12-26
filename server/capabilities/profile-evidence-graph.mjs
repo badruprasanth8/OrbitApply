@@ -229,10 +229,31 @@ export const handlers = {
     if (explicitId && !existing.some((item) => str(item.id) === explicitId)) {
       return capabilityText(capability, `Experience id “${explicitId}” does not exist in this profile. I will not create or overwrite an entry from an ambiguous edit; use an existing id or omit it to edit the first experience.`, { data: { action: 'needs-user-input', unknownExperienceId: explicitId } });
     }
-    const structuredOrdinal = /^(?:(?:please|could you)\s+)?(?:revise|edit|update|change)\s+(?:the\s+)?(?:first|1st)\s+(?:experience|job|role|entry)\b/i.test(commandText(ctx.message));
+    const ordinalCommandMatch = /^(?:(?:please|could you)\s+)?(?:revise|edit|update|change)\s+(?:the\s+)?(?:first|1st)\s+(?:experience|job|role|entry)\b(\s+at\s+)?/i.exec(commandText(ctx.message));
+    const structuredOrdinal = Boolean(ordinalCommandMatch);
+    let structuredOrdinalId = null;
+    let ambiguousEmployerTarget = false;
+    if (structuredOrdinal) {
+      if (ordinalCommandMatch[1]) {
+        const afterAt = commandText(ctx.message).slice(ordinalCommandMatch[0].length);
+        const companyMatches = existing
+          .map((item) => ({ item, company: str(item.company) }))
+          .filter(({ company }) => company && afterAt.toLowerCase().startsWith(`${company.toLowerCase()} `))
+          .sort((a, b) => b.company.length - a.company.length);
+        const company = companyMatches[0]?.company;
+        const matches = company ? existing.filter((item) => str(item.company).toLowerCase() === company.toLowerCase()) : [];
+        if (matches.length === 1) structuredOrdinalId = str(matches[0].id);
+        else ambiguousEmployerTarget = true;
+      } else {
+        structuredOrdinalId = existing[0]?.id;
+      }
+    }
+    if (ambiguousEmployerTarget) {
+      return capabilityText(capability, 'I could not uniquely resolve the employer-qualified experience target. Use the target experience id instead.', { data: { action: 'needs-user-input', ambiguousEmployerTarget: true } });
+    }
     const embeddedOrdinalInId = Boolean(explicitIdValue && ordinalSuffixRx.test(explicitIdValue));
     const trailingOrdinal = /(?:^|[,;.\r\n]\s*)(?:target\s+|for\s+|in\s+)?(?:first|1st)\s+(?:experience|job|role|entry)\s*[.!?]?\s*$/i.test(commandText(ctx.message));
-    const ordinalId = (structuredOrdinal || embeddedOrdinalInId || trailingOrdinal) ? existing[0]?.id : null;
+    const ordinalId = structuredOrdinalId ?? ((embeddedOrdinalInId || trailingOrdinal) ? existing[0]?.id : null);
     if (explicitId && ordinalId && explicitId !== ordinalId) {
       return capabilityText(capability, 'The request contains conflicting experience targets. Use either the target id or the ordinal target, not both.', { data: { action: 'needs-user-input', conflictingTargets: true } });
     }

@@ -528,6 +528,13 @@ describe(`${LANE} capability lane`, () => {
       profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-embedded-matching-ordinal', profileId: 'p1',
     });
     expect(embeddedMatchingOrdinal.patch.profile.experienceOp.highlights).toEqual(['First role', 'Built systems']);
+
+    const employerQualifiedOrdinal = await executeCapability({
+      id: 'edit-experience',
+      message: 'Could you revise the first experience at Globex role is X',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'Globex' }] }, sessionId: 'parse-employer-qualified-ordinal', profileId: 'p1',
+    });
+    expect(employerQualifiedOrdinal.patch.profile.experienceOp).toMatchObject({ id: 'e2', role: 'X' });
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
