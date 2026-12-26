@@ -79,6 +79,26 @@ function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
+const allowedBackendHostnames = new Set(
+  (process.env.ORBITAPPLY_ALLOWED_HOSTS ?? 'localhost,127.0.0.1,::1,0.0.0.0,backend,host.docker.internal')
+    .split(',')
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean),
+);
+
+function hostnameFromHeader(host) {
+  try {
+    return new URL(`http://${host}`).hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  } catch {
+    return null;
+  }
+}
+
+function allowedRequestHost(req) {
+  const hostname = hostnameFromHeader(String(req.headers.host ?? ''));
+  return hostname != null && allowedBackendHostnames.has(hostname);
+}
+
 function defaultState() {
   return {
     accounts: [],
@@ -274,6 +294,69 @@ async function scanJobicy(targetRoles) {
   );
 }
 
+function normalizedFactText(value) {
+  return String(value ?? '')
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function factTokens(value) {
+  const normalized = normalizedFactText(value);
+  return normalized ? normalized.split(/\s+/).filter((token) => token.length >= 2) : [];
+}
+
+function factAppearsInSource(value, sourceText) {
+  if (!String(value ?? '').trim()) return true;
+  const tokens = factTokens(value);
+  if (tokens.length === 0) return true;
+  const sourceTokens = new Set(factTokens(sourceText));
+  return tokens.every((token) => sourceTokens.has(token));
+}
+
+// Small local models sometimes emit plausible-but-invented contact links. The
+// API contract says extraction may only structure supplied facts, so every
+// model-authored scalar/list item must be token-grounded in the input text.
+function guardExtractedProfileFacts(profile, sourceText) {
+  const dropped = [];
+  const scalar = (key) => {
+    const value = String(profile[key] ?? '');
+    if (value && !factAppearsInSource(value, sourceText)) {
+      dropped.push(key);
+      return '';
+    }
+    return value;
+  };
+  const grounded = {
+    ...profile,
+    fullName: scalar('fullName'),
+    headline: scalar('headline'),
+    email: scalar('email'),
+    phone: scalar('phone'),
+    location: scalar('location'),
+    linkedInUrl: scalar('linkedInUrl'),
+    education: scalar('education'),
+    skills: (profile.skills ?? []).filter((skill) => {
+      const keep = factAppearsInSource(skill, sourceText);
+      if (!keep) dropped.push(`skills:${skill}`);
+      return keep;
+    }),
+    experience: (profile.experience ?? []).map((entry, index) => ({
+      role: factAppearsInSource(entry.role, sourceText) ? entry.role : (dropped.push(`experience.${index}.role`), ''),
+      company: factAppearsInSource(entry.company, sourceText) ? entry.company : (dropped.push(`experience.${index}.company`), ''),
+      duration: factAppearsInSource(entry.duration, sourceText) ? entry.duration : (dropped.push(`experience.${index}.duration`), ''),
+      highlights: (entry.highlights ?? []).filter((highlight) => {
+        const keep = factAppearsInSource(highlight, sourceText);
+        if (!keep) dropped.push(`experience.${index}.highlights`);
+        return keep;
+      }),
+    })),
+  };
+  return { profile: grounded, dropped };
+}
+
 function rankJobsForUser(jobs, body) {
   const roles = (body.targetRoles || []).map((r) => r.toLowerCase());
   const userSkills = new Set((body.skills || []).map((s) => s.toLowerCase()));
@@ -301,6 +384,14 @@ export function createApp() {
   void initDbosEngine().catch((err) => {
     console.warn('[dbos] boot initialization failed:', err instanceof Error ? err.message : err);
   });
+  // DNS-rebinding guard: the local-first API is not a public web service by
+  // default. Browsers may omit Origin on same-origin GETs, so the Host header
+  // must also name a local/operator-approved hostname.
+  app.use((req, res, next) => {
+    if (!allowedRequestHost(req)) return res.status(403).json({ ok: false, error: 'host-not-allowed' });
+    next();
+  });
+
   // CORS: only same-machine origins (the local dashboard, vite dev server,
   // paired chrome-extension) may read responses. Anything else gets no ACAO
   // header, so a random website's fetch can never read vault/state payloads.
@@ -321,6 +412,43 @@ export function createApp() {
       return res.status(403).json({ ok: false, error: 'origin-not-allowed' });
     }
     next();
+  });
+
+  // Cost/abuse guardrails for CPU- and model-bound endpoints. The compose file
+  // is loopback-only by default, but these limits keep OCR/LLM work bounded if
+  // an operator deliberately fronts the API with a public reverse proxy.
+  const rateBuckets = new Map();
+  const rateLimit = (bucketName, limit, windowMs) => (req, res, next) => {
+    const now = Date.now();
+    const ip = req.ip || req.socket.remoteAddress || 'unknown';
+    const key = `${bucketName}:${ip}`;
+    let bucket = rateBuckets.get(key);
+    if (!bucket || now >= bucket.resetAt) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      rateBuckets.set(key, bucket);
+    }
+    bucket.count += 1;
+    if (rateBuckets.size > 5000) {
+      for (const [k, v] of rateBuckets) if (now >= v.resetAt) rateBuckets.delete(k);
+    }
+    const remaining = Math.max(0, limit - bucket.count);
+    res.setHeader('RateLimit-Limit', String(limit));
+    res.setHeader('RateLimit-Remaining', String(remaining));
+    if (bucket.count > limit) {
+      const retryAfterSec = Math.ceil((bucket.resetAt - now) / 1000);
+      res.setHeader('Retry-After', String(retryAfterSec));
+      return res.status(429).json({ ok: false, code: 'rate-limited', error: `too many requests — retry in ${retryAfterSec}s`, retryAfterSec });
+    }
+    next();
+  };
+  app.use('/api/resume/extract-file', rateLimit('resume-file', 60, 60_000));
+  app.use('/api/resume/extract', rateLimit('resume-llm', 30, 60_000));
+  const aiLimiter = rateLimit('ai', 60, 60_000);
+  app.use('/api/ai/', (req, res, next) => {
+    // provider-status is the lightweight health surface polled by the shell;
+    // it must stay available so the degraded-state banner can recover.
+    if (req.path === '/provider-status') return next();
+    return aiLimiter(req, res, next);
   });
 
   // Workflow resume/apply lanes touch durable journal rows written by older
@@ -628,7 +756,8 @@ export function createApp() {
       }
       const { config } = loadPlatformConfig();
       const pc = config.llm[providerId] ?? {};
-      const baseUrl = String(pc.base_url ?? '').replace(/\/$/, '');
+      const activeProvider = activeLlmProvider();
+      const baseUrl = String((providerId === activeProvider.id ? activeProvider.baseUrl : pc.base_url) ?? '').replace(/\/$/, '');
       if (!baseUrl) return res.json({ ok: true, reachable: false, detail: 'No Base URL configured yet — enter one first.' });
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 8000);
@@ -1280,7 +1409,8 @@ export function createApp() {
         })),
         education: String(parsed.education ?? ''),
       };
-      res.json({ ok: true, engine: 'llm', model: provider.model, profile });
+      const guarded = guardExtractedProfileFacts(profile, text.slice(0, 6000));
+      res.json({ ok: true, engine: 'llm', model: provider.model, profile: guarded.profile, provenanceDropped: guarded.dropped });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err?.message ?? err) });
     }
@@ -1311,6 +1441,7 @@ export function createApp() {
         return res.json({
           ok: true, type: extraction.type, engine: extraction.engine,
           textLength: extraction.text.length, injectionMarkers: extraction.injectionMarkers,
+          ocrConfidence: extraction.ocrConfidence, warnings: extraction.warnings ?? [],
           text: extraction.text.slice(0, 20000),
         });
       }
@@ -1348,9 +1479,12 @@ export function createApp() {
         })),
         education: str(parsed.education),
       };
+      const guarded = guardExtractedProfileFacts(profile, extraction.llmSafeText.slice(0, 6000));
       res.json({
         ok: true, engine: extraction.engine ?? extraction.type, model: provider.model,
-        type: extraction.type, injectionMarkers: extraction.injectionMarkers, profile,
+        type: extraction.type, injectionMarkers: extraction.injectionMarkers, profile: guarded.profile,
+        ocrConfidence: extraction.ocrConfidence, warnings: extraction.warnings ?? [],
+        provenanceDropped: guarded.dropped,
       });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err?.message ?? err) });
@@ -1371,19 +1505,28 @@ export function createApp() {
         return { ok: false, status: 0, error: String(err?.message ?? err).slice(0, 120) };
       }
     };
-    const modelServerUrl = config.services.model_server_url;
+    const frontendUrl = process.env.ORBITAPPLY_FRONTEND_URL || config.services.frontend_url;
+    const backendUrl = process.env.ORBITAPPLY_BACKEND_URL || config.services.backend_url;
+    const modelServerUrl = process.env.ORBITAPPLY_MODEL_SERVER_URL || config.services.model_server_url;
+    const probeModelServer = async () => {
+      // Ollama has no /health route; /api/version is its lightweight health surface.
+      const version = await probe(modelServerUrl.replace(/\/$/, '') + '/api/version');
+      return version.ok ? version : probe(modelServerUrl.replace(/\/$/, '') + '/health');
+    };
     const [modelServer, frontend] = await Promise.all([
-      probe(modelServerUrl.replace(/\/$/, '') + '/health'),
-      probe(config.services.frontend_url),
+      probeModelServer(),
+      probe(frontendUrl),
     ]);
     const resources = getSystemResources();
     const lowSpec = evaluateLowSpec(resources);
+    let modelServerPort = 8000;
+    try { modelServerPort = Number(new URL(modelServerUrl).port) || 11434; } catch { /* invalid URL is reported by the probe */ }
     res.json({
       ok: true,
       services: [
-        { id: 'frontend', label: 'Frontend (React + WASM)', url: config.services.frontend_url, port: 5173, status: frontend.ok ? 'online' : 'offline', detail: frontend.error ?? null },
-        { id: 'backend', label: 'Backend (API + KG + DBOS)', url: config.services.backend_url, port: 4177, status: 'online', detail: 'self' },
-        { id: 'model-server', label: 'Model Server (Qwen2.5 FastAPI)', url: modelServerUrl, port: 8000, status: modelServer.ok ? 'online' : 'offline', optional: true, detail: modelServer.error ?? null },
+        { id: 'frontend', label: 'Frontend (React + WASM)', url: frontendUrl, port: 5173, status: frontend.ok ? 'online' : 'offline', detail: frontend.error ?? null },
+        { id: 'backend', label: 'Backend (API + KG + DBOS)', url: backendUrl, port: 4177, status: 'online', detail: 'self' },
+        { id: 'model-server', label: 'Model Server (Ollama)', url: modelServerUrl, port: modelServerPort, status: modelServer.ok ? 'online' : 'offline', optional: true, detail: modelServer.error ?? null },
         { id: 'job-runner', label: 'Job Runner (Browser Workers)', url: null, port: null, status: config.services.job_runner_enabled ? 'online' : 'disabled', detail: 'in-process worker pool' },
       ],
       lowSpec,
@@ -2108,6 +2251,21 @@ export function createApp() {
     });
   }
 
+  // Body-parser failures are API responses too. In particular a hostile
+  // oversized resume must receive machine-readable JSON, never Express's
+  // default HTML error page.
+  app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err?.type === 'entity.too.large') {
+      return res.status(413).json({ ok: false, code: 'oversized', error: 'file too large — the upload ceiling is 12 MB of file bytes' });
+    }
+    if (err?.type === 'entity.parse.failed') {
+      return res.status(400).json({ ok: false, code: 'invalid-json', error: 'request body is not valid JSON' });
+    }
+    console.error('[api] unhandled middleware error:', err instanceof Error ? err.message : err);
+    res.status(500).json({ ok: false, error: 'internal server error' });
+  });
+
   return app;
 }
 
@@ -2118,7 +2276,21 @@ if (invokedDirectly) {
   // never answer LAN traffic. ORBIT_BIND_HOST overrides for managed deployments
   // that front it with real auth.
   const host = process.env.ORBIT_BIND_HOST || '127.0.0.1';
-  createApp().listen(port, host, () => {
+  const server = createApp().listen(port, host, () => {
     console.log(`[orbit-apply-api] listening on http://${host}:${port}`);
   });
+  let shuttingDown = false;
+  const shutdown = (signal) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[orbit-apply-api] ${signal} received; closing listener`);
+    server.close(() => process.exit(0));
+    // SSE/event-stream clients are intentionally long-lived. Give ordinary
+    // requests a brief grace period, then close the remaining sockets so a
+    // container stop does not rely on Docker's SIGKILL timeout.
+    setTimeout(() => server.closeAllConnections?.(), 2000).unref();
+    setTimeout(() => process.exit(0), 4000).unref();
+  };
+  process.once('SIGTERM', () => shutdown('SIGTERM'));
+  process.once('SIGINT', () => shutdown('SIGINT'));
 }

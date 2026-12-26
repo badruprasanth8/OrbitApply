@@ -13,7 +13,7 @@ export function LowSpecBanner({ testId = 'low-spec-banner' }: { testId?: string 
 
   useEffect(() => {
     let cancelled = false;
-    fetch('http://localhost:4177/api/system/resources')
+    fetch('/api/system/resources')
       .then((r) => r.json())
       .then((json) => {
         if (!cancelled && json?.lowSpec?.lowSpec) setLowSpec(json.lowSpec);

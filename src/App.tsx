@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Orbit, FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus, Sparkles, Lock } from 'lucide-react';
+import { Orbit, FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus, Sparkles, Lock, AlertTriangle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { AccountItem, ApplicationRecord, AutoApplyConfig, GuidedWorkflowId, NamedProfile, ResumeProfile, ScannerStage, WorkspaceMode } from './types';
 import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB_COLORS, buildPresetProfiles } from './data/defaults';
@@ -25,6 +25,8 @@ interface Toast {
   id: number;
   message: string;
 }
+
+type ServiceProbeState = 'unknown' | 'online' | 'offline';
 
 let toastId = 0;
 
@@ -87,6 +89,11 @@ export default function App() {
   const [loaded, setLoaded] = useState(false);
   const [wasmReady, setWasmReady] = useState<'wasm' | 'js-fallback' | null>(null);
   const [telemetry, setTelemetry] = useState<ScannerStageCompositionProps | null>(null);
+  const [serviceHealth, setServiceHealth] = useState<{
+    backend: ServiceProbeState;
+    ai: ServiceProbeState;
+    detail: string | null;
+  }>({ backend: 'unknown', ai: 'unknown', detail: null });
 
   const saveTimer = useRef<number | null>(null);
   const gateRef = useRef(false);
@@ -150,6 +157,36 @@ export default function App() {
       window.clearInterval(interval);
     };
   }, [notify]);
+
+  // Continuous service health: workspace data is local-first, but users must
+  // know when live backend/AI features are degraded instead of silently stale.
+  useEffect(() => {
+    let cancelled = false;
+    const poll = async () => {
+      try {
+        const health = await fetch('/api/health', { cache: 'no-store' });
+        if (!health.ok) throw new Error(`backend ${health.status}`);
+        let ai: ServiceProbeState = 'offline';
+        let detail: string | null = null;
+        try {
+          const provider = await fetch('/api/ai/provider-status', { cache: 'no-store' }).then((r) => r.json());
+          ai = provider?.connected ? 'online' : 'offline';
+          detail = provider?.detail ?? null;
+        } catch {
+          detail = 'AI provider status unavailable';
+        }
+        if (!cancelled) setServiceHealth({ backend: 'online', ai, detail });
+      } catch {
+        if (!cancelled) setServiceHealth({ backend: 'offline', ai: 'unknown', detail: null });
+      }
+    };
+    void poll();
+    const interval = window.setInterval(poll, 5000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, []);
 
   // Init WASM + load persisted state
   useEffect(() => {
@@ -517,6 +554,31 @@ export default function App() {
             </button>
           </div>
         </header>
+
+        {(serviceHealth.backend === 'offline' || serviceHealth.ai === 'offline') && (
+          <div
+            data-testid="service-degraded-banner"
+            className={`shrink-0 flex items-start gap-2.5 px-4 py-2 border-b text-xs leading-5 ${
+              serviceHealth.backend === 'offline'
+                ? 'bg-[#FEF2F2] border-[#FECACA] text-[#991B1B]'
+                : 'bg-[#FFFBEB] border-[#FDE68A] text-[#92400E]'
+            }`}
+            role="status"
+          >
+            <AlertTriangle size={14} className="mt-1 shrink-0" />
+            <div>
+              {serviceHealth.backend === 'offline' ? (
+                <>
+                  <strong>Backend offline.</strong> You are viewing the last saved local workspace copy; live scans, applications, AI extraction, and sync are unavailable until the backend reconnects.
+                </>
+              ) : (
+                <>
+                  <strong>Local AI model offline.</strong> Orbit AI, resume extraction, and tailoring are degraded; editing and locally saved workspace data remain available.{serviceHealth.detail ? ` ${serviceHealth.detail}` : ''}
+                </>
+              )}
+            </div>
+          </div>
+        )}
 
         <div className="flex-1 min-h-0 flex">
           {/* Fixed left vertical icon rail — 88px, flush */}

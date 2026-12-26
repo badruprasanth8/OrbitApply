@@ -34,6 +34,9 @@ export function sniffType(fileName, bytes) {
     if (bytes.subarray(8, 12).toString('latin1') === 'WEBP') return { type: 'image-webp', ext };
   }
   if (head[0] === 0x4d && head[1] === 0x5a) return { type: 'executable', ext }; // MZ — renamed exe
+  // Plain text has no magic bytes; accept the extension only when the payload
+  // does not look like a binary file renamed to .txt.
+  if (ext === 'txt' && !bytes.includes(0)) return { type: 'text', ext };
   return { type: 'unknown', ext };
 }
 
@@ -156,21 +159,155 @@ function extractDocxText(bytes) {
 }
 
 /* ---------------- image OCR (tesseract.js — fully local) ---------------- */
+const OCR_INIT_TIMEOUT_MS = 30000;
 let ocrWorker = null;
+
+export async function createOcrWorkerWithTimeout(factory, timeoutMs = OCR_INIT_TIMEOUT_MS) {
+  let timer;
+  try {
+    return await Promise.race([
+      factory(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error('OCR engine initialization timed out — check local OCR data/cache')), timeoutMs);
+        timer.unref?.();
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function recognizeAngle(worker, bytes, rotateRadians) {
+  const { data } = await worker.recognize(
+    Buffer.from(bytes),
+    rotateRadians ? { rotateRadians } : {},
+  );
+  return {
+    text: String(data?.text ?? '').trim(),
+    confidence: Number(data?.confidence ?? 0),
+  };
+}
+
+async function loadSharp() {
+  try {
+    const mod = await import('sharp');
+    return mod.default ?? mod;
+  } catch {
+    return null;
+  }
+}
+
+export async function normalizeImageOrientation(bytes) {
+  const sharp = await loadSharp();
+  if (!sharp) return null;
+  try {
+    const image = sharp(Buffer.from(bytes));
+    const metadata = await image.metadata();
+    if (!metadata.orientation || metadata.orientation === 1) return null;
+    return await image.rotate().toBuffer();
+  } catch {
+    return null;
+  }
+}
+
+export async function rotateImageForOcr(bytes, degrees) {
+  const sharp = await loadSharp();
+  if (!sharp) return null;
+  try {
+    return await sharp(Buffer.from(bytes)).rotate(degrees).toBuffer();
+  } catch {
+    return null;
+  }
+}
+
+export async function recognizeImageText(worker, bytes, rotators = { normalizeImageOrientation, rotateImageForOcr }) {
+  const first = await recognizeAngle(worker, bytes, 0);
+  if (first.confidence >= 70 && first.text.length >= 20) return first;
+
+  // tesseract.js reads only big-endian EXIF orientation and rotateRadians is
+  // a same-canvas deskew operation, so quarter-turns can clip the header. When
+  // sharp is available, normalize EXIF and physically expand quarter-turns;
+  // otherwise retain the portable tesseract fallback below.
+  const attempts = [first];
+  let base = bytes;
+  const exifNormalized = await rotators.normalizeImageOrientation(bytes).catch(() => null);
+  if (exifNormalized) {
+    base = exifNormalized;
+    try {
+      const upright = await recognizeAngle(worker, base, 0);
+      if (upright.confidence >= 70 && upright.text.length >= 20) return upright;
+      attempts.push(upright);
+    } catch {
+      // Rotation is a best-effort fallback; the original upright result remains usable.
+    }
+  }
+
+  for (const [angle, degrees] of [[Math.PI / 2, 90], [Math.PI, 180], [-Math.PI / 2, -90]]) {
+    try {
+      const physicallyRotated = await rotators.rotateImageForOcr(base, degrees).catch(() => null);
+      const attempt = physicallyRotated
+        ? await recognizeAngle(worker, physicallyRotated, 0)
+        : await recognizeAngle(worker, base, angle);
+      if (attempt.confidence >= 90 && attempt.text.length >= 500) return attempt;
+      attempts.push(attempt);
+    } catch {
+      // Rotation is a best-effort fallback; the original upright result remains usable.
+    }
+  }
+  const readable = attempts.filter((attempt) => attempt.text.length >= 20);
+  if (!readable.length) return first;
+  return readable.reduce((best, attempt) => (attempt.confidence > best.confidence ? attempt : best), readable[0]);
+}
+
+export function assessOcrQuality(text, confidence) {
+  const len = String(text ?? '').trim().length;
+  const score = Number(confidence ?? 0);
+  if (len < 20) {
+    return { ok: false, error: 'OCR could not read enough text — try a sharper, higher-resolution image', code: 'ocr-empty', ocrConfidence: score };
+  }
+  if (score < 45) {
+    return {
+      ok: false,
+      error: `OCR confidence is too low (${Math.round(score)}%) — the image is too degraded to parse honestly; upload a sharper, higher-resolution scan`,
+      code: 'ocr-low-confidence',
+      ocrConfidence: score,
+    };
+  }
+  if (score < 75) {
+    return {
+      ok: true,
+      ocrConfidence: score,
+      warnings: [{ code: 'ocr-low-confidence', message: `OCR confidence is low (${Math.round(score)}%) — review extracted fields carefully or upload a sharper scan` }],
+    };
+  }
+  return { ok: true, ocrConfidence: score, warnings: [] };
+}
+
+export function isCorruptImageOcrError(detail) {
+  return /attempting to read image|pixRead|invalid image|corrupt|RuntimeError: Aborted/i.test(String(detail ?? ''));
+}
+
 async function ocrImage(bytes) {
   try {
     const { createWorker } = await import('tesseract.js');
     if (!ocrWorker) {
-      ocrWorker = await createWorker('eng', 1, { cacheMethod: 'write' });
+      // tesseract.js rethrows worker rejections from its message listener unless
+      // errorHandler is present, and some language-download failures leave its
+      // initialization promise pending forever. Keep both paths bounded and
+      // portable OCR fallback so hostile images cannot crash or
+      // stall the API process.
+      ocrWorker = await createOcrWorkerWithTimeout(() => createWorker('eng', 1, { cacheMethod: 'write', errorHandler: () => {} }));
     }
-    const { data } = await ocrWorker.recognize(Buffer.from(bytes));
-    const text = String(data?.text ?? '').trim();
-    if (text.length < 20) {
-      return { ok: false, error: 'OCR could not read enough text — try a sharper, higher-resolution image', code: 'ocr-empty' };
-    }
-    return { ok: true, text, engine: 'tesseract-ocr' };
+    const { text, confidence } = await recognizeImageText(ocrWorker, bytes);
+    const quality = assessOcrQuality(text, confidence);
+    if (!quality.ok) return quality;
+    return { ok: true, text, engine: 'tesseract-ocr', ocrConfidence: quality.ocrConfidence, warnings: quality.warnings };
   } catch (err) {
-    return { ok: false, error: 'OCR failed: ' + String(err?.message ?? err).slice(0, 140), code: 'ocr-failed' };
+    const detail = String(err?.message ?? err);
+    if (isCorruptImageOcrError(detail)) {
+      return { ok: false, error: 'not a readable image — upload a valid PNG, JPG or WebP file', code: 'corrupt-image' };
+    }
+    return { ok: false, error: 'OCR failed: ' + detail.slice(0, 140), code: 'ocr-failed' };
   }
 }
 
@@ -199,11 +336,18 @@ export async function extractTextFromFile({ fileName, bytes }) {
     switch (sniff.type) {
       case 'pdf': result = await extractPdfText(bytes); break;
       case 'docx': result = extractDocxText(bytes); break;
+      case 'text': {
+        const text = Buffer.from(bytes).toString('utf8');
+        result = text.trim().length >= 20
+          ? { ok: true, text }
+          : { ok: false, error: 'the document is empty — nothing to extract', code: 'empty' };
+        break;
+      }
       case 'image-png':
       case 'image-jpg':
       case 'image-webp': result = await ocrImage(bytes); break;
       default:
-        return { ok: false, error: `unsupported file type (.${sniff.ext || 'unknown'}) — upload PDF, DOCX, PNG or JPG`, code: 'unsupported-type', type: sniff.type };
+        return { ok: false, error: `unsupported file type (.${sniff.ext || 'unknown'}) — upload PDF, DOCX, TXT, PNG, JPG or WebP`, code: 'unsupported-type', type: sniff.type };
     }
     if (!result.ok) return { ...result, type: sniff.type };
 
@@ -216,6 +360,8 @@ export async function extractTextFromFile({ fileName, bytes }) {
       injectionMarkers: markers,
       type: sniff.type,
       engine: result.engine ?? sniff.type,
+      ...(result.ocrConfidence != null ? { ocrConfidence: result.ocrConfidence } : {}),
+      ...(result.warnings ? { warnings: result.warnings } : {}),
     };
   } catch (err) {
     return { ok: false, error: 'extraction crashed safely: ' + String(err?.message ?? err).slice(0, 140), code: 'crash-contained' };

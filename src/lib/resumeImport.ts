@@ -5,9 +5,10 @@ import { parseUploadedResumeText } from './resumeParser';
  *  then hybrid field mapping (local model when connected, deterministic
  *  parser always) onto the current profile. Used by ProfileStage's file
  *  input and the TemplateGallery import CTA. */
-export async function importResumeFile(file: File, profile: ResumeProfile): Promise<{ parsed: ResumeProfile; engine: 'llm' | 'deterministic' }> {
+export async function importResumeFile(file: File, profile: ResumeProfile): Promise<{ parsed: ResumeProfile; engine: 'llm' | 'deterministic'; warnings?: string[] }> {
   const { extractResumeTextSmart } = await import('./pdfText');
   const { hybridExtractResume } = await import('./hybridExtract');
-  const text = (await extractResumeTextSmart(file)).text;
-  return hybridExtractResume(text, profile, parseUploadedResumeText);
+  const smart = await extractResumeTextSmart(file);
+  const extracted = await hybridExtractResume(smart.text, profile, parseUploadedResumeText);
+  return { ...extracted, warnings: smart.warnings?.map((warning) => warning.message) ?? [] };
 }

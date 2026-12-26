@@ -34,7 +34,7 @@ export function NotificationBellCenter({
     let cancelled = false;
     const check = async () => {
       try {
-        const res = await fetch('http://localhost:4177/api/ai/provider-status').then((r) => r.json());
+        const res = await fetch('/api/ai/provider-status').then((r) => r.json());
         if (!cancelled) setAiConfigured(Boolean(res?.connected));
       } catch {
         if (!cancelled) setAiConfigured(false);

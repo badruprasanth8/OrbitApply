@@ -3,8 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
-// server/mcp/skillsRegistry reads ORBIT_DATA_DIR for toggles and scans <cwd>/skills —
-// tests run against the real seeded skills dir plus temp toggle state.
+// server/mcp/skillsRegistry reads ORBIT_DATA_DIR for toggles plus the user
+// overlay and scans <cwd>/skills for bundled skills.
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-test-'));
 process.env.ORBIT_DATA_DIR = TMP;
 
@@ -44,10 +44,10 @@ describe('seeded built-in skills', () => {
 describe('createSkill — custom skills write real SKILL.md files', () => {
   const slug = 'zz-test-leadership-tone';
   afterEach(() => {
-    try { fs.rmSync(path.resolve('skills', slug), { recursive: true, force: true }); } catch {}
+    try { fs.rmSync(path.join(TMP, 'skills', slug), { recursive: true, force: true }); } catch {}
   });
 
-  it('writes skills/<slug>/SKILL.md and registers immediately', () => {
+  it('writes the persistent data-overlay SKILL.md and registers immediately', () => {
     const skill = registry.createSkill({
       name: 'ZZ Test Leadership Tone',
       description: 'Reframes bullets toward leadership and people impact.',
@@ -55,7 +55,7 @@ describe('createSkill — custom skills write real SKILL.md files', () => {
     });
     expect(skill.slug).toBe(slug);
     expect(skill.builtin).toBe(false);
-    const file = path.resolve('skills', slug, 'SKILL.md');
+    const file = path.join(TMP, 'skills', slug, 'SKILL.md');
     expect(fs.existsSync(file)).toBe(true);
     const roundtrip = registry.parseSkillMd(fs.readFileSync(file, 'utf8'));
     expect(roundtrip.name).toBe(slug);
@@ -89,7 +89,7 @@ describe('@mention resolution respects ON/OFF toggles', () => {
 describe('importSkillMd — uploaded files follow the same contract', () => {
   const slug = 'imported-skill';
   afterEach(() => {
-    try { fs.rmSync(path.resolve('skills', slug), { recursive: true, force: true }); } catch {}
+    try { fs.rmSync(path.join(TMP, 'skills', slug), { recursive: true, force: true }); } catch {}
   });
 
   it('imports valid SKILL.md content', () => {

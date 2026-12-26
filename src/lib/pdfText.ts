@@ -107,10 +107,17 @@ export async function extractResumeText(file: File): Promise<string> {
 }
 
 /** Server-augmented extraction result — text plus honest provenance. */
+export interface SmartExtractionWarning {
+  code: string;
+  message: string;
+}
+
 export interface SmartExtraction {
   text: string;
   engine: string;
   injectionMarkers?: string[];
+  ocrConfidence?: number;
+  warnings?: SmartExtractionWarning[];
 }
 
 /**
@@ -141,7 +148,21 @@ export async function extractResumeTextSmart(file: File): Promise<SmartExtractio
     });
     const json = await res.json().catch(() => null);
     if (json && json.ok && typeof json.text === 'string') {
-      return { text: json.text, engine: String(json.engine ?? 'server'), injectionMarkers: json.injectionMarkers };
+      const warnings = Array.isArray(json.warnings)
+        ? json.warnings
+            .filter((warning: unknown): warning is SmartExtractionWarning => (
+              typeof warning === 'object' && warning != null &&
+              typeof (warning as SmartExtractionWarning).code === 'string' &&
+              typeof (warning as SmartExtractionWarning).message === 'string'
+            ))
+        : [];
+      return {
+        text: json.text,
+        engine: String(json.engine ?? 'server'),
+        injectionMarkers: json.injectionMarkers,
+        ocrConfidence: typeof json.ocrConfidence === 'number' ? json.ocrConfidence : undefined,
+        warnings,
+      };
     }
     if (json && json.ok === false && typeof json.error === 'string' && res.status !== 404) {
       // honest typed failure — scanned-image guidance, size guard, corruption — surface it verbatim

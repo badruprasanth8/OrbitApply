@@ -131,7 +131,8 @@ export function OnboardingWizard({
       setDraft(parsed);
       setExtracted(true);
       const engineNote = llmUsed ? 'AI-assisted extraction' : 'local extraction';
-      notify(embeddedPhoto ? `Extracted career graph + headshot photo from ${file.name} (${engineNote})` : `Extracted career graph from ${file.name} (${engineNote})`);
+      const warningNote = smart.warnings?.[0]?.message ? ` — ${smart.warnings[0].message}` : '';
+      notify((embeddedPhoto ? `Extracted career graph + headshot photo from ${file.name} (${engineNote})` : `Extracted career graph from ${file.name} (${engineNote})`) + warningNote);
       setStep(2);
       setOpenSection('personal');
     } catch (err) {

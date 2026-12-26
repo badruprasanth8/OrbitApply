@@ -37,6 +37,30 @@ describe('platform config (orbitapply.config.toml)', () => {
     }
   });
 
+  it('honors local model endpoint and model environment overrides without treating empty compose values as configured', () => {
+    const prevBase = process.env.ORBITAPPLY_LLM_BASE_URL;
+    const prevModelServer = process.env.ORBITAPPLY_MODEL_SERVER_URL;
+    const prevModel = process.env.ORBITAPPLY_LLM_MODEL;
+    try {
+      process.env.ORBITAPPLY_MODEL_SERVER_URL = 'http://model-server:11434';
+      process.env.ORBITAPPLY_LLM_BASE_URL = '';
+      process.env.ORBITAPPLY_LLM_MODEL = '';
+      expect(activeLlmProvider().baseUrl).toBe('http://model-server:11434');
+      expect(activeLlmProvider().model).toBe('qwen2.5:1.5b');
+      process.env.ORBITAPPLY_LLM_BASE_URL = 'http://host.docker.internal:11434';
+      process.env.ORBITAPPLY_LLM_MODEL = 'qwen2.5:0.5b';
+      expect(activeLlmProvider().baseUrl).toBe('http://host.docker.internal:11434');
+      expect(activeLlmProvider().model).toBe('qwen2.5:0.5b');
+    } finally {
+      if (prevBase === undefined) delete process.env.ORBITAPPLY_LLM_BASE_URL;
+      else process.env.ORBITAPPLY_LLM_BASE_URL = prevBase;
+      if (prevModelServer === undefined) delete process.env.ORBITAPPLY_MODEL_SERVER_URL;
+      else process.env.ORBITAPPLY_MODEL_SERVER_URL = prevModelServer;
+      if (prevModel === undefined) delete process.env.ORBITAPPLY_LLM_MODEL;
+      else process.env.ORBITAPPLY_LLM_MODEL = prevModel;
+    }
+  });
+
   it('resolves OpenAI-compatible endpoint shapes per provider', () => {
     const openai = resolveProviderRequest({ id: 'openai', baseUrl: 'https://api.openai.com', apiKey: 'k', model: 'gpt-4o-mini' });
     expect(openai?.url).toBe('https://api.openai.com/v1/chat/completions');
@@ -52,6 +76,10 @@ describe('platform config (orbitapply.config.toml)', () => {
 
     const local = resolveProviderRequest({ id: 'local_model_server', baseUrl: 'http://127.0.0.1:8000', model: 'qwen2.5-1.5b-instruct' });
     expect(local?.url).toBe('http://127.0.0.1:8000/v1/chat/completions');
+    expect(local?.headers.authorization).toBeUndefined();
+
+    const authenticatedLocal = resolveProviderRequest({ id: 'local_model_server', baseUrl: 'https://inference.example.com', apiKey: 'k', model: 'qwen2.5:1.5b' });
+    expect(authenticatedLocal?.headers.authorization).toBe('Bearer k');
   });
 
   it('flags low-spec hardware at the configured floors', () => {

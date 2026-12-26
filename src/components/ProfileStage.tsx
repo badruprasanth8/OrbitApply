@@ -266,10 +266,15 @@ export function ProfileStage({
   const importFile = async (file: File) => {
     // pdfjs extraction for binary PDFs (file.text() on a PDF yields garbage),
     // then hybrid extraction: local model when connected, deterministic always
-    const { parsed, engine } = await importResumeFile(file, profile);
-    setHistory((h) => h.push(parsed));
-    onChangeProfile(parsed);
-    notify(`Imported resume from ${file.name}${engine === 'llm' ? ' — AI-assisted extraction' : ''}`);
+    try {
+      const { parsed, engine, warnings } = await importResumeFile(file, profile);
+      setHistory((h) => h.push(parsed));
+      onChangeProfile(parsed);
+      const warningNote = warnings?.[0] ? ` — ${warnings[0]}` : '';
+      notify(`Imported resume from ${file.name}${engine === 'llm' ? ' — AI-assisted extraction' : ''}${warningNote}`);
+    } catch (err) {
+      notify(err instanceof Error && err.message.length > 8 ? err.message : 'Could not import that resume — try a plain-text export');
+    }
   };
 
   const pullFromAccounts = () => {
