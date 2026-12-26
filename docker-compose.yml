@@ -95,6 +95,7 @@ services:
       - "host.docker.internal:host-gateway"
     environment:
       - ORBITAPPLY_MODEL_SERVER_URL=${ORBITAPPLY_MODEL_SERVER_URL:-http://model-server:11434}
+      - ORBITAPPLY_LLM_BASE_URL
       - ORBITAPPLY_LLM_MODEL
     command: ["node", "server/ollamaPull.mjs"]
 
