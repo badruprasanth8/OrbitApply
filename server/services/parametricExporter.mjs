@@ -68,6 +68,21 @@ async function launchChromium() {
   }
 }
 
+
+/** Network policy for export rendering. Photos may be inline data URLs and
+ * the stylesheet may use the two pinned Google Fonts hosts, but caller-controlled
+ * URLs must never turn PDF export into a server-side request primitive. */
+export function allowedResumeExportRequest(urlString) {
+  if (/^(data|blob|about):/i.test(urlString)) return true;
+  try {
+    const url = new URL(urlString);
+    if (!['https:', 'http:'].includes(url.protocol)) return false;
+    return ['fonts.googleapis.com', 'fonts.gstatic.com'].includes(url.hostname.toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Render the packed document in headless Chromium and export to PDF.
  * Returns { pdf, renderedPages, pdfPages, parity, previewPageCount }.
@@ -77,6 +92,10 @@ export async function exportParametricPdf(profile, customization, { previewPageC
   const browser = await launchChromium();
   try {
     const page = await browser.newPage();
+    await page.route('**/*', (route) => {
+      if (allowedResumeExportRequest(route.request().url())) return route.continue();
+      return route.abort();
+    });
     await page.setContent(html, { waitUntil: 'load' });
     // wait for the inline bootstrap packer — the same code that paginates the
     // live preview — then read the page count it computed in THIS browser
