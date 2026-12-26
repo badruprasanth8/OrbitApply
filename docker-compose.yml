@@ -80,18 +80,23 @@ services:
       retries: 3
 
   model-init:
-    # one-shot bootstrap: the server image intentionally stays generic, while
-    # compose owns the first-run pull of the configured local inference model
-    image: ollama/ollama:latest
+    # one-shot bootstrap: use the backend image so the exact TOML/env local
+    # model configuration is resolved instead of duplicating a hardcoded default
+    build:
+      context: .
+      dockerfile: backend.Dockerfile
     profiles: ["full"]
     depends_on:
       model-server:
         condition: service_healthy
+    volumes:
+      - ./orbitapply.config.toml:/app/orbitapply.config.toml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     environment:
-      - OLLAMA_HOST=http://model-server:11434
+      - ORBITAPPLY_MODEL_SERVER_URL=${ORBITAPPLY_MODEL_SERVER_URL:-http://model-server:11434}
       - ORBITAPPLY_LLM_MODEL
-    entrypoint: ["sh", "-c"]
-    command: ["ollama pull \"$${ORBITAPPLY_LLM_MODEL:-qwen2.5:1.5b}\""]
+    command: ["node", "server/ollamaPull.mjs"]
 
   job-runner:
     build:
