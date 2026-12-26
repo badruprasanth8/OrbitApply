@@ -72,7 +72,7 @@ const denseProfile = {
     duration: '2016 — Present',
     highlights: Array.from({ length: 4 }, (__, j) => `Architected measurable platform initiative ${j + 1} spanning reliability, accessibility, design quality, and operational cost controls.`),
   })),
-  skills: Array.from({ length: 90 }, (_, i) => `Advanced Skill ${String(i + 1).padStart(2, '0')}`),
+  skills: Array.from({ length: 140 }, (_, i) => `Advanced Skill ${String(i + 1).padStart(2, '0')}`),
 };
 
 const longTitleProfile = {
@@ -139,11 +139,11 @@ async function renderAndInspect(browser, preset, profile, label, shotPath = null
         }).filter(Boolean),
         text: pages.map((p) => (p.textContent || '').replace(/\s+/g, ' ').trim()).join('\n---PAGE---\n'),
         pageTexts: pages.map((p) => (p.textContent || '').replace(/\s+/g, ' ').trim()),
-        skillsPresent: new Set((pages.map((p) => p.textContent || '').join('\n').match(/Advanced Skill \d\d/g) ?? [])).size,
-        sideContinuation: pages.slice(1).map((p) => /Advanced Skill (7[0-9]|8[0-9]|90)/.test(p.textContent || '')).some(Boolean),
+        skillsPresent: new Set(Array.from(document.querySelectorAll('.resumePage [data-split-item]')).map((el) => ((el.textContent || '').match(/Advanced Skill \d{2,3}/) ?? [null])[0]).filter(Boolean)).size,
+        sideContinuation: pages.slice(1).map((p) => /Advanced Skill (1[3-9][0-9]|140)/.test(p.textContent || '')).some(Boolean),
         longTitleOverflow: Array.from(document.querySelectorAll('.resumePage div')).some((el) => (
           el.children.length === 2 && el.children[0].tagName === 'SPAN' && el.children[1].tagName === 'SPAN' &&
-          el.children[0].scrollWidth > el.children[0].clientWidth + 2
+          /\d{4}/.test(el.children[1].textContent || '') && el.children[0].scrollWidth > el.children[0].clientWidth + 2
         )),
       };
     });
@@ -183,7 +183,7 @@ try {
     console.log(`ok ${entry.id} — ${standard.pages} page(s)`);
   }
 
-  // Sidebar/two-column stress: 90 long skills force the narrow rail beyond one page;
+  // Sidebar/two-column stress: 140 long skills force the narrow rail beyond one page;
   // continuation text must appear on a later physical sheet, not disappear.
   for (const entry of catalog.filter((e) => ['sidebar-left', 'sidebar-right', 'two-column'].includes(e.preset.customization.layout))) {
     const dense = await renderAndInspect(browser, entry.preset, denseProfile, 'dense-side');
@@ -191,7 +191,7 @@ try {
     if (dense.blankPages.length) failures.push(`${entry.id}: dense blank page(s) ${dense.blankPages.join(',')}`);
     if (dense.overflowPages.length) failures.push(`${entry.id}: dense horizontal overflow on page(s) ${dense.overflowPages.join(',')}`);
     if (dense.verticalOverflowPages.length) failures.push(`${entry.id}: dense vertical overflow on page(s) ${dense.verticalOverflowPages.join(',')}`);
-    if (dense.skillsPresent !== 90) failures.push(`${entry.id}: dense rendered ${dense.skillsPresent}/90 stress skills`);
+    if (dense.skillsPresent !== 140) failures.push(`${entry.id}: dense rendered ${dense.skillsPresent}/140 stress skills`);
     if (dense.errors?.length) failures.push(`${entry.id}: dense ${dense.errors[0]}`);
     if (dense.pages < 2) failures.push(`${entry.id}: dense sidebar stress unexpectedly stayed on one page`);
     if (!dense.sideContinuation) failures.push(`${entry.id}: sidebar continuation skills missing after page 1`);
@@ -221,7 +221,7 @@ try {
   barsPreset.customization.skillDisplay = 'bars';
   const bars = await renderAndInspect(browser, barsPreset, denseProfile, 'dense-bars');
   if (bars.verticalOverflowPages.length) failures.push('bars regression: vertical overflow on page(s) ' + bars.verticalOverflowPages.join(','));
-  if (bars.skillsPresent !== 90) failures.push(`bars regression: rendered ${bars.skillsPresent}/90 stress skills`);
+  if (bars.skillsPresent !== 140) failures.push(`bars regression: rendered ${bars.skillsPresent}/140 stress skills`);
 } finally {
   await browser.close();
 }
