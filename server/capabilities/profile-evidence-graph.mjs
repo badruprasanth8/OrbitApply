@@ -12,19 +12,22 @@ const FIELD_NAMES = [
   'email', 'phone', 'mobile', 'location', 'city', 'linkedin', 'portfolio', 'website', 'education', 'degree', 'id', 'skill', 'at',
 ].sort((a, b) => b.length - a.length);
 const escapeRx = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const FIELD_PATTERN = FIELD_NAMES.map(escapeRx).join('|');
 
 function commandText(message) {
   return String(message ?? '').split(/\r?\n\s*\[Attached Job Description\]\s*\r?\n/i)[0];
 }
 
-function fieldsFromMessage(message) {
+function fieldsFromMessage(message, extraKeys = []) {
   const text = commandText(message);
-  const rx = new RegExp(`(?:^|[\\s,(])(${FIELD_PATTERN})\\s*(?:(?:is|to)\\s+|[:=]\\s*)`, 'gi');
+  const keys = [...new Set([...FIELD_NAMES, ...extraKeys])].sort((a, b) => b.length - a.length);
+  const fieldPattern = keys.map(escapeRx).join('|');
+  const toKeys = ['experience id', 'education text', 'id'].filter((key) => keys.includes(key)).map(escapeRx).join('|');
+  const toPattern = toKeys ? `(?:(${toKeys})\\s+to\\s+)` : '(?!)';
+  const rx = new RegExp(`(?:^|[\\s,(])(?:${toPattern}|(${fieldPattern})\\s*(?:(?:is)\\s+|[:=]\\s*))`, 'gi');
   const markers = [];
   let match;
   while ((match = rx.exec(text))) {
-    markers.push({ key: match[1].toLowerCase(), start: match.index, valueStart: rx.lastIndex });
+    markers.push({ key: (match[1] ?? match[2]).toLowerCase(), start: match.index, valueStart: rx.lastIndex });
   }
   const out = {};
   for (let i = 0; i < markers.length; i += 1) {
@@ -39,8 +42,8 @@ function fieldsFromMessage(message) {
   return out;
 }
 
-function fieldFromMessage(message, names) {
-  const fields = fieldsFromMessage(message);
+function fieldFromMessage(message, names, extraKeys = []) {
+  const fields = fieldsFromMessage(message, extraKeys);
   for (const name of [...names].sort((a, b) => b.length - a.length)) {
     const hit = fields[String(name).toLowerCase()];
     if (hit) return hit;
@@ -54,12 +57,12 @@ function parseSkill(message) {
 
 function parseExperience(message) {
   const text = commandText(message);
-  const highlightMatch = text.match(/highlights?\s*(?:are|is|:)\s*([^\n]+)/i);
-  const fieldText = highlightMatch ? text.replace(highlightMatch[0], ' ') : text;
-  const role = fieldFromMessage(fieldText, ['role', 'title', 'position']);
-  const company = fieldFromMessage(fieldText, ['company', 'employer', 'at']);
-  const duration = fieldFromMessage(fieldText, ['duration', 'dates', 'period']);
-  const highlights = highlightMatch?.[1]?.split(/\s*(?:;|\|)\s*/).map((s) => s.trim()).filter(Boolean);
+  const highlightKeys = ['highlights', 'highlight'];
+  const role = fieldFromMessage(text, ['role', 'title', 'position'], highlightKeys);
+  const company = fieldFromMessage(text, ['company', 'employer', 'at'], highlightKeys);
+  const duration = fieldFromMessage(text, ['duration', 'dates', 'period'], highlightKeys);
+  const highlightText = fieldFromMessage(text, highlightKeys, highlightKeys);
+  const highlights = highlightText?.split(/\s*(?:;|\|)\s*/).map((s) => s.trim()).filter(Boolean);
   if (!role) return null;
   return { role, company, duration, highlights: highlights?.length ? highlights : undefined };
 }
@@ -123,7 +126,7 @@ export const handlers = {
 
   'edit-experience': ({ capability, ctx }) => {
     const exp = parseExperience(ctx.message);
-    const id = fieldFromMessage(ctx.message, ['id', 'experience id']) ?? list(ctx.profile?.experience)[0]?.id;
+    const id = fieldFromMessage(ctx.message, ['id', 'experience id'], ['highlights', 'highlight']) ?? list(ctx.profile?.experience)[0]?.id;
     if (!exp || !id) return capabilityText(capability, 'I need the target experience id (or at least one existing experience) plus explicit replacement facts. I will not infer edits from context alone.', { data: { action: 'needs-user-input' } });
     return mutationThroughTool({ capability, ctx, tool: 'add_or_edit_experience', args: cleanExperience({ ...exp, id }) });
   },

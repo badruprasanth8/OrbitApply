@@ -157,6 +157,29 @@ describe(`${LANE} capability lane`, () => {
     });
     expect(partialEdit.patch.profile.experienceOp).toMatchObject({ role: 'Lead Data Analyst', company: 'Contoso' });
     expect(partialEdit.patch.profile.experienceOp).not.toHaveProperty('duration');
+
+    const trailingHighlights = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience id to e2 role is Support Engineer highlights: Built reliable systems',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-trailing-highlights', profileId: 'p1',
+    });
+    expect(trailingHighlights.patch.profile.experienceOp).toMatchObject({ id: 'e2', role: 'Support Engineer', highlights: ['Built reliable systems'] });
+
+    const leadingHighlights = await executeCapability({
+      id: 'add-experience',
+      message: 'highlights: Built reliable systems role is Support Engineer company is Acme duration is 2022 to Present',
+      profile: profile(), sessionId: 'parse-leading-highlights', profileId: 'p1',
+    });
+    expect(leadingHighlights.patch.profile.experienceOp).toMatchObject({
+      role: 'Support Engineer', company: 'Acme', duration: '2022 to Present', highlights: ['Built reliable systems'],
+    });
+
+    const degreeTo = await executeCapability({
+      id: 'update-education',
+      message: 'set education text to Bachelor’s degree to be completed in 2027',
+      profile: profile(), sessionId: 'parse-degree-to', profileId: 'p1',
+    });
+    expect(degreeTo.patch.profile.education).toBe('Bachelor’s degree to be completed in 2027');
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
