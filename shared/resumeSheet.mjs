@@ -469,14 +469,15 @@ function simpleDisplayBlockHtml(extra, key, profile, c, widthMm, ink = null) {
     if (separatorMode === 'bracket') return `${heading} (${subheading})`;
     return `${heading} — ${subheading}`;
   };
-  const textOf = (it) => [joinSubinfo(it.heading ?? '', it.subheading ?? ''), it.description].filter(Boolean).join(' — ');
+  const detailOf = (it) => [it.subheading, it.date, it.description].filter(Boolean).join(' — ');
+  const textOf = (it) => [joinSubinfo(it.heading ?? '', it.subheading ?? ''), it.date, it.description].filter(Boolean).join(' — ');
   if (mode === 'text') {
     const sep = key === 'interest' ? (st.interestTextSeparator ?? ', ') : ' • ';
     return `<div data-block="${key}" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 ${sp(c, 3.2)}mm 0;font-family:${fontStack(c.typography.bodyFont)};font-size:${fontSize}px;line-height:${c.typography.lineHeight};color:${bodyInk};overflow-wrap:anywhere;">${esc(items.map(textOf).join(sep))}</div>`;
   }
   const cell = (it) => {
     const title = esc(it.heading ?? '');
-    const detail = esc([it.subheading, it.description].filter(Boolean).join(' — '));
+    const detail = esc(detailOf(it));
     if (mode === 'level') {
       return `<div data-split-item style="display:flex;align-items:center;gap:2mm;min-width:0;padding:0.7mm 0;font-family:${fontStack(c.typography.bodyFont)};font-size:${fontSize}px;line-height:${c.typography.lineHeight};color:${bodyInk};"><span style="font-weight:600;min-width:0;overflow-wrap:anywhere;">${title}</span>${languageLevelDots(detail || title, bodyInk)}</div>`;
     }
