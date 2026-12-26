@@ -162,28 +162,26 @@ function extractDocxText(bytes) {
 let ocrWorker = null;
 async function ocrImage(bytes) {
   try {
-    // Normalize every raster input through sharp before tesseract sees it.
-    // malformed webp/jpeg bytes otherwise fail inside tesseract's worker thread,
-    // outside the promise rejection path, and can terminate the API process.
-    const { default: sharp } = await import('sharp');
-    let imageBytes;
-    try {
-      imageBytes = await sharp(Buffer.from(bytes)).rotate().png().toBuffer();
-    } catch {
-      return { ok: false, error: 'not a readable image — upload a valid PNG, JPG or WebP file', code: 'corrupt-image' };
-    }
     const { createWorker } = await import('tesseract.js');
     if (!ocrWorker) {
-      ocrWorker = await createWorker('eng', 1, { cacheMethod: 'write' });
+      // tesseract.js rethrows worker rejections from its message listener unless
+      // errorHandler is present. Keep the rejection on recognize() (handled by
+      // the catch below) without letting a malformed image kill the API process.
+      // This must stay dependency-free/native-free for Termux and Android hosts.
+      ocrWorker = await createWorker('eng', 1, { cacheMethod: 'write', errorHandler: () => {} });
     }
-    const { data } = await ocrWorker.recognize(imageBytes);
+    const { data } = await ocrWorker.recognize(Buffer.from(bytes));
     const text = String(data?.text ?? '').trim();
     if (text.length < 20) {
       return { ok: false, error: 'OCR could not read enough text — try a sharper, higher-resolution image', code: 'ocr-empty' };
     }
     return { ok: true, text, engine: 'tesseract-ocr' };
   } catch (err) {
-    return { ok: false, error: 'OCR failed: ' + String(err?.message ?? err).slice(0, 140), code: 'ocr-failed' };
+    const detail = String(err?.message ?? err);
+    if (/attempting to read image|pixRead|invalid image|corrupt/i.test(detail)) {
+      return { ok: false, error: 'not a readable image — upload a valid PNG, JPG or WebP file', code: 'corrupt-image' };
+    }
+    return { ok: false, error: 'OCR failed: ' + detail.slice(0, 140), code: 'ocr-failed' };
   }
 }
 
