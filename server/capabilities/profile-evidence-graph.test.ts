@@ -505,6 +505,7 @@ describe(`${LANE} capability lane`, () => {
       ['edit experience role is X; highlights: update the first job taught me ownership', 'parse-ordinal-command-in-highlight'],
       ['edit experience id to e2 for first experience; role is Lead', 'parse-ordinal-inside-id-value'],
       ['edit experience id to e2; role is X; highlights: Built systems; id to e1; company is Acme', 'parse-second-existing-id-in-highlights'],
+      ['edit experience id to e2; id to missing9; role is X', 'parse-unknown-conflicting-id'],
     ]) {
       const ambiguousTarget = await executeCapability({
         id: 'edit-experience', message,
@@ -513,6 +514,20 @@ describe(`${LANE} capability lane`, () => {
       expect(ambiguousTarget.noOp).toBe(true);
       expect(ambiguousTarget.patch).toEqual({});
     }
+
+    const prefacedOrdinal = await executeCapability({
+      id: 'edit-experience',
+      message: 'Could you revise the first experience role is X',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-prefaced-ordinal', profileId: 'p1',
+    });
+    expect(prefacedOrdinal.patch.profile.experienceOp).toMatchObject({ id: 'e1', role: 'X' });
+
+    const embeddedMatchingOrdinal = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience id to e1 for first experience; role is Lead; highlights: First role; Built systems',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-embedded-matching-ordinal', profileId: 'p1',
+    });
+    expect(embeddedMatchingOrdinal.patch.profile.experienceOp.highlights).toEqual(['First role', 'Built systems']);
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
