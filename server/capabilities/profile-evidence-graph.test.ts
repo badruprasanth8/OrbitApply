@@ -202,6 +202,27 @@ describe(`${LANE} capability lane`, () => {
       const result = await executeCapability({ id: 'edit-experience', message, profile: profile(), sessionId, profileId: 'p1' });
       expect(result.patch.profile.experienceOp).toMatchObject({ duration: '2022 to Present', highlights: ['Built reliable systems'] });
     }
+
+    const leadingIdTitle = await executeCapability({
+      id: 'edit-experience',
+      message: 'highlights: Built reliable systems id to e2 title is Support Engineer company is Acme',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-leading-id-title', profileId: 'p1',
+    });
+    expect(leadingIdTitle.patch.profile.experienceOp).toMatchObject({ id: 'e2', role: 'Support Engineer', company: 'Acme', highlights: ['Built reliable systems'] });
+
+    const employerProseEducation = await executeCapability({
+      id: 'update-education',
+      message: 'set education text to Bachelor’s degree sponsored by my employer to study part-time',
+      profile: profile(), sessionId: 'parse-education-employer-prose', profileId: 'p1',
+    });
+    expect(employerProseEducation.patch.profile.education).toBe('Bachelor’s degree sponsored by my employer to study part-time');
+
+    const ordinaryRoleProse = await executeCapability({
+      id: 'add-experience',
+      message: 'highlights: expanded my role to cover incident response role is Support Engineer company is Acme',
+      profile: profile(), sessionId: 'parse-role-prose-highlight', profileId: 'p1',
+    });
+    expect(ordinaryRoleProse.patch.profile.experienceOp).toMatchObject({ role: 'Support Engineer', company: 'Acme', highlights: ['expanded my role to cover incident response'] });
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
