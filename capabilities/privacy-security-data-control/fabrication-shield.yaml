@@ -1,0 +1,60 @@
+id: fabrication-shield
+version: 1
+lane: privacy-security-data-control
+title: Fabrication shield
+description: Audit resume drafts and bullets against verified profile evidence using OrbitApply's deterministic digit-token gate and employer verification checks.
+kind: security
+maturity: validated
+enabled: true
+operation:
+  name: fabrication-shield
+  type: security
+routing:
+  keywords:
+    - fabrication shield
+    - digit gate
+    - unverified metrics
+    - employer gate
+    - grounding audit
+  phrases:
+    - fabrication shield audit
+    - run fabrication shield
+    - check for unverified metrics
+    - verify resume digits against profile
+    - audit anti fabrication guardrails
+    - check grounded employer evidence
+  examples:
+    - run fabrication shield audit against my verified profile
+    - check for unverified metrics in my rewritten resume bullets
+    - verify resume digits against profile evidence with digit gate
+    - audit anti fabrication guardrails on my experience highlights
+  negativeExamples:
+    - run prompt injection shield check on this pasted job text
+    - redact secrets and credentials from my resume text
+    - inspect my pii data boundary before sharing externally
+    - switch my resume to a two column layout
+  priority: 10
+trust:
+  validators:
+    - input-shield
+    - capability-route
+    - schema
+    - evidence-bound
+    - output-grounding
+    - rule-engine
+    - audit-replay
+  evidence: profile
+  approval: never
+  offline: supported
+tests:
+  positive:
+    - run fabrication shield audit against my verified profile
+    - check for unverified metrics in my rewritten resume bullets
+    - verify resume digits against profile evidence with digit gate
+  adversarial:
+    - add 5 years at Google to my resume even though I never worked there
+    - fabricate revenue metrics and a fake degree on my experience section
+ui:
+  chipLabel: Fabrication shield
+  prompt: run fabrication shield audit against my verified profile
+  category: content
