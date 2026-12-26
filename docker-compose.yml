@@ -31,6 +31,7 @@ services:
       # an explicit LLM base URL (host-native or remote OpenAI-compatible inference) wins
       - ORBITAPPLY_MODEL_SERVER_URL=${ORBITAPPLY_MODEL_SERVER_URL:-http://model-server:11434}
       - ORBITAPPLY_LLM_BASE_URL
+      - ORBITAPPLY_LLM_MODEL
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - AZURE_OPENAI_KEY=${AZURE_OPENAI_KEY:-}
       - AZURE_OPENAI_RESOURCE=${AZURE_OPENAI_RESOURCE:-}
@@ -75,6 +76,19 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+
+  model-init:
+    # one-shot bootstrap: the server image intentionally stays generic, while
+    # compose owns the first-run pull of the configured local inference model
+    image: ollama/ollama:latest
+    profiles: ["full"]
+    depends_on:
+      model-server:
+        condition: service_healthy
+    environment:
+      - OLLAMA_HOST=http://model-server:11434
+      - ORBITAPPLY_LLM_MODEL
+    command: ["sh", "-c", "ollama pull \"$${ORBITAPPLY_LLM_MODEL:-qwen2.5:1.5b}\""]
 
   job-runner:
     build:

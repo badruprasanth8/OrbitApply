@@ -119,7 +119,9 @@ export function activeLlmProvider() {
     baseUrl: id === 'local_model_server'
       ? (process.env.ORBITAPPLY_LLM_BASE_URL || process.env.ORBITAPPLY_MODEL_SERVER_URL || providerConfig.base_url || '')
       : (providerConfig.base_url ?? ''),
-    model: providerConfig.model ?? providerConfig.deployment ?? '',
+    model: id === 'local_model_server'
+      ? (process.env.ORBITAPPLY_LLM_MODEL || providerConfig.model || providerConfig.deployment || '')
+      : (providerConfig.model ?? providerConfig.deployment ?? ''),
     deployment: providerConfig.deployment ?? '',
     apiVersion: providerConfig.api_version ?? '',
     apiKey: providerConfig.api_key ?? '',
