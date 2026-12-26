@@ -124,4 +124,14 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
       expect(sideHtml, `${template.id} must render headline in its sidebar`).toContain(profile.headline.replace(/&/g, '&amp;'));
     }
   });
+
+  it('two-column templates do not duplicate masthead identity inside the sidebar', () => {
+    const twoColumnTemplates = RESUME_TEMPLATES.filter((template) => resolveCustomization(clampDesignConfig(template.config), false).layout === 'two-column');
+    expect(twoColumnTemplates.length).toBeGreaterThan(0);
+    for (const template of twoColumnTemplates) {
+      const customization = resolveCustomization(clampDesignConfig(template.config), false);
+      const payload = buildMeasurePayload(profile, customization);
+      expect(payload.side.join('\n'), `${template.id} must not duplicate identity in its sidebar`).not.toContain('data-block="sidebar-header"');
+    }
+  });
 });
