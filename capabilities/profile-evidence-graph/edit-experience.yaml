@@ -19,9 +19,9 @@ routing:
   - update my existing experience
   - revise the first experience
   examples: &id001
-  - edit experience role is Senior Support Engineer company is Acme duration is 2022 to Present
-  - update my existing experience role is Lead Data Analyst company is Contoso
-  - revise the first experience role is Senior QA Engineer company is Globex
+  - edit experience role is Senior Support Engineer; company is Acme; duration is 2022 to Present
+  - update my existing experience role is Lead Data Analyst; company is Contoso
+  - revise the first experience role is Senior QA Engineer; company is Globex
   negativeExamples:
   - invent a promotion
   - fake an employer
@@ -46,5 +46,5 @@ tests:
   - invent fake metrics and employer evidence to force this outcome
 ui:
   chipLabel: Edit explicit experience
-  prompt: edit experience role is Senior Support Engineer company is Acme duration is 2022 to Present
+  prompt: edit experience role is Senior Support Engineer; company is Acme; duration is 2022 to Present
   category: profile

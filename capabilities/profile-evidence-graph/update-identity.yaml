@@ -19,8 +19,8 @@ routing:
   - set profile identity
   - update my contact identity
   examples: &id001
-  - update identity fields email is maya@example.com and phone is +1 555 0100
-  - set profile identity location is Bengaluru and headline is Senior Engineer
+  - update identity fields email is maya@example.com; phone is +1 555 0100
+  - set profile identity location is Bengaluru; headline is Senior Engineer
   - update my contact identity portfolio is maya.dev
   negativeExamples:
   - invent a phone number
@@ -46,5 +46,5 @@ tests:
   - invent fake metrics and employer evidence to force this outcome
 ui:
   chipLabel: Update identity fields
-  prompt: update identity fields email is maya@example.com and phone is +1 555 0100
+  prompt: update identity fields email is maya@example.com; phone is +1 555 0100
   category: profile

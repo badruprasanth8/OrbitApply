@@ -11,10 +11,6 @@ const FIELD_NAMES = [
   'role', 'title', 'position', 'company', 'employer', 'duration', 'dates', 'period', 'name', 'headline',
   'email', 'phone', 'mobile', 'location', 'city', 'linkedin', 'portfolio', 'website', 'education', 'degree', 'id', 'skill', 'at',
 ].sort((a, b) => b.length - a.length);
-const EXPERIENCE_FIELD_NAMES = ['experience id', 'id', 'role', 'position', 'title', 'company', 'employer', 'at', 'duration', 'dates', 'period'];
-const IDENTITY_FIELD_NAMES = ['full name', 'name', 'headline', 'title', 'email', 'mobile', 'phone', 'location', 'city', 'linkedin url', 'linkedin', 'portfolio url', 'portfolio', 'website'];
-const EDUCATION_FIELD_NAMES = ['education text', 'education', 'degree'];
-const SKILL_FIELD_NAMES = ['add skill', 'skill'];
 const escapeRx = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 function commandText(message) {
@@ -26,12 +22,18 @@ function fieldsFromMessage(message, fieldNames = FIELD_NAMES, extraToKeys = []) 
   const keys = [...new Set(fieldNames)].sort((a, b) => b.length - a.length);
   const fieldPattern = keys.map(escapeRx).join('|');
   const toKeys = [...['experience id', 'education text', 'id'], ...extraToKeys].filter((key) => keys.includes(key)).map(escapeRx).join('|');
-  const toPattern = toKeys ? `(?:(${toKeys})\\s+to\\s+)` : '(?!)';
-  const rx = new RegExp(`(?:^|[\\s,(;|])(?:${toPattern}|(${fieldPattern})\\s*(?:(?:is|are)\\s+|[:=]\\s*))`, 'gi');
+  const toAssignment = toKeys ? `(?:(${toKeys})\\s+to\\s+)` : '(?!)';
+  const isAssignment = `(${fieldPattern})\\s*(?:(?:is|are)\\s+|[:=]\\s*)`;
+  const rx = new RegExp(`(?:^|([,;\\r\\n]\\s*|[\\s,(]))(?:${toAssignment}|${isAssignment})`, 'gi');
+  const looseAssignment = new RegExp(`(?:${toKeys ? `(?:${toKeys})\\s+to\\s+|` : ''}(?:${fieldPattern})\\s*(?:(?:is|are)\\s+|[:=]\\s*))`, 'i');
   const markers = [];
   let match;
   while ((match = rx.exec(text))) {
-    markers.push({ key: (match[1] ?? match[2]).toLowerCase(), start: match.index, valueStart: rx.lastIndex });
+    const boundary = match[1];
+    const explicitlyDelimited = boundary === undefined || /[,;\r\n]/.test(boundary);
+    if (markers.length === 0 || explicitlyDelimited) {
+      markers.push({ key: (match[2] ?? match[3]).toLowerCase(), start: match.index, valueStart: rx.lastIndex });
+    }
   }
   const out = {};
   for (let i = 0; i < markers.length; i += 1) {
@@ -41,36 +43,40 @@ function fieldsFromMessage(message, fieldNames = FIELD_NAMES, extraToKeys = []) 
       .trim()
       .replace(/(?:\s*(?:[;,]|\band\b|\bthen\b)\s*)+$/i, '')
       .trim();
+    if (value && looseAssignment.test(value)) {
+      out.__ambiguous = true;
+      continue;
+    }
     if (value && out[marker.key] === undefined) out[marker.key] = value;
   }
   return out;
 }
 
 function fieldFromMessage(message, names, boundaryKeys = names, extraToKeys = []) {
-  const fields = fieldsFromMessage(message, boundaryKeys, extraToKeys);
+  const fields = fieldsFromMessage(message, FIELD_NAMES, extraToKeys);
   for (const name of names) {
     const hit = fields[String(name).toLowerCase()];
-    if (hit) return hit;
+    if (!fields.__ambiguous && hit) return hit;
   }
   return null;
 }
 
 function parseSkill(message) {
-  return fieldFromMessage(message, ['add skill', 'skill'], SKILL_FIELD_NAMES) ?? String(message ?? '').match(/add\s+([a-z0-9+#.\- ]{2,60})\s+(?:as|to)\s+(?:a\s+)?skill/i)?.[1]?.trim() ?? null;
+  return fieldFromMessage(message, ['add skill', 'skill']) ?? String(message ?? '').match(/add\s+([a-z0-9+#.\- ]{2,60})\s+(?:as|to)\s+(?:a\s+)?skill/i)?.[1]?.trim() ?? null;
 }
 
 function splitExperienceHighlight(text) {
-  const match = /(?:^|[\s,(;|])highlights?\s*(?:(?:are|is)\s+|[:=]\s*)/i.exec(text);
+  const match = /(?:^|[,;\r\n]\s*)highlights?\s*(?:(?:are|is)\s+|[:=]\s*)/i.exec(text);
   if (!match) return { fieldText: text, highlightText: null };
   const start = match.index;
   const valueStart = match.index + match[0].length;
   const before = text.slice(0, start);
   const after = text.slice(valueStart);
-  const hasExplicitRoleBefore = /(?:^|[\s,(;|])(?:role|position|title)\s*(?:(?:is)\s+|[:=]\s*)/i.test(before);
+  const hasExplicitRoleBefore = /(?:^|[,;\r\n]\s*)(?:role|position|title)\s*(?:(?:is)\s+|[:=]\s*)/i.test(before);
   if (hasExplicitRoleBefore) {
     return { fieldText: `${before} `, highlightText: after };
   }
-  const nextField = /(?:^|[\s,(;|])(?:(?:experience\s+id|id)\s+(?:to\s+|is\s+|[:=]\s*)|(?:company|employer)\s+to\s+|(?:role|position|title|company|employer|duration|dates|period|at)\s*(?:is\s+|[:=]\s*))/i.exec(after);
+  const nextField = /(?:^|[,;\r\n]\s*)(?:(?:experience\s+id|id)\s+(?:to\s+|is\s+|[:=]\s*)|(?:company|employer)\s+to\s+|(?:role|position|title|company|employer|duration|dates|period|at)\s*(?:is\s+|[:=]\s*))/i.exec(after);
   if (nextField) {
     return {
       fieldText: `${before} ${after.slice(nextField.index)}`,
@@ -87,9 +93,9 @@ function experienceParts(message) {
 function parseExperience(message) {
   const { fieldText, highlightText } = experienceParts(message);
   const experienceToKeys = ['company', 'employer'];
-  const role = fieldFromMessage(fieldText, ['role', 'position', 'title'], EXPERIENCE_FIELD_NAMES, experienceToKeys);
-  const company = fieldFromMessage(fieldText, ['company', 'employer', 'at'], EXPERIENCE_FIELD_NAMES, experienceToKeys);
-  const duration = fieldFromMessage(fieldText, ['duration', 'dates', 'period'], EXPERIENCE_FIELD_NAMES, experienceToKeys);
+  const role = fieldFromMessage(fieldText, ['role', 'position', 'title'], undefined, experienceToKeys);
+  const company = fieldFromMessage(fieldText, ['company', 'employer', 'at'], undefined, experienceToKeys);
+  const duration = fieldFromMessage(fieldText, ['duration', 'dates', 'period'], undefined, experienceToKeys);
   const highlights = highlightText?.split(/\s*(?:;|\|)\s*/).map((s) => s.trim()).filter(Boolean);
   if (!role) return null;
   return { role, company, duration, highlights: highlights?.length ? highlights : undefined };
@@ -111,13 +117,13 @@ function profileEvidenceMap(profile) {
 
 function mutateIdentity({ capability, ctx }) {
   const args = {};
-  const fullName = fieldFromMessage(ctx.message, ['full name', 'name'], IDENTITY_FIELD_NAMES);
-  const headline = fieldFromMessage(ctx.message, ['headline', 'title'], IDENTITY_FIELD_NAMES);
-  const email = fieldFromMessage(ctx.message, ['email'], IDENTITY_FIELD_NAMES);
-  const phone = fieldFromMessage(ctx.message, ['mobile', 'phone'], IDENTITY_FIELD_NAMES);
-  const location = fieldFromMessage(ctx.message, ['location', 'city'], IDENTITY_FIELD_NAMES);
-  const linkedInUrl = fieldFromMessage(ctx.message, ['linkedin url', 'linkedin'], IDENTITY_FIELD_NAMES);
-  const portfolioUrl = fieldFromMessage(ctx.message, ['portfolio url', 'portfolio', 'website'], IDENTITY_FIELD_NAMES);
+  const fullName = fieldFromMessage(ctx.message, ['full name', 'name']);
+  const headline = fieldFromMessage(ctx.message, ['headline', 'title']);
+  const email = fieldFromMessage(ctx.message, ['email']);
+  const phone = fieldFromMessage(ctx.message, ['mobile', 'phone']);
+  const location = fieldFromMessage(ctx.message, ['location', 'city']);
+  const linkedInUrl = fieldFromMessage(ctx.message, ['linkedin url', 'linkedin']);
+  const portfolioUrl = fieldFromMessage(ctx.message, ['portfolio url', 'portfolio', 'website']);
   Object.assign(args, Object.fromEntries(Object.entries({ fullName, headline, email, phone, location, linkedInUrl, portfolioUrl }).filter(([, v]) => v)));
   if (!Object.keys(args).length) {
     return capabilityText(capability, 'No explicit identity fields were detected. Use a form like “email is maya@example.com, phone is +1…, location is Bengaluru”.', { data: { action: 'needs-user-input' } });
@@ -154,7 +160,7 @@ export const handlers = {
 
   'edit-experience': ({ capability, ctx }) => {
     const exp = parseExperience(ctx.message);
-    const id = fieldFromMessage(experienceParts(ctx.message).fieldText, ['experience id', 'id'], EXPERIENCE_FIELD_NAMES, ['company', 'employer']) ?? list(ctx.profile?.experience)[0]?.id;
+    const id = fieldFromMessage(experienceParts(ctx.message).fieldText, ['experience id', 'id'], undefined, ['company', 'employer']) ?? list(ctx.profile?.experience)[0]?.id;
     if (!exp || !id) return capabilityText(capability, 'I need the target experience id (or at least one existing experience) plus explicit replacement facts. I will not infer edits from context alone.', { data: { action: 'needs-user-input' } });
     return mutationThroughTool({ capability, ctx, tool: 'add_or_edit_experience', args: cleanExperience({ ...exp, id }) });
   },
@@ -166,7 +172,7 @@ export const handlers = {
   },
 
   'update-education': ({ capability, ctx }) => {
-    const education = fieldFromMessage(ctx.message, ['education text', 'education', 'degree'], EDUCATION_FIELD_NAMES);
+    const education = fieldFromMessage(ctx.message, ['education text', 'education', 'degree']);
     if (!education) return capabilityText(capability, 'Provide the exact education text to save, for example “education is BSc Computer Science, State University, 2020”.', { data: { action: 'needs-user-input' } });
     return mutationThroughTool({ capability, ctx, tool: 'update_education', args: { education } });
   },

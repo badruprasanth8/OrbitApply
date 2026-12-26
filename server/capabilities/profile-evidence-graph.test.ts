@@ -71,14 +71,14 @@ describe(`${LANE} capability lane`, () => {
   it('parses adjacent explicit fields without swallowing the next value', async () => {
     const experience = await executeCapability({
       id: 'add-experience',
-      message: 'add experience role is Support Engineer company is Acme duration is 2022 to Present',
+      message: 'add experience role is Support Engineer; company is Acme; duration is 2022 to Present',
       profile: profile(), sessionId: 'parse-exp', profileId: 'p1',
     });
     expect(experience.patch.profile.experienceOp).toMatchObject({ role: 'Support Engineer', company: 'Acme', duration: '2022 to Present' });
 
     const identity = await executeCapability({
       id: 'update-identity',
-      message: 'update identity fields email is maya@example.com and phone is +1 555 0100',
+      message: 'update identity fields email is maya@example.com; phone is +1 555 0100',
       profile: profile(), sessionId: 'parse-id', profileId: 'p1',
     });
     expect(identity.patch.profile.identity).toMatchObject({ email: 'maya@example.com', phone: '+1 555 0100' });
@@ -108,7 +108,7 @@ describe(`${LANE} capability lane`, () => {
 
     const highlighted = await executeCapability({
       id: 'add-experience',
-      message: 'add experience role is Support Engineer company is Acme duration is 2022 to Present highlights: Built reliable systems',
+      message: 'add experience role is Support Engineer; company is Acme; duration is 2022 to Present; highlights: Built reliable systems',
       profile: profile(), sessionId: 'parse-highlights', profileId: 'p1',
     });
     expect(highlighted.patch.profile.experienceOp).toMatchObject({ duration: '2022 to Present', highlights: ['Built reliable systems'] });
@@ -122,7 +122,7 @@ describe(`${LANE} capability lane`, () => {
 
     const aliased = await executeCapability({
       id: 'add-experience',
-      message: 'add experience role is Support Engineer at: Acme duration is 2022 to Present',
+      message: 'add experience role is Support Engineer; at: Acme; duration is 2022 to Present',
       profile: profile(), sessionId: 'parse-at', profileId: 'p1',
     });
     expect(aliased.patch.profile.experienceOp).toMatchObject({ role: 'Support Engineer', company: 'Acme' });
@@ -131,7 +131,7 @@ describe(`${LANE} capability lane`, () => {
   it('supports explicit to syntax without misreading highlights inside education', async () => {
     const targeted = await executeCapability({
       id: 'edit-experience',
-      message: 'edit experience id to e2 role is Support Engineer company is Acme duration is 2022 to Present',
+      message: 'edit experience id to e2; role is Support Engineer; company is Acme; duration is 2022 to Present',
       profile: profile(), sessionId: 'parse-to-id', profileId: 'p1',
     });
     expect(targeted.patch.profile.experienceOp.id).toBe('e2');
@@ -152,7 +152,7 @@ describe(`${LANE} capability lane`, () => {
 
     const partialEdit = await executeCapability({
       id: 'edit-experience',
-      message: 'update my existing experience role is Lead Data Analyst company is Contoso',
+      message: 'update my existing experience role is Lead Data Analyst; company is Contoso',
       profile: profile(), sessionId: 'parse-partial-edit', profileId: 'p1',
     });
     expect(partialEdit.patch.profile.experienceOp).toMatchObject({ role: 'Lead Data Analyst', company: 'Contoso' });
@@ -160,14 +160,14 @@ describe(`${LANE} capability lane`, () => {
 
     const trailingHighlights = await executeCapability({
       id: 'edit-experience',
-      message: 'edit experience id to e2 role is Support Engineer highlights: Built reliable systems',
+      message: 'edit experience id to e2; role is Support Engineer; highlights: Built reliable systems',
       profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-trailing-highlights', profileId: 'p1',
     });
     expect(trailingHighlights.patch.profile.experienceOp).toMatchObject({ id: 'e2', role: 'Support Engineer', highlights: ['Built reliable systems'] });
 
     const leadingHighlights = await executeCapability({
       id: 'add-experience',
-      message: 'highlights: Built reliable systems role is Support Engineer company is Acme duration is 2022 to Present',
+      message: 'highlights: Built reliable systems; role is Support Engineer; company is Acme; duration is 2022 to Present',
       profile: profile(), sessionId: 'parse-leading-highlights', profileId: 'p1',
     });
     expect(leadingHighlights.patch.profile.experienceOp).toMatchObject({
@@ -183,21 +183,21 @@ describe(`${LANE} capability lane`, () => {
 
     const highlightTitle = await executeCapability({
       id: 'add-experience',
-      message: 'role is Support Engineer highlights: Improved dashboard where title is visible',
+      message: 'role is Support Engineer; highlights: Improved dashboard where title is visible',
       profile: profile(), sessionId: 'parse-highlight-title', profileId: 'p1',
     });
     expect(highlightTitle.patch.profile.experienceOp).toMatchObject({ role: 'Support Engineer', highlights: ['Improved dashboard where title is visible'] });
 
     const companyTo = await executeCapability({
       id: 'edit-experience',
-      message: 'role is Senior Support Engineer company to Acme',
+      message: 'role is Senior Support Engineer; company to Acme',
       profile: profile(), sessionId: 'parse-company-to', profileId: 'p1',
     });
     expect(companyTo.patch.profile.experienceOp).toMatchObject({ role: 'Senior Support Engineer', company: 'Acme' });
 
     for (const [sessionId, message] of [
-      ['parse-highlights-are', 'role is Support Engineer company is Acme duration is 2022 to Present highlights are Built reliable systems'],
-      ['parse-highlights-semicolon', 'role is Support Engineer company is Acme duration is 2022 to Present;highlights: Built reliable systems'],
+      ['parse-highlights-are', 'role is Support Engineer; company is Acme; duration is 2022 to Present; highlights are Built reliable systems'],
+      ['parse-highlights-semicolon', 'role is Support Engineer; company is Acme; duration is 2022 to Present; highlights: Built reliable systems'],
     ]) {
       const result = await executeCapability({ id: 'edit-experience', message, profile: profile(), sessionId, profileId: 'p1' });
       expect(result.patch.profile.experienceOp).toMatchObject({ duration: '2022 to Present', highlights: ['Built reliable systems'] });
@@ -205,7 +205,7 @@ describe(`${LANE} capability lane`, () => {
 
     const leadingIdTitle = await executeCapability({
       id: 'edit-experience',
-      message: 'highlights: Built reliable systems id to e2 title is Support Engineer company is Acme',
+      message: 'highlights: Built reliable systems; id to e2; title is Support Engineer; company is Acme',
       profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-leading-id-title', profileId: 'p1',
     });
     expect(leadingIdTitle.patch.profile.experienceOp).toMatchObject({ id: 'e2', role: 'Support Engineer', company: 'Acme', highlights: ['Built reliable systems'] });
@@ -219,10 +219,24 @@ describe(`${LANE} capability lane`, () => {
 
     const ordinaryRoleProse = await executeCapability({
       id: 'add-experience',
-      message: 'highlights: expanded my role to cover incident response role is Support Engineer company is Acme',
+      message: 'highlights: expanded my role to cover incident response; role is Support Engineer; company is Acme',
       profile: profile(), sessionId: 'parse-role-prose-highlight', profileId: 'p1',
     });
     expect(ordinaryRoleProse.patch.profile.experienceOp).toMatchObject({ role: 'Support Engineer', company: 'Acme', highlights: ['expanded my role to cover incident response'] });
+
+    const customerIdProse = await executeCapability({
+      id: 'edit-experience',
+      message: 'highlights: customer id is missing; role is Support Engineer; company is Acme',
+      profile: profile(), sessionId: 'parse-customer-id-prose', profileId: 'p1',
+    });
+    expect(customerIdProse.patch.profile.experienceOp).toMatchObject({ role: 'Support Engineer', company: 'Acme', highlights: ['customer id is missing'] });
+
+    const unsupportedField = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience id to e2; location is Boston; role is X',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-unsupported-field', profileId: 'p1',
+    });
+    expect(unsupportedField.patch.profile.experienceOp).toMatchObject({ id: 'e2', role: 'X' });
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
