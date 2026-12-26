@@ -2,10 +2,16 @@
 FROM node:20-slim
 WORKDIR /app
 ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
+# the same parametric renderer used by the preview is printed to PDF inside
+# headless Chromium; install it in a shared path visible to the node user
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev
+RUN npm ci --omit=dev && npx playwright-core install --with-deps chromium --only-shell \
+    && chown -R node:node /ms-playwright
 COPY server ./server
 COPY job-runner ./job-runner
+COPY shared ./shared
+COPY templates ./templates
 COPY docs ./docs
 COPY orbitapply.config.toml ./
 # non-root runtime — the API writes vault/db under /app/server/data, so the
