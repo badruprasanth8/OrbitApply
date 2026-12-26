@@ -30,7 +30,6 @@
     "@huggingface/transformers": "3.8.1",
     "@remotion/player": "4.0.410",
     "archiver": "^7.0.1",
-    "better-sqlite3": "^12.11.1",
     "cobe": "^0.6.3",
     "cors": "2.8.5",
     "docx": "^9.5.1",
@@ -80,5 +79,8 @@
     "body-parser": "^1.20.9",
     "path-to-regexp": "^0.1.13",
     "sharp": "^0.35.5"
+  },
+  "optionalDependencies": {
+    "better-sqlite3": "^12.11.1"
   }
 }
