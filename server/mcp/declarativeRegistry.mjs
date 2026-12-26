@@ -1,7 +1,7 @@
 /**
  * Declarative registry — plug-and-play subagents/*.md (YAML frontmatter +
- * markdown guardrails) and roles/*.yaml domain packs, hot-reloaded on change.
- * No restart needed: every read validates the mtime fingerprint of the dir.
+ * markdown guardrails) and roles/*.yaml domain packs. User writes go to the
+ * persistent data-dir overlay and shadow bundled definitions on the next read.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -9,34 +9,26 @@ import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SUBAGENTS_DIR = path.join(ROOT, 'subagents');
-const ROLES_DIR = path.join(ROOT, 'roles');
 
-/* ---- tiny mtime-fingerprint cache — robust on Windows where fs.watch flakes ---- */
-function dirFingerprint(dir) {
-  try {
-    return fs.readdirSync(dir)
-      .map((f) => {
-        const st = fs.statSync(path.join(dir, f));
-        return `${f}:${st.mtimeMs}:${st.size}`;
-      })
-      .join('|');
-  } catch {
-    return '<missing>';
-  }
+function dataDir() {
+  return process.env.ORBIT_DATA_DIR
+    ? path.resolve(process.env.ORBIT_DATA_DIR)
+    : path.join(ROOT, 'data');
 }
 
-function cached(dir, loader) {
-  let fp = null;
-  let value = null;
-  return () => {
-    const now = dirFingerprint(dir);
-    if (now !== fp) {
-      fp = now;
-      value = loader();
-    }
-    return value;
-  };
+function registrySources(kind) {
+  return [
+    { dir: path.join(ROOT, kind), builtin: true },
+    { dir: path.join(dataDir(), kind), builtin: false },
+  ];
+}
+
+function registryFiles(dir, predicate) {
+  try {
+    return fs.readdirSync(dir).filter(predicate).sort();
+  } catch {
+    return [];
+  }
 }
 
 /** parse `---\nyaml\n---\nmarkdown` frontmatter documents */
@@ -58,45 +50,58 @@ export const SUBAGENT_CATEGORY = {
   'interview-offer': 'interview',
 };
 
-const loadSubagents = cached(SUBAGENTS_DIR, () => {
-  const out = [];
-  for (const file of fs.readdirSync(SUBAGENTS_DIR).filter((f) => f.endsWith('.md')).sort()) {
-    const { meta, body } = parseFrontmatterDoc(fs.readFileSync(path.join(SUBAGENTS_DIR, file), 'utf8'));
-    if (!meta.name) continue;
-    out.push({
-      slug: file.replace(/\.md$/, ''),
-      file,
-      name: String(meta.name),
-      title: String(meta.title ?? meta.name),
-      description: String(meta.description ?? ''),
-      allowedActions: Array.isArray(meta.allowedActions) ? meta.allowedActions.map(String) : [],
-      enabled: meta.enabled !== false,
-      guardrails: body,
-      category: SUBAGENT_CATEGORY[meta.name] ?? null,
-    });
-  }
-  return out;
-});
-
-const loadRoles = cached(ROLES_DIR, () => {
-  const out = [];
-  for (const file of fs.readdirSync(ROLES_DIR).filter((f) => f.endsWith('.yaml') || f.endsWith('.yml')).sort()) {
-    try {
-      const doc = YAML.parse(fs.readFileSync(path.join(ROLES_DIR, file), 'utf8').replace(/^﻿/, ''));
-      if (!doc?.id) continue;
-      out.push({
+function loadSubagents() {
+  const bySlug = new Map();
+  for (const source of registrySources('subagents')) {
+    for (const file of registryFiles(source.dir, (f) => f.endsWith('.md'))) {
+      let parsed;
+      try {
+        parsed = parseFrontmatterDoc(fs.readFileSync(path.join(source.dir, file), 'utf8'));
+      } catch {
+        continue;
+      }
+      const { meta, body } = parsed;
+      if (!meta.name) continue;
+      const slug = file.replace(/\.md$/, '');
+      bySlug.set(slug, {
+        slug,
         file,
-        id: String(doc.id),
-        title: String(doc.title ?? doc.id),
-        keywords: Array.isArray(doc.keywords) ? doc.keywords.map(String) : [],
-        scoringWeights: doc.scoringWeights && typeof doc.scoringWeights === 'object' ? doc.scoringWeights : {},
-        expectedSections: Array.isArray(doc.expectedSections) ? doc.expectedSections.map(String) : [],
-        gapCoachingRules: Array.isArray(doc.gapCoachingRules) ? doc.gapCoachingRules.map(String) : [],
+        name: String(meta.name),
+        title: String(meta.title ?? meta.name),
+        description: String(meta.description ?? ''),
+        allowedActions: Array.isArray(meta.allowedActions) ? meta.allowedActions.map(String) : [],
+        enabled: meta.enabled !== false,
+        guardrails: body,
+        category: SUBAGENT_CATEGORY[meta.name] ?? null,
+        builtin: source.builtin,
       });
-    } catch { /* malformed yaml — skipped honestly, never fatal */ }
+    }
   }
-  return out;
-});
+  return [...bySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug));
+}
+
+function loadRoles() {
+  const byId = new Map();
+  for (const source of registrySources('roles')) {
+    for (const file of registryFiles(source.dir, (f) => f.endsWith('.yaml') || f.endsWith('.yml'))) {
+      try {
+        const doc = YAML.parse(fs.readFileSync(path.join(source.dir, file), 'utf8').replace(/^﻿/, ''));
+        if (!doc?.id) continue;
+        byId.set(String(doc.id), {
+          file,
+          id: String(doc.id),
+          title: String(doc.title ?? doc.id),
+          keywords: Array.isArray(doc.keywords) ? doc.keywords.map(String) : [],
+          scoringWeights: doc.scoringWeights && typeof doc.scoringWeights === 'object' ? doc.scoringWeights : {},
+          expectedSections: Array.isArray(doc.expectedSections) ? doc.expectedSections.map(String) : [],
+          gapCoachingRules: Array.isArray(doc.gapCoachingRules) ? doc.gapCoachingRules.map(String) : [],
+          builtin: source.builtin,
+        });
+      } catch { /* malformed yaml — skipped honestly, never fatal */ }
+    }
+  }
+  return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
 
 export function listSubagents() { return loadSubagents(); }
 export function listRoles() { return loadRoles(); }
@@ -124,16 +129,18 @@ export function writeSubagent(slug, { name, title, description, allowedActions =
     '---',
     '',
   ];
-  fs.mkdirSync(SUBAGENTS_DIR, { recursive: true });
-  fs.writeFileSync(path.join(SUBAGENTS_DIR, `${safe}.md`), yamlLines.join('\n') + guardrails + '\n', 'utf8');
+  const dir = path.join(dataDir(), 'subagents');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${safe}.md`), yamlLines.join('\n') + guardrails + '\n', 'utf8');
   return safe;
 }
 
 /** write a role pack yaml */
 export function writeRole(id, doc) {
   const safe = String(id).replace(/[^a-z0-9-]/gi, '-').toLowerCase();
-  fs.mkdirSync(ROLES_DIR, { recursive: true });
-  fs.writeFileSync(path.join(ROLES_DIR, `${safe}.yaml`), YAML.stringify(doc), 'utf8');
+  const dir = path.join(dataDir(), 'roles');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, `${safe}.yaml`), YAML.stringify(doc), 'utf8');
   return safe;
 }
 

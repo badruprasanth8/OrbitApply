@@ -1,8 +1,8 @@
 /**
  * SKILL.md registry — industry-standard frontmatter skills, identical contract
- * for built-in and user-created skills. Skills live in `skills/<slug>/SKILL.md`
- * at the repo root; enabled/disabled state persists in the data dir so toggles
- * survive restarts without touching the skill files themselves.
+ * for built-in and user-created skills. Bundled skills live in `skills/`; user
+ * skills live in the data-dir overlay so they survive container redeploys.
+ * Enabled/disabled state also persists in the data dir.
  *
  * Frontmatter is deliberately simple (flat `key: value` pairs between `---`
  * fences) — parsed dependency-free, matching the subset Microsoft Copilot and
@@ -11,10 +11,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const SKILLS_ROOT = path.resolve(process.cwd(), 'skills');
+const BUILTIN_SKILLS_ROOT = path.resolve(process.cwd(), 'skills');
 
 function dataDir() {
   return process.env.ORBIT_DATA_DIR || path.resolve(process.cwd(), 'data');
+}
+
+function userSkillsRoot() {
+  return path.join(dataDir(), 'skills');
 }
 
 function toggleFile() {
@@ -61,19 +65,16 @@ export function slugify(name) {
     .slice(0, 60);
 }
 
-/** Scan the skills root — every valid SKILL.md, tagged with its toggle state. */
-export function listSkills() {
-  const toggles = readToggles();
-  const out = [];
+function scanSkillsRoot(root, builtin, toggles, bySlug) {
   let entries = [];
   try {
-    entries = fs.readdirSync(SKILLS_ROOT, { withFileTypes: true });
+    entries = fs.readdirSync(root, { withFileTypes: true });
   } catch {
-    return out;
+    return;
   }
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
-    const file = path.join(SKILLS_ROOT, entry.name, 'SKILL.md');
+    const file = path.join(root, entry.name, 'SKILL.md');
     if (!fs.existsSync(file)) continue;
     let parsed = null;
     try {
@@ -82,16 +83,26 @@ export function listSkills() {
       continue;
     }
     if (!parsed) continue;
-    out.push({
+    bySlug.set(entry.name, {
       slug: entry.name,
       name: parsed.name,
       description: parsed.description,
       instructions: parsed.instructions,
       enabled: toggles[entry.name] !== false, // default ON
-      builtin: !toggles[`custom:${entry.name}`],
+      builtin,
     });
   }
-  return out.sort((a, b) => a.slug.localeCompare(b.slug));
+}
+
+/** Scan built-in skills plus the persistent user overlay. A user skill with
+ * the same slug shadows the bundled definition instead of disappearing with
+ * the container image. */
+export function listSkills() {
+  const toggles = readToggles();
+  const bySlug = new Map();
+  scanSkillsRoot(BUILTIN_SKILLS_ROOT, true, toggles, bySlug);
+  scanSkillsRoot(userSkillsRoot(), false, toggles, bySlug);
+  return [...bySlug.values()].sort((a, b) => a.slug.localeCompare(b.slug));
 }
 
 export function getSkill(slug) {
@@ -100,15 +111,16 @@ export function getSkill(slug) {
 
 /**
  * Create a custom skill — validates the same contract built-ins satisfy.
- * Writes `skills/<slug>/SKILL.md` and marks it custom in the toggle store.
+ * Writes `<data>/skills/<slug>/SKILL.md` so user definitions survive container
+ * redeploys while bundled skills remain upgradeable in the image.
  */
 export function createSkill({ name, description, instructions }) {
   const slug = slugify(name);
   if (!slug) throw new Error('skill name must contain at least one letter or digit');
   if (!description || description.trim().length < 10) throw new Error('description must be at least 10 characters — it is what the agent uses to decide when to invoke the skill');
   if (!instructions || instructions.trim().length < 10) throw new Error('instructions must be at least 10 characters');
-  const file = path.join(SKILLS_ROOT, slug, 'SKILL.md');
-  if (fs.existsSync(file)) throw new Error(`skill @${slug} already exists`);
+  const file = path.join(userSkillsRoot(), slug, 'SKILL.md');
+  if (getSkill(slug)) throw new Error(`skill @${slug} already exists`);
   const title = String(name).trim().replace(/\s+/g, ' ');
   const md = `---\nname: ${slug}\ndescription: ${description.trim()}\n---\n# ${title}\n${instructions.trim()}\n`;
   fs.mkdirSync(path.dirname(file), { recursive: true });
