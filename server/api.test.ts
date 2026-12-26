@@ -77,6 +77,19 @@ describe('orbit-apply api', () => {
     expect(body.result.noOp).toBe(true);
   });
 
+  it('capability execution endpoints are rate limited', async () => {
+    let saw429 = false;
+    for (let i = 0; i < 70; i += 1) {
+      const res = await fetch(`${base}/api/capabilities/not-a-real-capability/execute`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: 'inspect resume evidence', sessionId: `rate-${i}`, profileId: 'p1' }),
+      });
+      if (res.status === 429) { saw429 = true; break; }
+    }
+    expect(saw429).toBe(true);
+  });
+
   it('POST /api/applications/apply validates and persists an application', async () => {
     const badRes = await fetch(`${base}/api/applications/apply`, {
       method: 'POST',

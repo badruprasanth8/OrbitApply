@@ -450,6 +450,7 @@ export function createApp() {
     if (req.path === '/provider-status') return next();
     return aiLimiter(req, res, next);
   });
+  app.use('/api/capabilities', rateLimit('capabilities', 60, 60_000));
 
   // Workflow resume/apply lanes touch durable journal rows written by older
   // builds. A malformed row or automation bug must produce structured JSON —
@@ -959,8 +960,11 @@ export function createApp() {
   });
 
   app.post('/api/capabilities/:id/execute', async (req, res) => {
+    let CapabilityExecutionErrorRef = null;
     try {
-      const { executeCapability, CapabilityExecutionError } = await import('./mcp/capabilityExecutor.mjs');
+      const executor = await import('./mcp/capabilityExecutor.mjs');
+      const { executeCapability } = executor;
+      CapabilityExecutionErrorRef = executor.CapabilityExecutionError;
       const result = await executeCapability({
         id: req.params.id,
         message: String(req.body?.message ?? ''),
@@ -972,7 +976,7 @@ export function createApp() {
       });
       res.json({ ok: true, result });
     } catch (err) {
-      if (err instanceof CapabilityExecutionError) {
+      if (CapabilityExecutionErrorRef && err instanceof CapabilityExecutionErrorRef) {
         const status = err.code === 'trust-shield' ? 200 : err.code === 'evidence-missing' ? 422 : 400;
         return res.status(status).json({ ok: err.code === 'trust-shield', code: err.code, error: err.message, details: err.details, shield: err.shield ?? null });
       }
