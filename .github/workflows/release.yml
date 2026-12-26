@@ -54,7 +54,7 @@ jobs:
     needs: verify
     steps:
       - uses: actions/checkout@v4
-      - uses: aquasecurity/trivy-action@0.28.0
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -208,7 +208,7 @@ jobs:
           ls -la dist-release/
 
       - name: Generate CycloneDX SBOM
-        uses: aquasecurity/setup-trivy@v0.2.3
+        uses: aquasecurity/setup-trivy@v0.3.1
       - run: trivy fs --scanners vuln --format cyclonedx --output "dist-release/orbitapply-${{ github.ref_name }}-sbom.cdx.json" .
 
       - name: Checksums for all artifacts
@@ -220,7 +220,7 @@ jobs:
           cat SHA256SUMS.txt
 
       - name: Attest artifact provenance
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4.2.2
         with:
           subject-path: dist-release/*
 
@@ -260,7 +260,7 @@ jobs:
           docker build -f ${{ matrix.dockerfile }} -t "$IMAGE:scan" .
 
       - name: Trivy image scan (strict)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: image
           image-ref: ${{ env.IMAGE }}:scan
