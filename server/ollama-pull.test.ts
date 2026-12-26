@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const { resolveOllamaPullRequest }: any = await import('./ollamaPull.mjs');
+const { resolveOllamaPullRequest, isInferenceOnlyPullStatus }: any = await import('./ollamaPull.mjs');
 
 describe('resolveOllamaPullRequest', () => {
   const local = { base_url: 'http://toml-ollama:11434', model: 'qwen2.5:1.5b', api_key: '' };
@@ -28,5 +28,13 @@ describe('resolveOllamaPullRequest', () => {
 
   it('uses the explicit model override', () => {
     expect(resolveOllamaPullRequest({ ORBITAPPLY_LLM_MODEL: 'qwen2.5:0.5b' }, local).model).toBe('qwen2.5:0.5b');
+  });
+
+  it('classifies inference-only endpoints without treating real pull failures as success', () => {
+    expect(isInferenceOnlyPullStatus(404)).toBe(true);
+    expect(isInferenceOnlyPullStatus(405)).toBe(true);
+    expect(isInferenceOnlyPullStatus(501)).toBe(true);
+    expect(isInferenceOnlyPullStatus(401)).toBe(false);
+    expect(isInferenceOnlyPullStatus(500)).toBe(false);
   });
 });

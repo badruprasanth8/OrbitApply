@@ -21,6 +21,11 @@ export function resolveOllamaPullRequest(env = process.env, providerConfig = {})
   };
 }
 
+/** True when the endpoint is OpenAI-compatible inference-only, not Ollama-managed. */
+export function isInferenceOnlyPullStatus(status) {
+  return [404, 405, 501].includes(status);
+}
+
 export async function pullConfiguredOllamaModel() {
   const { config } = loadPlatformConfig();
   const request = resolveOllamaPullRequest(process.env, config.llm?.local_model_server ?? {});
@@ -42,6 +47,10 @@ export async function pullConfiguredOllamaModel() {
   });
   const text = await response.text();
   if (!response.ok) {
+    if (isInferenceOnlyPullStatus(response.status)) {
+      console.log(`[model-init] ${baseUrl} does not expose Ollama model management; inference-only endpoint, skipping pull`);
+      return;
+    }
     console.error(`[model-init] pull failed: HTTP ${response.status} ${text.slice(0, 240)}`);
     process.exit(1);
   }
