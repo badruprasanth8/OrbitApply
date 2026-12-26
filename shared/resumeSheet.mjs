@@ -445,20 +445,20 @@ function contactPartsOf(profile, c = null) {
 function languageLevelScore(levelText) {
   const text = String(levelText ?? '').trim().toLowerCase();
   if (!text) return null;
-  const pattern = /native|c2|fluent|advanced|c1|conversational|intermediate|b2|b1|basic|a1|a2|beginner/g;
-  const scores = new Set();
-  let match;
-  while ((match = pattern.exec(text))) {
-    const before = text.slice(0, match.index);
-    const clause = before.split(/[.;,|•]/).pop() ?? before;
-    const negated = /\b(?:not|no|never|non)(?:-|\b)/.test(clause);
-    if (negated) continue;
-    const token = match[0];
-    if (token === 'native' || token === 'c2' || token === 'fluent') scores.add(5);
-    else if (token === 'advanced' || token === 'c1') scores.add(4);
-    else if (token === 'conversational' || token === 'intermediate' || token === 'b2' || token === 'b1') scores.add(3);
-    else scores.add(2);
-  }
+  const scoreOf = (token) => {
+    const normalized = token.trim().toLowerCase().replace(/\s+/g, ' ');
+    if (normalized === 'native' || normalized === 'c2' || normalized === 'fluent') return 5;
+    if (normalized === 'advanced' || normalized === 'c1') return 4;
+    if (normalized === 'conversational' || normalized === 'intermediate' || normalized === 'b2' || normalized === 'b1') return 3;
+    if (normalized === 'basic' || normalized === 'a1' || normalized === 'a2' || normalized === 'beginner') return 2;
+    return null;
+  };
+  const direct = scoreOf(text);
+  if (direct != null) return direct;
+  if (!/[\/,;|-]/.test(text)) return null;
+  const parts = text.split(/[\/,;|-]+/).map((part) => part.trim()).filter(Boolean);
+  if (!parts.length || parts.some((part) => scoreOf(part) == null)) return null;
+  const scores = new Set(parts.map(scoreOf));
   return scores.size === 1 ? [...scores][0] : null;
 }
 
