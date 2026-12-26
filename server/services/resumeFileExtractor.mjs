@@ -177,6 +177,38 @@ export async function createOcrWorkerWithTimeout(factory, timeoutMs = OCR_INIT_T
   }
 }
 
+async function recognizeAngle(worker, bytes, rotateRadians) {
+  const { data } = await worker.recognize(
+    Buffer.from(bytes),
+    rotateRadians ? { rotateRadians } : {},
+  );
+  return {
+    text: String(data?.text ?? '').trim(),
+    confidence: Number(data?.confidence ?? 0),
+  };
+}
+
+async function recognizeImageText(worker, bytes) {
+  const first = await recognizeAngle(worker, bytes, 0);
+  if (first.confidence >= 70 && first.text.length >= 20) return first;
+
+  // tesseract.js reads only big-endian EXIF orientation and its rotateAuto is
+  // intended for small skew, not 90-degree page rotation. Try the three right
+  // angles only when the upright pass is weak, then prefer the highest-confidence
+  // result that contains enough text to plausibly be a resume.
+  const attempts = [first];
+  for (const angle of [Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    try {
+      attempts.push(await recognizeAngle(worker, bytes, angle));
+    } catch {
+      // Rotation is a best-effort fallback; the original upright result remains usable.
+    }
+  }
+  const readable = attempts.filter((attempt) => attempt.text.length >= 100);
+  if (!readable.length) return first;
+  return readable.reduce((best, attempt) => (attempt.confidence > best.confidence ? attempt : best), readable[0]);
+}
+
 async function ocrImage(bytes) {
   try {
     const { createWorker } = await import('tesseract.js');
@@ -188,8 +220,7 @@ async function ocrImage(bytes) {
       // stall the API process.
       ocrWorker = await createOcrWorkerWithTimeout(() => createWorker('eng', 1, { cacheMethod: 'write', errorHandler: () => {} }));
     }
-    const { data } = await ocrWorker.recognize(Buffer.from(bytes));
-    const text = String(data?.text ?? '').trim();
+    const { text } = await recognizeImageText(ocrWorker, bytes);
     if (text.length < 20) {
       return { ok: false, error: 'OCR could not read enough text — try a sharper, higher-resolution image', code: 'ocr-empty' };
     }
