@@ -75,6 +75,18 @@ const denseProfile = {
   skills: Array.from({ length: 90 }, (_, i) => `Advanced Skill ${String(i + 1).padStart(2, '0')}`),
 };
 
+const longTitleProfile = {
+  ...baseProfile,
+  showPhoto: false,
+  experience: [{
+    id: 'long-title',
+    role: 'SeniorInternationalizationInfrastructureArchitect',
+    company: 'NorthwindSystems',
+    duration: 'January 2020 — December 2026',
+    highlights: ['Delivered localization infrastructure across distributed product surfaces.'],
+  }],
+};
+
 function loadCatalog() {
   const index = JSON.parse(readFileSync(join(ROOT, 'templates/index.json'), 'utf8')).templates;
   return index.map((entry) => {
@@ -122,6 +134,10 @@ async function renderAndInspect(browser, preset, profile, label, shotPath = null
         text: pages.map((p) => (p.textContent || '').replace(/\s+/g, ' ').trim()).join('\n---PAGE---\n'),
         skillsPresent: new Set((pages.map((p) => p.textContent || '').join('\n').match(/Advanced Skill \d\d/g) ?? [])).size,
         sideContinuation: pages.slice(1).map((p) => /Advanced Skill (7[0-9]|8[0-9]|90)/.test(p.textContent || '')).some(Boolean),
+        longTitleOverflow: Array.from(document.querySelectorAll('.resumePage div')).some((el) => (
+          el.children.length === 2 && el.children[0].tagName === 'SPAN' && el.children[1].tagName === 'SPAN' &&
+          el.children[0].scrollWidth > el.children[0].clientWidth + 2
+        )),
       };
     });
     if (errors.length) result.errors = errors;
@@ -173,6 +189,13 @@ try {
     if (dense.pages < 2) failures.push(`${entry.id}: dense sidebar stress unexpectedly stayed on one page`);
     if (!dense.sideContinuation) failures.push(`${entry.id}: sidebar continuation skills missing after page 1`);
   }
+
+  // Long unbroken role/title text must wrap inside its flex allocation rather
+  // than spill underneath a right-aligned date in narrow columns.
+  const rightDateSource = catalog.find((e) => e.preset.customization.layout !== 'single' && e.preset.customization.datePosition === 'right');
+  if (!rightDateSource) throw new Error('no right-date multi-column preset available for title regression');
+  const longTitle = await renderAndInspect(browser, rightDateSource.preset, longTitleProfile, 'long-title');
+  if (longTitle.longTitleOverflow) failures.push(`${rightDateSource.id}: long entry title overflows toward right-aligned date`);
 
   // Regression for proficiency-bar inventories: row spacing must be part of
   // each measured slice, otherwise Chromium clips rows at the fixed page edge.

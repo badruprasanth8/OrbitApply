@@ -201,7 +201,7 @@ function entryBlockHtml(entry, c, widthMm, kind) {
       `<div style="flex:1;min-width:0;"><div style="font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${titleInk};">${title}</div>${body}</div></div>`;
   }
   const headingLine = c.datePosition === 'right' && dateText
-    ? `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:4mm;font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${titleInk};"><span style="min-width:0;flex:1;">${title}</span><span style="flex:none;font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${dateInk};font-weight:400;text-align:right;">${esc(dateText)}</span></div>`
+    ? `<div style="display:flex;align-items:baseline;justify-content:space-between;gap:4mm;font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${titleInk};"><span style="min-width:0;flex:1;overflow-wrap:anywhere;word-break:break-word;">${title}</span><span style="flex:none;font-family:${fontStack(t.bodyFont)};font-size:${size}px;color:${dateInk};font-weight:400;text-align:right;">${esc(dateText)}</span></div>`
     : `<div style="font-family:${fontStack(t.headingFont)};font-size:${roleSize}px;font-weight:600;color:${titleInk};">${title}</div>`;
   return `<div data-block="entry" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 ${sp(c, 2.6)}mm 0;break-inside:avoid;">` +
     `${headingLine}${dateBelow}${body}</div>`;
