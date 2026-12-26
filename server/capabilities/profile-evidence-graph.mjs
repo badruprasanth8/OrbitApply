@@ -11,7 +11,7 @@ const FIELD_NAMES = [
   'role', 'title', 'position', 'company', 'employer', 'duration', 'dates', 'period', 'name', 'headline',
   'email', 'phone', 'mobile', 'location', 'city', 'linkedin', 'portfolio', 'website', 'education', 'degree', 'id', 'skill', 'at',
 ].sort((a, b) => b.length - a.length);
-const EXPERIENCE_FIELD_NAMES = ['experience id', 'id', 'role', 'position', 'title', 'company', 'employer', 'at', 'duration', 'dates', 'period'];
+const EXPERIENCE_FIELD_NAMES = ['experience id', 'id', 'role', 'position', 'title', 'company', 'employer', 'at', 'duration', 'dates', 'period', 'highlights', 'highlight'];
 const IDENTITY_FIELD_NAMES = ['full name', 'name', 'headline', 'title', 'email', 'mobile', 'phone', 'location', 'city', 'linkedin url', 'linkedin', 'portfolio url', 'portfolio', 'website'];
 const EDUCATION_FIELD_NAMES = ['education text', 'education', 'degree'];
 const SKILL_FIELD_NAMES = ['add skill', 'skill'];
@@ -21,9 +21,9 @@ function commandText(message) {
   return String(message ?? '').split(/\r?\n\s*\[Attached Job Description\]\s*\r?\n/i)[0];
 }
 
-function fieldsFromMessage(message, ambiguityKeys = FIELD_NAMES, extraToKeys = []) {
+function fieldsFromMessage(message, ambiguityKeys = FIELD_NAMES, extraToKeys = [], hardBoundaryKeys = ambiguityKeys) {
   const text = commandText(message);
-  const keys = [...new Set(FIELD_NAMES)].sort((a, b) => b.length - a.length);
+  const keys = [...new Set(hardBoundaryKeys)].sort((a, b) => b.length - a.length);
   const scopedKeys = [...new Set(ambiguityKeys)].sort((a, b) => b.length - a.length);
   const fieldPattern = keys.map(escapeRx).join('|');
   const scopedPattern = scopedKeys.map(escapeRx).join('|');
@@ -61,8 +61,8 @@ function fieldsFromMessage(message, ambiguityKeys = FIELD_NAMES, extraToKeys = [
   return out;
 }
 
-function fieldFromMessage(message, names, boundaryKeys = names, extraToKeys = []) {
-  const fields = fieldsFromMessage(message, boundaryKeys, extraToKeys);
+function fieldFromMessage(message, names, ambiguityKeys = names, extraToKeys = [], hardBoundaryKeys = ambiguityKeys) {
+  const fields = fieldsFromMessage(message, ambiguityKeys, extraToKeys, hardBoundaryKeys);
   for (const name of names) {
     const hit = fields[String(name).toLowerCase()];
     if (!fields.__ambiguous && hit) return hit;
@@ -81,7 +81,7 @@ function splitExperienceHighlight(text) {
   const valueStart = match.index + match[0].length;
   const before = text.slice(0, start);
   const after = text.slice(valueStart);
-  const hasExplicitRoleBefore = /(?:^|[,;\r\n]\s*)(?:role|position|title)\s*(?:(?:is)\s+|[:=]\s*)/i.test(before);
+  const hasExplicitRoleBefore = /(?:^|[\s,(;|])(?:role|position|title)\s*(?:(?:is)\s+|[:=]\s*)/i.test(before);
   if (hasExplicitRoleBefore) {
     return { fieldText: `${before} `, highlightText: after };
   }
@@ -102,9 +102,9 @@ function experienceParts(message) {
 function parseExperience(message) {
   const { fieldText, highlightText } = experienceParts(message);
   const experienceToKeys = ['company', 'employer'];
-  const role = fieldFromMessage(fieldText, ['role', 'position', 'title'], EXPERIENCE_FIELD_NAMES, experienceToKeys);
-  const company = fieldFromMessage(fieldText, ['company', 'employer', 'at'], EXPERIENCE_FIELD_NAMES, experienceToKeys);
-  const duration = fieldFromMessage(fieldText, ['duration', 'dates', 'period'], EXPERIENCE_FIELD_NAMES, experienceToKeys);
+  const role = fieldFromMessage(fieldText, ['role', 'position', 'title'], EXPERIENCE_FIELD_NAMES, experienceToKeys, FIELD_NAMES);
+  const company = fieldFromMessage(fieldText, ['company', 'employer', 'at'], EXPERIENCE_FIELD_NAMES, experienceToKeys, FIELD_NAMES);
+  const duration = fieldFromMessage(fieldText, ['duration', 'dates', 'period'], EXPERIENCE_FIELD_NAMES, experienceToKeys, FIELD_NAMES);
   const highlights = highlightText?.split(/\s*(?:;|\|)\s*/).map((s) => s.trim()).filter(Boolean);
   if (!role) return null;
   return { role, company, duration, highlights: highlights?.length ? highlights : undefined };
@@ -169,7 +169,7 @@ export const handlers = {
 
   'edit-experience': ({ capability, ctx }) => {
     const exp = parseExperience(ctx.message);
-    const id = fieldFromMessage(experienceParts(ctx.message).fieldText, ['experience id', 'id'], EXPERIENCE_FIELD_NAMES, ['company', 'employer']) ?? list(ctx.profile?.experience)[0]?.id;
+    const id = fieldFromMessage(experienceParts(ctx.message).fieldText, ['experience id', 'id'], EXPERIENCE_FIELD_NAMES, ['company', 'employer'], FIELD_NAMES) ?? list(ctx.profile?.experience)[0]?.id;
     if (!exp || !id) return capabilityText(capability, 'I need the target experience id (or at least one existing experience) plus explicit replacement facts. I will not infer edits from context alone.', { data: { action: 'needs-user-input' } });
     return mutationThroughTool({ capability, ctx, tool: 'add_or_edit_experience', args: cleanExperience({ ...exp, id }) });
   },

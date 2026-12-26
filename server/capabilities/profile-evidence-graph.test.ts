@@ -237,6 +237,29 @@ describe(`${LANE} capability lane`, () => {
       profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-unsupported-field', profileId: 'p1',
     });
     expect(unsupportedField.patch.profile.experienceOp).toMatchObject({ id: 'e2', role: 'X' });
+
+    const highlightEmployerProse = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience role is Support Engineer; highlights: Resolved customer issues; company is mentioned inside this bullet',
+      profile: profile(), sessionId: 'parse-highlight-employer-prose', profileId: 'p1',
+    });
+    expect(highlightEmployerProse.patch.profile.experienceOp).toMatchObject({ role: 'Support Engineer', highlights: ['Resolved customer issues', 'company is mentioned inside this bullet'] });
+    expect(highlightEmployerProse.patch.profile.experienceOp).not.toHaveProperty('company');
+
+    const multilineEducation = await executeCapability({
+      id: 'update-education',
+      message: 'set education text to BSc Computer Science\nLocation: Boston\nGraduated: 2027',
+      profile: profile(), sessionId: 'parse-multiline-education', profileId: 'p1',
+    });
+    expect(multilineEducation.patch.profile.education).toBe('BSc Computer Science\nLocation: Boston\nGraduated: 2027');
+
+    const undelimitedHighlight = await executeCapability({
+      id: 'edit-experience',
+      message: 'role is Support Engineer; company is Acme; duration is 2022 to Present highlights: Built reliable systems',
+      profile: profile(), sessionId: 'parse-undelimited-highlight', profileId: 'p1',
+    });
+    expect(undelimitedHighlight.noOp).toBe(true);
+    expect(undelimitedHighlight.patch).toEqual({});
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
