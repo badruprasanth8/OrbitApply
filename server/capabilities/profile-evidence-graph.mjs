@@ -110,10 +110,11 @@ function splitExperienceHighlight(text, includeTargetSelectors = true) {
   const after = includeTargetSelectors && trailingId.id ? trailingId.strippedText : trailingId.text;
   const idSuffix = trailingId.id ? `; id is ${trailingId.id}` : '';
   const hasExplicitRoleBefore = /(?:^|[\s,(;|])(?:role|position|title)\s*(?:(?:is)\s+|[:=]\s*)/i.test(before);
+  const hasExplicitTargetBefore = /(?:^|[\s,(;|])(?:experience\s+id|id)(?:\s+(?:to|is)\s+|\s*[:=]\s*)/i.test(before);
   const idPattern = '(?:experience\\s+id|id)(?:\\s+(?:to|is)\\s+|\\s*[:=]\\s*)';
   const otherFieldPattern = '(?:(?:company|employer)\\s+to\\s+|(?:role|position|title|company|employer|duration|dates|period|at)\\s*(?:is\\s+|[:=]\\s*))';
   const fieldPattern = hasExplicitRoleBefore
-    ? (includeTargetSelectors ? idPattern : '(?!)')
+    ? (includeTargetSelectors && !hasExplicitTargetBefore ? idPattern : '(?!)')
     : (includeTargetSelectors ? `(?:${idPattern}|${otherFieldPattern})` : otherFieldPattern);
   const boundaryPattern = includeTargetSelectors && hasExplicitRoleBefore ? '[,;.\\r\\n]' : '[,;\\r\\n]';
   const nextField = new RegExp(`(?:^|${boundaryPattern}\\s*)${fieldPattern}`, 'i').exec(after);
@@ -206,13 +207,24 @@ export const handlers = {
 
   'edit-experience': ({ capability, ctx }) => {
     const exp = parseExperience(ctx.message);
-    const explicitIdValue = fieldFromMessage(experienceParts(ctx.message).fieldText, ['experience id', 'id'], EXPERIENCE_FIELD_NAMES, ['company', 'employer'], FIELD_NAMES);
-    const explicitId = explicitIdValue?.match(/^([A-Za-z0-9_-]{1,80})\b/)?.[1] ?? null;
+    const parts = experienceParts(ctx.message);
+    const explicitIdValue = fieldFromMessage(parts.fieldText, ['experience id', 'id'], EXPERIENCE_FIELD_NAMES, ['company', 'employer'], FIELD_NAMES);
     const existing = list(ctx.profile?.experience);
+    const idAssignmentValues = [...parts.fieldText.matchAll(/(?:^|[\s,(;.\r\n])(?:experience\s+id|id)(?:\s+(?:to|is)\s+|\s*[:=]\s*)([A-Za-z0-9_-]{1,80})/gi)].map((match) => match[1]);
+    if (new Set(idAssignmentValues).size > 1) {
+      return capabilityText(capability, 'The request contains multiple different experience ids. Use exactly one target id so I do not overwrite the wrong job.', { data: { action: 'needs-user-input', conflictingTargets: true } });
+    }
+    const ordinalSuffixRx = /\s*[,;|]?\s*(?:target\s+|for\s+|in\s+)?(?:first|1st)\s+(?:experience|job|role|entry)\s*[.!?]?\s*$/i;
+    const explicitIdCandidate = explicitIdValue?.replace(ordinalSuffixRx, '').trim();
+    const malformedExplicitId = Boolean(explicitIdValue && !/^[A-Za-z0-9_-]{1,80}[.!?]?$/.test(explicitIdCandidate));
+    if (malformedExplicitId) {
+      return capabilityText(capability, 'The experience id is ambiguous. Provide exactly one id token, such as “id to e2”.', { data: { action: 'needs-user-input', ambiguousExperienceId: true } });
+    }
+    const explicitId = explicitIdCandidate?.replace(/[.!?]$/, '') || null;
     if (explicitId && !existing.some((item) => str(item.id) === explicitId)) {
       return capabilityText(capability, `Experience id “${explicitId}” does not exist in this profile. I will not create or overwrite an entry from an ambiguous edit; use an existing id or omit it to edit the first experience.`, { data: { action: 'needs-user-input', unknownExperienceId: explicitId } });
     }
-    const structuredOrdinal = /\b(?:first|1st)\s+(?:experience|job|role|entry)\b/i.test(experienceParts(ctx.message).fieldText);
+    const structuredOrdinal = /(?:^|\s)(?:revise|edit|update|change)\s+(?:the\s+)?(?:first|1st)\s+(?:experience|job|role|entry)\b/i.test(commandText(ctx.message));
     const trailingOrdinal = /(?:^|[,;.\r\n]\s*)(?:target\s+|for\s+|in\s+)?(?:first|1st)\s+(?:experience|job|role|entry)\s*[.!?]?\s*$/i.test(commandText(ctx.message));
     const ordinalId = (structuredOrdinal || trailingOrdinal) ? existing[0]?.id : null;
     if (explicitId && ordinalId && explicitId !== ordinalId) {

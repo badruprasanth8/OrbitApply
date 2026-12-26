@@ -474,6 +474,32 @@ describe(`${LANE} capability lane`, () => {
       profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-ordinal-narrative-bullet', profileId: 'p1',
     });
     expect(ordinalNarrativeBullet.patch.profile.experienceOp.highlights).toEqual(['Helped graduates land their first job']);
+
+    for (const [message, sessionId] of [
+      ['edit experience id to e2 or e1; role is X', 'parse-alternative-id-list'],
+      ['edit experience id to e2; id to e1; role is X', 'parse-conflicting-id-list'],
+    ]) {
+      const ambiguousIds = await executeCapability({
+        id: 'edit-experience', message,
+        profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId, profileId: 'p1',
+      });
+      expect(ambiguousIds.noOp).toBe(true);
+      expect(ambiguousIds.patch).toEqual({});
+    }
+
+    const idProseAfterTarget = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience id to e2; role is X; highlights: ID is optional; Built systems',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-id-prose-after-target', profileId: 'p1',
+    });
+    expect(idProseAfterTarget.patch.profile.experienceOp.highlights).toEqual(['ID is optional', 'Built systems']);
+
+    const ordinalEmployerName = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience id to e2; role is X; company is First Job Foundation',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-ordinal-employer-name', profileId: 'p1',
+    });
+    expect(ordinalEmployerName.patch.profile.experienceOp).toMatchObject({ id: 'e2', company: 'First Job Foundation' });
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
