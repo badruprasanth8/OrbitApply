@@ -1035,7 +1035,18 @@ function bootResumePacker() {
     pack();
   }
   if (document.fonts && document.fonts.ready) {
-    var fontFallback = setTimeout(packOnce, 1200);
+    var fontFallback = setTimeout(function () {
+      // If font loading stalls, freeze the fallback metrics before measuring.
+      // Otherwise a late font swap can invalidate the already-computed page
+      // breaks and clip text inside fixed-height sheets.
+      if (!document.getElementById('resume-font-fallback')) {
+        var fallbackStyle = document.createElement('style');
+        fallbackStyle.id = 'resume-font-fallback';
+        fallbackStyle.textContent = '#measure-root, #measure-root *, #pages, #pages * { font-family: Arial, Helvetica, sans-serif !important; }';
+        document.head.appendChild(fallbackStyle);
+      }
+      packOnce();
+    }, 1200);
     document.fonts.ready.then(function () {
       clearTimeout(fontFallback);
       requestAnimationFrame(packOnce);
