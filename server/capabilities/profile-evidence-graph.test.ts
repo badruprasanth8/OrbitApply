@@ -91,6 +91,43 @@ describe(`${LANE} capability lane`, () => {
     expect(education.patch.profile.education).toBe('BSc Computer Science, State University, 2020');
   });
 
+  it('keeps separators, highlights, attachments, and at aliases out of saved values', async () => {
+    const edited = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience id is e1; role is Support Engineer; company is Acme; duration is 2022 to Present',
+      profile: profile(), sessionId: 'parse-semicolon', profileId: 'p1',
+    });
+    expect(edited.patch.profile.experienceOp).toMatchObject({ id: 'e1', role: 'Support Engineer', company: 'Acme', duration: '2022 to Present' });
+
+    const headline = await executeCapability({
+      id: 'update-identity',
+      message: 'update identity fields headline is Mobile Tools Architect',
+      profile: profile(), sessionId: 'parse-headline', profileId: 'p1',
+    });
+    expect(headline.patch.profile.identity).toEqual({ headline: 'Mobile Tools Architect' });
+
+    const highlighted = await executeCapability({
+      id: 'add-experience',
+      message: 'add experience role is Support Engineer company is Acme duration is 2022 to Present highlights: Built reliable systems',
+      profile: profile(), sessionId: 'parse-highlights', profileId: 'p1',
+    });
+    expect(highlighted.patch.profile.experienceOp).toMatchObject({ duration: '2022 to Present', highlights: ['Built reliable systems'] });
+
+    const attached = await executeCapability({
+      id: 'update-identity',
+      message: 'update identity fields email is maya@example.com\n\n[Attached Job Description]\nphone is 999999',
+      profile: profile(), sessionId: 'parse-attachment', profileId: 'p1',
+    });
+    expect(attached.patch.profile.identity).toEqual({ email: 'maya@example.com' });
+
+    const aliased = await executeCapability({
+      id: 'add-experience',
+      message: 'add experience role is Support Engineer at: Acme duration is 2022 to Present',
+      profile: profile(), sessionId: 'parse-at', profileId: 'p1',
+    });
+    expect(aliased.patch.profile.experienceOp).toMatchObject({ role: 'Support Engineer', company: 'Acme' });
+  });
+
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
     const cap = caps.find((c: any) => c.id === id);
     const result = await executeCapability({

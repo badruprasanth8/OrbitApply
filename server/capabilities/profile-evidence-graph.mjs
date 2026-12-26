@@ -9,14 +9,18 @@ const list = (v) => Array.isArray(v) ? v.filter(Boolean) : [];
 const FIELD_NAMES = [
   'experience id', 'portfolio url', 'linkedin url', 'full name', 'add skill', 'education text',
   'role', 'title', 'position', 'company', 'employer', 'duration', 'dates', 'period', 'name', 'headline',
-  'email', 'phone', 'mobile', 'location', 'city', 'linkedin', 'portfolio', 'website', 'education', 'degree', 'id', 'skill',
+  'email', 'phone', 'mobile', 'location', 'city', 'linkedin', 'portfolio', 'website', 'education', 'degree', 'highlights', 'highlight', 'id', 'skill', 'at',
 ].sort((a, b) => b.length - a.length);
 const escapeRx = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const FIELD_PATTERN = FIELD_NAMES.map(escapeRx).join('|');
 
+function commandText(message) {
+  return String(message ?? '').split(/\r?\n\s*\[Attached Job Description\]\s*\r?\n/i)[0];
+}
+
 function fieldsFromMessage(message) {
-  const text = String(message ?? '');
-  const rx = new RegExp(`(?:^|[\\s,(])(${FIELD_PATTERN})\\s*(?:is|to|=|:)\\s*`, 'gi');
+  const text = commandText(message);
+  const rx = new RegExp(`(?:^|[\\s,(])(${FIELD_PATTERN})\\s*(?:(?:is)\\s+|[:=]\\s*)`, 'gi');
   const markers = [];
   let match;
   while ((match = rx.exec(text))) {
@@ -28,7 +32,7 @@ function fieldsFromMessage(message) {
     const end = markers[i + 1]?.start ?? text.length;
     const value = text.slice(marker.valueStart, end)
       .trim()
-      .replace(/(?:\s*(?:,|\band\b|\bthen\b)\s*)+$/i, '')
+      .replace(/(?:\s*(?:[;,]|\band\b|\bthen\b)\s*)+$/i, '')
       .trim();
     if (value && out[marker.key] === undefined) out[marker.key] = value;
   }
@@ -49,7 +53,7 @@ function parseSkill(message) {
 }
 
 function parseExperience(message) {
-  const text = String(message ?? '');
+  const text = commandText(message);
   const role = fieldFromMessage(text, ['role', 'title', 'position']);
   const company = fieldFromMessage(text, ['company', 'employer', 'at']);
   const duration = fieldFromMessage(text, ['duration', 'dates', 'period']);
