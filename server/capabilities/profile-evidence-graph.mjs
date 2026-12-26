@@ -238,7 +238,7 @@ export const handlers = {
         const afterAt = commandText(ctx.message).slice(ordinalCommandMatch[0].length);
         const companyMatches = existing
           .map((item) => ({ item, company: str(item.company) }))
-          .filter(({ company }) => company && afterAt.toLowerCase().startsWith(`${company.toLowerCase()} `))
+          .filter(({ company }) => company && new RegExp(`^${escapeRx(company)}(?=$|[\\s,.;])`, 'i').test(afterAt))
           .sort((a, b) => b.company.length - a.company.length);
         const company = companyMatches[0]?.company;
         const matches = company ? existing.filter((item) => str(item.company).toLowerCase() === company.toLowerCase()) : [];
