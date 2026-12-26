@@ -217,6 +217,23 @@ describe('TC-07 — LiveA4ResumePreview renders all 50 templates × 3 icon style
     expect(html).toContain('Not fluent');
   });
 
+  it('custom language subheadings take precedence over scoreable descriptions', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), false);
+    const languageProfile = {
+      ...profile,
+      showPhoto: false,
+      extraSections: [{ id: 'langs', key: 'languages' as const, title: 'Languages', items: [
+        { id: 'l1', heading: 'Tamil', subheading: 'Mother tongue', date: '', description: 'Conversational in writing' },
+      ] }],
+    };
+    const payload = buildMeasurePayload(languageProfile, customization);
+    const html = [...payload.main, ...payload.side].join('\n');
+    expect(html).not.toContain('border-radius:50%');
+    expect(html).toContain('Mother tongue');
+    expect(html).not.toContain('Conversational in writing');
+  });
+
   it('recognized language proficiency in the description still renders as dots', () => {
     const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
     const customization = resolveCustomization(clampDesignConfig(template.config), false);

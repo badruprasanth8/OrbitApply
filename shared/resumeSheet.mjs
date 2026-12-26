@@ -499,7 +499,7 @@ function simpleDisplayBlockHtml(extra, key, profile, c, widthMm, ink = null) {
     if (mode === 'level') {
       const subheadingLevel = String(it.subheading ?? '').trim();
       const descriptionLevel = String(it.description ?? '').trim();
-      const scoredLevel = languageLevelScore(subheadingLevel) == null ? descriptionLevel : subheadingLevel;
+      const scoredLevel = subheadingLevel || descriptionLevel;
       const dots = languageLevelDots(scoredLevel, bodyInk);
       const customText = subheadingLevel || descriptionLevel;
       const customLevel = !dots && customText
