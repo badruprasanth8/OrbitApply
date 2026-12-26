@@ -74,7 +74,9 @@
   "description": "Local-first job-search automation platform \u2014 tailored resumes, honest application autopilot, zero data leaves your machine without approval.",
   "author": "OrbitApply",
   "overrides": {
-    "tar": "^8.0.2",
+    "onnxruntime-node": {
+      "tar": "^8.0.2"
+    },
     "undici": "^6.29.1",
     "body-parser": "^1.20.9",
     "path-to-regexp": "^0.1.13",

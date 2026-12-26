@@ -27,6 +27,11 @@ permissions:
   id-token: write # artifact attestation OIDC
   attestations: write # attest-build-provenance for dist-release/*
 
+env:
+  # onnxruntime-node's optional CUDA artifact download is not needed for builds;
+  # the package ships the CPU runtime used by the application.
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   # ---- gate: never ship a tag that fails the verification suite ----
   verify:
@@ -54,14 +59,23 @@ jobs:
     needs: verify
     steps:
       - uses: actions/checkout@v4
-      - uses: aquasecurity/trivy-action@v0.36.0
+
+      - name: Install Trivy 0.77.0
+        uses: aquasecurity/setup-trivy@v0.3.1
         with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,misconfig,secret
-          severity: CRITICAL,HIGH
-          exit-code: '1'
-          ignore-unfixed: true
+          version: v0.77.0
+          cache: true
+
+      - name: Trivy filesystem scan
+        run: trivy fs --scanners vuln,misconfig,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --format sarif --output trivy-results.sarif .
+
+      - name: Save SARIF for triage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-results
+          path: trivy-results.sarif
+          if-no-files-found: ignore
 
   # ---- create the release first so parallel builders only append assets ----
   create-release:
@@ -207,9 +221,14 @@ jobs:
 
           ls -la dist-release/
 
-      - name: Generate CycloneDX SBOM
+      - name: Install Trivy 0.77.0 for SBOM
         uses: aquasecurity/setup-trivy@v0.3.1
-      - run: trivy fs --scanners vuln --format cyclonedx --output "dist-release/orbitapply-${{ github.ref_name }}-sbom.cdx.json" .
+        with:
+          version: v0.77.0
+          cache: true
+
+      - name: Generate CycloneDX SBOM
+        run: trivy fs --scanners vuln --format cyclonedx --output "dist-release/orbitapply-${{ github.ref_name }}-sbom.cdx.json" .
 
       - name: Checksums for all artifacts
         run: |
@@ -259,14 +278,14 @@ jobs:
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
           docker build -f ${{ matrix.dockerfile }} -t "$IMAGE:scan" .
 
-      - name: Trivy image scan (strict)
-        uses: aquasecurity/trivy-action@v0.36.0
+      - name: Install Trivy 0.77.0
+        uses: aquasecurity/setup-trivy@v0.3.1
         with:
-          scan-type: image
-          image-ref: ${{ env.IMAGE }}:scan
-          severity: CRITICAL,HIGH
-          exit-code: '1'
-          ignore-unfixed: true
+          version: v0.77.0
+          cache: true
+
+      - name: Trivy image scan (strict)
+        run: trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "${{ env.IMAGE }}:scan"
 
       - name: Tag and push image
         run: |

@@ -15,6 +15,11 @@ permissions:
   contents: read
   security-events: write # required for the SARIF upload step in trivy-scan
 
+env:
+  # onnxruntime-node's optional CUDA artifact download is not needed in CI;
+  # the package ships the CPU runtime used by the tests.
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   validate:
     name: Typecheck + test suite + production build
@@ -55,18 +60,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Trivy filesystem scan
-        uses: aquasecurity/trivy-action@v0.36.0
+      - name: Install Trivy 0.77.0
+        uses: aquasecurity/setup-trivy@v0.3.1
         with:
-          scan-type: fs
-          scan-ref: .
-          scanners: vuln,misconfig,secret
-          severity: CRITICAL,HIGH
-          format: sarif
-          output: trivy-results.sarif
-          # strict gate: any CRITICAL/HIGH vuln, misconfig, or secret fails CI
-          exit-code: '1'
-          ignore-unfixed: true
+          version: v0.77.0
+          cache: true
+
+      - name: Trivy filesystem scan
+        # strict gate: any CRITICAL/HIGH vuln, misconfig, or secret fails CI
+        run: trivy fs --scanners vuln,misconfig,secret --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --format sarif --output trivy-results.sarif .
 
       - name: Save SARIF for triage
         if: always()
