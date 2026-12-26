@@ -302,7 +302,7 @@ function sidebarBlocks(profile, c, widthMm) {
     `<div data-block="heading" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 2mm 0;padding-top:2.8mm;font-family:${fontStack(t.headingFont)};font-size:${pt(t.baseFontSizePt + 1).toFixed(2)}px;font-weight:700;letter-spacing:0.06em;color:${col};border-bottom:1px solid ${ink ? 'rgba(255,255,255,0.3)' : col + '44'};padding-bottom:1mm;">${esc(t.headingUppercase ? txt.toUpperCase() : txt)}</div>`;
   const photo = photoHtml(profile, c, 24);
   if (photo) blocks.push(`<div data-block="photo" style="width:${widthMm}mm;box-sizing:border-box;margin:0 0 3mm 0;text-align:center;">${photo.replace('display:block', 'display:inline-block')}</div>`);
-  if (profile.fullName || profile.headline) {
+  if ((c.layout === 'sidebar-left' || c.layout === 'sidebar-right') && (profile.fullName || profile.headline)) {
     const nameSize = pt(t.baseFontSizePt + t.nameSizeOffsetPt).toFixed(2);
     const sub = ink ? 'rgba(255,255,255,0.82)' : c.colors.mutedText;
     blocks.push(
