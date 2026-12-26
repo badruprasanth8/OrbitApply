@@ -414,7 +414,7 @@ function headerBlockHtml(profile, c, widthMm) {
     contactParts.map((p) =>
       `<span style="display:inline-flex;align-items:center;gap:1mm;max-width:100%;min-width:0;">${contactMarker(p.kind)}<span style="min-width:0;overflow-wrap:anywhere;word-break:break-word;">${esc(p.text)}</span></span>`
     ).join('') + `</div>`;
-  const mergedProfile = st.mergeProfileWithHeader && profile.summary
+  const mergedProfile = st.mergeProfileWithHeader && !c.hiddenSections.includes('summary') && profile.summary
     ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${pt(t.baseFontSizePt).toFixed(2)}px;line-height:${t.lineHeight};color:${banner ? sub : col.bodyText};margin-top:2.4mm;">${richText(profile.summary)}</div>`
     : '';
   const textCol = `<div style="flex:1;min-width:0;text-align:${align};">${titleLine}${contact}${mergedProfile}</div>`;
