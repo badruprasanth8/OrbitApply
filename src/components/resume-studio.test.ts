@@ -201,6 +201,21 @@ describe('TC-07 — LiveA4ResumePreview renders all 50 templates × 3 icon style
     expect(html).toContain('Mother tongue');
   });
 
+  it('recognized language proficiency in the description still renders as dots', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), false);
+    const languageProfile = {
+      ...profile,
+      showPhoto: false,
+      extraSections: [{ id: 'langs', key: 'languages' as const, title: 'Languages', items: [
+        { id: 'l1', heading: 'English', subheading: '', date: '', description: 'Fluent' },
+      ] }],
+    };
+    const payload = buildMeasurePayload(languageProfile, customization);
+    const html = [...payload.main, ...payload.side].join('\n');
+    expect((html.match(/border-radius:50%/g) ?? []).length).toBe(5);
+  });
+
   it('two-column mastheads do not duplicate the photo inside the sidebar rail', () => {
     const photoProfile = { ...profile, showPhoto: true, photoUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" />' };
     const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-crest')!;

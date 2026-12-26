@@ -489,10 +489,13 @@ function simpleDisplayBlockHtml(extra, key, profile, c, widthMm, ink = null) {
     const title = esc(it.heading ?? '');
     const detail = esc(detailOf(it));
     if (mode === 'level') {
-      const rawLevel = it.subheading ?? '';
-      const dots = languageLevelDots(rawLevel, bodyInk);
-      const customLevel = !dots && String(rawLevel).trim()
-        ? `<span style="margin-left:auto;color:${muted};font-size:${subSize}px;">${esc(rawLevel)}</span>`
+      const subheadingLevel = String(it.subheading ?? '').trim();
+      const descriptionLevel = String(it.description ?? '').trim();
+      const scoredLevel = languageLevelScore(subheadingLevel) == null ? descriptionLevel : subheadingLevel;
+      const dots = languageLevelDots(scoredLevel, bodyInk);
+      const customText = subheadingLevel || descriptionLevel;
+      const customLevel = !dots && customText
+        ? `<span style="margin-left:auto;color:${muted};font-size:${subSize}px;">${esc(customText)}</span>`
         : '';
       return `<div data-split-item style="display:flex;align-items:center;gap:2mm;min-width:0;padding:0.7mm 0;font-family:${fontStack(c.typography.bodyFont)};font-size:${fontSize}px;line-height:${c.typography.lineHeight};color:${bodyInk};"><span style="font-weight:600;min-width:0;overflow-wrap:anywhere;">${title}</span>${dots}${customLevel}</div>`;
     }
