@@ -70,6 +70,8 @@ function loadSubagents() {
         title: String(meta.title ?? meta.name),
         description: String(meta.description ?? ''),
         allowedActions: Array.isArray(meta.allowedActions) ? meta.allowedActions.map(String) : [],
+        routeKeywords: Array.isArray(meta.routeKeywords) ? meta.routeKeywords.map(String) : [],
+        routePriority: Number.isFinite(Number(meta.routePriority)) ? Number(meta.routePriority) : 0,
         enabled: meta.enabled !== false,
         guardrails: body,
         category: SUBAGENT_CATEGORY[meta.name] ?? null,
@@ -115,7 +117,7 @@ export function getSubagent(name) {
 }
 
 /** write a new/updated subagent definition — hot reload picks it up on next read */
-export function writeSubagent(slug, { name, title, description, allowedActions = [], enabled = true, guardrails = '' }) {
+export function writeSubagent(slug, { name, title, description, allowedActions = [], routeKeywords = [], routePriority = 0, enabled = true, guardrails = '' }) {
   const safe = String(slug).replace(/[^a-z0-9-]/gi, '-').toLowerCase();
   if (!safe) throw new Error('invalid slug');
   const yamlLines = [
@@ -125,6 +127,9 @@ export function writeSubagent(slug, { name, title, description, allowedActions =
     `description: ${description}`,
     'allowedActions:',
     ...allowedActions.map((a) => `  - ${a}`),
+    'routeKeywords:',
+    ...routeKeywords.map((a) => `  - ${a}`),
+    `routePriority: ${routePriority}`,
     `enabled: ${enabled}`,
     '---',
     '',

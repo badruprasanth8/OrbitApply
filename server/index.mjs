@@ -908,6 +908,78 @@ export function createApp() {
     }
   });
 
+  // ---- declarative AI capability registry: 100+ dynamic Trust-Shield-validated features ----
+  app.get('/api/capabilities', async (req, res) => {
+    try {
+      const { loadCapabilityRegistry, capabilitySummary } = await import('./mcp/capabilityRegistry.mjs');
+      const registry = loadCapabilityRegistry();
+      const q = String(req.query.q ?? '').trim().toLowerCase();
+      const lane = String(req.query.lane ?? '').trim();
+      let capabilities = registry.capabilities;
+      if (lane) capabilities = capabilities.filter((c) => c.lane === lane);
+      if (q) capabilities = capabilities.filter((c) => c.searchableText.includes(q));
+      res.json({
+        ok: true,
+        summary: capabilitySummary(),
+        capabilities: capabilities.map(({ searchableText, file, ...c }) => ({ ...c, file: file.replace(process.cwd() + '/', '') })),
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
+  app.post('/api/capabilities', async (req, res) => {
+    try {
+      const { writeCapability } = await import('./mcp/capabilityRegistry.mjs');
+      const id = writeCapability(req.body?.id, req.body ?? {});
+      res.json({ ok: true, id, overlay: true });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
+  app.post('/api/capabilities/route', async (req, res) => {
+    try {
+      const { routeCapability } = await import('./mcp/capabilityRegistry.mjs');
+      const route = routeCapability(String(req.body?.message ?? ''), { lane: req.body?.lane ?? null });
+      res.json({ ok: true, route: route ? { ...route, capability: route.capability } : null });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
+  app.get('/api/capabilities/conformance', async (req, res) => {
+    try {
+      const { evaluateCapabilityConformance } = await import('./mcp/capabilityConformance.mjs');
+      const report = evaluateCapabilityConformance();
+      res.status(report.ok ? 200 : 422).json({ ok: report.ok, report });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
+  app.post('/api/capabilities/:id/execute', async (req, res) => {
+    try {
+      const { executeCapability, CapabilityExecutionError } = await import('./mcp/capabilityExecutor.mjs');
+      const result = await executeCapability({
+        id: req.params.id,
+        message: String(req.body?.message ?? ''),
+        profile: req.body?.profile ?? {},
+        sessionId: String(req.body?.sessionId ?? ''),
+        profileId: String(req.body?.profileId ?? ''),
+        expectedRevision: typeof req.body?.expectedRevision === 'number' ? req.body.expectedRevision : undefined,
+        approved: Boolean(req.body?.approved),
+      });
+      res.json({ ok: true, result });
+    } catch (err) {
+      if (err instanceof CapabilityExecutionError) {
+        const status = err.code === 'trust-shield' ? 200 : err.code === 'evidence-missing' ? 422 : 400;
+        return res.status(status).json({ ok: err.code === 'trust-shield', code: err.code, error: err.message, details: err.details, shield: err.shield ?? null });
+      }
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
   app.post('/api/export/preview-html', express.json({ limit: '2mb' }), async (req, res) => {
     try {
       // single source of truth: the SAME parametric inline-styled document
@@ -1144,6 +1216,63 @@ export function createApp() {
       const localCalls = routeLocalCommand(message);
       let engine = 'local-router';
       let calls = localCalls;
+
+      // Dynamic capability path: when the legacy command router has no match,
+      // route from hot-reloaded YAML manifests and execute through the shared
+      // Trust Shield/evidence/rule-engine pipeline. Handler-missing lanes fall
+      // through to the legacy implementation honestly during migration.
+      if (!calls) {
+        try {
+          const { routeCapability } = await import('./mcp/capabilityRegistry.mjs');
+          const { executeRoutedCapability, CapabilityExecutionError } = await import('./mcp/capabilityExecutor.mjs');
+          const capabilityRoute = routeCapability(message, { minScore: 7 });
+          if (capabilityRoute && ['high', 'medium'].includes(capabilityRoute.confidence)) {
+            if (mode === 'ask' && capabilityRoute.capability.kind === 'mutation') {
+              steps.push({ label: `Capability: ${capabilityRoute.capability.title} — ask-only, no edit applied`, status: 'done' });
+              return res.json({
+                ok: true,
+                engine: 'ask-only',
+                capability: { id: capabilityRoute.capability.id, lane: capabilityRoute.capability.lane, confidence: capabilityRoute.confidence },
+                results: [],
+                steps,
+                skills: mentionedSlugs,
+                message: `${capabilityRoute.capability.title}: I found the matching dynamic capability, but Ask-only mode never mutates the resume. Switch to Allow Resume Edits to apply it.`,
+              });
+            }
+            const capabilityResult = await executeRoutedCapability(capabilityRoute, {
+              message,
+              profile: req.body?.profile ?? {},
+              sessionId,
+              profileId,
+              expectedRevision,
+            });
+            steps.push({ label: `Capability: ${capabilityRoute.capability.title} (${capabilityRoute.confidence} dynamic route)`, status: capabilityResult.error ? 'failed' : 'done' });
+            return res.json({
+              ok: true,
+              engine: 'dynamic-capability',
+              capability: { id: capabilityRoute.capability.id, lane: capabilityRoute.capability.lane, confidence: capabilityRoute.confidence, score: capabilityRoute.score },
+              results: [capabilityResult],
+              steps,
+              skills: mentionedSlugs,
+            });
+          }
+        } catch (err) {
+          const { CapabilityExecutionError } = await import('./mcp/capabilityExecutor.mjs');
+          if (!(err instanceof CapabilityExecutionError) || !['handler-missing', 'operation-missing'].includes(err.code)) {
+            if (err instanceof RevisionConflictError) {
+              return res.status(409).json({ ok: false, error: 'revision conflict', expected: err.expected, actual: err.actual });
+            }
+            return res.json({
+              ok: true,
+              engine: 'dynamic-capability',
+              results: [{ tool: 'dynamic-capability', noOp: true, patch: {}, error: String(err?.message ?? err), summary: String(err?.message ?? err) }],
+              steps,
+              skills: mentionedSlugs,
+            });
+          }
+          // missing lane implementation: fall through to legacy/model paths
+        }
+      }
 
       // Mentioned skills provide deterministic fallback tool plans when the
       // bare message does not route on its own — the SKILL.md contract.

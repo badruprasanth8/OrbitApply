@@ -7,6 +7,24 @@ allowedActions:
   - update_layout
   - toggle_ats_photo
   - autofit_single_page
+routeKeywords:
+  - accent
+  - color
+  - colour
+  - font
+  - layout
+  - column
+  - margin
+  - page fit
+  - photo
+  - template
+  - serif
+  - theme
+  - spacing
+  - sidebar
+  - one page
+  - design
+routePriority: 20
 enabled: true
 ---
 # Instructions & Guardrails
