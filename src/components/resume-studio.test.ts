@@ -164,6 +164,43 @@ describe('TC-07 — LiveA4ResumePreview renders all 50 templates × 3 icon style
     }
   });
 
+  it('simple certificate/language/interest widgets preserve saved dates', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), false);
+    const datedProfile = {
+      ...profile,
+      extraSections: [{ id: 'certs', key: 'certificates' as const, title: 'Certifications', items: [{ id: 'c1', heading: 'AWS Certified Developer', subheading: 'Associate', date: '2024', description: '' }] }],
+    };
+    const html = [...buildMeasurePayload(datedProfile, customization).main, ...buildMeasurePayload(datedProfile, customization).side].join('\n');
+    expect(html).toContain('AWS Certified Developer');
+    expect(html).toContain('Associate');
+    expect(html).toContain('2024');
+  });
+
+  it('hidden summaries are also suppressed from merged mastheads', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'cobalt-header')!;
+    const customization = { ...resolveCustomization(clampDesignConfig(template.config), false), hiddenSections: ['summary'] };
+    const payload = buildMeasurePayload({ ...profile, summary: 'hidden summary sentinel' }, customization);
+    expect([...payload.main, ...payload.side].join('\n')).not.toContain('hidden summary sentinel');
+  });
+
+  it('blank or unknown language levels do not invent proficiency dots', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), false);
+    const languageProfile = {
+      ...profile,
+      showPhoto: false,
+      extraSections: [{ id: 'langs', key: 'languages' as const, title: 'Languages', items: [
+        { id: 'l1', heading: 'English', subheading: '', date: '', description: '' },
+        { id: 'l2', heading: 'Tamil', subheading: 'Mother tongue', date: '', description: '' },
+      ] }],
+    };
+    const payload = buildMeasurePayload(languageProfile, customization);
+    const html = [...payload.main, ...payload.side].join('\n');
+    expect(html).not.toContain('border-radius:50%');
+    expect(html).toContain('Mother tongue');
+  });
+
   it('two-column mastheads do not duplicate the photo inside the sidebar rail', () => {
     const photoProfile = { ...profile, showPhoto: true, photoUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" />' };
     const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-crest')!;

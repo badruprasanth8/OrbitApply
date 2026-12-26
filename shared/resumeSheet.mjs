@@ -442,9 +442,19 @@ function contactPartsOf(profile, c = null) {
   return [...parts].sort((a, b) => (rank.get(a.kind) ?? order.length + parts.indexOf(a)) - (rank.get(b.kind) ?? order.length + parts.indexOf(b)));
 }
 
+function languageLevelScore(levelText) {
+  const text = String(levelText ?? '').trim().toLowerCase();
+  if (!text) return null;
+  if (/native|c2|fluent/.test(text)) return 5;
+  if (/advanced|c1/.test(text)) return 4;
+  if (/conversational|intermediate|b2|b1/.test(text)) return 3;
+  if (/basic|a1|a2|beginner/.test(text)) return 2;
+  return null;
+}
+
 function languageLevelDots(levelText, ink) {
-  const text = String(levelText ?? '').toLowerCase();
-  const score = /native|c2|fluent/.test(text) ? 5 : /advanced|c1/.test(text) ? 4 : /conversational|intermediate|b2|b1/.test(text) ? 3 : /basic|a1|a2|beginner/.test(text) ? 2 : 4;
+  const score = languageLevelScore(levelText);
+  if (score == null) return '';
   return `<span style="display:inline-flex;gap:1mm;align-items:center;margin-left:auto;">` + Array.from({ length: 5 }, (_, i) =>
     `<span style="width:1.35mm;height:1.35mm;border-radius:50%;background:${i < score ? ink : ink + '33'};"></span>`
   ).join('') + `</span>`;
@@ -479,7 +489,12 @@ function simpleDisplayBlockHtml(extra, key, profile, c, widthMm, ink = null) {
     const title = esc(it.heading ?? '');
     const detail = esc(detailOf(it));
     if (mode === 'level') {
-      return `<div data-split-item style="display:flex;align-items:center;gap:2mm;min-width:0;padding:0.7mm 0;font-family:${fontStack(c.typography.bodyFont)};font-size:${fontSize}px;line-height:${c.typography.lineHeight};color:${bodyInk};"><span style="font-weight:600;min-width:0;overflow-wrap:anywhere;">${title}</span>${languageLevelDots(detail || title, bodyInk)}</div>`;
+      const rawLevel = it.subheading ?? '';
+      const dots = languageLevelDots(rawLevel, bodyInk);
+      const customLevel = !dots && String(rawLevel).trim()
+        ? `<span style="margin-left:auto;color:${muted};font-size:${subSize}px;">${esc(rawLevel)}</span>`
+        : '';
+      return `<div data-split-item style="display:flex;align-items:center;gap:2mm;min-width:0;padding:0.7mm 0;font-family:${fontStack(c.typography.bodyFont)};font-size:${fontSize}px;line-height:${c.typography.lineHeight};color:${bodyInk};"><span style="font-weight:600;min-width:0;overflow-wrap:anywhere;">${title}</span>${dots}${customLevel}</div>`;
     }
     return `<div data-split-item style="min-width:0;padding:0.55mm 0;font-family:${fontStack(c.typography.bodyFont)};font-size:${fontSize}px;line-height:${c.typography.lineHeight};color:${bodyInk};overflow-wrap:anywhere;"><span style="color:${muted};">•</span> <span style="font-weight:600;">${title}</span>${detail ? `<div style="font-size:${subSize}px;color:${muted};margin-left:2.2mm;">${detail}</div>` : ''}</div>`;
   };
