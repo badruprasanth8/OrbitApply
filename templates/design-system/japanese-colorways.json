@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "inspiration": "Sanzo Wada's A Dictionary of Color Combinations interpreted through Japanese design ideas: sumi ink, aizome dye, washi paper, tea ceramics, maple, wisteria, bamboo and kintsugi repair.",
+  "colorways": [
+    {
+      "id": "aizome",
+      "name": "Aizome",
+      "fullName": "Aizome Indigo",
+      "paletteId": "deep-indigo-coral",
+      "principle": "deep dyed indigo with a restrained coral seal accent"
+    },
+    {
+      "id": "kintsugi",
+      "name": "Kintsugi",
+      "fullName": "Kintsugi Gold",
+      "paletteId": "obsidian-gold",
+      "principle": "sumi-black structure repaired with quiet gold emphasis"
+    },
+    {
+      "id": "matcha",
+      "name": "Matcha",
+      "fullName": "Matcha Sand",
+      "paletteId": "slate-forest-sand",
+      "principle": "tea-green depth softened by sandy washi tones"
+    },
+    {
+      "id": "fuji",
+      "name": "Fuji",
+      "fullName": "Fuji Wisteria",
+      "paletteId": "royal-violet-rose",
+      "principle": "wisteria violet balanced with a sakura-rose accent"
+    },
+    {
+      "id": "kaki",
+      "name": "Kaki",
+      "fullName": "Kaki Persimmon",
+      "paletteId": "teal-rust",
+      "principle": "blue-green asagi ground with ripe persimmon accents"
+    },
+    {
+      "id": "momiji",
+      "name": "Momiji",
+      "fullName": "Momiji Maple",
+      "paletteId": "garnet-sage",
+      "principle": "maple garnet tempered by moss-sage restraint"
+    },
+    {
+      "id": "celadon",
+      "name": "Celadon",
+      "fullName": "Moonlit Celadon",
+      "paletteId": "midnight-celadon",
+      "principle": "moonlit ink blue with ceramic celadon highlights"
+    },
+    {
+      "id": "bamboo",
+      "name": "Bamboo",
+      "fullName": "Bamboo Brass",
+      "paletteId": "forest-brass",
+      "principle": "bamboo-forest green paired with aged brass detail"
+    },
+    {
+      "id": "sumi",
+      "name": "Sumi",
+      "fullName": "Sumi Sky",
+      "paletteId": "graphite-sky",
+      "principle": "sumi graphite structure opened by a pale sky-blue note"
+    }
+  ]
+}

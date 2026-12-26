@@ -1,14 +1,16 @@
 {
   "id": "swiss-grid",
-  "name": "Swiss Grid",
-  "tagline": "Crimson left-bar precision grid",
+  "name": "Sumi Grid",
+  "tagline": "Sumi Sky spine with a calm editorial reading column",
   "category": "Modern",
+  "colorway": "sumi",
+  "archetype": "left-sidebar",
   "customization": {
     "schemaVersion": 1,
     "layout": "sidebar-left",
     "columnSplit": [
-      32,
-      68
+      36,
+      64
     ],
     "pageFormat": "A4",
     "marginsMm": {
@@ -18,19 +20,19 @@
       "right": 14
     },
     "typography": {
-      "headingFont": "IBM Plex Sans",
-      "bodyFont": "IBM Plex Sans",
+      "headingFont": "Zen Kaku Gothic New",
+      "bodyFont": "Zen Kaku Gothic New",
       "baseFontSizePt": 9.5,
-      "lineHeight": 1.45,
+      "lineHeight": 1.35,
       "nameSizeOffsetPt": 14.5,
       "sectionHeadingOffsetPt": 0,
       "headingUppercase": true
     },
     "colors": {
-      "primary": "#4338CA",
-      "accent": "#4338CA",
-      "sidebarBg": "#FFFFFF",
-      "sidebarText": "#0F172A",
+      "primary": "#2B3238",
+      "accent": "#6FA8DC",
+      "sidebarBg": "#2B3238",
+      "sidebarText": "#FFFFFF",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
       "pageBg": "#FFFFFF"
@@ -38,7 +40,7 @@
     "headerStyle": "split",
     "showPhoto": true,
     "photoShape": "circle",
-    "skillDisplay": "pills",
+    "skillDisplay": "grid",
     "sectionOrder": [
       "summary",
       "experience",
@@ -49,12 +51,12 @@
       "languages",
       "awards"
     ],
-    "headingStyle": "left-bar",
-    "bulletStyle": "timeline",
+    "headingStyle": "boxed",
+    "bulletStyle": "disc",
     "datePosition": "right",
     "edgeBand": "none",
     "hiddenSections": [],
-    "sidebarFill": "white",
+    "sidebarFill": "accent",
     "paperTint": "pure-white",
     "spacingFactor": 1,
     "accentTargets": {
@@ -64,7 +66,7 @@
       "entryTitle": false,
       "name": false
     },
-    "photoSize": "medium",
+    "photoSize": "large",
     "photoGrayscale": false,
     "footer": {
       "show": false,
@@ -72,6 +74,13 @@
       "text": "",
       "includeName": false
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#2B3238",
+      "accent": "#6FA8DC",
+      "sidebarBg": "#2B3238",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F1F7FC"
+    }
   }
 }

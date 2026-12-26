@@ -1,0 +1,86 @@
+{
+  "id": "aizome-masthead",
+  "name": "Aizome Masthead",
+  "tagline": "Aizome Indigo masthead with gallery-editorial hierarchy",
+  "category": "Creative",
+  "colorway": "aizome",
+  "archetype": "masthead-band",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "two-column",
+    "columnSplit": [
+      32,
+      68
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 14,
+      "bottom": 14,
+      "left": 16,
+      "right": 16
+    },
+    "typography": {
+      "headingFont": "Shippori Mincho",
+      "bodyFont": "Zen Kaku Gothic New",
+      "baseFontSizePt": 9.5,
+      "lineHeight": 1.35,
+      "nameSizeOffsetPt": 14.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": false
+    },
+    "colors": {
+      "primary": "#051230",
+      "accent": "#F48067",
+      "sidebarBg": "#051230",
+      "sidebarText": "#FFFFFF",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "banner",
+    "showPhoto": true,
+    "photoShape": "rounded",
+    "skillDisplay": "pills",
+    "sectionOrder": [
+      "summary",
+      "experience",
+      "education",
+      "projects",
+      "skills",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "centered-rules",
+    "bulletStyle": "dash",
+    "datePosition": "right",
+    "edgeBand": "none",
+    "hiddenSections": [],
+    "sidebarFill": "accent",
+    "paperTint": "pure-white",
+    "spacingFactor": 1,
+    "accentTargets": {
+      "bullets": true,
+      "headings": false,
+      "dates": false,
+      "entryTitle": false,
+      "name": false
+    },
+    "photoSize": "medium",
+    "photoGrayscale": false,
+    "footer": {
+      "show": true,
+      "pageNumbers": true,
+      "text": "",
+      "includeName": false
+    },
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#051230",
+      "accent": "#F48067",
+      "sidebarBg": "#051230",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#FDF0ED"
+    }
+  }
+}

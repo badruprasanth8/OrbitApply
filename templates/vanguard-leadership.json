@@ -1,35 +1,37 @@
 {
   "id": "vanguard-leadership",
-  "name": "Vanguard Leadership",
-  "tagline": "Metric-first ink-heavy executive density",
+  "name": "Sumi Vanguard",
+  "tagline": "Sumi Sky compact grid for dense technical histories",
   "category": "Executive",
+  "colorway": "sumi",
+  "archetype": "compact-grid",
   "customization": {
     "schemaVersion": 1,
-    "layout": "single",
+    "layout": "two-column",
     "columnSplit": [
-      34,
-      66
+      30,
+      70
     ],
     "pageFormat": "A4",
     "marginsMm": {
       "top": 12,
       "bottom": 12,
-      "left": 16,
-      "right": 16
+      "left": 12,
+      "right": 12
     },
     "typography": {
-      "headingFont": "DM Sans",
-      "bodyFont": "Inter",
-      "baseFontSizePt": 9.5,
-      "lineHeight": 1.25,
-      "nameSizeOffsetPt": 14.5,
+      "headingFont": "Zen Kaku Gothic New",
+      "bodyFont": "Zen Kaku Gothic New",
+      "baseFontSizePt": 9,
+      "lineHeight": 1.22,
+      "nameSizeOffsetPt": 13.5,
       "sectionHeadingOffsetPt": 0,
-      "headingUppercase": false
+      "headingUppercase": true
     },
     "colors": {
-      "primary": "#111827",
-      "accent": "#111827",
-      "sidebarBg": "#FFFFFF",
+      "primary": "#2B3238",
+      "accent": "#6FA8DC",
+      "sidebarBg": "#F1F7FC",
       "sidebarText": "#0F172A",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
@@ -41,26 +43,26 @@
     "skillDisplay": "comma-list",
     "sectionOrder": [
       "summary",
-      "experience",
       "skills",
-      "education",
+      "experience",
       "projects",
+      "education",
       "certificates",
       "languages",
       "awards"
     ],
-    "headingStyle": "minimal",
+    "headingStyle": "thick-rule",
     "bulletStyle": "dash",
-    "datePosition": "right",
+    "datePosition": "left-gutter",
     "edgeBand": "none",
     "hiddenSections": [],
-    "sidebarFill": "white",
+    "sidebarFill": "soft-tint",
     "paperTint": "pure-white",
-    "spacingFactor": 1,
+    "spacingFactor": 0.85,
     "accentTargets": {
-      "bullets": true,
-      "headings": false,
-      "dates": false,
+      "bullets": false,
+      "headings": true,
+      "dates": true,
       "entryTitle": false,
       "name": false
     },
@@ -72,6 +74,13 @@
       "text": "",
       "includeName": false
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#2B3238",
+      "accent": "#6FA8DC",
+      "sidebarBg": "#2B3238",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F1F7FC"
+    }
   }
 }

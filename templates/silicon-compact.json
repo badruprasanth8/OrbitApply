@@ -1,66 +1,68 @@
 {
   "id": "silicon-compact",
-  "name": "Silicon Compact",
-  "tagline": "Dense two-column engineer resume",
+  "name": "Kintsugi Compact",
+  "tagline": "Kintsugi Gold compact grid for dense technical histories",
   "category": "Technical",
+  "colorway": "kintsugi",
+  "archetype": "compact-grid",
   "customization": {
     "schemaVersion": 1,
-    "layout": "sidebar-left",
+    "layout": "two-column",
     "columnSplit": [
       30,
       70
     ],
     "pageFormat": "A4",
     "marginsMm": {
-      "top": 14,
-      "bottom": 14,
+      "top": 12,
+      "bottom": 12,
       "left": 12,
       "right": 12
     },
     "typography": {
-      "headingFont": "IBM Plex Sans",
-      "bodyFont": "IBM Plex Sans",
-      "baseFontSizePt": 9.5,
-      "lineHeight": 1.28,
-      "nameSizeOffsetPt": 14.5,
+      "headingFont": "Zen Kaku Gothic New",
+      "bodyFont": "Zen Kaku Gothic New",
+      "baseFontSizePt": 9,
+      "lineHeight": 1.22,
+      "nameSizeOffsetPt": 13.5,
       "sectionHeadingOffsetPt": 0,
       "headingUppercase": true
     },
     "colors": {
-      "primary": "#1E293B",
-      "accent": "#1E293B",
-      "sidebarBg": "#1E293B1A",
+      "primary": "#111314",
+      "accent": "#E2B540",
+      "sidebarBg": "#FBF6E9",
       "sidebarText": "#0F172A",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
       "pageBg": "#FFFFFF"
     },
-    "headerStyle": "split",
+    "headerStyle": "left-aligned",
     "showPhoto": false,
     "photoShape": "circle",
-    "skillDisplay": "comma-list",
+    "skillDisplay": "grid",
     "sectionOrder": [
       "summary",
-      "experience",
       "skills",
-      "education",
+      "experience",
       "projects",
+      "education",
       "certificates",
       "languages",
       "awards"
     ],
-    "headingStyle": "minimal",
-    "bulletStyle": "timeline",
+    "headingStyle": "thick-rule",
+    "bulletStyle": "dash",
     "datePosition": "right",
     "edgeBand": "none",
     "hiddenSections": [],
     "sidebarFill": "soft-tint",
     "paperTint": "pure-white",
-    "spacingFactor": 1,
+    "spacingFactor": 0.85,
     "accentTargets": {
-      "bullets": true,
-      "headings": false,
-      "dates": false,
+      "bullets": false,
+      "headings": true,
+      "dates": true,
       "entryTitle": false,
       "name": false
     },
@@ -72,6 +74,13 @@
       "text": "",
       "includeName": false
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#111314",
+      "accent": "#E2B540",
+      "sidebarBg": "#111314",
+      "sidebarText": "#F5EFDD",
+      "tintedBg": "#FBF6E9"
+    }
   }
 }

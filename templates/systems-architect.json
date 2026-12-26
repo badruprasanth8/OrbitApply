@@ -1,14 +1,16 @@
 {
   "id": "systems-architect",
-  "name": "Systems Architect",
-  "tagline": "Dense two-column blueprint, navy mono headings",
+  "name": "Matcha Architect",
+  "tagline": "Matcha Sand compact grid for dense technical histories",
   "category": "Technical",
+  "colorway": "matcha",
+  "archetype": "compact-grid",
   "customization": {
     "schemaVersion": 1,
-    "layout": "sidebar-left",
+    "layout": "two-column",
     "columnSplit": [
-      32,
-      68
+      30,
+      70
     ],
     "pageFormat": "A4",
     "marginsMm": {
@@ -18,49 +20,49 @@
       "right": 12
     },
     "typography": {
-      "headingFont": "JetBrains Mono",
-      "bodyFont": "IBM Plex Sans",
-      "baseFontSizePt": 9.5,
-      "lineHeight": 1.2,
-      "nameSizeOffsetPt": 14.5,
+      "headingFont": "Zen Kaku Gothic New",
+      "bodyFont": "Zen Kaku Gothic New",
+      "baseFontSizePt": 9,
+      "lineHeight": 1.22,
+      "nameSizeOffsetPt": 13.5,
       "sectionHeadingOffsetPt": 0,
       "headingUppercase": true
     },
     "colors": {
-      "primary": "#4338CA",
-      "accent": "#4338CA",
-      "sidebarBg": "#FFFFFF",
+      "primary": "#112F2C",
+      "accent": "#D8A37B",
+      "sidebarBg": "#F9F1E9",
       "sidebarText": "#0F172A",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
       "pageBg": "#FFFFFF"
     },
-    "headerStyle": "split",
+    "headerStyle": "left-aligned",
     "showPhoto": false,
     "photoShape": "circle",
-    "skillDisplay": "pills",
+    "skillDisplay": "comma-list",
     "sectionOrder": [
       "summary",
-      "experience",
       "skills",
-      "education",
+      "experience",
       "projects",
+      "education",
       "certificates",
       "languages",
       "awards"
     ],
-    "headingStyle": "left-bar",
+    "headingStyle": "thick-rule",
     "bulletStyle": "dash",
-    "datePosition": "right",
+    "datePosition": "left-gutter",
     "edgeBand": "none",
     "hiddenSections": [],
-    "sidebarFill": "white",
+    "sidebarFill": "soft-tint",
     "paperTint": "pure-white",
-    "spacingFactor": 1,
+    "spacingFactor": 0.85,
     "accentTargets": {
-      "bullets": true,
-      "headings": false,
-      "dates": false,
+      "bullets": false,
+      "headings": true,
+      "dates": true,
       "entryTitle": false,
       "name": false
     },
@@ -72,6 +74,13 @@
       "text": "",
       "includeName": false
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#112F2C",
+      "accent": "#D8A37B",
+      "sidebarBg": "#112F2C",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F9F1E9"
+    }
   }
 }

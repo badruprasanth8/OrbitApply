@@ -1,56 +1,58 @@
 {
   "id": "editorial-slate",
-  "name": "Editorial Slate",
-  "tagline": "Full-bleed top band, editorial rhythm",
+  "name": "Celadon Slate",
+  "tagline": "Moonlit Celadon masthead with gallery-editorial hierarchy",
   "category": "Modern",
+  "colorway": "celadon",
+  "archetype": "masthead-band",
   "customization": {
     "schemaVersion": 1,
     "layout": "two-column",
     "columnSplit": [
-      34,
-      66
+      32,
+      68
     ],
     "pageFormat": "A4",
     "marginsMm": {
       "top": 14,
       "bottom": 14,
-      "left": 14,
-      "right": 14
+      "left": 16,
+      "right": 16
     },
     "typography": {
-      "headingFont": "Plus Jakarta Sans",
-      "bodyFont": "Plus Jakarta Sans",
+      "headingFont": "Shippori Mincho",
+      "bodyFont": "Zen Kaku Gothic New",
       "baseFontSizePt": 9.5,
-      "lineHeight": 1.4,
+      "lineHeight": 1.35,
       "nameSizeOffsetPt": 14.5,
       "sectionHeadingOffsetPt": 0,
-      "headingUppercase": true
+      "headingUppercase": false
     },
     "colors": {
-      "primary": "#1E293B",
-      "accent": "#1E293B",
-      "sidebarBg": "#1E293B",
+      "primary": "#16232E",
+      "accent": "#7FB69E",
+      "sidebarBg": "#16232E",
       "sidebarText": "#FFFFFF",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
       "pageBg": "#FFFFFF"
     },
     "headerStyle": "banner",
-    "showPhoto": false,
-    "photoShape": "circle",
+    "showPhoto": true,
+    "photoShape": "rounded",
     "skillDisplay": "pills",
     "sectionOrder": [
       "summary",
       "experience",
-      "skills",
       "education",
       "projects",
+      "skills",
       "certificates",
       "languages",
       "awards"
     ],
-    "headingStyle": "underline",
-    "bulletStyle": "disc",
+    "headingStyle": "centered-rules",
+    "bulletStyle": "dash",
     "datePosition": "right",
     "edgeBand": "none",
     "hiddenSections": [],
@@ -67,11 +69,18 @@
     "photoSize": "medium",
     "photoGrayscale": false,
     "footer": {
-      "show": false,
+      "show": true,
       "pageNumbers": true,
       "text": "",
       "includeName": false
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#16232E",
+      "accent": "#7FB69E",
+      "sidebarBg": "#16232E",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F0F7F4"
+    }
   }
 }

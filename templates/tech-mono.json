@@ -1,66 +1,68 @@
 {
   "id": "tech-mono",
-  "name": "Tech Mono",
-  "tagline": "Monospace headings, cyan engineering accent",
+  "name": "Mono Zen",
+  "tagline": "Aizome Indigo compact grid for dense technical histories",
   "category": "Technical",
+  "colorway": "aizome",
+  "archetype": "compact-grid",
   "customization": {
     "schemaVersion": 1,
-    "layout": "sidebar-left",
+    "layout": "two-column",
     "columnSplit": [
-      32,
-      68
+      30,
+      70
     ],
     "pageFormat": "A4",
     "marginsMm": {
-      "top": 14,
-      "bottom": 14,
-      "left": 14,
-      "right": 14
+      "top": 12,
+      "bottom": 12,
+      "left": 10,
+      "right": 10
     },
     "typography": {
-      "headingFont": "JetBrains Mono",
-      "bodyFont": "IBM Plex Sans",
-      "baseFontSizePt": 9.5,
-      "lineHeight": 1.45,
-      "nameSizeOffsetPt": 14.5,
+      "headingFont": "Zen Kaku Gothic New",
+      "bodyFont": "Zen Kaku Gothic New",
+      "baseFontSizePt": 9,
+      "lineHeight": 1.22,
+      "nameSizeOffsetPt": 13.5,
       "sectionHeadingOffsetPt": 0,
       "headingUppercase": true
     },
     "colors": {
-      "primary": "#4338CA",
-      "accent": "#4338CA",
-      "sidebarBg": "#4338CA",
-      "sidebarText": "#FFFFFF",
+      "primary": "#051230",
+      "accent": "#F48067",
+      "sidebarBg": "#FDF0ED",
+      "sidebarText": "#0F172A",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
       "pageBg": "#FFFFFF"
     },
-    "headerStyle": "split",
+    "headerStyle": "left-aligned",
     "showPhoto": false,
     "photoShape": "circle",
-    "skillDisplay": "pills",
+    "skillDisplay": "comma-list",
     "sectionOrder": [
       "summary",
-      "experience",
       "skills",
-      "education",
+      "experience",
       "projects",
+      "education",
       "certificates",
       "languages",
       "awards"
     ],
-    "headingStyle": "underline",
+    "headingStyle": "thick-rule",
     "bulletStyle": "dash",
-    "datePosition": "right",
-    "edgeBand": "none",
+    "datePosition": "left-gutter",
+    "edgeBand": "left",
     "hiddenSections": [],
-    "sidebarFill": "accent",
+    "sidebarFill": "soft-tint",
     "paperTint": "pure-white",
-    "spacingFactor": 1,
+    "spacingFactor": 0.85,
     "accentTargets": {
-      "bullets": true,
-      "headings": false,
-      "dates": false,
+      "bullets": false,
+      "headings": true,
+      "dates": true,
       "entryTitle": false,
       "name": false
     },
@@ -72,6 +74,13 @@
       "text": "",
       "includeName": false
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#051230",
+      "accent": "#F48067",
+      "sidebarBg": "#051230",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#FDF0ED"
+    }
   }
 }

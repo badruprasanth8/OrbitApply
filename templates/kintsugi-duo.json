@@ -1,0 +1,86 @@
+{
+  "id": "kintsugi-duo",
+  "name": "Kintsugi Duo",
+  "tagline": "Kintsugi Gold reverse-spine layout with measured contrast",
+  "category": "Modern",
+  "colorway": "kintsugi",
+  "archetype": "right-sidebar",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "sidebar-right",
+    "columnSplit": [
+      34,
+      66
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 14,
+      "bottom": 14,
+      "left": 14,
+      "right": 14
+    },
+    "typography": {
+      "headingFont": "Zen Kaku Gothic New",
+      "bodyFont": "Zen Kaku Gothic New",
+      "baseFontSizePt": 9.5,
+      "lineHeight": 1.4,
+      "nameSizeOffsetPt": 14.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": true
+    },
+    "colors": {
+      "primary": "#111314",
+      "accent": "#E2B540",
+      "sidebarBg": "#111314",
+      "sidebarText": "#F5EFDD",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "split",
+    "showPhoto": true,
+    "photoShape": "circle",
+    "skillDisplay": "dots",
+    "sectionOrder": [
+      "summary",
+      "experience",
+      "skills",
+      "education",
+      "projects",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "left-bar",
+    "bulletStyle": "dash",
+    "datePosition": "right",
+    "edgeBand": "none",
+    "hiddenSections": [],
+    "sidebarFill": "accent",
+    "paperTint": "pure-white",
+    "spacingFactor": 1,
+    "accentTargets": {
+      "bullets": true,
+      "headings": false,
+      "dates": true,
+      "entryTitle": false,
+      "name": false
+    },
+    "photoSize": "small",
+    "photoGrayscale": false,
+    "footer": {
+      "show": false,
+      "pageNumbers": true,
+      "text": "",
+      "includeName": false
+    },
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#111314",
+      "accent": "#E2B540",
+      "sidebarBg": "#111314",
+      "sidebarText": "#F5EFDD",
+      "tintedBg": "#FBF6E9"
+    }
+  }
+}

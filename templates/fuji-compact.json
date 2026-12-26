@@ -1,0 +1,86 @@
+{
+  "id": "fuji-compact",
+  "name": "Fuji Compact",
+  "tagline": "Fuji Wisteria compact grid for dense technical histories",
+  "category": "Technical",
+  "colorway": "fuji",
+  "archetype": "compact-grid",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "two-column",
+    "columnSplit": [
+      30,
+      70
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 12,
+      "bottom": 12,
+      "left": 10,
+      "right": 10
+    },
+    "typography": {
+      "headingFont": "Zen Kaku Gothic New",
+      "bodyFont": "Zen Kaku Gothic New",
+      "baseFontSizePt": 9,
+      "lineHeight": 1.22,
+      "nameSizeOffsetPt": 13.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": true
+    },
+    "colors": {
+      "primary": "#4F4086",
+      "accent": "#F27291",
+      "sidebarBg": "#F9F0F4",
+      "sidebarText": "#0F172A",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "left-aligned",
+    "showPhoto": false,
+    "photoShape": "circle",
+    "skillDisplay": "comma-list",
+    "sectionOrder": [
+      "summary",
+      "skills",
+      "experience",
+      "projects",
+      "education",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "thick-rule",
+    "bulletStyle": "dash",
+    "datePosition": "right",
+    "edgeBand": "left",
+    "hiddenSections": [],
+    "sidebarFill": "soft-tint",
+    "paperTint": "pure-white",
+    "spacingFactor": 0.85,
+    "accentTargets": {
+      "bullets": false,
+      "headings": true,
+      "dates": true,
+      "entryTitle": false,
+      "name": false
+    },
+    "photoSize": "medium",
+    "photoGrayscale": false,
+    "footer": {
+      "show": false,
+      "pageNumbers": true,
+      "text": "",
+      "includeName": false
+    },
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#4F4086",
+      "accent": "#F27291",
+      "sidebarBg": "#4F4086",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F9F0F4"
+    }
+  }
+}

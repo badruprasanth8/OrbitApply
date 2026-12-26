@@ -1,8 +1,10 @@
 {
   "id": "bordeaux-boardroom",
-  "name": "Bordeaux Boardroom",
-  "tagline": "Classic serif authority, burgundy double rules",
+  "name": "Ume Boardroom",
+  "tagline": "Momiji Maple restraint in a parse-safe single column",
   "category": "Executive",
+  "colorway": "momiji",
+  "archetype": "ats-classic",
   "customization": {
     "schemaVersion": 1,
     "layout": "single",
@@ -12,53 +14,53 @@
     ],
     "pageFormat": "A4",
     "marginsMm": {
-      "top": 14,
-      "bottom": 14,
-      "left": 14,
-      "right": 14
+      "top": 16,
+      "bottom": 16,
+      "left": 18,
+      "right": 18
     },
     "typography": {
-      "headingFont": "Source Serif 4",
-      "bodyFont": "Georgia",
+      "headingFont": "Shippori Mincho",
+      "bodyFont": "Shippori Mincho",
       "baseFontSizePt": 9.5,
-      "lineHeight": 1.45,
+      "lineHeight": 1.35,
       "nameSizeOffsetPt": 14.5,
       "sectionHeadingOffsetPt": 0,
       "headingUppercase": true
     },
     "colors": {
-      "primary": "#4C1D95",
-      "accent": "#4C1D95",
-      "sidebarBg": "#FFFFFF",
-      "sidebarText": "#0F172A",
+      "primary": "#6E1423",
+      "accent": "#9CAF88",
+      "sidebarBg": "#6E1423",
+      "sidebarText": "#FFFFFF",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
       "pageBg": "#FFFFFF"
     },
     "headerStyle": "left-aligned",
-    "showPhoto": true,
-    "photoShape": "rounded",
+    "showPhoto": false,
+    "photoShape": "circle",
     "skillDisplay": "comma-list",
     "sectionOrder": [
       "summary",
       "experience",
       "skills",
       "education",
-      "projects",
       "certificates",
       "languages",
+      "projects",
       "awards"
     ],
-    "headingStyle": "double-rule",
+    "headingStyle": "left-bar",
     "bulletStyle": "disc",
-    "datePosition": "right",
+    "datePosition": "left-gutter",
     "edgeBand": "none",
     "hiddenSections": [],
     "sidebarFill": "white",
     "paperTint": "pure-white",
-    "spacingFactor": 1,
+    "spacingFactor": 0.95,
     "accentTargets": {
-      "bullets": true,
+      "bullets": false,
       "headings": false,
       "dates": false,
       "entryTitle": false,
@@ -72,6 +74,13 @@
       "text": "",
       "includeName": false
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#6E1423",
+      "accent": "#9CAF88",
+      "sidebarBg": "#6E1423",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F6F5EC"
+    }
   }
 }

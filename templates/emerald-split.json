@@ -1,14 +1,16 @@
 {
   "id": "emerald-split",
-  "name": "Emerald Split",
-  "tagline": "Deep green right-aligned sidebar",
+  "name": "Matcha Split",
+  "tagline": "Matcha Sand reverse-spine layout with measured contrast",
   "category": "Modern",
+  "colorway": "matcha",
+  "archetype": "right-sidebar",
   "customization": {
     "schemaVersion": 1,
     "layout": "sidebar-right",
     "columnSplit": [
-      34,
-      66
+      36,
+      64
     ],
     "pageFormat": "A4",
     "marginsMm": {
@@ -18,18 +20,18 @@
       "right": 14
     },
     "typography": {
-      "headingFont": "Plus Jakarta Sans",
-      "bodyFont": "Plus Jakarta Sans",
+      "headingFont": "Zen Kaku Gothic New",
+      "bodyFont": "Zen Kaku Gothic New",
       "baseFontSizePt": 9.5,
-      "lineHeight": 1.45,
+      "lineHeight": 1.4,
       "nameSizeOffsetPt": 14.5,
       "sectionHeadingOffsetPt": 0,
       "headingUppercase": true
     },
     "colors": {
-      "primary": "#14532D",
-      "accent": "#14532D",
-      "sidebarBg": "#14532D",
+      "primary": "#112F2C",
+      "accent": "#D8A37B",
+      "sidebarBg": "#112F2C",
       "sidebarText": "#FFFFFF",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
@@ -38,7 +40,7 @@
     "headerStyle": "split",
     "showPhoto": true,
     "photoShape": "circle",
-    "skillDisplay": "pills",
+    "skillDisplay": "grid",
     "sectionOrder": [
       "summary",
       "experience",
@@ -49,8 +51,8 @@
       "languages",
       "awards"
     ],
-    "headingStyle": "underline",
-    "bulletStyle": "disc",
+    "headingStyle": "boxed",
+    "bulletStyle": "dash",
     "datePosition": "right",
     "edgeBand": "none",
     "hiddenSections": [],
@@ -60,11 +62,11 @@
     "accentTargets": {
       "bullets": true,
       "headings": false,
-      "dates": false,
+      "dates": true,
       "entryTitle": false,
       "name": false
     },
-    "photoSize": "medium",
+    "photoSize": "large",
     "photoGrayscale": false,
     "footer": {
       "show": false,
@@ -72,6 +74,13 @@
       "text": "",
       "includeName": false
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#112F2C",
+      "accent": "#D8A37B",
+      "sidebarBg": "#112F2C",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F9F1E9"
+    }
   }
 }

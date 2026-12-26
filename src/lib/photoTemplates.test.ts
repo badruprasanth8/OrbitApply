@@ -1,11 +1,18 @@
 import { describe, it, expect } from 'vitest';
-import { RESUME_TEMPLATES, initialsFor, templateArchetypeTags, templateIsPhotoCapable, CURATED_ACCENT_SWATCHES } from './resumeDesign';
+import { RESUME_TEMPLATES, initialsFor, templateArchetypeTags, templateIsPhotoCapable } from './resumeDesign';
+import { HARMONIC_PALETTES } from '../data/colorPalettes';
 
 describe('editorial template system', () => {
-  it('all 24 templates use curated matte editorial accent colors', () => {
-    const matte = new Set(CURATED_ACCENT_SWATCHES.map((s) => s.hex.toLowerCase()));
+  it('all 54 templates use a validated five-role harmonic Japanese colorway', () => {
+    const harmonicPrimaries = new Set(HARMONIC_PALETTES.map((p) => p.primary.toLowerCase()));
     for (const tpl of RESUME_TEMPLATES) {
-      expect(matte.has(tpl.config.accentColor.toLowerCase()), `${tpl.id} accent ${tpl.config.accentColor} must be a curated matte tone`).toBe(true);
+      const colors = tpl.config.paletteColors;
+      expect(colors, `${tpl.id} palette`).toBeDefined();
+      expect(colors?.primary?.toLowerCase(), `${tpl.id} accent/palette primary`).toBe(tpl.config.accentColor.toLowerCase());
+      expect(harmonicPrimaries.has(tpl.config.accentColor.toLowerCase()), `${tpl.id} accent ${tpl.config.accentColor} must come from the harmonic palette library`).toBe(true);
+      for (const key of ['accent', 'sidebarBg', 'sidebarText', 'tintedBg'] as const) {
+        expect(colors?.[key], `${tpl.id} ${key}`).toMatch(/^#[0-9a-fA-F]{6}$/);
+      }
     }
   });
 
@@ -43,11 +50,13 @@ describe('editorial template system', () => {
     }
   });
 
-  it('editorial typography scale: 9.5pt body base, 24pt name, 9.5pt headings', () => {
+  it('editorial typography stays inside the constrained accessible scale', () => {
     for (const tpl of RESUME_TEMPLATES) {
       const c = tpl.config;
-      expect(c.baseFontPt, `${tpl.id} body`).toBe(9.5);
-      expect(c.baseFontPt + c.nameOffsetPt, `${tpl.id} name`).toBe(24);
+      expect(c.baseFontPt, `${tpl.id} body`).toBeGreaterThanOrEqual(9);
+      expect(c.baseFontPt, `${tpl.id} body`).toBeLessThanOrEqual(10);
+      expect(c.baseFontPt + c.nameOffsetPt, `${tpl.id} name`).toBeGreaterThanOrEqual(22.5);
+      expect(c.baseFontPt + c.nameOffsetPt, `${tpl.id} name`).toBeLessThanOrEqual(24);
       expect(c.baseFontPt + c.headingOffsetPt, `${tpl.id} headings`).toBeLessThanOrEqual(11.5);
     }
   });

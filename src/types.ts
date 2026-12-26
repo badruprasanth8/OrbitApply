@@ -1,3 +1,5 @@
+import type { GENERATED_TEMPLATE_IDS } from './lib/generated/templateCatalog.generated';
+
 export type AccountProvider = 'google' | 'hotmail' | 'email' | 'linkedin';
 
 export type WorkspaceMode = 'status' | 'studio' | 'orbitai' | 'workflows' | 'market' | 'autopilot' | 'analytics' | 'ailab';
@@ -26,32 +28,7 @@ export interface ExperienceItem {
   highlights: string[];
 }
 
-export type ResumeTemplateId =
-  | 'classic-ats'
-  | 'atlantic-split'
-  | 'editorial-slate'
-  | 'tech-mono'
-  | 'executive-minimal'
-  | 'plum-studio'
-  | 'nordic-clean'
-  | 'swiss-grid'
-  | 'emerald-split'
-  | 'terracotta-warm'
-  | 'royal-violet'
-  | 'harvard-academic'
-  | 'silicon-compact'
-  | 'obsidian-gold'
-  | 'coral-horizon'
-  | 'geneva-minimal'
-  | 'stockholm-duo'
-  | 'saffron-studio'
-  | 'bordeaux-boardroom'
-  | 'vanguard-leadership'
-  | 'systems-architect'
-  | 'opensource-dev'
-  | 'europass-editorial'
-  | 'research-vita';
-
+export type ResumeTemplateId = (typeof GENERATED_TEMPLATE_IDS)[number];
 export type ResumeTemplateCategory = 'Simple' | 'Modern' | 'Creative' | 'Executive' | 'Technical' | 'International';
 
 export type ResumeSectionKey = 'summary' | 'experience' | 'skills' | 'projects' | 'education' | 'certificates' | 'languages' | 'awards' | 'interests' | 'courses' | 'publications' | 'references' | 'custom';
@@ -74,12 +51,12 @@ export interface ResumeDesignConfig {
   lineHeight: number;
   marginXMm: number;
   marginYMm: number;
-  fontFamily: 'DM Sans' | 'Inter' | 'Plus Jakarta Sans' | 'IBM Plex Sans' | 'Space Grotesk' | 'Source Serif 4' | 'Georgia' | 'JetBrains Mono' | 'Source Sans 3' | 'Lato' | 'Merriweather' | 'Libre Baskerville';
+  fontFamily: 'DM Sans' | 'Inter' | 'Plus Jakarta Sans' | 'IBM Plex Sans' | 'Space Grotesk' | 'Source Serif 4' | 'Georgia' | 'JetBrains Mono' | 'Source Sans 3' | 'Lato' | 'Merriweather' | 'Libre Baskerville' | 'Shippori Mincho' | 'Zen Kaku Gothic New';
   accentColor: string;
   headingIconStyle: 'none' | 'outline' | 'filled';
   headingUppercase: boolean;
   sectionOrder: ResumeSectionKey[];
-  headingFontFamily?: 'DM Sans' | 'Playfair Display' | 'Source Serif 4' | 'Plus Jakarta Sans' | 'Space Grotesk' | 'Georgia' | 'JetBrains Mono' | 'IBM Plex Sans' | 'Merriweather' | 'Libre Baskerville' | 'Inter';
+  headingFontFamily?: 'DM Sans' | 'Playfair Display' | 'Source Serif 4' | 'Plus Jakarta Sans' | 'Space Grotesk' | 'Georgia' | 'JetBrains Mono' | 'IBM Plex Sans' | 'Merriweather' | 'Libre Baskerville' | 'Inter' | 'Shippori Mincho' | 'Zen Kaku Gothic New';
   colorMode?: 'accent' | 'banner' | 'soft-tint';
   paperTint?: 'pure-white' | 'warm-ivory';
   headingStyle?: 'underline' | 'left-bar' | 'pill' | 'double-rule' | 'minimal' | 'boxed' | 'thick-rule' | 'dotted' | 'none' | 'centered-rules';

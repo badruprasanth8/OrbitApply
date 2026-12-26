@@ -1,60 +1,62 @@
 {
   "id": "royal-violet",
-  "name": "Royal Violet",
-  "tagline": "Soft violet band with timeline bullets",
+  "name": "Bamboo Band",
+  "tagline": "Bamboo Brass masthead with gallery-editorial hierarchy",
   "category": "Creative",
+  "colorway": "bamboo",
+  "archetype": "masthead-band",
   "customization": {
     "schemaVersion": 1,
     "layout": "two-column",
     "columnSplit": [
-      34,
-      66
+      32,
+      68
     ],
     "pageFormat": "A4",
     "marginsMm": {
       "top": 14,
       "bottom": 14,
-      "left": 14,
-      "right": 14
+      "left": 16,
+      "right": 16
     },
     "typography": {
-      "headingFont": "DM Sans",
-      "bodyFont": "DM Sans",
+      "headingFont": "Shippori Mincho",
+      "bodyFont": "Zen Kaku Gothic New",
       "baseFontSizePt": 9.5,
-      "lineHeight": 1.45,
+      "lineHeight": 1.35,
       "nameSizeOffsetPt": 14.5,
       "sectionHeadingOffsetPt": 0,
-      "headingUppercase": true
+      "headingUppercase": false
     },
     "colors": {
-      "primary": "#4C1D95",
-      "accent": "#4C1D95",
-      "sidebarBg": "#4C1D951A",
-      "sidebarText": "#0F172A",
+      "primary": "#22432B",
+      "accent": "#B08D3C",
+      "sidebarBg": "#22432B",
+      "sidebarText": "#FFFFFF",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
       "pageBg": "#FFFFFF"
     },
     "headerStyle": "banner",
-    "showPhoto": false,
-    "photoShape": "circle",
+    "showPhoto": true,
+    "photoShape": "rounded",
     "skillDisplay": "pills",
     "sectionOrder": [
       "summary",
       "experience",
-      "skills",
       "education",
       "projects",
+      "skills",
       "certificates",
       "languages",
       "awards"
     ],
     "headingStyle": "underline",
-    "bulletStyle": "timeline",
+    "bulletStyle": "dash",
     "datePosition": "right",
     "edgeBand": "none",
     "hiddenSections": [],
-    "sidebarFill": "soft-tint",
+    "sidebarFill": "accent",
     "paperTint": "pure-white",
     "spacingFactor": 1,
     "accentTargets": {
@@ -67,11 +69,18 @@
     "photoSize": "medium",
     "photoGrayscale": false,
     "footer": {
-      "show": false,
+      "show": true,
       "pageNumbers": true,
       "text": "",
       "includeName": false
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#22432B",
+      "accent": "#B08D3C",
+      "sidebarBg": "#22432B",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F4F3E9"
+    }
   }
 }

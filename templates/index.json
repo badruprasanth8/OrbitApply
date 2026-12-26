@@ -2,123 +2,273 @@
   "templates": [
     {
       "id": "classic-ats",
-      "name": "Classic ATS",
+      "name": "Aizome ATS",
       "file": "templates/classic-ats.json"
     },
     {
-      "id": "nordic-clean",
-      "name": "Nordic Clean",
-      "file": "templates/nordic-clean.json"
+      "id": "research-vita",
+      "name": "Washi Vita",
+      "file": "templates/research-vita.json"
     },
     {
-      "id": "harvard-academic",
-      "name": "Harvard Academic",
-      "file": "templates/harvard-academic.json"
+      "id": "matcha-classic",
+      "name": "Matcha Classic",
+      "file": "templates/matcha-classic.json"
     },
     {
-      "id": "geneva-minimal",
-      "name": "Geneva Minimal",
-      "file": "templates/geneva-minimal.json"
+      "id": "fuji-classic",
+      "name": "Fuji Classic",
+      "file": "templates/fuji-classic.json"
     },
     {
-      "id": "atlantic-split",
-      "name": "Atlantic Slate",
-      "file": "templates/atlantic-split.json"
-    },
-    {
-      "id": "editorial-slate",
-      "name": "Editorial Slate",
-      "file": "templates/editorial-slate.json"
-    },
-    {
-      "id": "swiss-grid",
-      "name": "Swiss Grid",
-      "file": "templates/swiss-grid.json"
-    },
-    {
-      "id": "emerald-split",
-      "name": "Emerald Split",
-      "file": "templates/emerald-split.json"
-    },
-    {
-      "id": "stockholm-duo",
-      "name": "Stockholm Duo",
-      "file": "templates/stockholm-duo.json"
-    },
-    {
-      "id": "plum-studio",
-      "name": "Plum Atelier",
-      "file": "templates/plum-studio.json"
-    },
-    {
-      "id": "terracotta-warm",
-      "name": "Terracotta Warm",
-      "file": "templates/terracotta-warm.json"
-    },
-    {
-      "id": "royal-violet",
-      "name": "Royal Violet",
-      "file": "templates/royal-violet.json"
-    },
-    {
-      "id": "coral-horizon",
-      "name": "Coral Horizon",
-      "file": "templates/coral-horizon.json"
-    },
-    {
-      "id": "saffron-studio",
-      "name": "Saffron Studio",
-      "file": "templates/saffron-studio.json"
-    },
-    {
-      "id": "executive-minimal",
-      "name": "Executive Minimal",
-      "file": "templates/executive-minimal.json"
-    },
-    {
-      "id": "obsidian-gold",
-      "name": "Obsidian Gold",
-      "file": "templates/obsidian-gold.json"
+      "id": "kaki-classic",
+      "name": "Kaki Classic",
+      "file": "templates/kaki-classic.json"
     },
     {
       "id": "bordeaux-boardroom",
-      "name": "Bordeaux Boardroom",
+      "name": "Ume Boardroom",
       "file": "templates/bordeaux-boardroom.json"
     },
     {
-      "id": "vanguard-leadership",
-      "name": "Vanguard Leadership",
-      "file": "templates/vanguard-leadership.json"
+      "id": "celadon-classic",
+      "name": "Celadon Classic",
+      "file": "templates/celadon-classic.json"
+    },
+    {
+      "id": "bamboo-classic",
+      "name": "Bamboo Classic",
+      "file": "templates/bamboo-classic.json"
+    },
+    {
+      "id": "harvard-academic",
+      "name": "Mincho Academic",
+      "file": "templates/harvard-academic.json"
+    },
+    {
+      "id": "aizome-editorial",
+      "name": "Aizome Editorial",
+      "file": "templates/aizome-editorial.json"
+    },
+    {
+      "id": "executive-minimal",
+      "name": "Sumi Executive",
+      "file": "templates/executive-minimal.json"
+    },
+    {
+      "id": "geneva-minimal",
+      "name": "Zen Minimal",
+      "file": "templates/geneva-minimal.json"
+    },
+    {
+      "id": "europass-editorial",
+      "name": "Kaigai Editorial",
+      "file": "templates/europass-editorial.json"
+    },
+    {
+      "id": "kaki-editorial",
+      "name": "Kaki Editorial",
+      "file": "templates/kaki-editorial.json"
+    },
+    {
+      "id": "momiji-editorial",
+      "name": "Momiji Editorial",
+      "file": "templates/momiji-editorial.json"
+    },
+    {
+      "id": "nordic-clean",
+      "name": "Washi Clean",
+      "file": "templates/nordic-clean.json"
+    },
+    {
+      "id": "bamboo-editorial",
+      "name": "Bamboo Editorial",
+      "file": "templates/bamboo-editorial.json"
+    },
+    {
+      "id": "sumi-editorial",
+      "name": "Sumi Editorial",
+      "file": "templates/sumi-editorial.json"
+    },
+    {
+      "id": "atlantic-split",
+      "name": "Atlantic Aizome",
+      "file": "templates/atlantic-split.json"
+    },
+    {
+      "id": "kintsugi-studio",
+      "name": "Kintsugi Studio",
+      "file": "templates/kintsugi-studio.json"
+    },
+    {
+      "id": "matcha-studio",
+      "name": "Matcha Studio",
+      "file": "templates/matcha-studio.json"
+    },
+    {
+      "id": "fuji-studio",
+      "name": "Fuji Studio",
+      "file": "templates/fuji-studio.json"
+    },
+    {
+      "id": "terracotta-warm",
+      "name": "Kaki Warm",
+      "file": "templates/terracotta-warm.json"
+    },
+    {
+      "id": "momiji-studio",
+      "name": "Momiji Studio",
+      "file": "templates/momiji-studio.json"
+    },
+    {
+      "id": "celadon-studio",
+      "name": "Celadon Studio",
+      "file": "templates/celadon-studio.json"
+    },
+    {
+      "id": "bamboo-studio",
+      "name": "Bamboo Studio",
+      "file": "templates/bamboo-studio.json"
+    },
+    {
+      "id": "swiss-grid",
+      "name": "Sumi Grid",
+      "file": "templates/swiss-grid.json"
+    },
+    {
+      "id": "aizome-duo",
+      "name": "Aizome Duo",
+      "file": "templates/aizome-duo.json"
+    },
+    {
+      "id": "kintsugi-duo",
+      "name": "Kintsugi Duo",
+      "file": "templates/kintsugi-duo.json"
+    },
+    {
+      "id": "emerald-split",
+      "name": "Matcha Split",
+      "file": "templates/emerald-split.json"
+    },
+    {
+      "id": "fuji-duo",
+      "name": "Fuji Duo",
+      "file": "templates/fuji-duo.json"
+    },
+    {
+      "id": "kaki-duo",
+      "name": "Kaki Duo",
+      "file": "templates/kaki-duo.json"
+    },
+    {
+      "id": "momiji-duo",
+      "name": "Momiji Duo",
+      "file": "templates/momiji-duo.json"
+    },
+    {
+      "id": "celadon-duo",
+      "name": "Celadon Duo",
+      "file": "templates/celadon-duo.json"
+    },
+    {
+      "id": "bamboo-duo",
+      "name": "Bamboo Duo",
+      "file": "templates/bamboo-duo.json"
+    },
+    {
+      "id": "sumi-duo",
+      "name": "Sumi Duo",
+      "file": "templates/sumi-duo.json"
+    },
+    {
+      "id": "aizome-masthead",
+      "name": "Aizome Masthead",
+      "file": "templates/aizome-masthead.json"
+    },
+    {
+      "id": "obsidian-gold",
+      "name": "Obsidian Kintsugi",
+      "file": "templates/obsidian-gold.json"
+    },
+    {
+      "id": "matcha-masthead",
+      "name": "Matcha Masthead",
+      "file": "templates/matcha-masthead.json"
+    },
+    {
+      "id": "plum-studio",
+      "name": "Fuji Atelier",
+      "file": "templates/plum-studio.json"
+    },
+    {
+      "id": "saffron-studio",
+      "name": "Kaki Studio",
+      "file": "templates/saffron-studio.json"
+    },
+    {
+      "id": "coral-horizon",
+      "name": "Momiji Horizon",
+      "file": "templates/coral-horizon.json"
+    },
+    {
+      "id": "editorial-slate",
+      "name": "Celadon Slate",
+      "file": "templates/editorial-slate.json"
+    },
+    {
+      "id": "royal-violet",
+      "name": "Bamboo Band",
+      "file": "templates/royal-violet.json"
+    },
+    {
+      "id": "sumi-masthead",
+      "name": "Sumi Masthead",
+      "file": "templates/sumi-masthead.json"
     },
     {
       "id": "tech-mono",
-      "name": "Tech Mono",
+      "name": "Mono Zen",
       "file": "templates/tech-mono.json"
     },
     {
       "id": "silicon-compact",
-      "name": "Silicon Compact",
+      "name": "Kintsugi Compact",
       "file": "templates/silicon-compact.json"
     },
     {
       "id": "systems-architect",
-      "name": "Systems Architect",
+      "name": "Matcha Architect",
       "file": "templates/systems-architect.json"
     },
     {
+      "id": "fuji-compact",
+      "name": "Fuji Compact",
+      "file": "templates/fuji-compact.json"
+    },
+    {
+      "id": "kaki-compact",
+      "name": "Kaki Compact",
+      "file": "templates/kaki-compact.json"
+    },
+    {
+      "id": "momiji-compact",
+      "name": "Momiji Compact",
+      "file": "templates/momiji-compact.json"
+    },
+    {
+      "id": "stockholm-duo",
+      "name": "Celadon Duo",
+      "file": "templates/stockholm-duo.json"
+    },
+    {
       "id": "opensource-dev",
-      "name": "Open-Source Dev",
+      "name": "Bamboo Dev",
       "file": "templates/opensource-dev.json"
     },
     {
-      "id": "europass-editorial",
-      "name": "Europass Editorial",
-      "file": "templates/europass-editorial.json"
-    },
-    {
-      "id": "research-vita",
-      "name": "Research Vita",
-      "file": "templates/research-vita.json"
+      "id": "vanguard-leadership",
+      "name": "Sumi Vanguard",
+      "file": "templates/vanguard-leadership.json"
     }
   ]
 }

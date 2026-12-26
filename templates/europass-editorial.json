@@ -1,8 +1,10 @@
 {
   "id": "europass-editorial",
-  "name": "Europass Editorial",
-  "tagline": "Clean European CV structure, languages forward",
+  "name": "Kaigai Editorial",
+  "tagline": "Washi paper, ma whitespace, and fuji accents",
   "category": "International",
+  "colorway": "fuji",
+  "archetype": "zen-editorial",
   "customization": {
     "schemaVersion": 1,
     "layout": "single",
@@ -12,54 +14,54 @@
     ],
     "pageFormat": "A4",
     "marginsMm": {
-      "top": 14,
-      "bottom": 14,
-      "left": 14,
-      "right": 14
+      "top": 18,
+      "bottom": 18,
+      "left": 22,
+      "right": 22
     },
     "typography": {
-      "headingFont": "DM Sans",
-      "bodyFont": "Inter",
-      "baseFontSizePt": 9.5,
-      "lineHeight": 1.45,
-      "nameSizeOffsetPt": 14.5,
+      "headingFont": "Shippori Mincho",
+      "bodyFont": "Shippori Mincho",
+      "baseFontSizePt": 10,
+      "lineHeight": 1.5,
+      "nameSizeOffsetPt": 14,
       "sectionHeadingOffsetPt": 0,
-      "headingUppercase": true
+      "headingUppercase": false
     },
     "colors": {
-      "primary": "#4338CA",
-      "accent": "#4338CA",
-      "sidebarBg": "#FFFFFF",
-      "sidebarText": "#0F172A",
+      "primary": "#4F4086",
+      "accent": "#F27291",
+      "sidebarBg": "#4F4086",
+      "sidebarText": "#FFFFFF",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
-      "pageBg": "#FFFFFF"
+      "pageBg": "#FDFBF7"
     },
     "headerStyle": "left-aligned",
     "showPhoto": true,
     "photoShape": "rounded",
-    "skillDisplay": "pills",
+    "skillDisplay": "comma-list",
     "sectionOrder": [
       "summary",
       "experience",
       "education",
-      "languages",
-      "skills",
       "projects",
+      "skills",
       "certificates",
+      "languages",
       "awards"
     ],
-    "headingStyle": "underline",
-    "bulletStyle": "disc",
-    "datePosition": "right",
-    "edgeBand": "none",
+    "headingStyle": "double-rule",
+    "bulletStyle": "dash",
+    "datePosition": "below",
+    "edgeBand": "right",
     "hiddenSections": [],
     "sidebarFill": "white",
-    "paperTint": "pure-white",
-    "spacingFactor": 1,
+    "paperTint": "warm-ivory",
+    "spacingFactor": 1.15,
     "accentTargets": {
-      "bullets": true,
-      "headings": false,
+      "bullets": false,
+      "headings": true,
       "dates": false,
       "entryTitle": false,
       "name": false
@@ -67,11 +69,18 @@
     "photoSize": "medium",
     "photoGrayscale": false,
     "footer": {
-      "show": false,
+      "show": true,
       "pageNumbers": true,
       "text": "",
-      "includeName": false
+      "includeName": true
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#4F4086",
+      "accent": "#F27291",
+      "sidebarBg": "#4F4086",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F9F0F4"
+    }
   }
 }

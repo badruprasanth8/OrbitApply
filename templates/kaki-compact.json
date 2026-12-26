@@ -1,0 +1,86 @@
+{
+  "id": "kaki-compact",
+  "name": "Kaki Compact",
+  "tagline": "Kaki Persimmon compact grid for dense technical histories",
+  "category": "Modern",
+  "colorway": "kaki",
+  "archetype": "compact-grid",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "two-column",
+    "columnSplit": [
+      30,
+      70
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 12,
+      "bottom": 12,
+      "left": 12,
+      "right": 12
+    },
+    "typography": {
+      "headingFont": "Zen Kaku Gothic New",
+      "bodyFont": "Zen Kaku Gothic New",
+      "baseFontSizePt": 9,
+      "lineHeight": 1.22,
+      "nameSizeOffsetPt": 13.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": true
+    },
+    "colors": {
+      "primary": "#14555A",
+      "accent": "#C0562F",
+      "sidebarBg": "#F5EEE9",
+      "sidebarText": "#0F172A",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "left-aligned",
+    "showPhoto": false,
+    "photoShape": "circle",
+    "skillDisplay": "grid",
+    "sectionOrder": [
+      "summary",
+      "skills",
+      "experience",
+      "projects",
+      "education",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "thick-rule",
+    "bulletStyle": "dash",
+    "datePosition": "left-gutter",
+    "edgeBand": "none",
+    "hiddenSections": [],
+    "sidebarFill": "soft-tint",
+    "paperTint": "pure-white",
+    "spacingFactor": 0.85,
+    "accentTargets": {
+      "bullets": false,
+      "headings": true,
+      "dates": true,
+      "entryTitle": false,
+      "name": false
+    },
+    "photoSize": "medium",
+    "photoGrayscale": false,
+    "footer": {
+      "show": false,
+      "pageNumbers": true,
+      "text": "",
+      "includeName": false
+    },
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#14555A",
+      "accent": "#C0562F",
+      "sidebarBg": "#14555A",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F5EEE9"
+    }
+  }
+}

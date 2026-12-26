@@ -1,8 +1,10 @@
 {
   "id": "classic-ats",
-  "name": "Classic ATS",
-  "tagline": "Single-column parse-perfect layout",
+  "name": "Aizome ATS",
+  "tagline": "Aizome Indigo restraint in a parse-safe single column",
   "category": "Simple",
+  "colorway": "aizome",
+  "archetype": "ats-classic",
   "customization": {
     "schemaVersion": 1,
     "layout": "single",
@@ -12,25 +14,25 @@
     ],
     "pageFormat": "A4",
     "marginsMm": {
-      "top": 14,
-      "bottom": 14,
-      "left": 14,
-      "right": 14
+      "top": 16,
+      "bottom": 16,
+      "left": 18,
+      "right": 18
     },
     "typography": {
-      "headingFont": "DM Sans",
-      "bodyFont": "Inter",
+      "headingFont": "Shippori Mincho",
+      "bodyFont": "Zen Kaku Gothic New",
       "baseFontSizePt": 9.5,
-      "lineHeight": 1.45,
+      "lineHeight": 1.35,
       "nameSizeOffsetPt": 14.5,
       "sectionHeadingOffsetPt": 0,
       "headingUppercase": true
     },
     "colors": {
-      "primary": "#111827",
-      "accent": "#111827",
-      "sidebarBg": "#FFFFFF",
-      "sidebarText": "#0F172A",
+      "primary": "#051230",
+      "accent": "#F48067",
+      "sidebarBg": "#051230",
+      "sidebarText": "#FFFFFF",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
       "pageBg": "#FFFFFF"
@@ -38,27 +40,27 @@
     "headerStyle": "left-aligned",
     "showPhoto": false,
     "photoShape": "circle",
-    "skillDisplay": "comma-list",
+    "skillDisplay": "grid",
     "sectionOrder": [
       "summary",
       "experience",
       "skills",
       "education",
-      "projects",
       "certificates",
       "languages",
+      "projects",
       "awards"
     ],
-    "headingStyle": "underline",
+    "headingStyle": "minimal",
     "bulletStyle": "disc",
     "datePosition": "right",
     "edgeBand": "none",
     "hiddenSections": [],
     "sidebarFill": "white",
     "paperTint": "pure-white",
-    "spacingFactor": 1,
+    "spacingFactor": 0.95,
     "accentTargets": {
-      "bullets": true,
+      "bullets": false,
       "headings": false,
       "dates": false,
       "entryTitle": false,
@@ -72,6 +74,13 @@
       "text": "",
       "includeName": false
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#051230",
+      "accent": "#F48067",
+      "sidebarBg": "#051230",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#FDF0ED"
+    }
   }
 }

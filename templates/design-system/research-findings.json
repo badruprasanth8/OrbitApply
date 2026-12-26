@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "sources": [
+    {
+      "name": "FlowCV public template system analysis",
+      "url": "https://flowcv.com/",
+      "dataset": "https://app.flowcv.com/pubcache/published-resume-templates",
+      "inspectedAt": "2026-12-26",
+      "sessionArtifacts": {
+        "analysisReport": "~/flowcv-template-analysis.md (not committed)",
+        "inventoryCsv": "~/flowcv-template-inventory.csv (not committed)",
+        "contactSheet": "~/flowcv-all-150-contact-sheet.jpg (not committed)"
+      }
+    },
+    {
+      "name": "Sanzo Wada color-combination practice",
+      "note": "Used as color-system inspiration only. No proprietary FlowCV template assets, layouts, images, or code are copied."
+    }
+  ],
+  "flowcvQuantitativeFindings": {
+    "publishedTemplateCount": 150,
+    "uniqueCustomizationConfigs": 149,
+    "exactDuplicatePair": [
+      "Editorial Rule",
+      "Finance"
+    ],
+    "layoutCounts": {
+      "oneColumn": 87,
+      "twoColumn": 43,
+      "mixed": 20
+    },
+    "detailsPositionCounts": {
+      "top": 122,
+      "left": 23,
+      "right": 5
+    },
+    "photoEnabledCount": 64,
+    "distinctBodyFonts": 33,
+    "mostCommonBodyFonts": {
+      "Source Sans Pro": 27,
+      "Alegreya": 14,
+      "Jost": 10,
+      "Zilla Slab": 9,
+      "Work Sans": 8
+    },
+    "headingStyleCounts": {
+      "line": 44,
+      "box": 35,
+      "thickShortUnderline": 16,
+      "thinLine": 15,
+      "simple": 15,
+      "underline": 12,
+      "topBottomLine": 12,
+      "zigZagLine": 1
+    },
+    "pageFormat": "A4 for all inspected published templates"
+  },
+  "architecturalFindings": [
+    "High-volume template quality comes from a parametric design system, not independent hand-written templates.",
+    "Templates are bounded design recipes: layout, typography, spacing, color roles, heading treatment, photo shape, skill display, and section order.",
+    "Template switching preserves user content and patches only design customization.",
+    "Measurement-based pagination is essential: atomic blocks are measured, headings stay attached to following content, and physical pages are deterministic.",
+    "Multi-column resumes need independent column packing; a page-one-only sidebar loses user content.",
+    "PDF quality requires real selectable text, embedded fonts, stable links, metadata, and predictable extraction order.",
+    "A catalog can scale combinatorially, but each cell still needs curated density, typography, color roles, and persona-appropriate presentation."
+  ],
+  "orbitImplementationDecisions": {
+    "matrix": "9 Japanese colorways \u00d7 6 layout archetypes = 54 templates",
+    "colorways": [
+      "aizome",
+      "kintsugi",
+      "matcha",
+      "fuji",
+      "kaki",
+      "momiji",
+      "celadon",
+      "bamboo",
+      "sumi"
+    ],
+    "archetypes": [
+      "ats-classic",
+      "zen-editorial",
+      "left-sidebar",
+      "right-sidebar",
+      "masthead-band",
+      "compact-grid"
+    ],
+    "typographyVoices": [
+      "gothic",
+      "mincho",
+      "hybrid"
+    ],
+    "legacyCompatibility": "All 24 pre-existing template ids remain valid while their visual presets are regenerated inside the Japanese system.",
+    "rendererFixes": [
+      "right-aligned dates are emitted after entry titles in DOM order while remaining visually right-aligned",
+      "sidebar and two-column rails paginate independently across physical pages",
+      "oversized line-item blocks such as long skill inventories can split into measured visual-line slices instead of clipping",
+      "mixed/two-column layouts no longer force banner headers when soft-tint or accent color modes are selected",
+      "warm-ivory paper tint round-trips through the legacy/customization bridge"
+    ]
+  },
+  "validationFindings": {
+    "validatedAt": "2026-12-26",
+    "templateCount": 54,
+    "structurallyDistinctMatrixCells": 54,
+    "generatorIdempotence": "npm run generate:templates is byte-stable across repeated runs",
+    "renderValidation": {
+      "command": "npm run validate:templates",
+      "result": "validated 54 templates; dense sidebar continuation passed for 36 multi-column layouts",
+      "checks": [
+        "packer completion",
+        "declared/rendered page parity",
+        "blank pages",
+        "horizontal overflow",
+        "console/page errors",
+        "main DOM text presence",
+        "90-skill dense sidebar continuation"
+      ]
+    },
+    "pdfExportValidation": {
+      "representativeTemplates": [
+        "classic-ats",
+        "atlantic-split",
+        "obsidian-gold",
+        "tech-mono",
+        "aizome-editorial"
+      ],
+      "result": "renderedPages=1, pdfPages=1, parity=true for all five; extracted PDF text is selectable and preserves title-before-date order"
+    },
+    "localGates": {
+      "tsc": "pass",
+      "vitest": "50 files / 412 tests passed",
+      "build": "pass",
+      "trivy": "0 CRITICAL/HIGH results with the pinned CI command"
+    }
+  }
+}

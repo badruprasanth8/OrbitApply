@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "description": "Compatibility anchors: pre-existing template ids remain valid while their visual presets are regenerated inside the Japanese design system. Keys are archetype:colorway.",
+  "map": {
+    "ats-classic:aizome": {
+      "id": "classic-ats",
+      "name": "Aizome ATS",
+      "category": "Simple"
+    },
+    "ats-classic:sumi": {
+      "id": "harvard-academic",
+      "name": "Mincho Academic",
+      "category": "Simple"
+    },
+    "ats-classic:momiji": {
+      "id": "bordeaux-boardroom",
+      "name": "Ume Boardroom",
+      "category": "Executive"
+    },
+    "ats-classic:kintsugi": {
+      "id": "research-vita",
+      "name": "Washi Vita",
+      "category": "International"
+    },
+    "zen-editorial:celadon": {
+      "id": "nordic-clean",
+      "name": "Washi Clean",
+      "category": "Simple"
+    },
+    "zen-editorial:matcha": {
+      "id": "geneva-minimal",
+      "name": "Zen Minimal",
+      "category": "Simple"
+    },
+    "zen-editorial:kintsugi": {
+      "id": "executive-minimal",
+      "name": "Sumi Executive",
+      "category": "Executive"
+    },
+    "zen-editorial:fuji": {
+      "id": "europass-editorial",
+      "name": "Kaigai Editorial",
+      "category": "International"
+    },
+    "left-sidebar:aizome": {
+      "id": "atlantic-split",
+      "name": "Atlantic Aizome",
+      "category": "Modern"
+    },
+    "left-sidebar:kaki": {
+      "id": "terracotta-warm",
+      "name": "Kaki Warm",
+      "category": "Creative"
+    },
+    "left-sidebar:sumi": {
+      "id": "swiss-grid",
+      "name": "Sumi Grid",
+      "category": "Modern"
+    },
+    "right-sidebar:matcha": {
+      "id": "emerald-split",
+      "name": "Matcha Split",
+      "category": "Modern"
+    },
+    "masthead-band:celadon": {
+      "id": "editorial-slate",
+      "name": "Celadon Slate",
+      "category": "Modern"
+    },
+    "masthead-band:fuji": {
+      "id": "plum-studio",
+      "name": "Fuji Atelier",
+      "category": "Creative"
+    },
+    "masthead-band:bamboo": {
+      "id": "royal-violet",
+      "name": "Bamboo Band",
+      "category": "Creative"
+    },
+    "masthead-band:kaki": {
+      "id": "saffron-studio",
+      "name": "Kaki Studio",
+      "category": "Creative"
+    },
+    "masthead-band:kintsugi": {
+      "id": "obsidian-gold",
+      "name": "Obsidian Kintsugi",
+      "category": "Executive"
+    },
+    "masthead-band:momiji": {
+      "id": "coral-horizon",
+      "name": "Momiji Horizon",
+      "category": "Creative"
+    },
+    "compact-grid:celadon": {
+      "id": "stockholm-duo",
+      "name": "Celadon Duo",
+      "category": "Modern"
+    },
+    "compact-grid:sumi": {
+      "id": "vanguard-leadership",
+      "name": "Sumi Vanguard",
+      "category": "Executive"
+    },
+    "compact-grid:aizome": {
+      "id": "tech-mono",
+      "name": "Mono Zen",
+      "category": "Technical"
+    },
+    "compact-grid:kintsugi": {
+      "id": "silicon-compact",
+      "name": "Kintsugi Compact",
+      "category": "Technical"
+    },
+    "compact-grid:matcha": {
+      "id": "systems-architect",
+      "name": "Matcha Architect",
+      "category": "Technical"
+    },
+    "compact-grid:bamboo": {
+      "id": "opensource-dev",
+      "name": "Bamboo Dev",
+      "category": "Technical"
+    }
+  }
+}

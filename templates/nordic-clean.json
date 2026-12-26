@@ -1,8 +1,10 @@
 {
   "id": "nordic-clean",
-  "name": "Nordic Clean",
-  "tagline": "Airy Scandinavian whitespace rhythm",
+  "name": "Washi Clean",
+  "tagline": "Washi paper, ma whitespace, and celadon accents",
   "category": "Simple",
+  "colorway": "celadon",
+  "archetype": "zen-editorial",
   "customization": {
     "schemaVersion": 1,
     "layout": "single",
@@ -12,54 +14,54 @@
     ],
     "pageFormat": "A4",
     "marginsMm": {
-      "top": 14,
-      "bottom": 14,
-      "left": 18,
-      "right": 18
+      "top": 18,
+      "bottom": 18,
+      "left": 22,
+      "right": 22
     },
     "typography": {
-      "headingFont": "DM Sans",
-      "bodyFont": "DM Sans",
-      "baseFontSizePt": 9.5,
-      "lineHeight": 1.45,
-      "nameSizeOffsetPt": 14.5,
+      "headingFont": "Shippori Mincho",
+      "bodyFont": "Shippori Mincho",
+      "baseFontSizePt": 10,
+      "lineHeight": 1.5,
+      "nameSizeOffsetPt": 14,
       "sectionHeadingOffsetPt": 0,
-      "headingUppercase": true
+      "headingUppercase": false
     },
     "colors": {
-      "primary": "#1E293B",
-      "accent": "#1E293B",
-      "sidebarBg": "#FFFFFF",
-      "sidebarText": "#0F172A",
+      "primary": "#16232E",
+      "accent": "#7FB69E",
+      "sidebarBg": "#16232E",
+      "sidebarText": "#FFFFFF",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
-      "pageBg": "#FFFFFF"
+      "pageBg": "#FDFBF7"
     },
     "headerStyle": "left-aligned",
     "showPhoto": true,
     "photoShape": "rounded",
-    "skillDisplay": "pills",
+    "skillDisplay": "comma-list",
     "sectionOrder": [
       "summary",
       "experience",
-      "skills",
       "education",
       "projects",
+      "skills",
       "certificates",
       "languages",
       "awards"
     ],
-    "headingStyle": "left-bar",
+    "headingStyle": "double-rule",
     "bulletStyle": "dash",
-    "datePosition": "right",
-    "edgeBand": "none",
+    "datePosition": "below",
+    "edgeBand": "right",
     "hiddenSections": [],
     "sidebarFill": "white",
-    "paperTint": "pure-white",
-    "spacingFactor": 1,
+    "paperTint": "warm-ivory",
+    "spacingFactor": 1.15,
     "accentTargets": {
-      "bullets": true,
-      "headings": false,
+      "bullets": false,
+      "headings": true,
       "dates": false,
       "entryTitle": false,
       "name": false
@@ -67,11 +69,18 @@
     "photoSize": "medium",
     "photoGrayscale": false,
     "footer": {
-      "show": false,
+      "show": true,
       "pageNumbers": true,
       "text": "",
-      "includeName": false
+      "includeName": true
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#16232E",
+      "accent": "#7FB69E",
+      "sidebarBg": "#16232E",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F0F7F4"
+    }
   }
 }

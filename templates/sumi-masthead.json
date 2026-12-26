@@ -1,0 +1,86 @@
+{
+  "id": "sumi-masthead",
+  "name": "Sumi Masthead",
+  "tagline": "Sumi Sky masthead with gallery-editorial hierarchy",
+  "category": "Modern",
+  "colorway": "sumi",
+  "archetype": "masthead-band",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "two-column",
+    "columnSplit": [
+      32,
+      68
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 14,
+      "bottom": 14,
+      "left": 16,
+      "right": 16
+    },
+    "typography": {
+      "headingFont": "Shippori Mincho",
+      "bodyFont": "Zen Kaku Gothic New",
+      "baseFontSizePt": 9.5,
+      "lineHeight": 1.35,
+      "nameSizeOffsetPt": 14.5,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": false
+    },
+    "colors": {
+      "primary": "#2B3238",
+      "accent": "#6FA8DC",
+      "sidebarBg": "#2B3238",
+      "sidebarText": "#FFFFFF",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FFFFFF"
+    },
+    "headerStyle": "banner",
+    "showPhoto": false,
+    "photoShape": "circle",
+    "skillDisplay": "grid",
+    "sectionOrder": [
+      "summary",
+      "experience",
+      "education",
+      "projects",
+      "skills",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "pill",
+    "bulletStyle": "dash",
+    "datePosition": "right",
+    "edgeBand": "none",
+    "hiddenSections": [],
+    "sidebarFill": "accent",
+    "paperTint": "pure-white",
+    "spacingFactor": 1,
+    "accentTargets": {
+      "bullets": true,
+      "headings": false,
+      "dates": false,
+      "entryTitle": false,
+      "name": false
+    },
+    "photoSize": "medium",
+    "photoGrayscale": false,
+    "footer": {
+      "show": true,
+      "pageNumbers": true,
+      "text": "",
+      "includeName": false
+    },
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#2B3238",
+      "accent": "#6FA8DC",
+      "sidebarBg": "#2B3238",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F1F7FC"
+    }
+  }
+}

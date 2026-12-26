@@ -40,24 +40,25 @@ function makeDenseProfile(): ResumeProfile {
 }
 
 describe('TC-02 — template configs & WCAG AA auto-contrast', () => {
-  it('all 24 templates across 6 categories produce valid clamped configs', () => {
-    expect(RESUME_TEMPLATES).toHaveLength(24);
+  it('all 54 Japanese-editorial templates across 6 categories produce valid clamped configs', () => {
+    expect(RESUME_TEMPLATES).toHaveLength(54);
     const ids = RESUME_TEMPLATES.map((t) => t.id);
-    expect(new Set(ids).size).toBe(24);
+    expect(new Set(ids).size).toBe(54);
     const categories = new Set(RESUME_TEMPLATES.map((t) => t.category));
     for (const cat of ['Simple', 'Modern', 'Creative', 'Executive', 'Technical', 'International']) {
       expect(categories.has(cat as never), 'category ' + cat + ' represented').toBe(true);
     }
-    // expected per-category counts: Simple 4, Modern 5, Creative 5, Executive 4, Technical 4, International 2
+    // every category stays meaningfully represented in the 9×6 design matrix
     const counts: Record<string, number> = {};
     for (const t of RESUME_TEMPLATES) counts[t.category] = (counts[t.category] ?? 0) + 1;
-    expect(counts['Simple']).toBe(4);
-    expect(counts['Modern']).toBe(5);
-    expect(counts['Creative']).toBe(5);
-    expect(counts['Executive']).toBe(4);
-    expect(counts['Technical']).toBe(4);
-    expect(counts['International']).toBe(2);
-    // the 9 new ids exist
+    for (const cat of ['Simple', 'Modern', 'Creative', 'Executive', 'Technical', 'International']) {
+      expect(counts[cat], `category ${cat}`).toBeGreaterThanOrEqual(4);
+    }
+    // reusable matrix metadata: exactly 9 Japanese colorways × 6 layout archetypes
+    expect(new Set(RESUME_TEMPLATES.map((t) => t.colorway)).size).toBe(9);
+    expect(new Set(RESUME_TEMPLATES.map((t) => t.archetype)).size).toBe(6);
+    expect(new Set(RESUME_TEMPLATES.map((t) => `${t.colorway}:${t.archetype}`)).size).toBe(54);
+    // legacy-expanded ids still exist as compatibility anchors
     for (const nid of ['geneva-minimal', 'stockholm-duo', 'saffron-studio', 'bordeaux-boardroom', 'vanguard-leadership', 'systems-architect', 'opensource-dev', 'europass-editorial', 'research-vita']) {
       expect(ids).toContain(nid);
     }

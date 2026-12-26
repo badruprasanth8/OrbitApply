@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "voices": {
+    "gothic": {
+      "label": "Zen Kaku Gothic",
+      "fontFamily": "Zen Kaku Gothic New",
+      "headingFontFamily": "Zen Kaku Gothic New",
+      "note": "clean Japanese gothic voice for modern interface-like clarity"
+    },
+    "mincho": {
+      "label": "Shippori Mincho",
+      "fontFamily": "Shippori Mincho",
+      "headingFontFamily": "Shippori Mincho",
+      "note": "bookish Mincho serif voice evoking traditional Japanese print"
+    },
+    "hybrid": {
+      "label": "Mincho/Gothic hybrid",
+      "fontFamily": "Zen Kaku Gothic New",
+      "headingFontFamily": "Shippori Mincho",
+      "note": "Mincho display hierarchy over a highly legible gothic body"
+    }
+  },
+  "voiceRules": {
+    "zen-editorial": "mincho",
+    "masthead-band": "hybrid",
+    "left-sidebar": "gothic",
+    "right-sidebar": "gothic",
+    "compact-grid": "gothic",
+    "ats-classic": "alternate-hybrid-mincho"
+  }
+}

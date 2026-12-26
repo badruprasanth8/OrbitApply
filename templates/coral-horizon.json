@@ -1,60 +1,62 @@
 {
   "id": "coral-horizon",
-  "name": "Coral Horizon",
-  "tagline": "Deep rose accents, horizon header",
+  "name": "Momiji Horizon",
+  "tagline": "Momiji Maple masthead with gallery-editorial hierarchy",
   "category": "Creative",
+  "colorway": "momiji",
+  "archetype": "masthead-band",
   "customization": {
     "schemaVersion": 1,
-    "layout": "sidebar-left",
+    "layout": "two-column",
     "columnSplit": [
-      33,
-      67
+      32,
+      68
     ],
     "pageFormat": "A4",
     "marginsMm": {
       "top": 14,
       "bottom": 14,
-      "left": 14,
-      "right": 14
+      "left": 16,
+      "right": 16
     },
     "typography": {
-      "headingFont": "DM Sans",
-      "bodyFont": "DM Sans",
+      "headingFont": "Shippori Mincho",
+      "bodyFont": "Zen Kaku Gothic New",
       "baseFontSizePt": 9.5,
-      "lineHeight": 1.45,
+      "lineHeight": 1.35,
       "nameSizeOffsetPt": 14.5,
       "sectionHeadingOffsetPt": 0,
-      "headingUppercase": true
+      "headingUppercase": false
     },
     "colors": {
-      "primary": "#9A3412",
-      "accent": "#9A3412",
-      "sidebarBg": "#FFFFFF",
-      "sidebarText": "#0F172A",
+      "primary": "#6E1423",
+      "accent": "#9CAF88",
+      "sidebarBg": "#6E1423",
+      "sidebarText": "#FFFFFF",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
       "pageBg": "#FFFFFF"
     },
-    "headerStyle": "split",
-    "showPhoto": true,
-    "photoShape": "rounded",
-    "skillDisplay": "pills",
+    "headerStyle": "banner",
+    "showPhoto": false,
+    "photoShape": "circle",
+    "skillDisplay": "grid",
     "sectionOrder": [
       "summary",
       "experience",
-      "skills",
       "education",
       "projects",
+      "skills",
       "certificates",
       "languages",
       "awards"
     ],
-    "headingStyle": "left-bar",
-    "bulletStyle": "disc",
+    "headingStyle": "pill",
+    "bulletStyle": "dash",
     "datePosition": "right",
     "edgeBand": "none",
     "hiddenSections": [],
-    "sidebarFill": "white",
+    "sidebarFill": "accent",
     "paperTint": "pure-white",
     "spacingFactor": 1,
     "accentTargets": {
@@ -67,11 +69,18 @@
     "photoSize": "medium",
     "photoGrayscale": false,
     "footer": {
-      "show": false,
+      "show": true,
       "pageNumbers": true,
       "text": "",
       "includeName": false
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#6E1423",
+      "accent": "#9CAF88",
+      "sidebarBg": "#6E1423",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F6F5EC"
+    }
   }
 }

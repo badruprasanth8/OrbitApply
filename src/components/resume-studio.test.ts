@@ -61,7 +61,7 @@ describe('TC-01 — validated 24-icon dual-variant SVG system', () => {
   });
 });
 
-describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon styles', () => {
+describe('TC-07 — LiveA4ResumePreview renders all 54 templates × 3 icon styles', () => {
   const profile = { ...DEMO_PROFILE, approved: false };
 
   it('renders exact 794px width and 1123px min-height A4 surface', () => {
@@ -74,7 +74,7 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
     expect(html).toContain('794×1123');
   });
 
-  it('renders the isolated iframe A4 surface across all 24 templates and all 3 icon styles', () => {
+  it('renders the isolated iframe A4 surface across all 54 templates and all 3 icon styles', () => {
     // single-source-of-truth renderer: the preview surface is an isolated <iframe srcDoc>
     // whose document is compiled from the SAME parametric engine (shared/resumeSheet.mjs
     // + templates/*.json presets) that print, PDF and DOCX export use — static markup cannot contain the compiled document
@@ -107,7 +107,7 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
     expect(html).toContain('Word (.docx)');
     expect(html).toContain('Print');
     expect(html).toContain('Copy Text');
-    expect(html).toContain('Atlantic Slate');
+    expect(html).toContain('Atlantic Aizome');
   });
 
   it('sidebar-layout templates keep the candidate name and headline in the rendered measure payload', () => {
@@ -149,5 +149,16 @@ describe('TC-07 — LiveA4ResumePreview renders all 24 templates × 3 icon style
       const payload = buildMeasurePayload(profile, customization);
       expect(payload.side.join('\n'), `${template.id} must not duplicate identity in its sidebar`).not.toContain('data-block="sidebar-header"');
     }
+  });
+
+  it('two-column mastheads do not duplicate the photo inside the sidebar rail', () => {
+    const photoProfile = { ...profile, showPhoto: true, photoUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" />' };
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'obsidian-gold')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), true);
+    expect(customization.layout).toBe('two-column');
+    expect(customization.showPhoto).toBe(true);
+    const payload = buildMeasurePayload(photoProfile, customization);
+    expect(payload.main.join('\n')).toContain('<img');
+    expect(payload.side.join('\n')).not.toContain('data-block="photo"');
   });
 });

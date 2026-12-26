@@ -1,0 +1,416 @@
+{
+  "schemaVersion": 1,
+  "findings": [
+    "FlowCV scales quality through one parametric renderer rather than independent template implementations.",
+    "Most high-quality resume systems constrain font size, margins, line-height and spacing to discrete safe values.",
+    "Sidebar and two-column content must paginate independently across pages; page-one-only sidebars are structurally broken.",
+    "ATS-safe output requires real text, predictable reading order, restrained columns and semantic placement of dates."
+  ],
+  "archetypes": [
+    {
+      "id": "ats-classic",
+      "suffix": "classic",
+      "marketName": "Classic",
+      "family": "single-column",
+      "description": "Parse-safe single column using Japanese book-like restraint: fine rules, predictable metadata alignment, and disciplined whitespace.",
+      "category": "Simple",
+      "design": {
+        "columns": "one",
+        "headerPosition": "top",
+        "photoLayout": "none",
+        "colorMode": "accent",
+        "headingIconStyle": "none",
+        "headingStyle": "minimal",
+        "skillStyle": "grid",
+        "bulletStyle": "disc",
+        "datePosition": "right",
+        "marginXMm": 18,
+        "marginYMm": 16,
+        "lineHeight": 1.35,
+        "spacingFactor": 0.95,
+        "headingUppercase": true,
+        "sectionOrder": [
+          "summary",
+          "experience",
+          "skills",
+          "education",
+          "certificates",
+          "languages",
+          "projects",
+          "awards"
+        ],
+        "accentTargets": {
+          "bullets": false,
+          "headings": false,
+          "dates": false,
+          "entryTitle": false,
+          "name": false
+        }
+      },
+      "taglineTemplate": "{colorwayFullName} restraint in a parse-safe single column",
+      "variantRules": {
+        "headingStyle": [
+          "minimal",
+          "underline",
+          "left-bar"
+        ],
+        "skillStyle": [
+          "grid",
+          "inline-dots",
+          "compact-list"
+        ],
+        "datePosition": [
+          "right",
+          "left-gutter",
+          "right",
+          "right"
+        ],
+        "edgeBand": [
+          "none",
+          "none",
+          "left",
+          "none"
+        ]
+      }
+    },
+    {
+      "id": "zen-editorial",
+      "suffix": "editorial",
+      "marketName": "Editorial",
+      "family": "single-column-editorial",
+      "description": "Ma-inspired editorial page: generous margins, warm washi paper, serif cadence, and sparse rules influenced by Japanese book design.",
+      "category": "Executive",
+      "design": {
+        "columns": "one",
+        "headerPosition": "top",
+        "photoLayout": "header-right",
+        "colorMode": "accent",
+        "paperTint": "warm-ivory",
+        "headingIconStyle": "none",
+        "headingStyle": "double-rule",
+        "skillStyle": "inline-dots",
+        "bulletStyle": "dash",
+        "datePosition": "below",
+        "marginXMm": 22,
+        "marginYMm": 18,
+        "baseFontPt": 10,
+        "nameOffsetPt": 14,
+        "lineHeight": 1.5,
+        "spacingFactor": 1.15,
+        "headingUppercase": false,
+        "sectionOrder": [
+          "summary",
+          "experience",
+          "education",
+          "projects",
+          "skills",
+          "certificates",
+          "languages",
+          "awards"
+        ],
+        "edgeBand": "right",
+        "footer": {
+          "show": true,
+          "pageNumbers": true,
+          "text": "",
+          "includeName": true
+        },
+        "accentTargets": {
+          "bullets": false,
+          "headings": true,
+          "dates": false,
+          "entryTitle": false,
+          "name": false
+        }
+      },
+      "taglineTemplate": "Washi paper, ma whitespace, and {colorwayLowerName} accents",
+      "variantRules": {
+        "headingStyle": [
+          "double-rule",
+          "centered-rules",
+          "minimal"
+        ],
+        "paperTint": [
+          "warm-ivory",
+          "warm-ivory",
+          "pure-white"
+        ],
+        "photoLayout": [
+          "header-right",
+          "none",
+          "header-right"
+        ],
+        "edgeBand": [
+          "right",
+          "none",
+          "none"
+        ]
+      }
+    },
+    {
+      "id": "left-sidebar",
+      "suffix": "studio",
+      "marketName": "Studio",
+      "family": "sidebar-left",
+      "description": "Bound-book spine composition: a colored left rail carries identity, contact, skills and education while experience stays in the wide reading column.",
+      "category": "Modern",
+      "design": {
+        "columns": "two",
+        "headerPosition": "left",
+        "sidebarSide": "left",
+        "photoLayout": "sidebar-circle",
+        "colorMode": "banner",
+        "headingIconStyle": "filled",
+        "headingStyle": "underline",
+        "skillStyle": "soft-pills",
+        "bulletStyle": "disc",
+        "datePosition": "right",
+        "leftColumnPct": 34,
+        "marginXMm": 14,
+        "marginYMm": 14,
+        "lineHeight": 1.35,
+        "spacingFactor": 1,
+        "headingUppercase": true,
+        "sectionOrder": [
+          "summary",
+          "experience",
+          "skills",
+          "education",
+          "projects",
+          "certificates",
+          "languages",
+          "awards"
+        ],
+        "accentTargets": {
+          "bullets": true,
+          "headings": false,
+          "dates": false,
+          "entryTitle": false,
+          "name": false
+        }
+      },
+      "taglineTemplate": "{colorwayFullName} spine with a calm editorial reading column",
+      "variantRules": {
+        "skillStyle": [
+          "soft-pills",
+          "dots",
+          "grid"
+        ],
+        "headingStyle": [
+          "underline",
+          "left-bar",
+          "boxed"
+        ],
+        "leftColumnPct": [
+          32,
+          34,
+          36
+        ],
+        "photoSize": [
+          "medium",
+          "small",
+          "large"
+        ]
+      }
+    },
+    {
+      "id": "right-sidebar",
+      "suffix": "duo",
+      "marketName": "Duo",
+      "family": "sidebar-right",
+      "description": "Mirror-image editorial sidebar for international and photo-forward resumes, preserving a strong wide experience column.",
+      "category": "Modern",
+      "design": {
+        "columns": "two",
+        "headerPosition": "left",
+        "sidebarSide": "right",
+        "photoLayout": "sidebar-circle",
+        "colorMode": "banner",
+        "headingIconStyle": "outline",
+        "headingStyle": "left-bar",
+        "skillStyle": "dots",
+        "bulletStyle": "dash",
+        "datePosition": "right",
+        "leftColumnPct": 32,
+        "marginXMm": 14,
+        "marginYMm": 14,
+        "lineHeight": 1.4,
+        "spacingFactor": 1,
+        "headingUppercase": true,
+        "sectionOrder": [
+          "summary",
+          "experience",
+          "skills",
+          "education",
+          "projects",
+          "certificates",
+          "languages",
+          "awards"
+        ],
+        "accentTargets": {
+          "bullets": true,
+          "headings": false,
+          "dates": true,
+          "entryTitle": false,
+          "name": false
+        }
+      },
+      "taglineTemplate": "{colorwayFullName} reverse-spine layout with measured contrast",
+      "variantRules": {
+        "skillStyle": [
+          "soft-pills",
+          "dots",
+          "grid"
+        ],
+        "headingStyle": [
+          "underline",
+          "left-bar",
+          "boxed"
+        ],
+        "leftColumnPct": [
+          32,
+          34,
+          36
+        ],
+        "photoSize": [
+          "medium",
+          "small",
+          "large"
+        ]
+      }
+    },
+    {
+      "id": "masthead-band",
+      "suffix": "masthead",
+      "marketName": "Masthead",
+      "family": "masthead-two-column",
+      "description": "Editorial masthead inspired by Japanese magazine covers: strong top band, quiet two-column body, and strict hierarchy.",
+      "category": "Creative",
+      "design": {
+        "columns": "mix",
+        "headerPosition": "top",
+        "photoLayout": "header-right",
+        "colorMode": "banner",
+        "headingIconStyle": "outline",
+        "headingStyle": "centered-rules",
+        "skillStyle": "outline-tags",
+        "bulletStyle": "dash",
+        "datePosition": "right",
+        "leftColumnPct": 32,
+        "marginXMm": 16,
+        "marginYMm": 14,
+        "lineHeight": 1.35,
+        "spacingFactor": 1,
+        "headingUppercase": false,
+        "sectionOrder": [
+          "summary",
+          "experience",
+          "education",
+          "projects",
+          "skills",
+          "certificates",
+          "languages",
+          "awards"
+        ],
+        "footer": {
+          "show": true,
+          "pageNumbers": true,
+          "text": "",
+          "includeName": false
+        },
+        "accentTargets": {
+          "bullets": true,
+          "headings": false,
+          "dates": false,
+          "entryTitle": false,
+          "name": false
+        }
+      },
+      "taglineTemplate": "{colorwayFullName} masthead with gallery-editorial hierarchy",
+      "variantRules": {
+        "headingStyle": [
+          "centered-rules",
+          "underline",
+          "pill"
+        ],
+        "skillStyle": [
+          "outline-tags",
+          "soft-pills",
+          "grid"
+        ],
+        "photoLayout": [
+          "header-right",
+          "header-right",
+          "none"
+        ]
+      }
+    },
+    {
+      "id": "compact-grid",
+      "suffix": "compact",
+      "marketName": "Compact",
+      "family": "compact-two-column",
+      "description": "Dense but controlled information grid for technical and senior profiles, using compact leading, left-gutter dates and quiet tinted panels.",
+      "category": "Technical",
+      "design": {
+        "columns": "mix",
+        "headerPosition": "top",
+        "photoLayout": "none",
+        "colorMode": "soft-tint",
+        "headingIconStyle": "none",
+        "headingStyle": "thick-rule",
+        "skillStyle": "compact-list",
+        "bulletStyle": "dash",
+        "datePosition": "left-gutter",
+        "leftColumnPct": 30,
+        "marginXMm": 12,
+        "marginYMm": 12,
+        "baseFontPt": 9,
+        "nameOffsetPt": 13.5,
+        "lineHeight": 1.22,
+        "spacingFactor": 0.85,
+        "headingUppercase": true,
+        "sectionOrder": [
+          "summary",
+          "skills",
+          "experience",
+          "projects",
+          "education",
+          "certificates",
+          "languages",
+          "awards"
+        ],
+        "edgeBand": "left",
+        "accentTargets": {
+          "bullets": false,
+          "headings": true,
+          "dates": true,
+          "entryTitle": false,
+          "name": false
+        }
+      },
+      "taglineTemplate": "{colorwayFullName} compact grid for dense technical histories",
+      "variantRules": {
+        "skillStyle": [
+          "compact-list",
+          "grid",
+          "inline-dots"
+        ],
+        "datePosition": [
+          "left-gutter",
+          "right"
+        ],
+        "edgeBand": [
+          "left",
+          "none",
+          "none"
+        ],
+        "marginXMm": [
+          10,
+          12,
+          12
+        ]
+      }
+    }
+  ]
+}

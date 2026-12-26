@@ -1,8 +1,10 @@
 {
   "id": "geneva-minimal",
-  "name": "Geneva Minimal",
-  "tagline": "Ultra-clean serif, whisper-quiet rule dividers",
+  "name": "Zen Minimal",
+  "tagline": "Washi paper, ma whitespace, and matcha accents",
   "category": "Simple",
+  "colorway": "matcha",
+  "archetype": "zen-editorial",
   "customization": {
     "schemaVersion": 1,
     "layout": "single",
@@ -12,25 +14,25 @@
     ],
     "pageFormat": "A4",
     "marginsMm": {
-      "top": 16,
-      "bottom": 16,
-      "left": 20,
-      "right": 20
+      "top": 18,
+      "bottom": 18,
+      "left": 22,
+      "right": 22
     },
     "typography": {
-      "headingFont": "Georgia",
-      "bodyFont": "Georgia",
-      "baseFontSizePt": 9.5,
+      "headingFont": "Shippori Mincho",
+      "bodyFont": "Shippori Mincho",
+      "baseFontSizePt": 10,
       "lineHeight": 1.5,
-      "nameSizeOffsetPt": 14.5,
+      "nameSizeOffsetPt": 14,
       "sectionHeadingOffsetPt": 0,
       "headingUppercase": false
     },
     "colors": {
-      "primary": "#1E293B",
-      "accent": "#1E293B",
-      "sidebarBg": "#FFFFFF",
-      "sidebarText": "#0F172A",
+      "primary": "#112F2C",
+      "accent": "#D8A37B",
+      "sidebarBg": "#112F2C",
+      "sidebarText": "#FFFFFF",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
       "pageBg": "#FFFFFF"
@@ -42,24 +44,24 @@
     "sectionOrder": [
       "summary",
       "experience",
-      "skills",
       "education",
       "projects",
+      "skills",
       "certificates",
       "languages",
       "awards"
     ],
-    "headingStyle": "double-rule",
-    "bulletStyle": "disc",
-    "datePosition": "right",
+    "headingStyle": "minimal",
+    "bulletStyle": "dash",
+    "datePosition": "below",
     "edgeBand": "none",
     "hiddenSections": [],
     "sidebarFill": "white",
     "paperTint": "pure-white",
-    "spacingFactor": 1,
+    "spacingFactor": 1.15,
     "accentTargets": {
-      "bullets": true,
-      "headings": false,
+      "bullets": false,
+      "headings": true,
       "dates": false,
       "entryTitle": false,
       "name": false
@@ -67,11 +69,18 @@
     "photoSize": "medium",
     "photoGrayscale": false,
     "footer": {
-      "show": false,
+      "show": true,
       "pageNumbers": true,
       "text": "",
-      "includeName": false
+      "includeName": true
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#112F2C",
+      "accent": "#D8A37B",
+      "sidebarBg": "#112F2C",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F9F1E9"
+    }
   }
 }

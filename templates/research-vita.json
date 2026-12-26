@@ -1,8 +1,10 @@
 {
   "id": "research-vita",
-  "name": "Research Vita",
-  "tagline": "Academic curriculum vita, publication-ready margins",
+  "name": "Washi Vita",
+  "tagline": "Kintsugi Gold restraint in a parse-safe single column",
   "category": "International",
+  "colorway": "kintsugi",
+  "archetype": "ats-classic",
   "customization": {
     "schemaVersion": 1,
     "layout": "single",
@@ -12,25 +14,25 @@
     ],
     "pageFormat": "A4",
     "marginsMm": {
-      "top": 18,
-      "bottom": 18,
-      "left": 22,
-      "right": 22
+      "top": 16,
+      "bottom": 16,
+      "left": 18,
+      "right": 18
     },
     "typography": {
-      "headingFont": "Source Serif 4",
-      "bodyFont": "Source Serif 4",
+      "headingFont": "Shippori Mincho",
+      "bodyFont": "Shippori Mincho",
       "baseFontSizePt": 9.5,
-      "lineHeight": 1.5,
+      "lineHeight": 1.35,
       "nameSizeOffsetPt": 14.5,
       "sectionHeadingOffsetPt": 0,
-      "headingUppercase": false
+      "headingUppercase": true
     },
     "colors": {
-      "primary": "#111827",
-      "accent": "#111827",
-      "sidebarBg": "#FFFFFF",
-      "sidebarText": "#0F172A",
+      "primary": "#111314",
+      "accent": "#E2B540",
+      "sidebarBg": "#111314",
+      "sidebarText": "#F5EFDD",
       "bodyText": "#1F2937",
       "mutedText": "#6B7280",
       "pageBg": "#FFFFFF"
@@ -41,24 +43,24 @@
     "skillDisplay": "comma-list",
     "sectionOrder": [
       "summary",
-      "education",
       "experience",
-      "projects",
-      "awards",
       "skills",
+      "education",
       "certificates",
-      "languages"
+      "languages",
+      "projects",
+      "awards"
     ],
-    "headingStyle": "minimal",
+    "headingStyle": "underline",
     "bulletStyle": "disc",
-    "datePosition": "right",
+    "datePosition": "left-gutter",
     "edgeBand": "none",
     "hiddenSections": [],
     "sidebarFill": "white",
     "paperTint": "pure-white",
-    "spacingFactor": 1,
+    "spacingFactor": 0.95,
     "accentTargets": {
-      "bullets": true,
+      "bullets": false,
       "headings": false,
       "dates": false,
       "entryTitle": false,
@@ -72,6 +74,13 @@
       "text": "",
       "includeName": false
     },
-    "pageBreakBefore": []
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#111314",
+      "accent": "#E2B540",
+      "sidebarBg": "#111314",
+      "sidebarText": "#F5EFDD",
+      "tintedBg": "#FBF6E9"
+    }
   }
 }

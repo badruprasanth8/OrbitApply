@@ -1,0 +1,86 @@
+{
+  "id": "bamboo-editorial",
+  "name": "Bamboo Editorial",
+  "tagline": "Washi paper, ma whitespace, and bamboo accents",
+  "category": "International",
+  "colorway": "bamboo",
+  "archetype": "zen-editorial",
+  "customization": {
+    "schemaVersion": 1,
+    "layout": "single",
+    "columnSplit": [
+      34,
+      66
+    ],
+    "pageFormat": "A4",
+    "marginsMm": {
+      "top": 18,
+      "bottom": 18,
+      "left": 22,
+      "right": 22
+    },
+    "typography": {
+      "headingFont": "Shippori Mincho",
+      "bodyFont": "Shippori Mincho",
+      "baseFontSizePt": 10,
+      "lineHeight": 1.5,
+      "nameSizeOffsetPt": 14,
+      "sectionHeadingOffsetPt": 0,
+      "headingUppercase": false
+    },
+    "colors": {
+      "primary": "#22432B",
+      "accent": "#B08D3C",
+      "sidebarBg": "#22432B",
+      "sidebarText": "#FFFFFF",
+      "bodyText": "#1F2937",
+      "mutedText": "#6B7280",
+      "pageBg": "#FDFBF7"
+    },
+    "headerStyle": "left-aligned",
+    "showPhoto": false,
+    "photoShape": "circle",
+    "skillDisplay": "comma-list",
+    "sectionOrder": [
+      "summary",
+      "experience",
+      "education",
+      "projects",
+      "skills",
+      "certificates",
+      "languages",
+      "awards"
+    ],
+    "headingStyle": "centered-rules",
+    "bulletStyle": "dash",
+    "datePosition": "below",
+    "edgeBand": "none",
+    "hiddenSections": [],
+    "sidebarFill": "white",
+    "paperTint": "warm-ivory",
+    "spacingFactor": 1.15,
+    "accentTargets": {
+      "bullets": false,
+      "headings": true,
+      "dates": false,
+      "entryTitle": false,
+      "name": false
+    },
+    "photoSize": "medium",
+    "photoGrayscale": false,
+    "footer": {
+      "show": true,
+      "pageNumbers": true,
+      "text": "",
+      "includeName": true
+    },
+    "pageBreakBefore": [],
+    "paletteColors": {
+      "primary": "#22432B",
+      "accent": "#B08D3C",
+      "sidebarBg": "#22432B",
+      "sidebarText": "#FFFFFF",
+      "tintedBg": "#F4F3E9"
+    }
+  }
+}
