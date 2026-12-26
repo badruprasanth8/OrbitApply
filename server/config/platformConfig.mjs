@@ -114,8 +114,11 @@ export function activeLlmProvider() {
     id,
     label: id.replace(/_/g, ' '),
     // Containers need a service-network URL while the TOML remains the
-    // host-native configuration; explicit env wins over the file.
-    baseUrl: process.env.ORBITAPPLY_LLM_BASE_URL ?? providerConfig.base_url ?? '',
+    // host-native configuration. That override is only for the local model
+    // server; cloud providers keep their own configured endpoints.
+    baseUrl: id === 'local_model_server'
+      ? (process.env.ORBITAPPLY_LLM_BASE_URL ?? process.env.ORBITAPPLY_MODEL_SERVER_URL ?? providerConfig.base_url ?? '')
+      : (providerConfig.base_url ?? ''),
     model: providerConfig.model ?? providerConfig.deployment ?? '',
     deployment: providerConfig.deployment ?? '',
     apiVersion: providerConfig.api_version ?? '',
