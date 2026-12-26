@@ -87,20 +87,20 @@ function parseEducationText(message) {
   let match;
   while ((match = rx.exec(text))) matches.push({ index: match.index, end: rx.lastIndex });
   if (!matches.length) return null;
-  const commanded = matches.find((candidate) => /(?:^|[.!?\r\n]\s*)(?:please\s+)?(?:update|set|change|replace)(?:\s+my)?\s*$/i.test(text.slice(Math.max(0, candidate.index - 40), candidate.index)));
+  const commanded = matches.find((candidate) => /(?:^|[.!?;\r\n]\s*)(?:please\s+)?(?:update|set|change|replace)(?:\s+my)?\s*$/i.test(text.slice(Math.max(0, candidate.index - 40), candidate.index)));
   const selected = commanded ?? matches[0];
   const value = text.slice(selected.end).trim();
   return value || null;
 }
 
 function splitTrailingExperienceId(text) {
-  const match = /(?:^|[,;\r\n]\s*)(?:experience\s+id|id)(?:\s+(?:to|is)\s+|\s*[:=]\s*)([A-Za-z0-9_-]{1,80})\s*$/i.exec(text);
+  const match = /(?:^|[,;.\r\n]\s*)(?:experience\s+id|id)(?:\s+(?:to|is)\s+|\s*[:=]\s*)([A-Za-z0-9_-]{1,80})\s*$/i.exec(text);
   if (!match) return { text, id: null };
   return { text, id: match[1] };
 }
 
 function splitExperienceHighlight(text) {
-  const match = /(?:^|[,;\r\n]\s*)highlights?\s*(?:(?:are|is)\s+|[:=]\s*)/i.exec(text);
+  const match = /(?:^|[,;.\r\n]\s*)highlights?\s*(?:(?:are|is)\s+|[:=]\s*)/i.exec(text);
   if (!match) return { fieldText: text, highlightText: null };
   const start = match.index;
   const valueStart = match.index + match[0].length;
@@ -151,15 +151,21 @@ function profileEvidenceMap(profile) {
   });
 }
 
+function normalizeIdentityCommand(message) {
+  const keyPattern = FIELD_NAMES.map(escapeRx).join('|');
+  return commandText(message).replace(new RegExp(`\\.\\s+(?=(?:${keyPattern})(?:\\s+(?:to|is|are)\\s+|\\s*[:=]\\s*))`, 'gi'), '; ');
+}
+
 function mutateIdentity({ capability, ctx }) {
   const args = {};
-  const fullName = fieldFromMessage(ctx.message, ['full name', 'name'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
-  const headline = fieldFromMessage(ctx.message, ['headline', 'title'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
-  const email = fieldFromMessage(ctx.message, ['email'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
-  const phone = fieldFromMessage(ctx.message, ['mobile', 'phone'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
-  const location = fieldFromMessage(ctx.message, ['location', 'city'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
-  const linkedInUrl = fieldFromMessage(ctx.message, ['linkedin url', 'linkedin'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
-  const portfolioUrl = fieldFromMessage(ctx.message, ['portfolio url', 'portfolio', 'website'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const message = normalizeIdentityCommand(ctx.message);
+  const fullName = fieldFromMessage(message, ['full name', 'name'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const headline = fieldFromMessage(message, ['headline', 'title'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const email = fieldFromMessage(message, ['email'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const phone = fieldFromMessage(message, ['mobile', 'phone'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const location = fieldFromMessage(message, ['location', 'city'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const linkedInUrl = fieldFromMessage(message, ['linkedin url', 'linkedin'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
+  const portfolioUrl = fieldFromMessage(message, ['portfolio url', 'portfolio', 'website'], IDENTITY_FIELD_NAMES, [], FIELD_NAMES);
   Object.assign(args, Object.fromEntries(Object.entries({ fullName, headline, email, phone, location, linkedInUrl, portfolioUrl }).filter(([, v]) => v)));
   if (!Object.keys(args).length) {
     return capabilityText(capability, 'No explicit identity fields were detected. Use a form like “email is maya@example.com, phone is +1…, location is Bengaluru”.', { data: { action: 'needs-user-input' } });
@@ -201,10 +207,13 @@ export const handlers = {
     if (explicitId && !existing.some((item) => str(item.id) === explicitId)) {
       return capabilityText(capability, `Experience id “${explicitId}” does not exist in this profile. I will not create or overwrite an entry from an ambiguous edit; use an existing id or omit it to edit the first experience.`, { data: { action: 'needs-user-input', unknownExperienceId: explicitId } });
     }
+    if (!explicitId && existing.length > 1) {
+      return capabilityText(capability, 'Multiple experience entries exist, so I need a valid target experience id before editing. I will not guess which job to overwrite.', { data: { action: 'needs-user-input' } });
+    }
     const id = explicitId ?? existing[0]?.id;
     if (!exp || !id) return capabilityText(capability, 'I need the target experience id (or at least one existing experience) plus explicit replacement facts. I will not infer edits from context alone.', { data: { action: 'needs-user-input' } });
     if (explicitId && Array.isArray(exp.highlights)) {
-      const trailingIdRx = new RegExp(`\\s*(?:[,;|]\\s*)?(?:experience\\s+id|id)(?:\\s+(?:to|is)\\s+|\\s*[:=]\\s*)${escapeRx(explicitId)}\\s*$`, 'i');
+      const trailingIdRx = new RegExp(`\\s*(?:[,;|]\\s*)?(?<![A-Za-z0-9_])(?:experience\\s+id|id)(?:\\s+(?:to|is)\\s+|\\s*[:=]\\s*)${escapeRx(explicitId)}\\s*$`, 'i');
       exp.highlights = exp.highlights
         .map((highlight) => String(highlight).replace(trailingIdRx, '').trim())
         .filter(Boolean);

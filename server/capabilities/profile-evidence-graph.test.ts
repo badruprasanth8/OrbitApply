@@ -372,6 +372,50 @@ describe(`${LANE} capability lane`, () => {
       profile: profile(), sessionId: 'parse-as400-skill', profileId: 'p1',
     });
     expect(as400Skill.patch.profile.addSkill).toBe('AS/400');
+
+    const sentenceTargetId = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience role is Support Engineer; highlights: Built reliable systems. ID is e2',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-sentence-target-id', profileId: 'p1',
+    });
+    expect(sentenceTargetId.patch.profile.experienceOp).toMatchObject({ id: 'e2', highlights: ['Built reliable systems.'] });
+
+    const ambiguousMultiJobEdit = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience role is Support Engineer; highlights: Built reliable systems',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-ambiguous-multi-job-edit', profileId: 'p1',
+    });
+    expect(ambiguousMultiJobEdit.noOp).toBe(true);
+    expect(ambiguousMultiJobEdit.patch).toEqual({});
+
+    const semicolonEducationCorrection = await executeCapability({
+      id: 'update-education',
+      message: 'education is BSc Computer Science; update education text is MBA Operations',
+      profile: profile(), sessionId: 'parse-semicolon-education-correction', profileId: 'p1',
+    });
+    expect(semicolonEducationCorrection.patch.profile.education).toBe('MBA Operations');
+
+    const twoSentenceIdentity = await executeCapability({
+      id: 'update-identity',
+      message: 'update identity location is Boston. Phone is +1 555 0100. Company is Acme',
+      profile: profile(), sessionId: 'parse-two-sentence-identity', profileId: 'p1',
+    });
+    expect(twoSentenceIdentity.patch.profile.identity).toEqual({ location: 'Boston', phone: '+1 555 0100' });
+
+    const sentenceHighlightLabel = await executeCapability({
+      id: 'add-experience',
+      message: 'role is Support Engineer. Highlights: Built reliable systems',
+      profile: profile(), sessionId: 'parse-sentence-highlight-label', profileId: 'p1',
+    });
+    expect(sentenceHighlightLabel.patch.profile.experienceOp.highlights).toEqual(['Built reliable systems']);
+
+    const embeddedValidWord = await executeCapability({
+      id: 'edit-experience',
+      message: 'edit experience role is Support Engineer; highlights: This is valid: e2',
+      profile: { ...profile(), experience: [{ id: 'e1', role: 'Old', company: 'OldCo' }, { id: 'e2', role: 'Target', company: 'TargetCo' }] }, sessionId: 'parse-embedded-valid-word', profileId: 'p1',
+    });
+    expect(embeddedValidWord.noOp).toBe(true);
+    expect(embeddedValidWord.patch).toEqual({});
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {
