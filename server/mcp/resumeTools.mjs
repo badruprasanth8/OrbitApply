@@ -375,9 +375,9 @@ function computePatch(name, args) {
             experienceOp: {
               id: args.id ?? null,
               role: args.role,
-              company: args.company ?? '',
-              duration: args.duration ?? '',
-              highlights: args.highlights ?? [],
+              ...(args.company !== undefined ? { company: args.company } : {}),
+              ...(args.duration !== undefined ? { duration: args.duration } : {}),
+              ...(args.highlights !== undefined ? { highlights: args.highlights } : {}),
             },
           },
         },

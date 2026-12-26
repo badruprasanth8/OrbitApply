@@ -13,7 +13,7 @@ import { FlockingDotsCanvas } from './FlockingDotsCanvas';
 export interface CopilotPatch {
   design?: Record<string, unknown>;
   profile?: {
-    experienceOp?: { id: string | null; role: string; company: string; duration: string; highlights: string[] };
+    experienceOp?: { id: string | null; role: string; company?: string; duration?: string; highlights?: string[] };
     addSkill?: string;
     polishBullets?: { experienceId: string | null };
     rewriteBullets?: Record<string, string[]>;

@@ -40,15 +40,15 @@ export function applyCopilotPatchToProfile(profile: ResumeProfile, patch: Copilo
           experience[i] = {
             ...experience[i],
             role: op.role,
-            company: op.company,
-            duration: op.duration,
-            highlights: op.highlights.length > 0 ? op.highlights : experience[i].highlights,
+            company: op.company ?? experience[i].company,
+            duration: op.duration ?? experience[i].duration,
+            highlights: op.highlights?.length ? op.highlights : experience[i].highlights,
           };
         } else {
-          experience.push({ id: op.id, role: op.role, company: op.company, duration: op.duration, highlights: op.highlights });
+          experience.push({ id: op.id, role: op.role, company: op.company ?? '', duration: op.duration ?? '', highlights: op.highlights ?? [] });
         }
       } else {
-        experience.push({ id: crypto.randomUUID(), role: op.role, company: op.company, duration: op.duration, highlights: op.highlights });
+        experience.push({ id: crypto.randomUUID(), role: op.role, company: op.company ?? '', duration: op.duration ?? '', highlights: op.highlights ?? [] });
       }
       partial.experience = experience;
     }

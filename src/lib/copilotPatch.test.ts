@@ -58,6 +58,16 @@ describe('applyCopilotPatchToProfile', () => {
     expect(fresh.skills).toHaveLength(2);
   });
 
+  it('experience edits preserve omitted optional fields', () => {
+    const p = baseProfile();
+    const partial = applyCopilotPatchToProfile(p, {
+      profile: { experienceOp: { id: 'exp-1', role: 'HR Lead', company: 'Teva' } },
+    });
+    expect(partial.experience![0]).toMatchObject({
+      id: 'exp-1', role: 'HR Lead', company: 'Teva', duration: '2021 — Present', highlights: ['Responsible for onboarding processes'],
+    });
+  });
+
   it('polish rewords existing bullets only — never adds facts', () => {
     const p = baseProfile();
     const partial = applyCopilotPatchToProfile(p, { profile: { polishBullets: { experienceId: null } } });

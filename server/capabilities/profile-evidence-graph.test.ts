@@ -149,6 +149,14 @@ describe(`${LANE} capability lane`, () => {
       profile: profile(), sessionId: 'parse-edu-highlights', profileId: 'p1',
     });
     expect(educationHighlights.patch.profile.education).toBe('BSc Computer Science\nHighlights: Dean list');
+
+    const partialEdit = await executeCapability({
+      id: 'edit-experience',
+      message: 'update my existing experience role is Lead Data Analyst company is Contoso',
+      profile: profile(), sessionId: 'parse-partial-edit', profileId: 'p1',
+    });
+    expect(partialEdit.patch.profile.experienceOp).toMatchObject({ role: 'Lead Data Analyst', company: 'Contoso' });
+    expect(partialEdit.patch.profile.experienceOp).not.toHaveProperty('duration');
   });
 
   it.each(IDS)('%s executes through trust validation and returns an explicit result', async (id) => {

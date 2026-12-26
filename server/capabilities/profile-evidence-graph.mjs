@@ -64,6 +64,10 @@ function parseExperience(message) {
   return { role, company, duration, highlights: highlights?.length ? highlights : undefined };
 }
 
+function cleanExperience(exp) {
+  return Object.fromEntries(Object.entries(exp).filter(([, value]) => value !== null && value !== undefined));
+}
+
 function profileEvidenceMap(profile) {
   const skills = list(profile?.skills).map((s) => String(s));
   const lines = evidenceLines(profile, 30);
@@ -114,14 +118,14 @@ export const handlers = {
   'add-experience': ({ capability, ctx }) => {
     const exp = parseExperience(ctx.message);
     if (!exp) return capabilityText(capability, 'I need explicit user-supplied experience facts. Example: “role is Support Engineer, company is Acme, duration is 2022 to Present, highlights: resolved customer tickets”.', { data: { action: 'needs-user-input' } });
-    return mutationThroughTool({ capability, ctx, tool: 'add_or_edit_experience', args: exp });
+    return mutationThroughTool({ capability, ctx, tool: 'add_or_edit_experience', args: cleanExperience(exp) });
   },
 
   'edit-experience': ({ capability, ctx }) => {
     const exp = parseExperience(ctx.message);
     const id = fieldFromMessage(ctx.message, ['id', 'experience id']) ?? list(ctx.profile?.experience)[0]?.id;
     if (!exp || !id) return capabilityText(capability, 'I need the target experience id (or at least one existing experience) plus explicit replacement facts. I will not infer edits from context alone.', { data: { action: 'needs-user-input' } });
-    return mutationThroughTool({ capability, ctx, tool: 'add_or_edit_experience', args: { ...exp, id } });
+    return mutationThroughTool({ capability, ctx, tool: 'add_or_edit_experience', args: cleanExperience({ ...exp, id }) });
   },
 
   'add-skill-with-evidence': ({ capability, ctx }) => {
