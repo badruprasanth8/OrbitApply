@@ -18,9 +18,9 @@ COPY --chown=node:node roles ./roles
 COPY --chown=node:node subagents ./subagents
 COPY --chown=node:node skills ./skills
 COPY orbitapply.config.toml ./
-# non-root runtime — the API writes vault/db under /app/server/data, so the
+# non-root runtime — the API writes vault/db under /app/data, so the
 # named volume must start life owned by the node user
-RUN mkdir -p /app/server/data && chown node:node /app/server/data
+RUN mkdir -p /app/data && chown node:node /app/data
 USER node
 EXPOSE 4177
 CMD ["node", "server/index.mjs"]
