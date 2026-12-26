@@ -286,6 +286,19 @@ describe('TC-07 — LiveA4ResumePreview renders all 50 templates × 3 icon style
     expect(html).toContain('2024');
   });
 
+  it('invalid inline photo data is omitted instead of rendering a broken image frame', () => {
+    const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-split')!;
+    const customization = resolveCustomization(clampDesignConfig(template.config), true);
+    const brokenProfile = { ...profile, showPhoto: true, photoUrl: 'data:image/png;base64,not-valid-image-data' };
+    const brokenPayload = buildMeasurePayload(brokenProfile, customization);
+    expect([...brokenPayload.main, ...brokenPayload.side].join('\n')).not.toContain('<img');
+
+    const validPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const validProfile = { ...profile, showPhoto: true, photoUrl: validPng };
+    const validPayload = buildMeasurePayload(validProfile, customization);
+    expect([...validPayload.main, ...validPayload.side].join('\n')).toContain('<img');
+  });
+
   it('two-column mastheads do not duplicate the photo inside the sidebar rail', () => {
     const photoProfile = { ...profile, showPhoto: true, photoUrl: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" />' };
     const template = RESUME_TEMPLATES.find((t) => t.id === 'atlantic-crest')!;

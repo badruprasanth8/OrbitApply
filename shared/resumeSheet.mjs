@@ -353,8 +353,42 @@ function contactBlockHtml(parts, c, widthMm, ink) {
     ).join('') + `</div>`;
 }
 
+function usablePhotoUrl(url) {
+  if (typeof url !== 'string' || !url.trim()) return false;
+  if (!/^data:/i.test(url)) return true;
+  const comma = url.indexOf(',');
+  if (comma < 0) return false;
+  const header = url.slice(5, comma).toLowerCase();
+  const parts = header.split(';').filter(Boolean);
+  const mime = parts[0] ?? '';
+  if (!mime.startsWith('image/')) return false;
+  const payload = url.slice(comma + 1);
+  const isBase64 = parts.includes('base64');
+  if (mime === 'image/svg+xml') {
+    try {
+      const source = isBase64 ? atob(payload.replace(/\s/g, '')) : decodeURIComponent(payload);
+      return /<svg[\s>]/i.test(source);
+    } catch {
+      return false;
+    }
+  }
+  if (!isBase64 || !/^[A-Za-z0-9+/=\s]+$/.test(payload)) return false;
+  let binary;
+  try {
+    binary = atob(payload.replace(/\s/g, ''));
+  } catch {
+    return false;
+  }
+  const byte = (i) => binary.charCodeAt(i);
+  if (mime === 'image/png') return binary.length > 8 && byte(0) === 0x89 && byte(1) === 0x50 && byte(2) === 0x4e && byte(3) === 0x47;
+  if (mime === 'image/jpeg' || mime === 'image/jpg') return binary.length > 3 && byte(0) === 0xff && byte(1) === 0xd8 && byte(2) === 0xff;
+  if (mime === 'image/webp') return binary.length > 12 && binary.slice(0, 4) === 'RIFF' && binary.slice(8, 12) === 'WEBP';
+  if (mime === 'image/gif') return binary.length > 6 && (binary.startsWith('GIF87a') || binary.startsWith('GIF89a'));
+  return true;
+}
+
 function photoHtml(profile, c, sizeMm) {
-  if (!c.showPhoto || !profile.photoUrl) return '';
+  if (!c.showPhoto || !usablePhotoUrl(profile.photoUrl)) return '';
   const st = styleTokens(c);
   const scale = c.photoSize === 'large' ? 1.55 : c.photoSize === 'small' ? 0.75 : 1.2;
   const mm = (st.photoSizeMm ?? (sizeMm * scale)).toFixed(1);
