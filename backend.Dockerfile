@@ -6,6 +6,16 @@ ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 # headless Chromium; install it in a shared path visible to the node user
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 COPY package.json package-lock.json ./
+# Security-hardened base: pull current Debian security fixes (libgnutls30,
+# perl-base, apt CVEs) and replace the npm CLI bundled inside node:20-slim -
+# its internals (tar 6.x, cross-spawn, brace-expansion) carry flagged CVEs
+# that only exist in npm's own node_modules, never in the app runtime.
+# Pinned to npm@11: npm 12 requires node >=22, and npm 11.21.x already
+# bundles the fixed tar 7.5.22 / drops cross-spawn / brace-expansion 5.x.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g npm@11 \
+    && npm cache clean --force
 RUN npm ci --omit=dev && npx playwright-core install --with-deps chromium --only-shell \
     && chown -R node:node /ms-playwright
 COPY server ./server
