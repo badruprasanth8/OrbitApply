@@ -144,6 +144,16 @@ describe('Hiring structure and requisition API', () => {
     expect(JSON.parse(stored.injectionMarkers)).toHaveLength(1);
   });
 
+  it('validates a large base64 upload without overflowing the stack', async () => {
+    const base64 = Buffer.alloc(6_750_000).toString('base64');
+    const response = await request('/api/hiring/documents', 'POST', {
+      fileName: 'large-unsupported.bin',
+      base64,
+    });
+    expect(response.response.status).not.toBe(400);
+    expect(response.response.status).not.toBe(500);
+  });
+
   it('tracks submissions and requires an audited reason to change vendor ownership', async () => {
     const suffix = Date.now();
     const client = (await request('/api/hiring/clients', 'POST', { name: `Owner Client ${suffix}` })).body.client;

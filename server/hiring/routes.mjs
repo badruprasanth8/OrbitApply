@@ -362,7 +362,8 @@ export function registerHiringRoutes(app) {
   app.post('/api/hiring/documents', route('ingest document', async (req, res) => {
     const data = body(z.object({
       fileName: z.string().trim().min(1).max(255),
-      base64: z.string().min(1).max(17_000_000).regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/),
+      base64: z.string().min(1).max(17_000_000)
+        .refine((value) => /^[A-Za-z0-9+/]*={0,2}$/.test(value) && value.length % 4 === 0),
       vendorId: z.string().min(1).optional(),
       requisitionId: z.string().min(1).optional(),
       rate: rateSchema.optional(),
