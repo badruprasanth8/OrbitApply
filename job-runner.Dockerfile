@@ -1,4 +1,4 @@
-# OrbitApply job-runner ? isolated browser automation worker pool
+# resume-scan job-runner ? isolated browser automation worker pool
 FROM node:20-slim
 WORKDIR /app
 COPY package.json package-lock.json ./
@@ -23,4 +23,4 @@ COPY job-runner ./job-runner
 COPY resume-scan.config.toml ./
 USER node
 # Workers consume DBOS jobs; in open-core single-host this container is optional.
-CMD ["node", "-e", "console.log('job-runner pool online ? consuming via backend at', process.env.ORBITAPPLY_BACKEND_URL || 'http://backend:4177'); setInterval(()=>{}, 60000)"]
+CMD ["node", "-e", "console.log('job-runner pool online ? consuming via backend at', process.env.RESUMESCAN_BACKEND_URL || 'http://backend:4177'); setInterval(()=>{}, 60000)"]

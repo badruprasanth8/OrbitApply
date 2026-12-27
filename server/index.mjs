@@ -81,7 +81,7 @@ function ensureDataDir() {
 }
 
 const allowedBackendHostnames = new Set(
-  (process.env.ORBITAPPLY_ALLOWED_HOSTS ?? 'localhost,127.0.0.1,::1,0.0.0.0,backend,host.docker.internal')
+  (process.env.RESUMESCAN_ALLOWED_HOSTS ?? 'localhost,127.0.0.1,::1,0.0.0.0,backend,host.docker.internal')
     .split(',')
     .map((host) => host.trim().toLowerCase())
     .filter(Boolean),
@@ -1643,9 +1643,9 @@ export function createApp() {
         return { ok: false, status: 0, error: String(err?.message ?? err).slice(0, 120) };
       }
     };
-    const frontendUrl = process.env.ORBITAPPLY_FRONTEND_URL || config.services.frontend_url;
-    const backendUrl = process.env.ORBITAPPLY_BACKEND_URL || config.services.backend_url;
-    const modelServerUrl = process.env.ORBITAPPLY_MODEL_SERVER_URL || config.services.model_server_url;
+    const frontendUrl = process.env.RESUMESCAN_FRONTEND_URL || config.services.frontend_url;
+    const backendUrl = process.env.RESUMESCAN_BACKEND_URL || config.services.backend_url;
+    const modelServerUrl = process.env.RESUMESCAN_MODEL_SERVER_URL || config.services.model_server_url;
     const probeModelServer = async () => {
       // Ollama has no /health route; /api/version is its lightweight health surface.
       const version = await probe(modelServerUrl.replace(/\/$/, '') + '/api/version');

@@ -38,14 +38,14 @@ describe('purge & data management controls', () => {
 
   it('purge-sandbox deletes temp-inbox credentials but keeps real ones', async () => {
     // seed one sandbox + one real credential
-    await post('/api/vault/credentials', { portalHost: 'myworkdayjobs.com', company: 'SandboxCo', username: 'orbit_abc123@temp.orbitapply.local', password: 'x'.repeat(18) });
+    await post('/api/vault/credentials', { portalHost: 'myworkdayjobs.com', company: 'SandboxCo', username: 'orbit_abc123@temp.resume-scan.local', password: 'x'.repeat(18) });
     await post('/api/vault/credentials', { portalHost: 'jobs.lever.co', company: 'RealCo', username: 'aram010522@gmail.com', password: 'y'.repeat(18) });
     const result = await post('/api/system/purge-sandbox', { confirm: 'PURGE' });
     expect(result.ok).toBe(true);
     expect(result.credentialsPurged).toBeGreaterThanOrEqual(1);
     const list = await fetch(`${base}/api/vault/credentials`).then((r) => r.json());
     const usernames = (list.credentials ?? []).map((c: { username: string }) => c.username);
-    expect(usernames.some((u: string) => u.includes('@temp.orbitapply.local'))).toBe(false);
+    expect(usernames.some((u: string) => u.includes('@temp.resume-scan.local'))).toBe(false);
     expect(usernames).toContain('aram010522@gmail.com');
   });
 

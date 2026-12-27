@@ -2,7 +2,7 @@ id: fabrication-shield
 version: 1
 lane: privacy-security-data-control
 title: Fabrication shield
-description: Audit resume drafts and bullets against verified profile evidence using OrbitApply's deterministic
+description: Audit resume drafts and bullets against verified profile evidence using resume-scan's deterministic
   digit-token gate and employer verification checks.
 kind: security
 maturity: validated

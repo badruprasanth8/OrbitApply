@@ -1,6 +1,6 @@
 /**
  * Chaos corpus generator — 120 realistic test resumes across every input
- * modality OrbitApply claims to ingest. Deterministic (seeded RNG) so the
+ * modality resume-scan claims to ingest. Deterministic (seeded RNG) so the
  * gauntlet is reproducible. Output: tests/load/corpus/ + manifest.json
  *
  *   40 vector PDFs (Chromium print — real text layer, varied layouts)

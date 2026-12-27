@@ -8,7 +8,7 @@
 
 **resume-scan** is an open-source, local-first AI resume and job-application workspace. It parses resumes locally, measures ATS readiness, renders professional templates, tailors applications against real job descriptions, and assists with portal workflows without silently submitting anything or inventing career facts.
 
-The repository was formerly developed under the name OrbitApply; **resume-scan** is the product/public brand.
+The repository was formerly developed under a different name; **resume-scan** is the product and public brand.
 
 ## Quick start
 

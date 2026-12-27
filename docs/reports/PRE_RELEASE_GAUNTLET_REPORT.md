@@ -127,7 +127,7 @@ node scripts/run-bdd-e2e.mjs               # 92/92 at both viewports
 | Chaos gauntlet | **151/151 — ALL GREEN** (Suite A ingestion, A2 LLM accuracy, B export load, C query load p95 8ms, D injection defense 5/5, E unicode/voice/zero-resume, F extension stress 0 dupes RSS 515→515MB) |
 | Pillar benchmark | **22/22** |
 | Visual audit | **zero defects both viewports** (tray, gallery, palettes, multipage, mirror slider) |
-| `npm run pack` | exit 0 — OrbitApply.exe + all electron files in app.asar |
+| `npm run pack` | exit 0 — resume-scan.exe + all electron files in app.asar |
 
 ---
 

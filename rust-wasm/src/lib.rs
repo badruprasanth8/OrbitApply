@@ -1,4 +1,4 @@
-// OrbitApply scanner engine — pure Rust wasm-bindgen mirror of the
+// resume-scan scanner engine — pure Rust wasm-bindgen mirror of the
 // AssemblyScript scoring functions in wasm/assembly/index.ts.
 // Build: npm run build:wasm:rust (requires wasm-pack / rustc toolchain).
 

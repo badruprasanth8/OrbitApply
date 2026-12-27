@@ -1,4 +1,4 @@
-# OrbitApply model-server ? optional lightweight local inference (Qwen2.5)
+# resume-scan model-server ? optional lightweight local inference (Qwen2.5)
 FROM python:3.11-slim
 WORKDIR /app
 COPY requirements.txt ./

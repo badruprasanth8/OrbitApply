@@ -1,3 +1,25 @@
+# resume-scan v1.1.3 — Release Notes
+
+Date: 2026-12-27
+
+## Evidence-bound match explanations for recruiters
+
+- Hiring matches now carry a **"Why this score"** explanation in plain language, written by the local LLM and verified by the trust shield before it is shown: quoted evidence must appear verbatim in the resume, every number must come from the matcher inputs, no skill may be discussed that the matcher did not evaluate, and claimed gaps must be requirements the matcher actually reported missing. Any violation — or the model being offline — degrades honestly to an exact rule-based explanation.
+- Hide-names mode redacts names, emails, and phone numbers inside explanations, with date-aware redaction that preserves employment and certification dates.
+- Per-job explanation caching: explanations are keyed by requisition, candidate, and privacy mode.
+
+## Branding cleanup
+
+- Completed the rename to **resume-scan**: environment variables are now `RESUMESCAN_*` (legacy `ORBITAPPLY_*` variables still work — they are copied at startup), Docker volumes are `resume-scan-data` / `resume-scan-models`, and all docs, comments, and service metadata use the product name.
+- Note for existing Docker deployments: named volumes were renamed. Migrate with `docker volume create resume-scan-data` and copy, or re-seed — see docs/release-and-security.md.
+
+## Release engineering (v1.1.1–v1.1.3)
+
+- Windows installer builds for the first time (electron-builder 26 / node-gyp 12 toolchain on Node 22 lanes).
+- macOS ships per-architecture dmgs (Apple Silicon + Intel) instead of a universal binary that silently mismatched native modules.
+- Desktop SQLite storage is correct on every platform: the native binding is rebuilt against Electron headers, and the Linux lane builds on ubuntu-22.04 for glibc portability.
+- Container images pass the strict Trivy gate: npm CLI removed from final images, tar upgraded to 8.2.2.
+
 # resume-scan v1.1.0 — Release Notes
 
 Date: 2026-12-27 · Test gate: **768/768 passing (73 files)**
@@ -11,7 +33,7 @@ Date: 2026-12-27 · Test gate: **768/768 passing (73 files)**
 - Added Hiring chooser, page navigation, settings and purge controls, evidence review, responsive pages, and keyboard-accessible candidate drawer.
 - Added an idempotent API-based demo seed, Hiring user/API documentation, architecture notes, and seeded match evidence in the README.
 
-# OrbitApply v1.0 — Release Notes
+# resume-scan v1.0 — Release Notes
 
 Date: 2026-12-23 · Test gate: **317/317 passing (41 files)** · tsc: clean
 
@@ -66,6 +88,6 @@ Date: 2026-12-23 · Test gate: **317/317 passing (41 files)** · tsc: clean
 
 ## Upgrade notes
 
-- `ORBITAPPLY_LLM_PROVIDER` env var now overrides the configured provider (dev/CI).
+- `RESUMESCAN_LLM_PROVIDER` env var now overrides the configured provider (dev/CI).
 - `ORBIT_DATA_DIR` env var relocates the data directory (used by the desktop shell).
 - Backend now serves `dist/` statically when present — set `ORBIT_SERVE_STATIC=0` to disable (tests do this automatically).

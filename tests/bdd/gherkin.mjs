@@ -1,5 +1,5 @@
 /**
- * Minimal honest Gherkin parser — the subset OrbitApply's BDD suite uses:
+ * Minimal honest Gherkin parser — the subset resume-scan's BDD suite uses:
  * Feature / Scenario / Given / When / Then / And (inheriting the previous
  * keyword) / #-comments / blank lines. No cucumber dependency, no magic:
  * the output is plain structured data the runner executes step by step.

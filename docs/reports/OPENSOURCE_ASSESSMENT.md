@@ -1,4 +1,4 @@
-# OrbitApply — Open-Sourcing Assessment
+# resume-scan — Open-Sourcing Assessment
 
 Assessment date: 2026-01 · scope: license fit (EPL-2.0), code security, modularity, size, and readiness gaps.
 
@@ -41,7 +41,7 @@ A real product, not a toy — but small enough for outside contributors to navig
 - Shell `exec` of user input: **0 hits**
 
 **Genuine strengths:**
-- Secrets architecture is correct by design: `orbitapply.config.toml` uses `${ENV_VAR}` interpolation and write round-trips provably preserve placeholders — secrets never touch disk in plaintext config
+- Secrets architecture is correct by design: `resume-scan.config.toml` uses `${ENV_VAR}` interpolation and write round-trips provably preserve placeholders — secrets never touch disk in plaintext config
 - ATS credentials stored encrypted in SQLite (`passwordEnc` + `iv` + `authTag` — AES-GCM shape with a machine-local `.vault-key`)
 - Local-first: resume/PII never leaves the machine except to the portal being applied to
 - CAPTCHA boundary is deliberate: detected, paused, surfaced to human — never bypassed (verified live against Lever)

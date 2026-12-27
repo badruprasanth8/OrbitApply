@@ -1,4 +1,4 @@
-# Contributing to OrbitApply
+# Contributing to resume-scan
 
 Thanks for helping build honest, local-first job-search tooling. This file covers dev setup, the PR workflow, quality gates, and the sign-off rules every contribution needs.
 
@@ -41,7 +41,7 @@ npx vitest run       # the suite must stay green
 ```
 
 - Never mock a capability and present it as live — degrade honestly instead.
-- No user-data dependencies in tests: pin `ORBITAPPLY_LLM_PROVIDER=byo_hbs_paste` for deterministic-layer tests.
+- No user-data dependencies in tests: pin `RESUMESCAN_LLM_PROVIDER=byo_hbs_paste` for deterministic-layer tests.
 - The resume sheet engine (`shared/resumeSheet.mjs`) is shared verbatim by client and server — keep it dependency-free plain ESM. If you change a design key, update `shared/customizationBridge.mjs`, `src/types/resumeCustomization.ts`, the `clampDesignConfig` validators in `src/lib/resumeDesign.ts`, and regenerate presets: `node scripts/gen-template-presets.mjs`.
 
 ## Commit conventions & DCO sign-off
@@ -51,4 +51,4 @@ npx vitest run       # the suite must stay green
 
 ## License
 
-OrbitApply is EPL-2.0 (`SPDX-License-Identifier: EPL-2.0`). By contributing you agree your work is submitted under that license — see `LICENSE`.
+resume-scan is EPL-2.0 (`SPDX-License-Identifier: EPL-2.0`). By contributing you agree your work is submitted under that license — see `LICENSE`.

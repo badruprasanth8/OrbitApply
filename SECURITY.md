@@ -6,9 +6,9 @@ Please do **not** open a public issue for security reports. Use GitHub's **priva
 
 ## Scope
 
-The 1.0.x line receives security fixes. OrbitApply is a local-first application — the highest-impact surfaces are the local API server, the credential vault, and the extension bridge.
+The 1.0.x line receives security fixes. resume-scan is a local-first application — the highest-impact surfaces are the local API server, the credential vault, and the extension bridge.
 
-## How OrbitApply protects your data (current implementation)
+## How resume-scan protects your data (current implementation)
 
 - **Loopback by default** — the API binds `ORBIT_BIND_HOST || 127.0.0.1` (`server/index.mjs`). It is unreachable from LAN or other origins unless you deliberately change the bind host. In `docker-compose.yml`, published ports are `127.0.0.1:`-scoped and the container sets `ORBIT_BIND_HOST=0.0.0.0` so inter-container traffic still works.
 - **Origin gate + CORS allowlist** — every `/api` request is checked against `ALLOWED_ORIGIN` (`server/extension/bridge.mjs`): localhost/127.0.0.1 on any port plus paired `chrome-extension://` IDs. Disallowed browser origins get `403 origin-not-allowed`; CORS never emits a wildcard.

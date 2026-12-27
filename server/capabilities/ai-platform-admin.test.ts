@@ -51,7 +51,7 @@ const SAMPLE_PROFILE = {
 };
 
 const ORIGINAL_DATA_DIR = process.env.ORBIT_DATA_DIR;
-const ORIGINAL_LLM_PROVIDER = process.env.ORBITAPPLY_LLM_PROVIDER;
+const ORIGINAL_LLM_PROVIDER = process.env.RESUMESCAN_LLM_PROVIDER;
 
 describe('ai-platform-admin capability lane', () => {
   let tempDataDir: string;
@@ -60,14 +60,14 @@ describe('ai-platform-admin capability lane', () => {
     resetSessions();
     tempDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-platform-admin-'));
     process.env.ORBIT_DATA_DIR = tempDataDir;
-    process.env.ORBITAPPLY_LLM_PROVIDER = 'byo_hbs_paste';
+    process.env.RESUMESCAN_LLM_PROVIDER = 'byo_hbs_paste';
   });
 
   afterEach(() => {
     if (ORIGINAL_DATA_DIR === undefined) delete process.env.ORBIT_DATA_DIR;
     else process.env.ORBIT_DATA_DIR = ORIGINAL_DATA_DIR;
-    if (ORIGINAL_LLM_PROVIDER === undefined) delete process.env.ORBITAPPLY_LLM_PROVIDER;
-    else process.env.ORBITAPPLY_LLM_PROVIDER = ORIGINAL_LLM_PROVIDER;
+    if (ORIGINAL_LLM_PROVIDER === undefined) delete process.env.RESUMESCAN_LLM_PROVIDER;
+    else process.env.RESUMESCAN_LLM_PROVIDER = ORIGINAL_LLM_PROVIDER;
     fs.rmSync(tempDataDir, { recursive: true, force: true });
   });
 

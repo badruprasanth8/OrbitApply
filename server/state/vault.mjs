@@ -276,7 +276,7 @@ export async function deleteCredential(id) {
 /** Purge sandbox/test credentials — anything minted for the local temp-email
  * sandbox inboxes. Real user credentials are never matched. Returns count. */
 export async function purgeSandboxCredentials() {
-  return { purged: store().deleteWhere((r) => String(r.username ?? '').endsWith('@temp.orbitapply.local')) };
+  return { purged: store().deleteWhere((r) => String(r.username ?? '').endsWith('@temp.resume-scan.local')) };
 }
 
 /** Round-trip helper used by tests: encrypt then decrypt must reproduce the input. */

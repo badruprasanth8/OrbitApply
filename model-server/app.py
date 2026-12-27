@@ -1,5 +1,5 @@
 """
-OrbitApply model-server — optional lightweight local inference service.
+resume-scan model-server — optional lightweight local inference service.
 
 OpenAI-compatible surface for small quantized models (default Qwen2.5-1.5B-Instruct,
 ~1.1 GB). Deliberately dependency-light: if transformers/torch are not installed
@@ -20,10 +20,10 @@ try:
 except ImportError:  # pragma: no cover — gunicorn always has fastapi in this service
     raise
 
-MODEL_ID = os.environ.get("ORBITAPPLY_MODEL", "Qwen/Qwen2.5-1.5B-Instruct")
-MAX_NEW_TOKENS_DEFAULT = int(os.environ.get("ORBITAPPLY_MAX_NEW_TOKENS", "1024"))
+MODEL_ID = os.environ.get("RESUMESCAN_MODEL", "Qwen/Qwen2.5-1.5B-Instruct")
+MAX_NEW_TOKENS_DEFAULT = int(os.environ.get("RESUMESCAN_MAX_NEW_TOKENS", "1024"))
 
-app = FastAPI(title="orbitapply-model-server", version="1.0.0")
+app = FastAPI(title="resume-scan-model-server", version="1.0.0")
 
 _state = {
     "status": "cold",          # cold | loading | ready | degraded
@@ -73,7 +73,7 @@ def _try_load():
 async def health():
     return {
         "ok": True,
-        "service": "orbitapply-model-server",
+        "service": "resume-scan-model-server",
         "status": _state["status"],
         "model": _state["model"],
         "backend": _state["backend"],
@@ -89,7 +89,7 @@ async def list_models():
             {
                 "id": _state["model"],
                 "object": "model",
-                "owned_by": "orbitapply-local",
+                "owned_by": "resume-scan-local",
                 "ready": _state["status"] == "ready",
             }
         ],

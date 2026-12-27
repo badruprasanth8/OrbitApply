@@ -15,7 +15,7 @@ const ACTIONS: PurgeAction[] = [
   {
     id: 'sandbox',
     label: 'Purge Test & Sandbox Data',
-    description: 'Deletes practice-run credentials (@temp.orbitapply.local), sandbox application rows, and test workflow artifacts. Your real profiles, real applications, and saved answers are never touched.',
+    description: 'Deletes practice-run credentials (@temp.resume-scan.local), sandbox application rows, and test workflow artifacts. Your real profiles, real applications, and saved answers are never touched.',
     endpoint: '/api/system/purge-sandbox',
     confirmText: 'Purge all test and sandbox data? Real profiles, real applications, and saved screening answers will be kept.',
     testid: 'purge-sandbox-btn',

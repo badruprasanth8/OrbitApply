@@ -139,8 +139,8 @@ describe('session-scoped MCP resume tools', () => {
     // Pin the zero-cost paste-back provider so the deterministic no-understanding
     // path is exercised without network — with a live LLM the same message is
     // legitimately interpreted by the model instead.
-    const prev = process.env.ORBITAPPLY_LLM_PROVIDER;
-    process.env.ORBITAPPLY_LLM_PROVIDER = 'byo_hbs_paste';
+    const prev = process.env.RESUMESCAN_LLM_PROVIDER;
+    process.env.RESUMESCAN_LLM_PROVIDER = 'byo_hbs_paste';
     try {
       const res = await copilot({
         sessionId: `gib-${Date.now()}`,
@@ -150,8 +150,8 @@ describe('session-scoped MCP resume tools', () => {
       expect(res.json.results).toEqual([]);
       expect(res.json.message).toContain('restyle');
     } finally {
-      if (prev === undefined) delete process.env.ORBITAPPLY_LLM_PROVIDER;
-      else process.env.ORBITAPPLY_LLM_PROVIDER = prev;
+      if (prev === undefined) delete process.env.RESUMESCAN_LLM_PROVIDER;
+      else process.env.RESUMESCAN_LLM_PROVIDER = prev;
     }
   });
 

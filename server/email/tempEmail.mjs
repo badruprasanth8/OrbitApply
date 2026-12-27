@@ -104,7 +104,7 @@ export async function createTempEmail(options = {}) {
     // fall through to local test inbox
   }
 
-  const address = `orbit_${rand}@temp.orbitapply.local`;
+  const address = `orbit_${rand}@temp.resume-scan.local`;
   const inbox = {
     id,
     address,
@@ -143,7 +143,7 @@ export function deliverLocalTestMessage(address, { from, subject, body, otpCode,
   const inbox = [...inboxes.values()].find((i) => i.address.toLowerCase() === String(address).toLowerCase());
   const message = {
     id: `msg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-    from: from ?? 'noreply@ats-test.orbitapply.local',
+    from: from ?? 'noreply@ats-test.resume-scan.local',
     subject: subject ?? 'Your verification code',
     body: body ?? '',
     otpCode: otpCode ?? null,

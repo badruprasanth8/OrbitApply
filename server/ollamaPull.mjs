@@ -7,8 +7,8 @@ import { loadPlatformConfig } from './config/platformConfig.mjs';
 
 /** Resolve the exact endpoint and credentials the local inference provider uses. */
 export function resolveOllamaPullRequest(env = process.env, providerConfig = {}) {
-  const model = env.ORBITAPPLY_LLM_MODEL || providerConfig.model || '';
-  const baseUrl = (env.ORBITAPPLY_LLM_BASE_URL || env.ORBITAPPLY_MODEL_SERVER_URL || providerConfig.base_url || '').replace(/\/$/, '');
+  const model = env.RESUMESCAN_LLM_MODEL || providerConfig.model || '';
+  const baseUrl = (env.RESUMESCAN_LLM_BASE_URL || env.RESUMESCAN_MODEL_SERVER_URL || providerConfig.base_url || '').replace(/\/$/, '');
   const apiKey = providerConfig.api_key || '';
   return {
     model,

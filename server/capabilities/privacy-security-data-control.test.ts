@@ -236,7 +236,7 @@ describe('privacy-security-data-control capability lane', () => {
             portalHost: 'sandbox.myworkdayjobs.com',
             portalFamily: 'workday',
             company: 'SandboxCo',
-            username: 'orbit_1@temp.orbitapply.local',
+            username: 'orbit_1@temp.resume-scan.local',
             createdAt: new Date().toISOString(),
             lastUsedAt: new Date().toISOString(),
             status: 'active',
@@ -342,7 +342,7 @@ describe('privacy-security-data-control capability lane', () => {
         listMemory: async () => [{ id: 'qa-1' }, { id: 'qa-2' }],
         listCredentials: async () => [
           { id: 'c1', username: 'priya@example.com' },
-          { id: 'c2', username: 'orbit_test@temp.orbitapply.local' },
+          { id: 'c2', username: 'orbit_test@temp.resume-scan.local' },
         ],
       },
     });

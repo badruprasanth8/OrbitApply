@@ -112,6 +112,6 @@
   "knownFidelityLimits": [
     "decorative leaf/floral artwork is approximated with original CSS geometry rather than copied image assets",
     "resume placeholder photos and profession-specific sample copy are not copied; user content determines the final density",
-    "education is constrained by OrbitApply's current plain-text profile model rather than a fully structured education-entry model"
+    "education is constrained by resume-scan's current plain-text profile model rather than a fully structured education-entry model"
   ]
 }
