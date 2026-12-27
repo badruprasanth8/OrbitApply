@@ -169,8 +169,13 @@ export function normalizeQuestion(text) {
     .trim()
     .replace(/\s+/g, ' ');
   const tokens = base.split(' ').filter((t) => t && !QUESTION_STOPWORDS.has(t));
+  // join version digits only to canonicalized language tokens: 'c++ 17' and
+  // 'c++17' both become cplusplus17 while distinct versions stay distinct.
+  // arbitrary words must NOT join ('lift 50 pounds' is not a version) —
+  // anything broader would re-key ordinary questions and orphan the answers
+  // already stored under them
   return (tokens.length > 0 ? tokens.join(' ') : base)
-    .replace(/([a-z]) (\d)/g, '$1$2');
+    .replace(/\b(cplusplus|csharp|fsharp) (\d)/g, '$1$2');
 }
 
 /** Pure cosine similarity — exported for unit tests. */

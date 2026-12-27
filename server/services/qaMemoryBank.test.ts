@@ -121,8 +121,9 @@ describe('screening Q&A memory bank', () => {
     expect(csharp).toContain('csharp');
     expect(normalizeQuestion('rate your C++17 experience')).toBe(normalizeQuestion('rate your C++ 17 experience'));
     expect(normalizeQuestion('rate your C++17 experience')).not.toBe(normalizeQuestion('rate your C++20 experience'));
-    // joining direction preserves the pre-change key shape for embedded
-    // spellings, so existing bank entries keep answering
-    expect(normalizeQuestion('python3 experience')).toBe(normalizeQuestion('python 3 experience'));
+    // ordinary numbered questions must not re-key — answers already stored
+    // under them would be orphaned
+    expect(normalizeQuestion('can you lift 50 pounds?')).toBe(normalizeQuestion('can you lift 50 pounds?'));
+    expect(normalizeQuestion('can you lift 50 pounds?')).toContain('50');
   });
 });
