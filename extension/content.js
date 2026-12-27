@@ -523,8 +523,15 @@
     }
   }
 
+  // dismissal persists per-host for the life of this tab — a user who
+  // dismissed the button must never see it re-mount over the SPA's constant
+  // DOM mutations; a new tab or the side panel restores the affordance
+  function fabDismissed() {
+    try { return sessionStorage.getItem('orbit-fab-dismissed:' + location.host) === '1'; } catch { return false; }
+  }
+
   function mountButton() {
-    if (document.getElementById('orbit-copilot-fab') || !formPresent()) return;
+    if (document.getElementById('orbit-copilot-fab') || !formPresent() || fabDismissed()) return;
     const fab = document.createElement('div');
     fab.id = 'orbit-copilot-fab';
     fab.innerHTML = `
@@ -540,6 +547,7 @@
 
     fab.querySelector('.orbit-fab-close').addEventListener('click', (ev) => {
       ev.stopPropagation();
+      try { sessionStorage.setItem('orbit-fab-dismissed:' + location.host, '1'); } catch { /* storage unavailable — removal still applies for this mount */ }
       fab.remove();
     });
 
