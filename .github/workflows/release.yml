@@ -181,27 +181,12 @@ jobs:
 
       # npm ci on the arm64 runner installs only arm64 native binaries (os/cpu
       # filtering on optional deps). The x64 dmg needs the Intel binaries in
-      # node_modules as well — force-install them at the exact lockfile versions.
+      # node_modules as well — same script local dist:mac builds use, so CI
+      # and local packaging cannot diverge.
       - name: Install x64 native binaries for the Intel dmg
         if: ${{ matrix.name == 'macOS' }}
         shell: bash
-        run: |
-          set -euo pipefail
-          SPECS=$(node -e "
-            const lock = require('./package-lock.json');
-            for (const p of ['@img/sharp-darwin-x64','@img/sharp-libvips-darwin-x64','@napi-rs/canvas-darwin-x64']) {
-              const e = lock.packages['node_modules/' + p];
-              if (e) console.log(p + '@' + e.version);
-            }
-          ")
-          echo "installing: $SPECS"
-          # shellcheck disable=SC2086
-          npm install --no-save --force $SPECS
-          for spec in $SPECS; do
-            name="${spec%@*}"
-            test -d "node_modules/$name" || { echo "MISSING: $name"; exit 1; }
-          done
-          ls node_modules/@img/sharp-darwin-x64/lib/*.node
+        run: node scripts/install-mac-x64-natives.mjs
 
       - name: Build frontend (wasm + typecheck + vite)
         run: npm run build:vite
