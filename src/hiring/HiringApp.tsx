@@ -3,6 +3,7 @@ import type { Persona } from '../lib/persona';
 import { HiringIcon, type HiringIconName } from './icons';
 import { WorkspaceSwitch } from './WorkspaceSwitch';
 import { getHiringStatus } from './api';
+import { readPinnedJds, type PinnedJd } from './Cockpit';
 import type { HiringPage, HiringStatus } from './types';
 
 export type { HiringPage } from './types';
@@ -16,6 +17,7 @@ const RAIL: Array<{ id: HiringPage; label: string; icon: HiringIconName }> = [
   { id: 'jds', label: 'JDs', icon: 'jds' },
   { id: 'people', label: 'People', icon: 'people' },
   { id: 'matches', label: 'Matches', icon: 'matches' },
+  { id: 'cockpit', label: 'Cockpit', icon: 'matches' },
   { id: 'vendors', label: 'Vendors', icon: 'vendors' },
   { id: 'audit', label: 'Audit log', icon: 'audit' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
@@ -31,12 +33,19 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
   const [hideNames, setHideNames] = useState(() => window.localStorage.getItem(HIDE_NAMES_KEY) === 'true');
   const [target, setTarget] = useState('');
   const [status, setStatus] = useState<HiringStatus | null>(null);
+  const [pins, setPins] = useState<PinnedJd[]>(readPinnedJds);
   const [statusError, setStatusError] = useState('');
   useEffect(() => {
     let active = true;
     void getHiringStatus().then((result) => { if (active) setStatus(result); })
       .catch((cause: Error) => { if (active) setStatusError(cause.message); });
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const sync = () => setPins(readPinnedJds());
+    window.addEventListener('hiring-pins-changed', sync);
+    return () => window.removeEventListener('hiring-pins-changed', sync);
   }, []);
 
   useEffect(() => {
@@ -52,6 +61,21 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
       <header className="h-14 shrink-0 flex items-center gap-3 border-b border-[#E2E8F0] bg-white px-4">
         <span className="text-sm font-semibold">resume-scan</span>
         <WorkspaceSwitch persona="employer" onSwitch={onSwitch} />
+        {pins.length > 0 && (
+          <div className="flex items-center gap-1.5 overflow-x-auto" aria-label="Pinned JDs">
+            {pins.map((pin) => (
+              <button
+                key={pin.id}
+                type="button"
+                onClick={() => { setPage('cockpit'); setTarget(pin.id); }}
+                className="flex items-center gap-1 whitespace-nowrap rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 py-0.5 text-xs text-[#0F172A] hover:border-[#0052CC]"
+                title={`Open cockpit for ${pin.title}`}
+              >
+                <HiringIcon name="matches" size={11} />{pin.title}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
       {status?.available ? (
         <div className="flex-1 min-h-0 flex">
@@ -85,7 +109,7 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
                   hideNames={hideNames}
                   setHideNames={setHideNames}
                   status={status}
-                  initialRequisitionId={page === 'matches' ? target : undefined}
+                  initialRequisitionId={page === 'matches' || page === 'cockpit' ? target : undefined}
                   initialProjectId={page === 'jds' ? target : undefined}
                   initialTab={page === 'people' && target === 'duplicates' ? 'duplicates' : 'all'}
                 />

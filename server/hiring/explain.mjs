@@ -13,9 +13,10 @@ const digitTokens = (s) => String(s).match(/(?<![A-Za-z0-9])\d+(?:[.,]\d+)*%?(?!
 function digitsCloaked(output, inputJson) {
   // every numeric token in the output must exist as a standalone token in
   // the input facts — a substring test would let the 8 in "K8s" satisfy a
-  // fabricated "8 years" claim
+  // fabricated "8 years" claim. A trailing % is a unit annotation on the
+  // same number, not a different claim, so both forms are accepted.
   const input = new Set(digitTokens(inputJson));
-  return digitTokens(output).every((tok) => input.has(tok));
+  return digitTokens(output).every((tok) => input.has(tok) || (tok.endsWith('%') && input.has(tok.slice(0, -1))));
 }
 
 function quotesVerbatim(quotes, resumeText) {
@@ -43,7 +44,7 @@ function scopeSet(items, notFound) {
 // (TypeScript, React, Kubernetes) and all-caps abbreviations (AWS, SQL, CI/CD).
 // Normal English prose is lowercase mid-sentence, so anything capitalized there
 // must be a fact the matcher provided — otherwise it is an invented claim.
-function unsupportedSkillTokens(prose, factsJson) {
+export function unsupportedSkillTokens(prose, factsJson) {
   const factsLower = factsJson.toLowerCase();
   const violations = [];
   const cleaned = String(prose).replace(/["'()[\]{}:;]/g, ' ');
@@ -100,6 +101,25 @@ export function buildRulesExplanation({ score, items = [], notFound = [], gates 
   };
 }
 
+export function lenientJsonParse(text) {
+  const cleaned = String(text).replace(/^```(?:json)?|```$/gm, '').trim();
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    // small models often wrap the JSON object in prose — extract the outermost braces
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start >= 0 && end > start) {
+      try {
+        return JSON.parse(cleaned.slice(start, end + 1));
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+}
+
 export async function explainMatch({ score, items = [], notFound = [], gates = [], gateStatus, resumeText, jdTitle }, { chat = chatCompletion } = {}) {
   const fallback = () => buildRulesExplanation({ score, items, notFound, gates, gateStatus });
 
@@ -147,13 +167,8 @@ export async function explainMatch({ score, items = [], notFound = [], gates = [
   }
   if (!llm?.ok || !llm.content) return { ...fallback(), llmError: llm?.error ?? 'no content' };
 
-  let parsed;
-  try {
-    const text = llm.content.replace(/^```(?:json)?|```$/gm, '').trim();
-    parsed = JSON.parse(text);
-  } catch {
-    return { ...fallback(), llmError: 'unparseable llm output' };
-  }
+  const parsed = lenientJsonParse(llm.content);
+  if (!parsed) return { ...fallback(), llmError: 'unparseable llm output' };
 
   const summary = typeof parsed.summary === 'string' ? parsed.summary.slice(0, 1200) : '';
   const strengths = Array.isArray(parsed.strengths) ? parsed.strengths.slice(0, 6) : [];
