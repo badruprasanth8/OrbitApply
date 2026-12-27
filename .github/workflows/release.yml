@@ -157,9 +157,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Node 22 here deliberately: electron-builder 26 pulls @electron/rebuild 4.x,
+      # which requires Node >=22.12 for the native-rebuild toolchain. This is only
+      # the build-time toolchain — the desktop runtime is Electron's embedded Node.
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install dependencies

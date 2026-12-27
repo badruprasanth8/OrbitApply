@@ -65,7 +65,7 @@
     "autoprefixer": "10.4.21",
     "concurrently": "9.1.2",
     "electron": "35.1.5",
-    "electron-builder": "^25.1.8",
+    "electron-builder": "^26.18.0",
     "lightningcss": "1.33.0",
     "postcss": "8.5.3",
     "tailwindcss": "3.4.17",
@@ -74,7 +74,7 @@
     "vitest": "3.2.7",
     "wait-on": "8.0.3"
   },
-  "description": "Local-first job-search automation platform \u2014 tailored resumes, guided application workflow, zero data leaves your machine without approval.",
+  "description": "Local-first job-search automation platform — tailored resumes, guided application workflow, zero data leaves your machine without approval.",
   "author": "resume-scan",
   "overrides": {
     "onnxruntime-node": {
