@@ -32,8 +32,6 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
   const [target, setTarget] = useState('');
   const [status, setStatus] = useState<HiringStatus | null>(null);
   const [statusError, setStatusError] = useState('');
-  const current = RAIL.find((r) => r.id === page)!;
-
   useEffect(() => {
     let active = true;
     void getHiringStatus().then((result) => { if (active) setStatus(result); })
@@ -76,7 +74,6 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
             ))}
           </nav>
           <main className="flex-1 min-w-0 overflow-auto p-6">
-            <h1 className="text-lg font-semibold">{current.label}</h1>
             <Suspense fallback={<p role="status" className="mt-4 text-sm text-[#475569]"><HiringIcon name="busy" className="mr-2 inline animate-spin" />Loading Hiring page…</p>}>
               <div className="mt-4">
                 <HiringPages

@@ -4,7 +4,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import { extractJobDetailsFromJd } from '../ai/jdCurator.mjs';
 import { HIRING_SCHEMA_VERSION } from './schema.mjs';
-import { audit, dataDir, getHiringDb, hiringDbPath, hiringStatus, HiringUnavailableError, newId, now, _resetHiringDbForTests } from './store.mjs';
+import { audit, closeHiringDb, dataDir, getHiringDb, hiringDbPath, hiringStatus, HiringUnavailableError, newId, now } from './store.mjs';
 import { decideIdentity, extractContacts, guessName, nameKey } from './identity.mjs';
 import { extractTextFromFile } from '../services/resumeFileExtractor.mjs';
 import { ENGINE_VERSION, matchResume } from './match.mjs';
@@ -148,6 +148,58 @@ function redactContacts(text) {
   return value;
 }
 
+export function candidateLabel(id) {
+  return `Candidate ${String(id).replace(/^cand_/, '').slice(0, 8)}`;
+}
+
+function redactCandidateName(text, displayName) {
+  let value = redactContacts(text);
+  const tokens = String(displayName ?? '').split(/\s+/)
+    .filter((token) => (token.match(/\p{L}/gu) ?? []).length >= 2);
+  for (const token of tokens) {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    value = value.replace(new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'giu'), '[redacted]');
+  }
+  return value;
+}
+
+function matchGateRank(status) {
+  return status === 'fail' ? 2 : 0;
+}
+
+function buildMatchInput(candidate, requisition) {
+  return {
+    candidateId: candidate.candidateId,
+    requisitionId: requisition.id,
+    documentId: candidate.documentId,
+    revision: requisition.revision,
+    text: candidate.text,
+    requirements: JSON.parse(requisition.requirements),
+    gates: JSON.parse(requisition.gates),
+    facts: typeof candidate.facts === 'string' ? JSON.parse(candidate.facts) : candidate.facts,
+    rate: candidate.rateAmount == null ? null : {
+      amount: candidate.rateAmount,
+      currency: candidate.rateCurrency,
+      period: candidate.ratePeriod,
+    },
+  };
+}
+
+const MATCH_UPSERT_SQL = `INSERT INTO matches
+  (requisitionId, candidateId, documentId, requisitionRevision, engineVersion, score, gateRank, result, createdAt)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  ON CONFLICT(requisitionId, candidateId) DO UPDATE SET
+    documentId = excluded.documentId, requisitionRevision = excluded.requisitionRevision,
+    engineVersion = excluded.engineVersion, score = excluded.score, gateRank = excluded.gateRank,
+    result = excluded.result, createdAt = excluded.createdAt`;
+
+function matchInsertArgs(input, result) {
+  return [
+    input.requisitionId, input.candidateId, input.documentId, input.revision, ENGINE_VERSION,
+    result.score, matchGateRank(result.gateStatus), JSON.stringify(result), now(),
+  ];
+}
+
 function createSubmissionTx(db, { candidateId, requisitionId, vendorId = null, rate = null }) {
   const exists = db.prepare(`SELECT id FROM submissions
     WHERE candidateId = ? AND requisitionId = ? AND IFNULL(vendorId, '') = IFNULL(?, '')`)
@@ -162,11 +214,40 @@ function createSubmissionTx(db, { candidateId, requisitionId, vendorId = null, r
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(id, candidateId, requisitionId, vendorId, rate?.amount ?? null, rate?.currency ?? null, rate?.period ?? null,
       owner ? 0 : 1, timestamp, timestamp);
-  if (!owner) db.prepare('DELETE FROM matches WHERE candidateId = ? AND requisitionId = ?').run(candidateId, requisitionId);
   return {
     submission: db.prepare('SELECT * FROM submissions WHERE id = ?').get(id),
     ownerConflict: owner ? { submissionId: owner.id, vendorId: owner.vendorId } : undefined,
   };
+}
+
+function refreshMatches(db, { candidateId, requisitionId }) {
+  const requisitionFilter = requisitionId ? 'AND m.requisitionId = ?' : '';
+  const values = requisitionId ? [candidateId, requisitionId] : [candidateId];
+  const rows = db.prepare(`SELECT r.*, c.id AS candidateId, c.facts, d.id AS documentId, d.text,
+      s.rateAmount, s.rateCurrency, s.ratePeriod
+    FROM matches m
+    JOIN requisitions r ON r.id = m.requisitionId
+    JOIN candidates c ON c.id = m.candidateId
+    JOIN documents d ON d.candidateId = c.id AND d.rowid = (
+      SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+      ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
+    )
+    LEFT JOIN submissions s ON s.candidateId = c.id AND s.requisitionId = r.id AND s.isOwner = 1
+    WHERE m.candidateId = ? ${requisitionFilter}
+    ORDER BY r.id`).all(...values);
+  const updates = [];
+  for (const row of rows) {
+    const input = buildMatchInput(row, row);
+    if (input.requirements.length === 0) continue;
+    updates.push({ input, result: matchResume(input) });
+  }
+  if (updates.length) {
+    db.transaction(() => {
+      const upsert = db.prepare(MATCH_UPSERT_SQL);
+      for (const { input, result } of updates) upsert.run(...matchInsertArgs(input, result));
+    })();
+  }
+  return updates.length;
 }
 
 function createStructureRoutes(app, config) {
@@ -309,6 +390,9 @@ export function registerHiringRoutes(app) {
         })();
         submission = result.submission;
       }
+      if (submission?.isOwner && data.rate) {
+        refreshMatches(db, { candidateId: duplicate.candidateId, requisitionId: data.requisitionId });
+      }
       return res.json({ ok: true, status: 'duplicate-file', candidateId: duplicate.candidateId, documentId: duplicate.id, ...(submission ? { submission } : {}), injectionMarkers: extraction.injectionMarkers ?? [] });
     }
 
@@ -351,6 +435,7 @@ export function registerHiringRoutes(app) {
       return true;
     });
     result();
+    if (submission?.isOwner && data.rate) refreshMatches(db, { candidateId, requisitionId: data.requisitionId });
     res.status(201).json({
       ok: true, status, candidateId, documentId, ...(submission ? { submission } : {}),
       injectionMarkers: extraction.injectionMarkers ?? [],
@@ -408,7 +493,6 @@ export function registerHiringRoutes(app) {
       db.prepare('UPDATE documents SET candidateId = ?, reviewReason = NULL, reviewCandidateId = NULL WHERE candidateId = ?')
         .run(into, from);
       db.prepare('UPDATE documents SET reviewReason = NULL, reviewCandidateId = NULL WHERE id = ?').run(documentId);
-      db.prepare('DELETE FROM matches WHERE candidateId = ?').run(into);
       for (const [requisitionId, owner] of electedOwner) {
         const chosen = db.prepare(`SELECT id FROM submissions WHERE candidateId = ? AND requisitionId = ?
           AND IFNULL(vendorId, '') = IFNULL(?, '')`).get(into, requisitionId, owner.vendorId);
@@ -418,6 +502,7 @@ export function registerHiringRoutes(app) {
       db.prepare('DELETE FROM candidates WHERE id = ?').run(from);
       audit(db, 'candidate.merge', 'candidate', into, { from, into });
     })();
+    refreshMatches(db, { candidateId: into });
     res.json({ ok: true, candidateId: into });
   }));
 
@@ -450,6 +535,9 @@ export function registerHiringRoutes(app) {
       });
       return result;
     })();
+    if (created.submission.isOwner && data.rate) {
+      refreshMatches(db, { candidateId: data.candidateId, requisitionId: data.requisitionId });
+    }
     res.status(201).json({ ok: true, ...created });
   }));
 
@@ -480,12 +568,14 @@ export function registerHiringRoutes(app) {
       values.push(now(), id);
       db.transaction(() => {
         db.prepare(`UPDATE submissions SET ${updates.join(', ')} WHERE id = ?`).run(...values);
-        db.prepare('DELETE FROM matches WHERE candidateId = ? AND requisitionId = ?').run(old.candidateId, old.requisitionId);
         if (data.stage && data.stage !== old.stage) {
           audit(db, 'submission.stage', 'submission', id, { from: old.stage, to: data.stage });
         }
         if (rateChanged) audit(db, 'submission.rate', 'submission', id, { fields: ['rate'] });
       })();
+    }
+    if (rateChanged && old.isOwner) {
+      refreshMatches(db, { candidateId: old.candidateId, requisitionId: old.requisitionId });
     }
     res.json({ ok: true, submission: db.prepare('SELECT * FROM submissions WHERE id = ?').get(id) });
   }));
@@ -508,6 +598,7 @@ export function registerHiringRoutes(app) {
         reasonLength: reason.length,
       });
     })();
+    refreshMatches(db, { candidateId: submission.candidateId, requisitionId: submission.requisitionId });
     res.json({ ok: true, submission: db.prepare('SELECT * FROM submissions WHERE id = ?').get(id) });
   }));
 
@@ -540,27 +631,26 @@ export function registerHiringRoutes(app) {
     for (const requisition of requisitions) {
       const requirements = JSON.parse(requisition.requirements);
       if (!requirements.length) continue;
+      const owner = db.prepare(`SELECT rateAmount, rateCurrency, ratePeriod
+        FROM submissions WHERE candidateId = ? AND requisitionId = ? AND isOwner = 1`).get(candidateId, requisition.id);
+      const input = buildMatchInput({
+        candidateId,
+        documentId: document.id,
+        text: document.text,
+        facts: candidate.facts,
+        rateAmount: owner?.rateAmount ?? null,
+        rateCurrency: owner?.rateCurrency ?? null,
+        ratePeriod: owner?.ratePeriod ?? null,
+      }, requisition);
       const existing = cached.get(requisition.id);
       let result;
       if (existing && existing.documentId === document.id && existing.requisitionRevision === requisition.revision
         && existing.engineVersion === ENGINE_VERSION) {
         result = JSON.parse(existing.result);
+        if (existing.gateRank !== matchGateRank(result.gateStatus)) pendingWrites.push({ input, result });
       } else {
-        const owner = db.prepare(`SELECT rateAmount AS amount, rateCurrency AS currency, ratePeriod AS period
-          FROM submissions WHERE candidateId = ? AND requisitionId = ? AND isOwner = 1`).get(candidateId, requisition.id);
-        result = matchResume({
-          text: document.text,
-          requirements,
-          gates: JSON.parse(requisition.gates),
-          facts: JSON.parse(candidate.facts),
-          rate: owner?.amount == null ? null : owner,
-        });
-        pendingWrites.push({
-          requisitionId: requisition.id,
-          revision: requisition.revision,
-          result,
-          gateRank: result.gateStatus === 'pass' ? 0 : result.gateStatus === 'unknown' ? 1 : 2,
-        });
+        result = matchResume(input);
+        pendingWrites.push({ input, result });
       }
       results.push({
         requisitionId: requisition.id,
@@ -574,22 +664,13 @@ export function registerHiringRoutes(app) {
     }
     if (pendingWrites.length) {
       db.transaction(() => {
-        const insert = db.prepare(`INSERT INTO matches
-          (requisitionId, candidateId, documentId, requisitionRevision, engineVersion, score, gateRank, result, createdAt)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-          ON CONFLICT(requisitionId, candidateId) DO UPDATE SET documentId = excluded.documentId,
-            requisitionRevision = excluded.requisitionRevision, engineVersion = excluded.engineVersion,
-            score = excluded.score, gateRank = excluded.gateRank, result = excluded.result, createdAt = excluded.createdAt`);
-        for (const item of pendingWrites) {
-          insert.run(item.requisitionId, candidateId, document.id, item.revision, ENGINE_VERSION, item.result.score,
-            item.gateRank, JSON.stringify(item.result), now());
-        }
+        const upsert = db.prepare(MATCH_UPSERT_SQL);
+        for (const item of pendingWrites) upsert.run(...matchInsertArgs(item.input, item.result));
       })();
     }
     results.sort((a, b) => {
-      const aRank = a.gateStatus === 'pass' ? 0 : a.gateStatus === 'unknown' ? 1 : 2;
-      const bRank = b.gateStatus === 'pass' ? 0 : b.gateStatus === 'unknown' ? 1 : 2;
-      return aRank - bRank || (b.score ?? -1) - (a.score ?? -1) || a.requisitionId.localeCompare(b.requisitionId);
+      return matchGateRank(a.gateStatus) - matchGateRank(b.gateStatus)
+        || (b.score ?? -1) - (a.score ?? -1) || a.requisitionId.localeCompare(b.requisitionId);
     });
     res.json({ ok: true, items: results.slice(0, 20) });
   }));
@@ -708,10 +789,10 @@ export function registerHiringRoutes(app) {
       values.push(now(), id);
       db.transaction(() => {
         db.prepare(`UPDATE candidates SET ${updates.join(', ')} WHERE id = ?`).run(...values);
-        if (fields.includes('facts')) db.prepare('DELETE FROM matches WHERE candidateId = ?').run(id);
         audit(db, 'candidate.update', 'candidate', id, { fields });
       })();
     }
+    if (fields.includes('facts')) refreshMatches(db, { candidateId: id });
     const candidate = db.prepare('SELECT * FROM candidates WHERE id = ?').get(id);
     res.json({ ok: true, candidate: { ...candidate, facts: JSON.parse(candidate.facts) } });
   }));
@@ -733,7 +814,7 @@ export function registerHiringRoutes(app) {
   app.post('/api/hiring/purge-all', route('purge all Hiring data', (req, res) => {
     if (req.body?.confirm !== 'PURGE') fail(409, 'confirmation-required', 'confirmation required — send { confirm: "PURGE" } to proceed');
     const dbPath = hiringDbPath();
-    _resetHiringDbForTests();
+    closeHiringDb();
     for (const suffix of ['', '-wal', '-shm']) fs.rmSync(`${dbPath}${suffix}`, { force: true });
     fs.mkdirSync(dataDir(), { recursive: true });
     getHiringDb();
@@ -751,15 +832,17 @@ export function registerHiringRoutes(app) {
         FROM submissions s JOIN candidates c ON c.id = s.candidateId
         JOIN matches m ON m.candidateId = s.candidateId AND m.requisitionId = s.requisitionId
         LEFT JOIN vendors v ON v.id = s.vendorId
-        WHERE s.requisitionId = ? AND s.isOwner = 1 AND s.stage IN ('shortlisted','interview','offer','placed')
-        ORDER BY m.gateRank ASC, m.score DESC, c.id ASC`).all(requisitionId);
+        WHERE s.requisitionId = ? AND s.isOwner = 1 AND c.archivedAt IS NULL
+          AND s.stage IN ('shortlisted','interview','offer','placed')
+        ORDER BY CASE WHEN json_extract(m.result, '$.gateStatus') = 'fail' THEN 2 ELSE 0 END,
+          m.score DESC, c.id ASC`).all(requisitionId);
       const output = matches.map((row, index) => {
         const result = JSON.parse(row.result);
         const evidence = result.items.flatMap((item) => item.evidence.map((quote) =>
-          `Line ${quote.line}: "${hideNames ? redactContacts(quote.quote) : quote.quote}"`)).join('\n');
+          `Line ${quote.line}: "${hideNames ? redactCandidateName(quote.quote, row.displayName) : quote.quote}"`)).join('\n');
         return [
           index + 1,
-          hideNames ? `Candidate ${row.candidateId.slice(0, 8)}` : row.displayName,
+          hideNames ? candidateLabel(row.candidateId) : row.displayName,
           row.score,
           result.gateStatus,
           result.items.filter((item) => item.found).map((item) => item.skill).join('; '),
@@ -897,47 +980,29 @@ export function registerHiringRoutes(app) {
       ) LEFT JOIN submissions s ON s.candidateId = c.id AND s.requisitionId = ? AND s.isOwner = 1
       WHERE c.archivedAt IS NULL`).all(id);
     const previous = new Map(db.prepare(`SELECT candidateId, documentId, requisitionRevision, engineVersion
-      FROM matches WHERE requisitionId = ?`).all(id).map((row) => [row.candidateId, row]));
+      , gateRank, result FROM matches WHERE requisitionId = ?`).all(id).map((row) => [row.candidateId, row]));
     const computed = [];
+    const rankUpdates = [];
     let reused = 0;
     for (const candidate of candidates) {
       const cached = previous.get(candidate.candidateId);
       if (cached && cached.documentId === candidate.documentId
         && cached.requisitionRevision === requisition.revision && cached.engineVersion === ENGINE_VERSION) {
         reused += 1;
+        const expectedRank = matchGateRank(JSON.parse(cached.result).gateStatus);
+        if (cached.gateRank !== expectedRank) rankUpdates.push({ candidateId: candidate.candidateId, gateRank: expectedRank });
         continue;
       }
-      const rate = candidate.rateAmount == null ? null : {
-        amount: candidate.rateAmount, currency: candidate.rateCurrency, period: candidate.ratePeriod,
-      };
-      const result = matchResume({
-        text: candidate.text,
-        requirements,
-        gates: JSON.parse(requisition.gates),
-        facts: JSON.parse(candidate.facts),
-        rate,
-      });
-      computed.push({
-        candidateId: candidate.candidateId,
-        documentId: candidate.documentId,
-        result,
-        gateRank: result.gateStatus === 'pass' ? 0 : result.gateStatus === 'unknown' ? 1 : 2,
-      });
+      const input = buildMatchInput(candidate, requisition);
+      computed.push({ input, result: matchResume(input) });
     }
     db.transaction(() => {
-      const insert = db.prepare(`INSERT INTO matches
-        (requisitionId, candidateId, documentId, requisitionRevision, engineVersion, score, gateRank, result, createdAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(requisitionId, candidateId) DO UPDATE SET
-          documentId = excluded.documentId, requisitionRevision = excluded.requisitionRevision,
-          engineVersion = excluded.engineVersion, score = excluded.score, gateRank = excluded.gateRank,
-          result = excluded.result, createdAt = excluded.createdAt`);
+      const upsert = db.prepare(MATCH_UPSERT_SQL);
       for (let index = 0; index < computed.length; index += 500) {
-        for (const row of computed.slice(index, index + 500)) {
-          insert.run(id, row.candidateId, row.documentId, requisition.revision, ENGINE_VERSION,
-            row.result.score, row.gateRank, JSON.stringify(row.result), now());
-        }
+        for (const row of computed.slice(index, index + 500)) upsert.run(...matchInsertArgs(row.input, row.result));
       }
+      const updateRank = db.prepare('UPDATE matches SET gateRank = ? WHERE requisitionId = ? AND candidateId = ?');
+      for (const row of rankUpdates) updateRank.run(row.gateRank, id, row.candidateId);
       audit(db, 'match.run', 'requisition', id, { computed: computed.length, reused, total: candidates.length });
     })();
     res.json({ ok: true, computed: computed.length, reused, total: candidates.length, ms: Math.round(performance.now() - started) });
@@ -955,11 +1020,11 @@ export function registerHiringRoutes(app) {
     const minScore = req.query.minScore === undefined ? null : Number(req.query.minScore);
     if (minScore !== null && (!Number.isFinite(minScore) || minScore < 0 || minScore > 100)) fail(400, 'invalid', 'minScore must be between 0 and 100');
     const submittedOnly = req.query.submittedOnly === '1';
-    const filters = ['m.requisitionId = ?'];
+    const filters = ['m.requisitionId = ?', 'c.archivedAt IS NULL'];
     const values = [id];
     if (gate !== 'all') {
-      filters.push('m.gateRank = ?');
-      values.push(gate === 'pass' ? 0 : gate === 'unknown' ? 1 : 2);
+      filters.push(`json_extract(m.result, '$.gateStatus') = ?`);
+      values.push(gate);
     }
     if (minScore !== null) { filters.push('m.score >= ?'); values.push(minScore); }
     if (submittedOnly) filters.push('s.id IS NOT NULL');
@@ -989,12 +1054,13 @@ export function registerHiringRoutes(app) {
       ) WHERE m.requisitionId = ? AND c.archivedAt IS NULL AND m.requisitionRevision = ?
       AND m.engineVersion = ? AND m.documentId = d.id`).get(id, requisition.revision, ENGINE_VERSION).count;
     const countQuery = `SELECT count(*) AS count FROM matches m
+      JOIN candidates c ON c.id = m.candidateId
       LEFT JOIN submissions s ON s.candidateId = m.candidateId AND s.requisitionId = m.requisitionId AND s.isOwner = 1
       WHERE ${countFilters.join(' AND ')}`;
     const total = db.prepare(countQuery).get(...countValues).count;
     const rows = db.prepare(`SELECT m.*, c.displayName, c.email, d.id AS currentDocumentId, s.id AS submissionId,
       s.stage, s.isOwner, v.name AS vendorName
-      FROM matches m JOIN candidates c ON c.id = m.candidateId
+      FROM matches m JOIN candidates c ON c.id = m.candidateId AND c.archivedAt IS NULL
       JOIN documents d ON d.candidateId = c.id AND d.rowid = (
         SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
         ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1

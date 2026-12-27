@@ -101,7 +101,7 @@ The SQL is already in the file. The table below explains each table.
 | `candidates` | displayName, nameKey, email, phoneKey, `facts` JSON `{location, workAuthorization, availableFrom}` | One row per person |
 | `documents` | candidateId, sha256 UNIQUE, fileName, fileType, text, injectionMarkers JSON, reviewReason, reviewCandidateId | One row per uploaded resume, with an FTS5 index on `text` kept in sync by triggers |
 | `submissions` | candidateId, requisitionId, vendorId?, rate (amount, currency, period), stage, isOwner | Unique per (candidate, JD, vendor); at most one owner per (candidate, JD) |
-| `matches` | PK (requisitionId, candidateId), documentId, requisitionRevision, engineVersion, score, gateRank 0 pass / 1 unknown / 2 fail, result JSON | Cache. A row is **stale** when its revision, engineVersion or documentId differs from the current values. |
+| `matches` | PK (requisitionId, candidateId), documentId, requisitionRevision, engineVersion, score, gateRank 0 pass/unknown / 2 fail: failed gates sort last; pass and unknown rank together by score (schema CHECK remains 0/1/2), result JSON | Cache. A row is **stale** when its revision, engineVersion or documentId differs from the current values. |
 | `audit_log` | seq, at, action, entityType, entityId, detail JSON | Triggers block UPDATE and DELETE |
 
 JSON shapes:
@@ -249,16 +249,16 @@ Stages are `received → shortlisted → interview → offer → placed`, plus `
   - `facts`: from the candidate.
   - `rate`: from the owner submission for this JD, or `null`.
 - Insert or update in a single transaction, in batches of 500.
-- `gateRank`: pass 0, unknown 1, fail 2.
+- `gateRank`: pass 0, unknown 0, fail 2; failed gates sort last; pass and unknown rank together by score.
 - Returns `{ computed, reused, total, ms }`.
 - Audit `match.run` with the counts.
 
-Rate changes on submissions also make rows stale. Simplest fix: delete that JD's match row for the candidate whenever their submission rate changes.
+Changes to the owning submission's rate refresh the existing match row for that candidate and JD. Stage-only changes do not affect matches.
 
 **`GET /api/hiring/requisitions/:id/matches`**
 
 - Query: `gate=all|pass|unknown|fail`, `minScore`, `submittedOnly=1`, `vendorId`, `stage`, `cursor`, `limit≤100`.
-- Order: `gateRank ASC, score DESC, candidateId ASC`. Keyset cursor = base64url `[gateRank, score, candidateId]`. Never use OFFSET.
+- Order: failed gates sort last; pass and unknown rank together by score, then candidate ID. Keyset cursor = base64url `[gateRank, score, candidateId]`. Never use OFFSET.
 - Each row: `{ candidateId, displayName, email, score, gateStatus, gates, items, notFound, documentId, stale, submission?: { id, vendorName, stage, isOwner } }`, where `submission` is the owner submission for this JD if there is one.
 - The response adds `{ fresh: boolean, total }` so the UI can say "results are out of date — re-run".
 
@@ -284,7 +284,7 @@ Rate changes on submissions also make rows stale. Simplest fix: delete that JD's
 |---|---|
 | GET `/api/hiring/candidates` | `q` (FTS5 over document text, OR-ed with a `LIKE` on displayName/email), `vendorId`, `cursor`. Order `(displayName COLLATE NOCASE, id)`. Escape the user's FTS input by quoting each token (`"tok"`). Items add `documentCount`, `hasInjectionMarkers`, `pendingDuplicate`. |
 | GET `/api/hiring/candidates/:id` | Candidate, facts, documents (with text), submissions |
-| PATCH `/api/hiring/candidates/:id` | `{ displayName?, email?, facts?, archived? }`. Changing `facts` deletes this candidate's `matches` rows. Audit `candidate.update` with field names only. |
+| PATCH `/api/hiring/candidates/:id` | `{ displayName?, email?, facts?, archived? }`. Changing `facts` refreshes this candidate's existing `matches` rows. Audit `candidate.update` with field names only. |
 | DELETE `/api/hiring/candidates/:id` | Body `{ confirm: 'PURGE' }`, otherwise 409 (same pattern as `/api/system/purge-applications`). Cascades documents, FTS rows, submissions and matches. Audit `candidate.purge` with `{ documents, submissions }` counts. |
 | POST `/api/hiring/purge-all` | `{ confirm: 'PURGE' }`. Closes the database, deletes `hiring.db` plus its `-wal` and `-shm` files, and reopens an empty database. |
 
@@ -295,7 +295,7 @@ Rate changes on submissions also make rows stale. Simplest fix: delete that JD's
 - **GET `/api/hiring/requisitions/:id/shortlist.csv?hideNames=1`**
   - Rows: owner submissions for this JD in stages shortlisted, interview, offer or placed, joined to their match row.
   - Columns: `rank, candidate, score, gate_status, matched_requirements, evidence, not_found, vendor, stage`.
-  - With `hideNames=1`, `candidate` becomes `Candidate <first 8 chars of id>`, and the `evidence` quotes have emails and phone numbers replaced with `[redacted]`. Use the same regexes as `extractContacts`.
+  - With `hideNames=1`, `candidate` becomes `Candidate <first 8 UUID characters>`, and the `evidence` quotes have candidate-name tokens, emails, and phone numbers replaced with `[redacted]`.
   - Escape CSV cells correctly (quotes, commas, newlines) and prefix any cell starting with `= + - @` with `'` to block formula injection.
   - Audit `export.shortlist` with `{ hideNames, rows }`.
 - **GET `/api/hiring/audit`**: `entityType, cursor` (keyset on `seq DESC`). **GET `/api/hiring/audit.csv`** returns the same rows as CSV.

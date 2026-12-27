@@ -41,8 +41,12 @@ function EmptyState({ title, action, onAction }: { title: string; action: string
   );
 }
 
+function candidateLabel(id: string) {
+  return `Candidate ${id.replace(/^cand_/, '').slice(0, 8)}`;
+}
+
 function PageTitle({ title, description }: { title: string; description?: string }) {
-  return <div className="mb-4"><h2 className="text-base font-semibold">{title}</h2>{description && <p className={`mt-1 ${mutedClass}`}>{description}</p>}</div>;
+  return <div className="mb-4"><h1 className="text-lg font-semibold">{title}</h1>{description && <p className={`mt-1 ${mutedClass}`}>{description}</p>}</div>;
 }
 
 function json(method: string, body?: unknown) {
@@ -597,7 +601,7 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
   if (loading) return <LoadingLine label="Loading people" />;
   return (
     <div className="space-y-4">
-      <PageTitle title="People" description="Upload extracted resume text, review possible duplicates, and manage candidate facts." />
+      <PageTitle title="People" description="Upload resumes (PDF, DOCX, TXT or images), review possible duplicates, and manage candidate facts." />
       {error && <ErrorLine error={error} />}
       <section className={cardClass}>
         <div className="mb-3 flex items-center gap-2"><HiringIcon name="upload" /><h3 className="font-semibold">Upload resumes</h3></div>
@@ -882,7 +886,7 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId }: PageProp
           <tbody>{items.map((match, index) => <Fragment key={match.candidateId}>
             <tr className="border-b border-[#E2E8F0] align-top last:border-0">
               <td className="p-2">{index + 1}</td>
-              <td className="p-2"><button type="button" className="font-medium text-[#0052CC] underline" onClick={() => setExpanded((current) => current === match.candidateId ? '' : match.candidateId)}>{hideNames ? `Candidate ${match.candidateId.slice(0, 8)}` : match.displayName}</button>{match.stale && <p className="text-xs text-amber-700">Stale</p>}</td>
+              <td className="p-2"><button type="button" className="font-medium text-[#0052CC] underline" onClick={() => setExpanded((current) => current === match.candidateId ? '' : match.candidateId)}>{hideNames ? candidateLabel(match.candidateId) : match.displayName}</button>{match.stale && <p className="text-xs text-amber-700">Stale</p>}</td>
               <td className="p-2"><span className="block tabular-nums">{match.score}%</span><span className="mt-1 block h-2 w-24 rounded bg-[#E2E8F0]"><span className="block h-2 rounded bg-[#0052CC]" style={{ width: `${match.score}%` }} /></span></td>
               <td className="p-2"><span title={match.gateStatus} className={`inline-flex items-center gap-1 ${match.gateStatus === 'pass' ? 'text-[#047857]' : match.gateStatus === 'fail' ? 'text-[#B91C1C]' : 'text-[#B45309]'}`}><HiringIcon name={match.gateStatus} />{match.gateStatus}</span>{match.gates.map((item) => <span key={item.gate} title={`${item.gate}: ${item.detail}`} className="ml-1 inline-flex"><HiringIcon name={item.status} size={13} /></span>)}</td>
               <td className="p-2"><div className="flex max-w-56 flex-wrap gap-1">{match.items.filter((item) => item.found).map((item) => <span key={item.skill} className="rounded bg-emerald-50 px-2 py-1 text-xs text-[#047857]">{item.skill}</span>)}{match.notFound.map((skill) => <span key={skill} className="rounded bg-[#F1F5F9] px-2 py-1 text-xs text-[#475569]">{skill} not found</span>)}</div></td>

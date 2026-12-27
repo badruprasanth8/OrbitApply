@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApp } from '../index.mjs';
 import { getHiringDb } from './store.mjs';
+import { candidateLabel } from './routes.mjs';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -237,6 +238,155 @@ describe('Hiring structure and requisition API', () => {
     expect((await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST')).body.computed).toBe(3);
   });
 
+  it('ranks unknown candidates above lower-scoring passing candidates and filters exact gate status', async () => {
+    getHiringDb().prepare('DELETE FROM candidates').run();
+    const suffix = Date.now();
+    const client = (await request('/api/hiring/clients', 'POST', { name: `Gate Client ${suffix}` })).body.client;
+    const project = (await request('/api/hiring/projects', 'POST', { clientId: client.id, name: 'Gate Project' })).body.project;
+    const jd = (await request('/api/hiring/requisitions', 'POST', {
+      projectId: project.id, title: 'Full-stack Engineer', jdText: 'Full-stack engineer.',
+    })).body.requisition;
+    await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', {
+      requirements: ['React', 'TypeScript', 'Node', 'Python', 'SQL'].map((skill) => ({ skill, level: 'nice' })),
+      gates: { locations: ['Remote'] },
+    });
+    const candidates = [
+      { name: 'Unknown Candidate', skills: 'React, TypeScript, Node, Python, SQL' },
+      { name: 'Passing Candidate', skills: 'React, TypeScript, Node', facts: 'Remote' },
+      { name: 'Failing Candidate', skills: 'React, TypeScript, Node, Python, SQL', facts: 'Boston' },
+    ];
+    const uploads = [];
+    for (const [index, candidate] of candidates.entries()) {
+      const uploaded = await request('/api/hiring/documents', 'POST', {
+        fileName: `${candidate.name}.txt`,
+        base64: Buffer.from(`${candidate.name}\n${candidate.name.replaceAll(' ', '').toLowerCase()}-${suffix}-${index}@example.test\nSkills: ${candidate.skills}`).toString('base64'),
+      });
+      uploads.push(uploaded);
+      if (candidate.facts) {
+        await request(`/api/hiring/candidates/${uploaded.body.candidateId}`, 'PATCH', {
+          facts: { location: candidate.facts, workAuthorization: null, availableFrom: null },
+        });
+      }
+    }
+    await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
+    const all = await request(`/api/hiring/requisitions/${jd.id}/matches`);
+    expect(all.body.items.map((row: { candidateId: string; score: number; gateStatus: string }) =>
+      [row.candidateId, row.score, row.gateStatus])).toEqual([
+      [uploads[0].body.candidateId, 100, 'unknown'],
+      [uploads[1].body.candidateId, 60, 'pass'],
+      [uploads[2].body.candidateId, 100, 'fail'],
+    ]);
+    const unknown = await request(`/api/hiring/requisitions/${jd.id}/matches?gate=unknown`);
+    expect(unknown.body.items.map((row: { candidateId: string }) => row.candidateId)).toEqual([uploads[0].body.candidateId]);
+  });
+
+  it('refreshes existing match rows after candidate facts change', async () => {
+    getHiringDb().prepare('DELETE FROM candidates').run();
+    const suffix = Date.now();
+    const client = (await request('/api/hiring/clients', 'POST', { name: `Facts Client ${suffix}` })).body.client;
+    const project = (await request('/api/hiring/projects', 'POST', { clientId: client.id, name: 'Facts Project' })).body.project;
+    const jd = (await request('/api/hiring/requisitions', 'POST', {
+      projectId: project.id, title: 'Remote Engineer', jdText: 'Remote engineer.',
+    })).body.requisition;
+    await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', {
+      requirements: [{ skill: 'React', level: 'must' }], gates: { locations: ['Remote'] },
+    });
+    const uploaded = await request('/api/hiring/documents', 'POST', {
+      fileName: 'facts-candidate.txt',
+      base64: Buffer.from(`Facts Candidate\nfacts-${suffix}@example.test\nReact engineer`).toString('base64'),
+    });
+    await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
+    const before = getHiringDb().prepare('SELECT score, result FROM matches WHERE requisitionId = ? AND candidateId = ?')
+      .get(jd.id, uploaded.body.candidateId);
+    expect(JSON.parse(before.result).gateStatus).toBe('unknown');
+
+    await request(`/api/hiring/candidates/${uploaded.body.candidateId}`, 'PATCH', {
+      facts: { location: 'Remote', workAuthorization: null, availableFrom: null },
+    });
+    const after = getHiringDb().prepare('SELECT score, gateRank, result FROM matches WHERE requisitionId = ? AND candidateId = ?')
+      .get(jd.id, uploaded.body.candidateId);
+    expect(after.score).toBe(before.score);
+    expect(after.gateRank).toBe(0);
+    expect(JSON.parse(after.result).gateStatus).toBe('pass');
+  });
+
+  it('keeps match rows on stage changes and refreshes the owner rate gate', async () => {
+    getHiringDb().prepare('DELETE FROM candidates').run();
+    const suffix = Date.now();
+    const client = (await request('/api/hiring/clients', 'POST', { name: `Rate Client ${suffix}` })).body.client;
+    const project = (await request('/api/hiring/projects', 'POST', { clientId: client.id, name: 'Rate Project' })).body.project;
+    const jd = (await request('/api/hiring/requisitions', 'POST', {
+      projectId: project.id, title: 'Rate-capped Engineer', jdText: 'Engineer with a rate cap.',
+    })).body.requisition;
+    await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', {
+      requirements: [{ skill: 'React', level: 'must' }],
+      gates: { maxRate: { amount: 100, currency: 'USD', period: 'hour' } },
+    });
+    const uploaded = await request('/api/hiring/documents', 'POST', {
+      fileName: 'rate-candidate.txt',
+      base64: Buffer.from(`Rate Candidate\nrate-${suffix}@example.test\nReact engineer`).toString('base64'),
+    });
+    await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
+    const initial = getHiringDb().prepare('SELECT score, result FROM matches WHERE requisitionId = ? AND candidateId = ?')
+      .get(jd.id, uploaded.body.candidateId);
+    expect(JSON.parse(initial.result).gateStatus).toBe('unknown');
+
+    const submission = await request('/api/hiring/submissions', 'POST', {
+      candidateId: uploaded.body.candidateId, requisitionId: jd.id,
+      rate: { amount: 120, currency: 'USD', period: 'hour' },
+    });
+    let row = getHiringDb().prepare('SELECT score, result, createdAt FROM matches WHERE requisitionId = ? AND candidateId = ?')
+      .get(jd.id, uploaded.body.candidateId);
+    expect(JSON.parse(row.result).gateStatus).toBe('fail');
+    expect(row.score).toBe(initial.score);
+    const createdAtBeforeStage = row.createdAt;
+
+    await request(`/api/hiring/submissions/${submission.body.submission.id}`, 'PATCH', { stage: 'shortlisted' });
+    row = getHiringDb().prepare('SELECT score, result, createdAt FROM matches WHERE requisitionId = ? AND candidateId = ?')
+      .get(jd.id, uploaded.body.candidateId);
+    expect(JSON.parse(row.result).gateStatus).toBe('fail');
+    expect(row.score).toBe(initial.score);
+    expect(row.createdAt).toBe(createdAtBeforeStage);
+
+    await request(`/api/hiring/submissions/${submission.body.submission.id}`, 'PATCH', {
+      rate: { amount: 80, currency: 'USD', period: 'hour' },
+    });
+    row = getHiringDb().prepare('SELECT score, gateRank, result FROM matches WHERE requisitionId = ? AND candidateId = ?')
+      .get(jd.id, uploaded.body.candidateId);
+    expect(JSON.parse(row.result).gateStatus).toBe('pass');
+    expect(row.gateRank).toBe(0);
+    expect(row.score).toBe(initial.score);
+  });
+
+  it('excludes archived candidates from match rows, totals, and shortlist CSV', async () => {
+    getHiringDb().prepare('DELETE FROM candidates').run();
+    const suffix = Date.now();
+    const client = (await request('/api/hiring/clients', 'POST', { name: `Archive Client ${suffix}` })).body.client;
+    const project = (await request('/api/hiring/projects', 'POST', { clientId: client.id, name: 'Archive Project' })).body.project;
+    const jd = (await request('/api/hiring/requisitions', 'POST', {
+      projectId: project.id, title: 'Archived Engineer', jdText: 'Engineer.',
+    })).body.requisition;
+    await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', { requirements: [{ skill: 'React', level: 'must' }] });
+    const uploaded = await request('/api/hiring/documents', 'POST', {
+      fileName: 'archived-candidate.txt',
+      base64: Buffer.from(`Archived Candidate\narchive-${suffix}@example.test\nReact engineer`).toString('base64'),
+    });
+    await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
+    const submission = await request('/api/hiring/submissions', 'POST', {
+      candidateId: uploaded.body.candidateId, requisitionId: jd.id,
+    });
+    await request(`/api/hiring/submissions/${submission.body.submission.id}`, 'PATCH', { stage: 'shortlisted' });
+    await request(`/api/hiring/candidates/${uploaded.body.candidateId}`, 'PATCH', { archived: true });
+
+    const matches = await request(`/api/hiring/requisitions/${jd.id}/matches`);
+    expect(matches.body.items).toHaveLength(0);
+    expect(matches.body.total).toBe(0);
+    const csvResponse = await fetch(`${base}/api/hiring/requisitions/${jd.id}/shortlist.csv?hideNames=1`);
+    const csv = await csvResponse.text();
+    expect(csv).not.toContain(candidateLabel(uploaded.body.candidateId));
+    expect(csv).not.toContain('Archived Candidate');
+  });
+
   it('ranks open and draft JDs for a candidate using the cached rule-based score', async () => {
     getHiringDb().prepare('DELETE FROM candidates').run();
     const suffix = Date.now();
@@ -287,6 +437,7 @@ describe('Hiring structure and requisition API', () => {
   });
 
   it('exports a redacted, formula-safe shortlist and pages the append-only audit log', async () => {
+    getHiringDb().prepare('DELETE FROM candidates').run();
     const suffix = Date.now();
     const client = (await request('/api/hiring/clients', 'POST', { name: `CSV Client ${suffix}` })).body.client;
     const project = (await request('/api/hiring/projects', 'POST', { clientId: client.id, name: 'CSV Project' })).body.project;
@@ -298,11 +449,12 @@ describe('Hiring structure and requisition API', () => {
     });
     const email = `csv-${suffix}@example.test`;
     const phone = '+1 415 555 1234';
-    const name = `Row Candidate ${suffix}`;
+    const name = 'Row Candidate';
     const upload = await request('/api/hiring/documents', 'POST', {
       fileName: 'csv.txt',
-      base64: Buffer.from(`${name}\n${email}\nReact developer reachable at ${email} and ${phone}.`).toString('base64'),
+      base64: Buffer.from(`${name}\n${email}\nReact developer ${name.toLowerCase()} reachable at ${email} and ${phone}.`).toString('base64'),
     });
+    await request(`/api/hiring/candidates/${upload.body.candidateId}`, 'PATCH', { displayName: name });
     await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
     const vendor = (await request('/api/hiring/vendors', 'POST', {
       name: '=HYPERLINK("http://example.test","formula")',
@@ -316,9 +468,11 @@ describe('Hiring structure and requisition API', () => {
     const response = await fetch(`${base}/api/hiring/requisitions/${jd.id}/shortlist.csv?hideNames=1`);
     const csv = await response.text();
     expect(response.status).toBe(200);
-    expect(csv).toContain(`Candidate ${upload.body.candidateId.slice(0, 8)}`);
+    expect(csv).toContain(candidateLabel(upload.body.candidateId));
+    expect(csv).toContain('React developer [redacted] [redacted] reachable at [redacted] and [redacted].');
     expect(csv).toContain('[redacted]');
     expect(csv).not.toContain(name);
+    expect(csv).not.toContain('row candidate');
     expect(csv).not.toContain(email);
     expect(csv).not.toContain(phone);
     expect(csv).toContain(`"'=HYPERLINK(""http://example.test"",""formula"")"`);

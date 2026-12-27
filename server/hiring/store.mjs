@@ -61,10 +61,12 @@ export function hiringStatus() {
   }
 }
 
-export function _resetHiringDbForTests() {
+export function closeHiringDb() {
   if (cached?.available) cached.db.close();
   cached = undefined;
 }
+
+export const _resetHiringDbForTests = closeHiringDb;
 
 export function audit(db, action, entityType, entityId, detail = {}) {
   db.prepare('INSERT INTO audit_log (at, action, entityType, entityId, detail) VALUES (?, ?, ?, ?, ?)')

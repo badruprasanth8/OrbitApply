@@ -13,7 +13,7 @@ If the Hiring status check says SQLite is unavailable, the app shows the server'
 - **Overview** shows client, project, open-JD, opening, candidate, and submission counts. The duplicate-review card opens People → Possible duplicates; the stale-match card opens Matches.
 - **Projects** organizes clients, their projects, teams, and JDs. Expand a project to add, rename, or archive teams and see the JD count.
 - **JDs** creates and edits requisitions, including reviewed requirements and optional rate, location, work-authorisation, and availability gates.
-- **People** accepts one or more PDF, DOCX, TXT, or supported image resumes. Requests run one file at a time with no more than three concurrent uploads. Review possible duplicates before merging; the candidate drawer shows extracted text, facts, submissions, and best matching JDs.
+- **People** accepts one or more PDF, DOCX, TXT, or supported image resumes. Each file is sent as its own request, with up to three uploads at once. Review possible duplicates before merging; the candidate drawer shows extracted text, facts, submissions, and best matching JDs.
 - **Matches** runs deterministic matching for one JD, filters by gate, score, and submission, shows quoted evidence, and exports a shortlist.
 - **Vendors** manages vendor contacts and counts of their submissions and ownerships.
 - **Audit log** lists the newest events, filters by entity type, and exports CSV.
@@ -31,7 +31,7 @@ For example, a JD has three `must` requirements (React, TypeScript, Node.js) and
 
 Gates are separate from the score. Rate is compared only when the candidate's owning submission has a rate with the same currency and period as the JD maximum. Work authorisation, location, and availability come from user-entered candidate facts, not resume parsing. For example, a USD 95/hour submission passes a USD 120/hour maximum; an explicitly entered `Remote` location passes a `Remote` gate. An absent or incomparable fact is `unknown`, not a pass. Any failed gate makes the overall gate status `fail`; otherwise an unknown gate makes it `unknown`, and all known passing gates produce `pass`.
 
-Results sort by gate (`pass`, `unknown`, `fail`), then score descending, then candidate ID. A failed gate only changes its label and position. It never rejects or removes a person automatically. Matching uses no LLM or semantic re-ranking.
+Failed gates sort last; pass and unknown rank together by score, then candidate ID. A failed gate only changes its label and position. It never rejects or removes a person automatically. Matching uses no LLM or semantic re-ranking.
 
 ## Identity review and vendor ownership
 
@@ -72,7 +72,7 @@ The local API is under `/api/hiring`. List endpoints use keyset cursors where ap
 | `PATCH /api/hiring/requisitions/:id` | Update title, JD text, openings, status, requirements, gates, or team |
 | `POST /api/hiring/documents` | One file per request: `{ fileName, base64, vendorId?, requisitionId?, rate? }` |
 | `GET /api/hiring/duplicates` | List possible-duplicate review items |
-| `POST /api/hiring/duplicates/:documentId/merge` | `{ targetCandidateId }`; merge the suggested source candidate into the target |
+| `POST /api/hiring/duplicates/:documentId/merge` | No body; merges the new candidate into the suggested match |
 | `POST /api/hiring/duplicates/:documentId/keep` | Keep candidates separate and clear the review item |
 | `POST /api/hiring/submissions` | `{ candidateId, requisitionId, vendorId?, rate? }` |
 | `PATCH /api/hiring/submissions/:id` | `{ stage?, rate? }` |
@@ -86,7 +86,7 @@ The local API is under `/api/hiring`. List endpoints use keyset cursors where ap
 | `PATCH /api/hiring/candidates/:id` | Update `displayName`, `email`, `facts`, or `archived` |
 | `DELETE /api/hiring/candidates/:id` | `{ confirm: "PURGE" }` |
 | `POST /api/hiring/purge-all` | `{ confirm: "PURGE" }`; deletes and recreates `hiring.db` |
-| `GET /api/hiring/requisitions/:id/shortlist.csv` | CSV export; `hideNames=1` redacts candidate identifiers and contact details in evidence |
+| `GET /api/hiring/requisitions/:id/shortlist.csv` | CSV export; `hideNames=1` redacts candidate names and contact details in evidence |
 | `GET /api/hiring/audit` | Filter by `entityType`; keyset `cursor` and `limit` |
 | `GET /api/hiring/audit.csv` | Audit events as CSV, optionally filtered by `entityType` |
 | `GET /api/hiring/overview` | Counts for clients, projects, JDs, candidates, submissions, duplicates, and stale matches |

@@ -1,6 +1,6 @@
 # resume-scan v1.1.0 — Release Notes
 
-Date: 2026-12-27 · Test gate: **758/758 passing (73 files)**
+Date: 2026-12-27 · Test gate: **762/762 passing (73 files)**
 
 ## Hiring workspace
 
