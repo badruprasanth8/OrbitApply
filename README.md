@@ -38,7 +38,7 @@ No Docker? `npm ci && npm run build && node server/index.mjs` serves the app on 
 - **Human approval for external effects** — CAPTCHA, OTP, low-confidence fields, final submission, scheduling, and automation state changes pause or require explicit approval.
 - **Measured template system** — reusable JSON design artifacts drive the resume renderer, including FlowCV-inspired measured replicas, multipage sidebar continuation, ATS-friendly text output, and PDF parity validation.
 - **Local-first privacy** — deterministic scoring/editing works offline; Ollama-compatible local inference avoids paid API tokens and keeps career data on the machine.
-- **Hiring workspace** — a separate local workflow for clients, projects, JDs, resume intake, duplicate review, evidence-backed matching, vendor ownership, and shortlist exports.
+- **Hiring workspace** — a separate local workflow for clients, projects, teams, JDs, resume intake, duplicate review, evidence-backed matching, vendor ownership, shortlist exports, and a pinned-JD KPI cockpit with trust-shielded AI pool narratives.
 
 ## AI capability lanes
 
@@ -71,6 +71,20 @@ Original resume files are not retained, and audit details avoid candidate names,
 ## Evidence-checked match explanations
 
 Recruiters can ask **why** a candidate scored the way they did. The local AI model writes a plain-language explanation — but it is only shown after the trust shield verifies every factual anchor: quoted evidence must appear verbatim in the resume, every number must come from the match inputs, no skill may be discussed that the matcher did not evaluate, and claimed gaps must be requirements the matcher actually reported missing. Anything unverifiable — or the model being offline — degrades honestly to an exact rule-based explanation. Hide-names mode redacts names, emails, and phone numbers inside explanations while preserving employment and certification dates.
+
+## KPI cockpit for pinned JDs
+
+Pin any job description in the Hiring workspace header and it stays one click away as you work. Each pinned JD has a **KPI cockpit**: score-distribution bars, a requirement-coverage heatmap (which must-haves the pool actually evidences — so you can tell a weak pool from an unrealistic JD), the submission funnel, vendor quality comparison, and a weekly-submissions trend. Every number is an exact aggregate of matcher and pipeline records — the charts are dependency-free SVG, fully offline.
+
+An **AI pool narrative** explains in plain language why the pool looks the way it does — verified by the trust shield against the exact chart numbers before it is shown. Anything unverifiable degrades honestly to the rule-based facts, labeled as such.
+
+![KPI cockpit for a pinned JD at 2000-candidate scale](docs/assets/screenshots/hiring-cockpit.png)
+
+| Pin-to-cockpit flow | Evidence-checked pool narrative |
+|---|---|
+| ![Pinning a JD and opening its cockpit](docs/assets/screenshots/hiring-cockpit-demo.gif) | ![AI pool narrative with honest rule-based fallback](docs/assets/screenshots/hiring-cockpit-narrative.png) |
+
+Scale-validated: 2,000 candidates × 20,000 match rows across 10 requisitions in 4 departments — keyset paging and FTS search stay sub-millisecond, cockpit aggregation completes in ~11 ms.
 
 ## Architecture
 

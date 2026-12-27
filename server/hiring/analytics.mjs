@@ -147,7 +147,7 @@ export async function explainPool(analytics, { chat = chatCompletion } = {}) {
     {
       role: 'system',
       content:
-        'You summarize hiring-pool analytics for a non-technical recruiter in 3-4 plain sentences. ' +
+        'You summarize hiring-pool analytics for a non-technical recruiter in EXACTLY 3 short sentences. ' +
         'STRICT RULES: use only numbers and skills present in the JSON the user provides; never invent figures, skills, or trends; ' +
         'if something is not in the JSON, do not mention it. Name the strongest and weakest requirement coverage by percent. ' +
         'Respond ONLY as JSON: {"summary": string, "mentionedSkills": [string]}. mentionedSkills must list every skill or technology you name.',
@@ -159,7 +159,9 @@ export async function explainPool(analytics, { chat = chatCompletion } = {}) {
   try {
     llm = await chat(messages, {
       jsonMode: true,
-      maxTokens: 280,
+      // small models ramble — scale validation showed 280 tokens truncating
+      // mid-JSON, which the lenient parser then cannot salvage
+      maxTokens: 420,
       timeoutMs: Number(process.env.RESUMESCAN_EXPLAIN_TIMEOUT_MS) || 120000,
     });
   } catch {
