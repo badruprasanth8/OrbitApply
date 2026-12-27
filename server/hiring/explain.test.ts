@@ -233,6 +233,14 @@ describe('redactExplanation', () => {
     expect(out.summary).not.toContain('5550-13-24');
     expect(out.summary).not.toContain('55-50-1324');
   });
+
+  it('keeps hyphenated US/EU dates in hide-names mode', async () => {
+    const { redactExplanation } = await import('./explain.mjs');
+    // @ts-ignore
+    const out = redactExplanation({ source: 'rules', summary: 'Certified 09-15-2024, renewed 15-09-2025.', strengths: [], gaps: [] }, {});
+    expect(out.summary).toContain('09-15-2024');
+    expect(out.summary).toContain('15-09-2025');
+  });
 });
 
 

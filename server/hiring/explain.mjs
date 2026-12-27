@@ -201,6 +201,10 @@ export function redactExplanation(explanation, { displayName } = {}) {
       if (/^(19|20)\d{2}\s*[-–]\s*(19|20)\d{2}$/.test(t)) return m;
       if (/^(19|20)\d{2}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/.test(t)) return m;
       if (/^(0?[1-9]|[12]\d|3[01])\/(0?[1-9]|1[0-2])\/\d{2,4}$/.test(t)) return m;
+      // hyphenated MM-DD-YYYY / DD-MM-YYYY — the trailing group must be a
+      // real year, which keeps 4-digit-suffix phones like 55-50-1324 redacted
+      if (/^(0?[1-9]|1[0-2])-(0?[1-9]|[12]\d|3[01])-(19|20)\d{2}$/.test(t)) return m;
+      if (/^(0?[1-9]|[12]\d|3[01])-(0?[1-9]|1[0-2])-(19|20)\d{2}$/.test(t)) return m;
       return '[redacted]';
     });
     if (displayName) {
