@@ -280,6 +280,35 @@ describe('Hiring structure and requisition API', () => {
     expect(unknown.body.items.map((row: { candidateId: string }) => row.candidateId)).toEqual([uploads[0].body.candidateId]);
   });
 
+  it('redacts punctuation-separated name tokens as whole words in hidden evidence', async () => {
+    getHiringDb().prepare('DELETE FROM candidates').run();
+    const suffix = Date.now();
+    const client = (await request('/api/hiring/clients', 'POST', { name: `Punctuation Client ${suffix}` })).body.client;
+    const project = (await request('/api/hiring/projects', 'POST', { clientId: client.id, name: 'Punctuation Project' })).body.project;
+    const jd = (await request('/api/hiring/requisitions', 'POST', {
+      projectId: project.id, title: 'React Developer', jdText: 'React developer.',
+    })).body.requisition;
+    await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', {
+      requirements: [{ skill: 'React', level: 'must' }],
+    });
+    const name = 'Mary-Jane Smith';
+    const email = `mary-jane-${suffix}@example.test`;
+    const uploaded = await request('/api/hiring/documents', 'POST', {
+      fileName: 'mary-jane.txt',
+      base64: Buffer.from(`${name}\n${email}\nMARY JANE SMITH — Mary-Jane@x.com React engineer`).toString('base64'),
+    });
+    await request(`/api/hiring/candidates/${uploaded.body.candidateId}`, 'PATCH', { displayName: name });
+    await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
+
+    const hidden = await request(`/api/hiring/requisitions/${jd.id}/matches?hideNames=1`);
+    const row = hidden.body.items.find((item: { candidateId: string }) => item.candidateId === uploaded.body.candidateId);
+    const quotes = row.items.flatMap((item: { evidence: Array<{ quote: string }> }) => item.evidence.map((evidence) => evidence.quote));
+    expect(quotes).toContain('[redacted] [redacted] [redacted] — [redacted] React engineer');
+    expect(JSON.stringify(row)).not.toContain('MARY');
+    expect(JSON.stringify(row)).not.toContain('SMITH');
+    expect(JSON.stringify(row)).not.toContain(email);
+  });
+
   it('refreshes existing match rows after candidate facts change', async () => {
     getHiringDb().prepare('DELETE FROM candidates').run();
     const suffix = Date.now();

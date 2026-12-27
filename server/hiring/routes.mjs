@@ -154,7 +154,7 @@ export function candidateLabel(id) {
 
 function redactCandidateName(text, displayName) {
   let value = redactContacts(text);
-  const tokens = String(displayName ?? '').split(/\s+/)
+  const tokens = String(displayName ?? '').split(/[^\p{L}]+/u)
     .filter((token) => (token.match(/\p{L}/gu) ?? []).length >= 2);
   for (const token of tokens) {
     const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
