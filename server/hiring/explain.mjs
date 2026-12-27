@@ -25,6 +25,11 @@ function scopeSet(items, notFound) {
   for (const it of items ?? []) {
     inScope.add(String(it.skill).toLowerCase());
     for (const al of it.aliases ?? []) inScope.add(String(al).toLowerCase());
+    // match items don't repeat the requirement's aliases — a matched alias
+    // surfaces as the evidence term (K8s, golang), and it is in scope
+    for (const ev of it.evidence ?? []) {
+      if (ev?.term) inScope.add(String(ev.term).toLowerCase());
+    }
   }
   for (const nf of notFound ?? []) inScope.add(String(typeof nf === 'string' ? nf : nf?.skill ?? '').toLowerCase());
   inScope.delete('');
@@ -98,6 +103,7 @@ export async function explainMatch({ score, items = [], notFound = [], gates = [
     requirementsFound: items.filter((i) => i.found).map((i) => ({
       skill: i.skill,
       level: i.level,
+      matchedTerms: [...new Set((i.evidence ?? []).map((e) => e.term).filter(Boolean))],
       evidenceQuotes: (i.evidence ?? []).map((e) => e.quote).slice(0, 2),
     })),
     requirementsNotFound: notFound.map((n) => (typeof n === 'string' ? n : n?.skill)).filter(Boolean),
@@ -181,7 +187,10 @@ export function redactExplanation(explanation, { displayName } = {}) {
   const scrub = (text) => {
     if (typeof text !== 'string') return text;
     let out = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted]');
-    out = out.replace(/\+?\d[\d\s().-]{8,16}\d/g, '[redacted]');
+    out = out.replace(/\+?\d[\d\s().-]{8,16}\d/g, (m) => {
+      const digits = m.replace(/\D/g, '');
+      return digits.length >= 10 && digits.length <= 15 ? '[redacted]' : m;
+    });
     if (displayName) {
       out = out.replace(new RegExp(displayName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), 'the candidate');
       const parts = displayName.split(/\s+/).filter((w) => w.length > 2);

@@ -164,6 +164,35 @@ describe('redactExplanation', () => {
     expect(clean.strengths[0].evidence).not.toContain('Avery');
     expect(clean.strengths[0].evidence).not.toContain('@');
   });
+
+  it('keeps employment date ranges while still redacting phones', async () => {
+    const { redactExplanation } = await import('./explain.mjs');
+    // @ts-ignore
+    const out = redactExplanation({ source: 'rules', summary: 'Worked 2019 - 2022 at a bank. Phone +1 415 555 0132.', strengths: [], gaps: [] }, {});
+    expect(out.summary).toContain('2019 - 2022');
+    expect(out.summary).not.toContain('415 555 0132');
+  });
+
+  it('accepts a declared alias that the matcher used as evidence term', async () => {
+    const withAlias = {
+      ...base,
+      items: [{ skill: 'Kubernetes', level: 'must', found: true, evidence: [{ line: 3, quote: 'Skills: React, TypeScript, Node.js, PostgreSQL', term: 'K8s' }] }],
+    };
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      content: JSON.stringify({
+        summary: 'Scored 67 out of 100. K8s experience is evidenced.',
+        strengths: [{ skill: 'Kubernetes', quote: 'Skills: React, TypeScript, Node.js, PostgreSQL' }],
+        gaps: [],
+        mentionedSkills: ['k8s', 'kubernetes'],
+      }),
+    });
+    // @ts-ignore
+    const out = await explainMatch(withAlias, { chat });
+    expect(out.source).toBe('llm');
+  });
 });
+
 
 
