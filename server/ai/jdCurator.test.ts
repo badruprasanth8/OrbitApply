@@ -44,6 +44,18 @@ describe('cover note evidence attribution', () => {
     expect(tailoredCoverNote).toContain('At OldCo, I built pipeline processing 5M events');
   });
 
+  it('evidence quotes the ORIGINAL bullet — never the verb-upgraded rewrite', () => {
+    const profile = profileWith([
+      { role: 'Senior Engineer', company: 'RecentCo', highlights: ['Responsible for migration reducing incidents 30% across the platform'] },
+    ]);
+    const { tailoredCoverNote } = curateResumeFromGraph({ profile, jdAnalysis });
+    // curateBulletVerbs rewrites "Responsible for" → "Spearheaded" in the curated
+    // resume, but the cover note must never claim that inflated ownership
+    expect(tailoredCoverNote).not.toContain('spearheaded');
+    expect(tailoredCoverNote).not.toContain('Spearheaded');
+    expect(tailoredCoverNote).toContain('migration reducing incidents 30%');
+  });
+
   it('no filler clichés in any path', () => {
     const profile = profileWith([
       { role: 'Senior Engineer', company: 'RecentCo', highlights: ['Maintained production systems'] },

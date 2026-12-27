@@ -520,9 +520,12 @@ export function curateResumeFromGraph({ profile, jdAnalysis }) {
   const headlineBits = String(curated.headline || jdAnalysis.title || 'professional').split(/[|—–,]/)[0].trim();
   // attribution must be truthful: a quantified bullet from the LATEST role is
   // "recent work"; one from an older employer is attributed to that employer —
-  // never presented as recent
+  // never presented as recent. evidence quotes come from the ORIGINAL profile
+  // bullets — never the verb-upgraded curation rewrites, which strengthen the
+  // opening verb and would put words in the candidate's mouth
   const cleanFragment = (h) => String(h || '').replace(/^[•\-\*\s]+/, '').replace(/[.\s]+$/, '').slice(0, 140);
-  const perExpQuantified = (curated.experience || []).map((e, idx) => ({
+  const originalExperience = Array.isArray(profile?.experience) ? profile.experience : [];
+  const perExpQuantified = originalExperience.map((e, idx) => ({
     idx,
     company: String(e?.company ?? '').trim(),
     bullets: (e?.highlights || []).filter((h) => /\d/.test(h || '')),
