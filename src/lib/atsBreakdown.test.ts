@@ -97,6 +97,18 @@ describe('computeAtsBreakdown — expanded checks', () => {
     }
   });
 
+  it('hidden sections do not count as keyword evidence', () => {
+    // TypeScript is only mentioned inside the experience bullets — hiding the
+    // experience section means the rendered document carries no evidence of it
+    const p = baseProfile({ skills: ['TypeScript', 'React', 'Node.js', 'Docker', 'Kubernetes', 'AWS', 'GraphQL', 'PostgreSQL'], summary: '' });
+    const visible = computeAtsBreakdown(p, singleColumn);
+    expect(visible.keywordCoverage?.unevidenced).not.toContain('React');
+    const hiddenDesign = { ...singleColumn, hiddenSections: ['experience'] } as unknown as ResumeDesignConfig;
+    const hidden = computeAtsBreakdown(p, hiddenDesign);
+    expect(hidden.keywordCoverage?.unevidenced).toContain('React');
+    expect(hidden.checks.find((c) => c.id === 'keyword-evidence')?.detail).toContain('hidden sections excluded');
+  });
+
   it('no invented content — every improvement cites evidence', () => {
     const r = computeAtsBreakdown(baseProfile({ skills: [], summary: '' }), singleColumn);
     for (const imp of r.improvements) {

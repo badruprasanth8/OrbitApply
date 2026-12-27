@@ -164,12 +164,17 @@ export function computeAtsBreakdown(
   });
 
   // 8 — skill keyword evidence: listed skills that also appear in experience
-  //     bullets/summary are weighted higher by relevance-ranking parsers
-  const corpus = [
-    profile.summary ?? '',
-    ...bullets,
-    ...(profile.experience ?? []).map((e) => `${e.role ?? ''} ${e.company ?? ''}`),
-  ].join(' ').toLowerCase();
+  //     bullets/summary are weighted higher by relevance-ranking parsers.
+  //     the corpus is the RENDERED text only — hidden sections are omitted by
+  //     the resume renderer, so their text cannot count as visible evidence
+  const hiddenForEvidence = new Set(design.hiddenSections ?? []);
+  const corpusParts: string[] = [];
+  if (!hiddenForEvidence.has('summary')) corpusParts.push(profile.summary ?? '');
+  if (!hiddenForEvidence.has('experience')) {
+    corpusParts.push(...bullets);
+    corpusParts.push(...(profile.experience ?? []).map((e) => `${e.role ?? ''} ${e.company ?? ''}`));
+  }
+  const corpus = corpusParts.join(' ').toLowerCase();
   const skills = (profile.skills ?? []).map((s) => s.trim()).filter(Boolean);
   const evidenced = skills.filter((s) => s.length > 1 && corpus.includes(s.toLowerCase()));
   const unevidenced = skills.filter((s) => !(s.length > 1 && corpus.includes(s.toLowerCase())));
@@ -181,7 +186,7 @@ export function computeAtsBreakdown(
       ? 'No skills listed — ATS keyword matching finds nothing'
       : skills.length < 3
         ? `Only ${skills.length} skill${skills.length === 1 ? '' : 's'} listed — 8–15 relevant skills is the ATS sweet spot`
-        : `${evidenced.length} of ${skills.length} skills also appear in your summary or bullets — evidenced skills rank higher than bare list entries`,
+        : `${evidenced.length} of ${skills.length} skills also appear in your summary or bullets — evidenced skills rank higher than bare list entries${hiddenForEvidence.has('summary') || hiddenForEvidence.has('experience') ? ' (hidden sections excluded — their text is not rendered)' : ''}`,
   });
 
   // 9 — summary length & substance
