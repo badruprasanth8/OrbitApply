@@ -124,7 +124,7 @@ export function LocationSearchPicker({
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                pickOption(Math.min(highlightIdx, optionCount - 1));
+                if (optionCount > 0) pickOption(Math.min(highlightIdx, optionCount - 1));
               } else if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 setOpen(true);
