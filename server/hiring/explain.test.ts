@@ -225,6 +225,14 @@ describe('redactExplanation', () => {
     const out = redactExplanation({ source: 'rules', summary: 'AWS certified 2024-09-15, renewed 10/2024.', strengths: [], gaps: [] }, {});
     expect(out.summary).toContain('2024-09-15');
   });
+
+  it('redacts phone numbers grouped like ISO dates', async () => {
+    const { redactExplanation } = await import('./explain.mjs');
+    // @ts-ignore — 5550-13-24 is not a valid date (year 5550, month 13)
+    const out = redactExplanation({ source: 'rules', summary: 'Call 5550-13-24 or 55-50-1324 today.', strengths: [], gaps: [] }, {});
+    expect(out.summary).not.toContain('5550-13-24');
+    expect(out.summary).not.toContain('55-50-1324');
+  });
 });
 
 

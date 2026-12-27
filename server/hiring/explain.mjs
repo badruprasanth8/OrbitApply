@@ -194,8 +194,13 @@ export function redactExplanation(explanation, { displayName } = {}) {
     out = out.replace(/\+?\d[\d\s().-]{6,16}\d/g, (m) => {
       const digits = m.replace(/\D/g, '');
       if (digits.length < 8 || digits.length > 15) return m;
-      // dates are not phone numbers: employment ranges and ISO-ish dates
-      if (/^(\d{4}\s*[-–]\s*\d{4}|\d{4}[-/]\d{1,2}([-/]\d{1,2})?|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})$/.test(m.trim())) return m;
+      // dates are not phone numbers — but only semantically valid ones:
+      // a phone grouped 4-2-2 (5550-13-24) is shaped like an ISO date, so
+      // the year must be 19xx/20xx with a real month/day
+      const t = m.trim();
+      if (/^(19|20)\d{2}\s*[-–]\s*(19|20)\d{2}$/.test(t)) return m;
+      if (/^(19|20)\d{2}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/.test(t)) return m;
+      if (/^(0?[1-9]|[12]\d|3[01])\/(0?[1-9]|1[0-2])\/\d{2,4}$/.test(t)) return m;
       return '[redacted]';
     });
     if (displayName) {
