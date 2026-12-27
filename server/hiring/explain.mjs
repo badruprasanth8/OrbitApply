@@ -82,7 +82,7 @@ export function buildRulesExplanation({ score, items = [], notFound = [], gates 
   }
   const failedGates = (gates ?? []).filter((g) => g.status === 'fail');
   const unknownGates = (gates ?? []).filter((g) => g.status === 'unknown');
-  const gateNames = (list) => list.map((g) => g.label || g.type).filter(Boolean);
+  const gateNames = (list) => list.map((g) => g.label || g.gate || g.type).filter(Boolean);
   const failedNames = gateNames(failedGates);
   const unknownNames = gateNames(unknownGates);
   if (failedNames.length > 0) {
