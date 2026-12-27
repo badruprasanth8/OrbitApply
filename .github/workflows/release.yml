@@ -165,6 +165,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # bufferutil / utf-8-validate are optional ws performance accelerators pulled in
+      # transitively by stagehand. electron-builder node-gyp-rebuilds every native module
+      # it finds, and these two fail on windows-latest (no detected VS toolset for the
+      # bundled node-gyp) and macos-latest (python 3.12+ dropped distutils). ws works
+      # without them, so drop them before packaging.
+      - name: Drop optional ws native accelerators
+        shell: bash
+        run: rm -rf node_modules/bufferutil node_modules/utf-8-validate
+
       - name: Build frontend (wasm + typecheck + vite)
         run: npm run build:vite
 
