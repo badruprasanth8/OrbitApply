@@ -393,8 +393,12 @@ function scoreBulletForJd(bullet, jdKeywords) {
   for (const k of jdKeywords) {
     // token-boundary matching: 'go' must not match inside 'ongoing', 'ai'
     // inside 'campaigns'; '+', '#' count as token characters so c++/c# stay whole
-    const esc = String(k).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    if (new RegExp(`(^|[^a-z0-9+#])${esc}($|[^a-z0-9+#])`).test(lower)) score += 2;
+    // keywords with leading punctuation ('.NET') match on their alphanumeric
+    // core: '.' is a token separator, so 'ASP.NET Core' correctly counts as
+    // .NET evidence instead of being excluded by the boundary check
+    const core = String(k).toLowerCase().replace(/^[^a-z0-9]+/, '');
+    const esc = core.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (core && new RegExp(`(^|[^a-z0-9+#])${esc}($|[^a-z0-9+#])`).test(lower)) score += 2;
   }
   if (/\d/.test(bullet)) score += 2;
   return score;

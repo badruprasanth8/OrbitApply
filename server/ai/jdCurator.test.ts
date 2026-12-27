@@ -114,6 +114,18 @@ describe('cover note evidence attribution', () => {
     expect(tailoredCoverNote).not.toContain('ongoing email campaigns');
   });
 
+  it('ASP.NET bullets earn credit for .NET keywords', () => {
+    const profile = profileWith([
+      { role: 'Engineer', company: 'RecentCo', highlights: [
+        'Ran reporting batch jobs processing 2M rows nightly',
+        'Built ASP.NET Core APIs serving 2M users in production',
+      ] },
+    ]);
+    const jd = { ...jdAnalysis, atsKeywords: ['.net'] };
+    const { tailoredCoverNote } = curateResumeFromGraph({ profile, jdAnalysis: jd });
+    expect(tailoredCoverNote).toContain('ASP.NET Core APIs serving 2M users');
+  });
+
   it('no filler clichés in any path', () => {
     const profile = profileWith([
       { role: 'Senior Engineer', company: 'RecentCo', highlights: ['Maintained production systems'] },
