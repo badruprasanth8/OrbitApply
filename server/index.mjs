@@ -483,7 +483,7 @@ export function createApp() {
     const mem = process.memoryUsage();
     res.json({
       ok: true,
-      service: 'orbit-apply-api',
+      service: 'resume-scan-api',
       timestamp: new Date().toISOString(),
       uptimeSec: Math.round(process.uptime()),
       store: await getStoreKind(),
@@ -2415,13 +2415,13 @@ if (invokedDirectly) {
   // that front it with real auth.
   const host = process.env.ORBIT_BIND_HOST || '127.0.0.1';
   const server = createApp().listen(port, host, () => {
-    console.log(`[orbit-apply-api] listening on http://${host}:${port}`);
+    console.log(`[resume-scan-api] listening on http://${host}:${port}`);
   });
   let shuttingDown = false;
   const shutdown = (signal) => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log(`[orbit-apply-api] ${signal} received; closing listener`);
+    console.log(`[resume-scan-api] ${signal} received; closing listener`);
     server.close(() => process.exit(0));
     // SSE/event-stream clients are intentionally long-lived. Give ordinary
     // requests a brief grace period, then close the remaining sockets so a

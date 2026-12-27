@@ -10,7 +10,7 @@ const port = Number(process.env.PORT || 5173);
 // Legacy ORBITAPPLY_* settings keep working on upgrade (same rule as the
 // backend compat shim): the new name wins when both are set.
 const env = (key, fallback) =>
-  process.env[`RESUMESCAN_${key}`] ?? process.env[`ORBITAPPLY_${key}`] ?? fallback;
+  process.env[`RESUMESCAN_${key}`] || process.env[`ORBITAPPLY_${key}`] || fallback;
 const backendUrl = new URL(env('BACKEND_URL', 'http://backend:4177'));
 const allowedHostnames = new Set(
   (env('ALLOWED_HOSTS', 'localhost,127.0.0.1,::1,0.0.0.0,frontend'))
@@ -132,13 +132,13 @@ const server = http.createServer((req, res) => {
   serveStatic(req, res);
 });
 server.listen(port, '0.0.0.0', () => {
-  console.log(`[orbit-apply-web] listening on :${port}, proxying /api to ${backendUrl.origin}`);
+  console.log(`[resume-scan-web] listening on :${port}, proxying /api to ${backendUrl.origin}`);
 });
 let shuttingDown = false;
 const shutdown = (signal) => {
   if (shuttingDown) return;
   shuttingDown = true;
-  console.log(`[orbit-apply-web] ${signal} received; closing listener`);
+  console.log(`[resume-scan-web] ${signal} received; closing listener`);
   server.close(() => process.exit(0));
   setTimeout(() => server.closeAllConnections?.(), 1000).unref();
   setTimeout(() => process.exit(0), 2500).unref();

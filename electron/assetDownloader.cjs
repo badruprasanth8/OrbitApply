@@ -40,7 +40,7 @@ function downloadFile(url, dest, onBytes) {
     const tmp = `${dest}.part`;
     const out = fs.createWriteStream(tmp);
     const request = (u, redirectsLeft) => {
-      https.get(u, { headers: { 'User-Agent': 'orbit-apply-desktop' } }, (res) => {
+      https.get(u, { headers: { 'User-Agent': 'resume-scan-desktop' } }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirectsLeft > 0) {
           res.resume();
           // CDN redirects may be relative; https.get requires an absolute URL.

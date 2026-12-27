@@ -16,7 +16,7 @@ Optional pieces:
 
 ```bash
 docker compose up -d                       # backend + frontend + ollama model server
-docker exec orbit-apply-model-server-1 ollama pull qwen2.5:1.5b   # one-time ~1 GB
+docker compose exec model-server ollama pull qwen2.5:1.5b   # one-time ~1 GB
 ```
 
 The app works fully without Docker: AI features degrade to a truthful "model not connected" state rather than faking output.

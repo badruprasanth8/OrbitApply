@@ -433,7 +433,7 @@ Date: 2026-12-23 · Test gate: **311/311 passing (40 files)** · tsc: clean
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| `ollama/ollama:latest` container on `:8000` | ✅ | `orbit-apply-model-server-1` via docker-compose `model-server` service, host port 8000 → container 11434 |
+| `ollama/ollama:latest` container on `:8000` | ✅ | container via docker-compose `model-server` service, host port 8000 → container 11434 |
 | `qwen2.5:1.5b` in persistent volume | ✅ | pulled once into `resume-scan_models` volume (~1 GB, Q4_K_M); survives container restarts |
 | OpenAI-compatible `/v1/chat/completions` | ✅ | native Ollama OpenAI shim — no adapter code needed |
 | Inference latency (CPU, this machine) | ✅ measured | cold first-token ~5.6s for short prompts; warm **~14.9 tok/s**; full 7-bullet experience rewrite ~8–12s; 11-bullet full-profile rewrite (2 sequential per-experience calls) **~26–32s** end-to-end |
