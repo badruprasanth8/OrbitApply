@@ -1,11 +1,13 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { extractJobDetailsFromJd } from '../ai/jdCurator.mjs';
 import { HIRING_SCHEMA_VERSION } from './schema.mjs';
-import { audit, getHiringDb, hiringDbPath, hiringStatus, HiringUnavailableError, newId, now } from './store.mjs';
+import { audit, dataDir, getHiringDb, hiringDbPath, hiringStatus, HiringUnavailableError, newId, now, _resetHiringDbForTests } from './store.mjs';
 import { decideIdentity, extractContacts, guessName, nameKey } from './identity.mjs';
 import { extractTextFromFile } from '../services/resumeFileExtractor.mjs';
+import { ENGINE_VERSION, matchResume } from './match.mjs';
 
 class HiringRouteError extends Error {
   constructor(status, code, error) {
@@ -124,6 +126,26 @@ function listParams(req) {
 
 function auditStructureChange(db, type, id, action, fields) {
   audit(db, `${type}.${action}`, type, id, { fields });
+}
+
+function csvCell(value) {
+  let cell = String(value ?? '');
+  if (/^[=+\-@]/.test(cell)) cell = `'${cell}`;
+  return `"${cell.replaceAll('"', '""')}"`;
+}
+
+function csvDocument(headers, rows) {
+  return [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+}
+
+function redactContacts(text) {
+  let value = String(text ?? '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted]');
+  const phones = [...value.matchAll(/\+?\d[\d\s().-]{8,16}\d/g)].filter((match) => {
+    const digits = match[0].replace(/\D/g, '');
+    return digits.length >= 10 && digits.length <= 15;
+  }).map((match) => match[0]);
+  for (const phone of phones) value = value.replace(phone, '[redacted]');
+  return value;
 }
 
 function createSubmissionTx(db, { candidateId, requisitionId, vendorId = null, rate = null }) {
@@ -501,6 +523,325 @@ export function registerHiringRoutes(app) {
     res.json({ ok: true, items });
   }));
 
+  app.get('/api/hiring/candidates/:id/best-jds', route('find best JDs for candidate', (req, res) => {
+    const candidateId = idParam(req);
+    const db = getHiringDb();
+    const candidate = db.prepare('SELECT * FROM candidates WHERE id = ?').get(candidateId);
+    if (!candidate) notFound();
+    const document = db.prepare(`SELECT id, text FROM documents WHERE candidateId = ?
+      ORDER BY createdAt DESC, rowid DESC LIMIT 1`).get(candidateId);
+    if (!document) return res.json({ ok: true, items: [] });
+    const requisitions = db.prepare(`SELECT r.*, p.name AS projectName, c.name AS clientName
+      FROM requisitions r JOIN projects p ON p.id = r.projectId JOIN clients c ON c.id = p.clientId
+      WHERE r.status IN ('open','draft') AND r.archivedAt IS NULL ORDER BY r.updatedAt DESC, r.id`).all();
+    const cached = new Map(db.prepare('SELECT * FROM matches WHERE candidateId = ?').all(candidateId).map((row) => [row.requisitionId, row]));
+    const results = [];
+    const pendingWrites = [];
+    for (const requisition of requisitions) {
+      const requirements = JSON.parse(requisition.requirements);
+      if (!requirements.length) continue;
+      const existing = cached.get(requisition.id);
+      let result;
+      if (existing && existing.documentId === document.id && existing.requisitionRevision === requisition.revision
+        && existing.engineVersion === ENGINE_VERSION) {
+        result = JSON.parse(existing.result);
+      } else {
+        const owner = db.prepare(`SELECT rateAmount AS amount, rateCurrency AS currency, ratePeriod AS period
+          FROM submissions WHERE candidateId = ? AND requisitionId = ? AND isOwner = 1`).get(candidateId, requisition.id);
+        result = matchResume({
+          text: document.text,
+          requirements,
+          gates: JSON.parse(requisition.gates),
+          facts: JSON.parse(candidate.facts),
+          rate: owner?.amount == null ? null : owner,
+        });
+        pendingWrites.push({
+          requisitionId: requisition.id,
+          revision: requisition.revision,
+          result,
+          gateRank: result.gateStatus === 'pass' ? 0 : result.gateStatus === 'unknown' ? 1 : 2,
+        });
+      }
+      results.push({
+        requisitionId: requisition.id,
+        title: requisition.title,
+        projectName: requisition.projectName,
+        clientName: requisition.clientName,
+        score: result.score,
+        gateStatus: result.gateStatus,
+        notFound: result.notFound,
+      });
+    }
+    if (pendingWrites.length) {
+      db.transaction(() => {
+        const insert = db.prepare(`INSERT INTO matches
+          (requisitionId, candidateId, documentId, requisitionRevision, engineVersion, score, gateRank, result, createdAt)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          ON CONFLICT(requisitionId, candidateId) DO UPDATE SET documentId = excluded.documentId,
+            requisitionRevision = excluded.requisitionRevision, engineVersion = excluded.engineVersion,
+            score = excluded.score, gateRank = excluded.gateRank, result = excluded.result, createdAt = excluded.createdAt`);
+        for (const item of pendingWrites) {
+          insert.run(item.requisitionId, candidateId, document.id, item.revision, ENGINE_VERSION, item.result.score,
+            item.gateRank, JSON.stringify(item.result), now());
+        }
+      })();
+    }
+    results.sort((a, b) => {
+      const aRank = a.gateStatus === 'pass' ? 0 : a.gateStatus === 'unknown' ? 1 : 2;
+      const bRank = b.gateStatus === 'pass' ? 0 : b.gateStatus === 'unknown' ? 1 : 2;
+      return aRank - bRank || (b.score ?? -1) - (a.score ?? -1) || a.requisitionId.localeCompare(b.requisitionId);
+    });
+    res.json({ ok: true, items: results.slice(0, 20) });
+  }));
+
+  app.get('/api/hiring/candidates', route('list candidates', (req, res) => {
+    const db = getHiringDb();
+    const limit = Number(req.query.limit ?? 50);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) fail(400, 'invalid', 'limit must be between 1 and 100');
+    const filters = ['c.archivedAt IS NULL'];
+    const values = [];
+    if (req.query.vendorId) {
+      const vendorId = String(req.query.vendorId);
+      requireParent(db, 'vendors', vendorId);
+      filters.push('EXISTS (SELECT 1 FROM submissions sv WHERE sv.candidateId = c.id AND sv.vendorId = ?)');
+      values.push(vendorId);
+    }
+    const q = String(req.query.q ?? '').trim();
+    if (q) {
+      const tokens = q.split(/\s+/).filter((token) => /[\p{L}\p{N}]/u.test(token));
+      const ftsQuery = tokens.map((token) => `"${token.replaceAll('"', '""')}"`).join(' ');
+      const matching = ['c.displayName LIKE ?', 'c.email LIKE ?'];
+      values.push(`%${q}%`, `%${q}%`);
+      if (ftsQuery) {
+        matching.push(`EXISTS (SELECT 1 FROM documents_fts JOIN documents fd ON fd.rowid = documents_fts.rowid
+          WHERE fd.candidateId = c.id AND documents_fts MATCH ?)`);
+        values.push(ftsQuery);
+      }
+      filters.push(`(${matching.join(' OR ')})`);
+    }
+    const cursor = parseCursor(String(req.query.cursor ?? ''));
+    if (cursor) {
+      filters.push('(c.displayName COLLATE NOCASE > ? OR (c.displayName COLLATE NOCASE = ? AND c.id > ?))');
+      values.push(cursor[0], cursor[0], cursor[1]);
+    }
+    const sql = `SELECT c.*,
+      (SELECT count(*) FROM documents d WHERE d.candidateId = c.id) AS documentCount,
+      EXISTS (SELECT 1 FROM documents di WHERE di.candidateId = c.id AND di.injectionMarkers != '[]') AS hasInjectionMarkers,
+      EXISTS (SELECT 1 FROM documents dd WHERE dd.candidateId = c.id AND dd.reviewReason IS NOT NULL) AS pendingDuplicate
+      FROM candidates c WHERE ${filters.join(' AND ')}
+      ORDER BY c.displayName COLLATE NOCASE, c.id LIMIT ?`;
+    const rows = db.prepare(sql).all(...values, limit + 1);
+    const hasMore = rows.length > limit;
+    const items = rows.slice(0, limit).map((row) => ({
+      ...row,
+      facts: JSON.parse(row.facts),
+      hasInjectionMarkers: Boolean(row.hasInjectionMarkers),
+      pendingDuplicate: Boolean(row.pendingDuplicate),
+    }));
+    const last = items.at(-1);
+    res.json({
+      ok: true, items,
+      nextCursor: hasMore && last ? Buffer.from(JSON.stringify([last.displayName, last.id])).toString('base64url') : null,
+    });
+  }));
+
+  app.get('/api/hiring/candidates/:id', route('get candidate', (req, res) => {
+    const id = idParam(req);
+    const db = getHiringDb();
+    const row = db.prepare('SELECT * FROM candidates WHERE id = ?').get(id);
+    if (!row) notFound();
+    const documents = db.prepare(`SELECT id, fileName, fileType, text, injectionMarkers, reviewReason, reviewCandidateId, createdAt
+      FROM documents WHERE candidateId = ? ORDER BY createdAt DESC, rowid DESC`).all(id)
+      .map((doc) => ({ ...doc, injectionMarkers: JSON.parse(doc.injectionMarkers) }));
+    const submissions = db.prepare(`SELECT s.*, r.title AS requisitionTitle, p.name AS projectName, v.name AS vendorName
+      FROM submissions s JOIN requisitions r ON r.id = s.requisitionId
+      JOIN projects p ON p.id = r.projectId LEFT JOIN vendors v ON v.id = s.vendorId
+      WHERE s.candidateId = ? ORDER BY s.submittedAt DESC, s.id`).all(id);
+    res.json({ ok: true, candidate: { ...row, facts: JSON.parse(row.facts), documents, submissions } });
+  }));
+
+  app.patch('/api/hiring/candidates/:id', route('update candidate', (req, res) => {
+    const id = idParam(req);
+    const factsSchema = z.object({
+      location: z.string().trim().max(200).nullable().optional(),
+      workAuthorization: z.string().trim().max(200).nullable().optional(),
+      availableFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
+    });
+    const data = body(z.object({
+      displayName: nameSchema.optional(),
+      email: z.string().trim().email().max(320).nullable().optional(),
+      facts: factsSchema.optional(),
+      archived: z.boolean().optional(),
+    }).refine((value) => Object.keys(value).length > 0, 'at least one field is required'), req);
+    const db = getHiringDb();
+    const existing = db.prepare('SELECT * FROM candidates WHERE id = ?').get(id);
+    if (!existing) notFound();
+    const fields = [];
+    const updates = [];
+    const values = [];
+    if (data.displayName && data.displayName !== existing.displayName) {
+      updates.push('displayName = ?', 'nameKey = ?');
+      values.push(data.displayName, nameKey(data.displayName));
+      fields.push('displayName');
+    }
+    if (data.email !== undefined && data.email !== existing.email) {
+      updates.push('email = ?');
+      values.push(data.email);
+      fields.push('email');
+    }
+    if (data.facts) {
+      const facts = { ...JSON.parse(existing.facts), ...data.facts };
+      if (JSON.stringify(facts) !== existing.facts) {
+        updates.push('facts = ?');
+        values.push(JSON.stringify(facts));
+        fields.push('facts');
+      }
+    }
+    const archiveChanged = data.archived !== undefined && Boolean(existing.archivedAt) !== data.archived;
+    if (archiveChanged) {
+      updates.push('archivedAt = ?');
+      values.push(data.archived ? now() : null);
+      fields.push('archived');
+    }
+    if (updates.length) {
+      updates.push('updatedAt = ?');
+      values.push(now(), id);
+      db.transaction(() => {
+        db.prepare(`UPDATE candidates SET ${updates.join(', ')} WHERE id = ?`).run(...values);
+        if (fields.includes('facts')) db.prepare('DELETE FROM matches WHERE candidateId = ?').run(id);
+        audit(db, 'candidate.update', 'candidate', id, { fields });
+      })();
+    }
+    const candidate = db.prepare('SELECT * FROM candidates WHERE id = ?').get(id);
+    res.json({ ok: true, candidate: { ...candidate, facts: JSON.parse(candidate.facts) } });
+  }));
+
+  app.delete('/api/hiring/candidates/:id', route('purge candidate', (req, res) => {
+    const id = idParam(req);
+    if (req.body?.confirm !== 'PURGE') fail(409, 'confirmation-required', 'confirmation required — send { confirm: "PURGE" } to proceed');
+    const db = getHiringDb();
+    if (!db.prepare('SELECT id FROM candidates WHERE id = ?').get(id)) notFound();
+    const documents = db.prepare('SELECT count(*) AS count FROM documents WHERE candidateId = ?').get(id).count;
+    const submissions = db.prepare('SELECT count(*) AS count FROM submissions WHERE candidateId = ?').get(id).count;
+    db.transaction(() => {
+      db.prepare('DELETE FROM candidates WHERE id = ?').run(id);
+      audit(db, 'candidate.purge', 'candidate', id, { documents, submissions });
+    })();
+    res.json({ ok: true, documentsPurged: documents, submissionsPurged: submissions });
+  }));
+
+  app.post('/api/hiring/purge-all', route('purge all Hiring data', (req, res) => {
+    if (req.body?.confirm !== 'PURGE') fail(409, 'confirmation-required', 'confirmation required — send { confirm: "PURGE" } to proceed');
+    const dbPath = hiringDbPath();
+    _resetHiringDbForTests();
+    for (const suffix of ['', '-wal', '-shm']) fs.rmSync(`${dbPath}${suffix}`, { force: true });
+    fs.mkdirSync(dataDir(), { recursive: true });
+    getHiringDb();
+    res.json({ ok: true });
+  }));
+
+  app.get('/api/hiring/requisitions/:id/shortlist.csv', route('export shortlist', (req, res) => {
+    const requisitionId = idParam(req);
+    const db = getHiringDb();
+    if (!db.prepare('SELECT id FROM requisitions WHERE id = ?').get(requisitionId)) notFound();
+    const hideNames = req.query.hideNames === '1';
+    const rows = db.transaction(() => {
+      const matches = db.prepare(`SELECT s.id AS submissionId, s.stage, c.id AS candidateId, c.displayName, v.name AS vendorName,
+        m.score, m.result, m.gateRank
+        FROM submissions s JOIN candidates c ON c.id = s.candidateId
+        JOIN matches m ON m.candidateId = s.candidateId AND m.requisitionId = s.requisitionId
+        LEFT JOIN vendors v ON v.id = s.vendorId
+        WHERE s.requisitionId = ? AND s.isOwner = 1 AND s.stage IN ('shortlisted','interview','offer','placed')
+        ORDER BY m.gateRank ASC, m.score DESC, c.id ASC`).all(requisitionId);
+      const output = matches.map((row, index) => {
+        const result = JSON.parse(row.result);
+        const evidence = result.items.flatMap((item) => item.evidence.map((quote) =>
+          `Line ${quote.line}: "${hideNames ? redactContacts(quote.quote) : quote.quote}"`)).join('\n');
+        return [
+          index + 1,
+          hideNames ? `Candidate ${row.candidateId.slice(0, 8)}` : row.displayName,
+          row.score,
+          result.gateStatus,
+          result.items.filter((item) => item.found).map((item) => item.skill).join('; '),
+          evidence,
+          result.notFound.join('; '),
+          row.vendorName,
+          row.stage,
+        ];
+      });
+      audit(db, 'export.shortlist', 'requisition', requisitionId, { hideNames, rows: output.length });
+      return output;
+    })();
+    const csv = csvDocument(
+      ['rank', 'candidate', 'score', 'gate_status', 'matched_requirements', 'evidence', 'not_found', 'vendor', 'stage'],
+      rows,
+    );
+    res.type('text/csv').set('Content-Disposition', `attachment; filename="shortlist-${requisitionId}.csv"`).send(csv);
+  }));
+
+  app.get('/api/hiring/audit', route('list audit log', (req, res) => {
+    const db = getHiringDb();
+    const limit = Number(req.query.limit ?? 50);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) fail(400, 'invalid', 'limit must be between 1 and 100');
+    const filters = [];
+    const values = [];
+    if (req.query.entityType) { filters.push('entityType = ?'); values.push(String(req.query.entityType)); }
+    if (req.query.cursor) {
+      let cursor;
+      try {
+        cursor = Number(Buffer.from(String(req.query.cursor), 'base64url').toString('utf8'));
+        if (!Number.isSafeInteger(cursor) || cursor < 1) throw new Error();
+      } catch { fail(400, 'invalid', 'invalid cursor'); }
+      filters.push('seq < ?');
+      values.push(cursor);
+    }
+    const rows = db.prepare(`SELECT * FROM audit_log ${filters.length ? `WHERE ${filters.join(' AND ')}` : ''}
+      ORDER BY seq DESC LIMIT ?`).all(...values, limit + 1);
+    const hasMore = rows.length > limit;
+    const items = rows.slice(0, limit).map((row) => ({ ...row, detail: JSON.parse(row.detail) }));
+    const last = items.at(-1);
+    res.json({
+      ok: true, items,
+      nextCursor: hasMore && last ? Buffer.from(String(last.seq)).toString('base64url') : null,
+    });
+  }));
+
+  app.get('/api/hiring/audit.csv', route('export audit log', (req, res) => {
+    const db = getHiringDb();
+    const rows = db.prepare(`SELECT seq, at, action, entityType, entityId, detail FROM audit_log
+      ${req.query.entityType ? 'WHERE entityType = ?' : ''} ORDER BY seq DESC`)
+      .all(...(req.query.entityType ? [String(req.query.entityType)] : []))
+      .map((row) => [row.seq, row.at, row.action, row.entityType, row.entityId, row.detail]);
+    const csv = csvDocument(['seq', 'at', 'action', 'entityType', 'entityId', 'detail'], rows);
+    res.type('text/csv').set('Content-Disposition', 'attachment; filename="hiring-audit.csv"').send(csv);
+  }));
+
+  app.get('/api/hiring/overview', route('get Hiring overview', (_req, res) => {
+    const db = getHiringDb();
+    const count = (sql) => db.prepare(sql).get().count;
+    const submissionsByStage = Object.fromEntries(db.prepare('SELECT stage, count(*) AS count FROM submissions GROUP BY stage')
+      .all().map((row) => [row.stage, row.count]));
+    const overview = {
+      clients: count('SELECT count(*) AS count FROM clients WHERE archivedAt IS NULL'),
+      activeProjects: count("SELECT count(*) AS count FROM projects WHERE archivedAt IS NULL AND status = 'active'"),
+      openRequisitions: count("SELECT count(*) AS count FROM requisitions WHERE archivedAt IS NULL AND status = 'open'"),
+      openings: db.prepare("SELECT COALESCE(sum(openings), 0) AS count FROM requisitions WHERE archivedAt IS NULL AND status = 'open'").get().count,
+      candidates: count('SELECT count(*) AS count FROM candidates WHERE archivedAt IS NULL'),
+      submissionsByStage,
+      pendingDuplicates: count('SELECT count(*) AS count FROM documents WHERE reviewReason IS NOT NULL'),
+      requisitionsNeedingMatch: count(`SELECT count(*) AS count FROM requisitions r
+        WHERE r.archivedAt IS NULL AND r.requirements != '[]' AND EXISTS (
+          SELECT 1 FROM candidates c JOIN documents d ON d.candidateId = c.id AND d.rowid = (
+            SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+            ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
+          ) LEFT JOIN matches m ON m.requisitionId = r.id AND m.candidateId = c.id
+          WHERE c.archivedAt IS NULL AND (m.candidateId IS NULL OR m.requisitionRevision != r.revision
+            OR m.engineVersion != '${ENGINE_VERSION}' OR m.documentId != d.id)
+        )`),
+    };
+    res.json({ ok: true, ...overview });
+  }));
+
   app.get('/api/hiring/requisitions', route('list requisitions', (req, res) => {
     const db = getHiringDb();
     const filters = ['r.archivedAt IS NULL'];
@@ -538,6 +879,154 @@ export function registerHiringRoutes(app) {
       LEFT JOIN teams t ON t.id = r.teamId WHERE r.id = ?`).get(idParam(req));
     if (!row) notFound();
     res.json({ ok: true, requisition: { ...row, requirements: JSON.parse(row.requirements), gates: JSON.parse(row.gates) } });
+  }));
+
+  app.post('/api/hiring/requisitions/:id/match', route('run requisition matching', (req, res) => {
+    const id = idParam(req);
+    const db = getHiringDb();
+    const requisition = db.prepare('SELECT * FROM requisitions WHERE id = ?').get(id);
+    if (!requisition) notFound();
+    const requirements = JSON.parse(requisition.requirements);
+    if (!requirements.length) fail(400, 'no-requirements', 'add at least one requirement before matching');
+    const started = performance.now();
+    const candidates = db.prepare(`SELECT c.id AS candidateId, c.facts, d.id AS documentId, d.text
+      , s.rateAmount AS rateAmount, s.rateCurrency AS rateCurrency, s.ratePeriod AS ratePeriod
+      FROM candidates c JOIN documents d ON d.candidateId = c.id AND d.rowid = (
+        SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+        ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
+      ) LEFT JOIN submissions s ON s.candidateId = c.id AND s.requisitionId = ? AND s.isOwner = 1
+      WHERE c.archivedAt IS NULL`).all(id);
+    const previous = new Map(db.prepare(`SELECT candidateId, documentId, requisitionRevision, engineVersion
+      FROM matches WHERE requisitionId = ?`).all(id).map((row) => [row.candidateId, row]));
+    const computed = [];
+    let reused = 0;
+    for (const candidate of candidates) {
+      const cached = previous.get(candidate.candidateId);
+      if (cached && cached.documentId === candidate.documentId
+        && cached.requisitionRevision === requisition.revision && cached.engineVersion === ENGINE_VERSION) {
+        reused += 1;
+        continue;
+      }
+      const rate = candidate.rateAmount == null ? null : {
+        amount: candidate.rateAmount, currency: candidate.rateCurrency, period: candidate.ratePeriod,
+      };
+      const result = matchResume({
+        text: candidate.text,
+        requirements,
+        gates: JSON.parse(requisition.gates),
+        facts: JSON.parse(candidate.facts),
+        rate,
+      });
+      computed.push({
+        candidateId: candidate.candidateId,
+        documentId: candidate.documentId,
+        result,
+        gateRank: result.gateStatus === 'pass' ? 0 : result.gateStatus === 'unknown' ? 1 : 2,
+      });
+    }
+    db.transaction(() => {
+      const insert = db.prepare(`INSERT INTO matches
+        (requisitionId, candidateId, documentId, requisitionRevision, engineVersion, score, gateRank, result, createdAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(requisitionId, candidateId) DO UPDATE SET
+          documentId = excluded.documentId, requisitionRevision = excluded.requisitionRevision,
+          engineVersion = excluded.engineVersion, score = excluded.score, gateRank = excluded.gateRank,
+          result = excluded.result, createdAt = excluded.createdAt`);
+      for (let index = 0; index < computed.length; index += 500) {
+        for (const row of computed.slice(index, index + 500)) {
+          insert.run(id, row.candidateId, row.documentId, requisition.revision, ENGINE_VERSION,
+            row.result.score, row.gateRank, JSON.stringify(row.result), now());
+        }
+      }
+      audit(db, 'match.run', 'requisition', id, { computed: computed.length, reused, total: candidates.length });
+    })();
+    res.json({ ok: true, computed: computed.length, reused, total: candidates.length, ms: Math.round(performance.now() - started) });
+  }));
+
+  app.get('/api/hiring/requisitions/:id/matches', route('list requisition matches', (req, res) => {
+    const id = idParam(req);
+    const db = getHiringDb();
+    const requisition = db.prepare('SELECT id, revision FROM requisitions WHERE id = ?').get(id);
+    if (!requisition) notFound();
+    const limit = Number(req.query.limit ?? 50);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) fail(400, 'invalid', 'limit must be between 1 and 100');
+    const gate = String(req.query.gate ?? 'all');
+    if (!['all', 'pass', 'unknown', 'fail'].includes(gate)) fail(400, 'invalid', 'invalid gate filter');
+    const minScore = req.query.minScore === undefined ? null : Number(req.query.minScore);
+    if (minScore !== null && (!Number.isFinite(minScore) || minScore < 0 || minScore > 100)) fail(400, 'invalid', 'minScore must be between 0 and 100');
+    const submittedOnly = req.query.submittedOnly === '1';
+    const filters = ['m.requisitionId = ?'];
+    const values = [id];
+    if (gate !== 'all') {
+      filters.push('m.gateRank = ?');
+      values.push(gate === 'pass' ? 0 : gate === 'unknown' ? 1 : 2);
+    }
+    if (minScore !== null) { filters.push('m.score >= ?'); values.push(minScore); }
+    if (submittedOnly) filters.push('s.id IS NOT NULL');
+    if (req.query.vendorId) { filters.push('s.vendorId = ?'); values.push(String(req.query.vendorId)); }
+    if (req.query.stage) { filters.push('s.stage = ?'); values.push(String(req.query.stage)); }
+    const countFilters = [...filters];
+    const countValues = [...values];
+    if (req.query.cursor) {
+      let cursor;
+      try {
+        cursor = JSON.parse(Buffer.from(String(req.query.cursor), 'base64url').toString('utf8'));
+        if (!Array.isArray(cursor) || cursor.length !== 3
+          || !Number.isInteger(cursor[0]) || typeof cursor[1] !== 'number' || typeof cursor[2] !== 'string') throw new Error();
+      } catch { fail(400, 'invalid', 'invalid cursor'); }
+      filters.push('(m.gateRank > ? OR (m.gateRank = ? AND (m.score < ? OR (m.score = ? AND m.candidateId > ?))))');
+      values.push(cursor[0], cursor[0], cursor[1], cursor[1], cursor[2]);
+    }
+    const allCandidates = db.prepare(`SELECT count(*) AS count FROM candidates c
+      JOIN documents d ON d.candidateId = c.id AND d.rowid = (
+        SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+        ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
+      ) WHERE c.archivedAt IS NULL`).get().count;
+    const freshMatches = db.prepare(`SELECT count(*) AS count FROM matches m JOIN candidates c ON c.id = m.candidateId
+      JOIN documents d ON d.candidateId = c.id AND d.rowid = (
+        SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+        ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
+      ) WHERE m.requisitionId = ? AND c.archivedAt IS NULL AND m.requisitionRevision = ?
+      AND m.engineVersion = ? AND m.documentId = d.id`).get(id, requisition.revision, ENGINE_VERSION).count;
+    const countQuery = `SELECT count(*) AS count FROM matches m
+      LEFT JOIN submissions s ON s.candidateId = m.candidateId AND s.requisitionId = m.requisitionId AND s.isOwner = 1
+      WHERE ${countFilters.join(' AND ')}`;
+    const total = db.prepare(countQuery).get(...countValues).count;
+    const rows = db.prepare(`SELECT m.*, c.displayName, c.email, d.id AS currentDocumentId, s.id AS submissionId,
+      s.stage, s.isOwner, v.name AS vendorName
+      FROM matches m JOIN candidates c ON c.id = m.candidateId
+      JOIN documents d ON d.candidateId = c.id AND d.rowid = (
+        SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+        ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
+      )
+      LEFT JOIN submissions s ON s.candidateId = m.candidateId AND s.requisitionId = m.requisitionId AND s.isOwner = 1
+      LEFT JOIN vendors v ON v.id = s.vendorId
+      WHERE ${filters.join(' AND ')}
+      ORDER BY m.gateRank ASC, m.score DESC, m.candidateId ASC LIMIT ?`).all(...values, limit + 1);
+    const hasMore = rows.length > limit;
+    const selected = rows.slice(0, limit);
+    const items = selected.map((row) => {
+      const result = JSON.parse(row.result);
+      const stale = row.requisitionRevision !== requisition.revision || row.engineVersion !== ENGINE_VERSION || row.documentId !== row.currentDocumentId;
+      return {
+        candidateId: row.candidateId,
+        displayName: row.displayName,
+        email: row.email,
+        score: row.score,
+        gateStatus: result.gateStatus,
+        gates: result.gates,
+        items: result.items,
+        notFound: result.notFound,
+        documentId: row.documentId,
+        stale,
+        ...(row.submissionId ? { submission: { id: row.submissionId, vendorName: row.vendorName, stage: row.stage, isOwner: Boolean(row.isOwner) } } : {}),
+      };
+    });
+    const last = selected.at(-1);
+    const nextCursor = hasMore && last
+      ? Buffer.from(JSON.stringify([last.gateRank, last.score, last.candidateId])).toString('base64url')
+      : null;
+    res.json({ ok: true, fresh: freshMatches === allCandidates, total, items, nextCursor });
   }));
 
   app.post('/api/hiring/requisitions', route('create requisition', async (req, res) => {
