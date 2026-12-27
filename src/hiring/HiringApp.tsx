@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import type { Persona } from '../lib/persona';
 import { HiringIcon, type HiringIconName } from './icons';
 import { WorkspaceSwitch } from './WorkspaceSwitch';
+import { getHiringStatus } from './api';
+import type { HiringPage, HiringStatus } from './types';
 
-export type HiringPage = 'home' | 'projects' | 'jds' | 'people' | 'matches' | 'vendors' | 'audit' | 'settings';
+export type { HiringPage } from './types';
+const HiringPages = lazy(() => import('./Pages'));
 const PAGE_KEY = 'resume-scan-hiring-page';
 const HIDE_NAMES_KEY = 'resume-scan-hiring-hide-names';
 
@@ -26,7 +29,17 @@ function storedPage(): HiringPage {
 export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void }) {
   const [page, setPage] = useState<HiringPage>(storedPage);
   const [hideNames, setHideNames] = useState(() => window.localStorage.getItem(HIDE_NAMES_KEY) === 'true');
+  const [target, setTarget] = useState('');
+  const [status, setStatus] = useState<HiringStatus | null>(null);
+  const [statusError, setStatusError] = useState('');
   const current = RAIL.find((r) => r.id === page)!;
+
+  useEffect(() => {
+    let active = true;
+    void getHiringStatus().then((result) => { if (active) setStatus(result); })
+      .catch((cause: Error) => { if (active) setStatusError(cause.message); });
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     window.localStorage.setItem(PAGE_KEY, page);
@@ -42,40 +55,59 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
         <span className="text-sm font-semibold">resume-scan</span>
         <WorkspaceSwitch persona="employer" onSwitch={onSwitch} />
       </header>
-      <div className="flex-1 min-h-0 flex">
-        <nav aria-label="Hiring sections" className="w-[104px] shrink-0 overflow-y-auto bg-[#F1F5F9] flex flex-col pt-1">
-          {RAIL.map((r) => (
-            <button
-              key={r.id}
-              data-testid={`hiring-rail-${r.id}`}
-              aria-current={page === r.id ? 'page' : undefined}
-              onClick={() => setPage(r.id)}
-              className={`flex min-h-[72px] flex-col items-center justify-center gap-1.5 py-3 ${
-                page === r.id ? 'bg-white text-[#0F172A]' : 'text-[#0F172A]/70 hover:text-[#0F172A]'
-              }`}
-            >
-              <HiringIcon name={r.icon} size={25} />
-              <span className="text-[10px] leading-tight">{r.label}</span>
-            </button>
-          ))}
-        </nav>
-        <main className="flex-1 min-w-0 overflow-auto p-6">
-          <div className="flex items-center justify-between gap-4">
-            <h1 className="text-lg font-semibold">{current.label}</h1>
-            {page === 'matches' && (
+      {status?.available ? (
+        <div className="flex-1 min-h-0 flex">
+          <nav aria-label="Hiring sections" className="w-[104px] shrink-0 overflow-y-auto bg-[#F1F5F9] flex flex-col pt-1">
+            {RAIL.map((r) => (
               <button
-                type="button"
-                aria-pressed={hideNames}
-                onClick={() => setHideNames((value) => !value)}
-                className="flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-sm text-[#475569]"
+                key={r.id}
+                data-testid={`hiring-rail-${r.id}`}
+                aria-current={page === r.id ? 'page' : undefined}
+                onClick={() => { setPage(r.id); setTarget(''); }}
+                aria-label={r.label}
+                title={r.label}
+                className={`flex min-h-[72px] flex-col items-center justify-center gap-1.5 py-3 ${
+                  page === r.id ? 'bg-white text-[#0F172A]' : 'text-[#0F172A]/70 hover:text-[#0F172A]'
+                }`}
               >
-                <HiringIcon name={hideNames ? 'showNames' : 'hideNames'} />
-                {hideNames ? 'Show names' : 'Hide names'}
+                <HiringIcon name={r.icon} size={25} />
+                <span className="text-[10px] leading-tight">{r.label}</span>
               </button>
-            )}
-          </div>
+            ))}
+          </nav>
+          <main className="flex-1 min-w-0 overflow-auto p-6">
+            <h1 className="text-lg font-semibold">{current.label}</h1>
+            <Suspense fallback={<p role="status" className="mt-4 text-sm text-[#475569]"><HiringIcon name="busy" className="mr-2 inline animate-spin" />Loading Hiring page…</p>}>
+              <div className="mt-4">
+                <HiringPages
+                  page={page}
+                  onNavigate={(nextPage, nextTarget) => {
+                    setPage(nextPage);
+                    setTarget(nextTarget ?? '');
+                  }}
+                  hideNames={hideNames}
+                  setHideNames={setHideNames}
+                  status={status}
+                  initialRequisitionId={page === 'matches' ? target : undefined}
+                  initialProjectId={page === 'jds' ? target : undefined}
+                  initialTab={page === 'people' && target === 'duplicates' ? 'duplicates' : 'all'}
+                />
+              </div>
+            </Suspense>
+          </main>
+        </div>
+      ) : (
+        <main className="flex-1 min-w-0 overflow-auto p-6">
+          {!statusError ? (
+            <p role="status" className="text-sm text-[#475569]"><HiringIcon name="busy" className="mr-2 inline animate-spin" />Checking Hiring workspace…</p>
+          ) : (
+            <div role="alert" className="w-full rounded-md border border-amber-300 bg-amber-50 p-5 text-[#7C2D12]">
+              <h2 className="font-semibold">Hiring workspace is unavailable</h2>
+              <p className="mt-1 text-sm">{status?.reason ?? statusError}</p>
+            </div>
+          )}
         </main>
-      </div>
+      )}
     </div>
   );
 }
