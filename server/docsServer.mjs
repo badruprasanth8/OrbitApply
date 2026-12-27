@@ -124,7 +124,7 @@ const MODULES = [
     group: 'Core Modules',
     docs: [
       { file: '03-profiles-and-resume-studio', anchor: 'studio', title: 'Profiles & Resume Studio', sub: 'Master profile, evidence cards, 24 templates, exports', diagram: 'curation', deep: { href: '/?mode=studio', label: 'Open Studio →' } },
-      { file: '04-ai-editor-subagents-and-skills', anchor: 'ai-editor', title: 'AI Editor — Subagents & Skills', sub: 'Auto-Route, insight cards, guardrails, @skills, voice', deep: { href: '/?mode=ai-editor', label: 'Try in AI Editor →' } },
+      { file: '04-ai-editor-subagents-and-skills', anchor: 'ai-editor', aliases: ['orbitai'], title: 'AI Editor — Subagents & Skills', sub: 'Auto-Route, insight cards, guardrails, @skills, voice', deep: { href: '/?mode=ai-editor', label: 'Try in AI Editor →' } },
       { file: '05-jobs-directory-and-extension-fill', anchor: 'jobs', title: 'Jobs Directory & Extension Fill', sub: '3D region map, 1,000+ companies, human-confirmed fill', diagram: 'extension', deep: { href: '/?mode=market', label: 'Open Jobs →' } },
       { file: '06-activity-vault-and-settings', anchor: 'settings', title: 'Activity, Vault & Settings', sub: 'Timeline, follow-ups, AES-256 vault, purge controls', diagram: 'opencore', deep: { href: '/?mode=ailab', label: 'Open Settings →' } },
       { file: '07-system-tray-control-center', anchor: 'tray', title: 'System Tray Control Center', sub: 'One-click service control, live logs, launch at login — zero terminal', deep: { href: '/?mode=ailab', label: 'Open Settings →' } },
@@ -158,6 +158,7 @@ export function compileDocsPage(appOrigin) {
       const md = readFileSync(join(DOCS_DIR, 'content', `${doc.file}.md`), 'utf8');
       navItems.push({ anchor: doc.anchor, title: doc.title });
       html += `<section class="doc-section" id="${doc.anchor}">`;
+      for (const alias of doc.aliases ?? []) html += `<span id="${escHtml(alias)}"></span>`;
       html += `<div class="modcrumb">${escHtml(mod.group)}</div>`;
       html += `<h2><span class="secnum">${String(secNum).padStart(2, '0')}</span>${escHtml(doc.title)}</h2>`;
       html += `<div class="secsub">${escHtml(doc.sub)}</div>`;

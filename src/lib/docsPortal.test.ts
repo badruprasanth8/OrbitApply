@@ -67,6 +67,7 @@ describe('docs portal compilation — module-segregated manual', () => {
 
   it('deep-links target the configured app origin', () => {
     expect(html).toContain('http://localhost:5173/?mode=ai-editor');
+    expect(html).toContain('id="orbitai"');
     const prodHtml = compileDocsPage('');
     expect(prodHtml).toContain('href="/?mode=ai-editor');
   });
