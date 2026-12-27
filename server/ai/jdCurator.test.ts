@@ -86,6 +86,34 @@ describe('cover note evidence attribution', () => {
     expect(tailoredCoverNote).toContain('Kubernetes platform to 400 nodes');
   });
 
+  it('truncated quotes never split a figure and are honestly ellipsized', () => {
+    // a long bullet whose 140-char cut would land mid-number
+    const long = "Responsible for platform migration covering in close partnership with platform security reliability and compliance teams 1000 services and reducing incidents 30% across every region while mentoring teams";
+    const profile = profileWith([
+      { role: 'Senior Engineer', company: 'RecentCo', highlights: [long] },
+    ]);
+    const { tailoredCoverNote } = curateResumeFromGraph({ profile, jdAnalysis });
+    // the fragment must end at a word boundary with an ellipsis, never a partial token
+    const m = tailoredCoverNote.match(/“([^”]+)”/);
+    expect(m).toBeTruthy();
+    expect(m![1].endsWith('…')).toBe(true);
+    expect(m![1]).not.toMatch(/\d{1,2}…$/); // no half-figure before the ellipsis
+    expect(m![1].length).toBeLessThanOrEqual(141);
+  });
+
+  it('keyword matching uses token boundaries — "go" does not match "ongoing"', () => {
+    const profile = profileWith([
+      { role: 'Engineer', company: 'RecentCo', highlights: [
+        'Ran ongoing email campaigns reaching 50,000 subscribers monthly',
+        'Built Go services handling 2M requests per second',
+      ] },
+    ]);
+    const jd = { ...jdAnalysis, atsKeywords: ['go', 'ai'] };
+    const { tailoredCoverNote } = curateResumeFromGraph({ profile, jdAnalysis: jd });
+    expect(tailoredCoverNote).toContain('Go services handling 2M requests');
+    expect(tailoredCoverNote).not.toContain('ongoing email campaigns');
+  });
+
   it('no filler clichés in any path', () => {
     const profile = profileWith([
       { role: 'Senior Engineer', company: 'RecentCo', highlights: ['Maintained production systems'] },

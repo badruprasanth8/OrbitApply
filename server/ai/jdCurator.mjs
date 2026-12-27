@@ -390,7 +390,12 @@ const STRONG_VERB_OVERRIDES = [
 function scoreBulletForJd(bullet, jdKeywords) {
   const lower = bullet.toLowerCase();
   let score = 0;
-  for (const k of jdKeywords) if (lower.includes(k.toLowerCase())) score += 2;
+  for (const k of jdKeywords) {
+    // token-boundary matching: 'go' must not match inside 'ongoing', 'ai'
+    // inside 'campaigns'; '+', '#' count as token characters so c++/c# stay whole
+    const esc = String(k).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (new RegExp(`(^|[^a-z0-9+#])${esc}($|[^a-z0-9+#])`).test(lower)) score += 2;
+  }
   if (/\d/.test(bullet)) score += 2;
   return score;
 }
@@ -523,7 +528,15 @@ export function curateResumeFromGraph({ profile, jdAnalysis }) {
   // never presented as recent. evidence quotes come from the ORIGINAL profile
   // bullets — never the verb-upgraded curation rewrites, which strengthen the
   // opening verb and would put words in the candidate's mouth
-  const cleanFragment = (h) => String(h || '').replace(/^[•\-\*\s]+/, '').replace(/[.\s]+$/, '').slice(0, 140);
+  const cleanFragment = (h) => {
+    const stripped = String(h || '').replace(/^[•\-\*\s]+/, '').replace(/[.\s]+$/, '');
+    if (stripped.length <= 140) return stripped;
+    // never split a word or figure mid-token: cut at the last whitespace and
+    // mark the omission — 'covering 100 services' must never become 'covering 1'
+    const cut = stripped.slice(0, 140);
+    const boundary = cut.lastIndexOf(' ');
+    return `${boundary > 60 ? cut.slice(0, boundary) : cut}…`;
+  };
   const originalExperience = Array.isArray(profile?.experience) ? profile.experience : [];
   const perExpQuantified = originalExperience.map((e, idx) => ({
     idx,
