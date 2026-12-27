@@ -870,6 +870,14 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId, onNavigate
     }
   };
 
+  const toggleExpanded = (match: HiringMatch) => {
+    // expanding auto-loads the explanation — the 'why' is the whole point of
+    // opening a row, so it should never be a second click away
+    const opening = expanded !== match.candidateId;
+    setExpanded(opening ? match.candidateId : '');
+    if (opening && !explanations[explanationKey(match.candidateId)]) void loadExplanation(match);
+  };
+
   const updateStage = async (match: HiringMatch, nextStage: Submission['stage']) => {
     if (!match.submission) return;
     try {
@@ -920,12 +928,21 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId, onNavigate
           <tbody>{items.map((match, index) => <Fragment key={match.candidateId}>
             <tr className="border-b border-[#E2E8F0] align-top last:border-0">
               <td className="p-2">{index + 1}</td>
-              <td className="p-2"><button type="button" className="font-medium text-[#0052CC] underline" onClick={() => setExpanded((current) => current === match.candidateId ? '' : match.candidateId)}>{hideNames ? candidateLabel(match.candidateId) : match.displayName}</button>{match.stale && <p className="text-xs text-amber-700">Stale</p>}</td>
+              <td className="p-2"><button type="button" className="font-medium text-[#0052CC] underline" onClick={() => toggleExpanded(match)}>{hideNames ? candidateLabel(match.candidateId) : match.displayName}</button>{match.stale && <p className="text-xs text-amber-700">Stale</p>}</td>
               <td className="p-2"><span className="block tabular-nums">{match.score}%</span><span className="mt-1 block h-2 w-24 rounded bg-[#E2E8F0]"><span className="block h-2 rounded bg-[#0052CC]" style={{ width: `${match.score}%` }} /></span></td>
-              <td className="p-2"><span title={match.gateStatus} className={`inline-flex items-center gap-1 ${match.gateStatus === 'pass' ? 'text-[#047857]' : match.gateStatus === 'fail' ? 'text-[#B91C1C]' : 'text-[#B45309]'}`}><HiringIcon name={match.gateStatus} />{match.gateStatus}</span>{match.gates.map((item) => <span key={item.gate} title={`${item.gate}: ${item.detail}`} className="ml-1 inline-flex"><HiringIcon name={item.status} size={13} /></span>)}</td>
+              <td className="p-2"><span title={match.gateStatus} className={`inline-flex items-center gap-1 ${match.gateStatus === 'pass' ? 'text-[#047857]' : match.gateStatus === 'fail' ? 'text-[#B91C1C]' : 'text-[#B45309]'}`}><HiringIcon name={match.gateStatus} />{match.gateStatus}</span>{(() => {
+                // gate noise: passing gates are the common case — collapse them
+                // into a count so attention lands on the ones needing review
+                const attention = match.gates.filter((item) => item.status !== 'pass');
+                const passing = match.gates.length - attention.length;
+                return <>
+                  {attention.map((item) => <span key={item.gate} title={`${item.gate}: ${item.detail}`} className="ml-1 inline-flex"><HiringIcon name={item.status} size={13} /></span>)}
+                  {passing > 0 && <span title={`${passing} gate${passing === 1 ? '' : 's'} passing`} className="ml-1 rounded bg-emerald-50 px-1 text-xs text-[#047857]">+{passing}</span>}
+                </>;
+              })()}</td>
               <td className="p-2"><div className="flex max-w-56 flex-wrap gap-1">{match.items.filter((item) => item.found).map((item) => <span key={item.skill} className="rounded bg-emerald-50 px-2 py-1 text-xs text-[#047857]">{item.skill}</span>)}{match.notFound.map((skill) => <span key={skill} className="rounded bg-[#F1F5F9] px-2 py-1 text-xs text-[#475569]">{skill} not found</span>)}</div></td>
               <td className="p-2">{match.submission ? <><span className="block">{match.submission.vendorName ?? 'Direct'} {match.submission.isOwner && <HiringIcon name="owner" size={13} />}</span><select aria-label="Submission stage" className={`${inputClass} mt-1`} value={match.submission.stage} onChange={(event) => void updateStage(match, event.target.value as Submission['stage'])}>{stageOptions.map((value) => <option key={value}>{value}</option>)}</select></> : <div className="flex flex-col gap-1"><label className="sr-only" htmlFor={`submit-vendor-${match.candidateId}`}>Vendor for submission</label><select id={`submit-vendor-${match.candidateId}`} className={inputClass} value={submitVendor[match.candidateId] ?? ''} onChange={(event) => setSubmitVendor((items) => ({ ...items, [match.candidateId]: event.target.value }))}><option value="">Direct</option>{vendors.map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select><button className={buttonClass} type="button" onClick={() => void submitToJd(match.candidateId)}>Submit to this JD</button></div>}</td>
-              <td className="p-2"><button type="button" aria-label={`Open evidence for ${hideNames ? 'candidate' : match.displayName}`} className={buttonClass} aria-expanded={expanded === match.candidateId} onClick={() => setExpanded((current) => current === match.candidateId ? '' : match.candidateId)}><HiringIcon name="open" /></button></td>
+              <td className="p-2"><button type="button" aria-label={`Open evidence for ${hideNames ? 'candidate' : match.displayName}`} className={buttonClass} aria-expanded={expanded === match.candidateId} onClick={() => toggleExpanded(match)}><HiringIcon name="open" /><span className="ml-1 text-xs">Evidence</span></button></td>
             </tr>
             {expanded === match.candidateId && <tr className="border-b border-[#E2E8F0]"><td colSpan={7} className="bg-[#F8FAFC] p-3">
               <div className="mb-3 rounded border border-[#E2E8F0] bg-white p-3">
@@ -937,9 +954,9 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId, onNavigate
                     </span>
                   )}
                 </div>
-                {!explanations[explanationKey(match.candidateId)] && <button type="button" className={buttonClass} onClick={() => void loadExplanation(match)}>Explain in plain language</button>}
+                
                 {explanations[explanationKey(match.candidateId)] === 'loading' && <p className="flex items-center gap-2 text-sm text-[#475569]"><HiringIcon name="busy" />Writing explanation…</p>}
-                {explanations[explanationKey(match.candidateId)] === 'error' && <p className="text-sm text-[#B91C1C]">Could not write an explanation — the evidence below still shows exactly what was found.</p>}
+                {explanations[explanationKey(match.candidateId)] === 'error' && <p className="text-sm text-[#B91C1C]">Could not write an explanation — the evidence below still shows exactly what was found. <button type="button" className="underline" onClick={() => void loadExplanation(match)}>Retry</button></p>}
                 {explanations[explanationKey(match.candidateId)] && explanations[explanationKey(match.candidateId)] !== 'loading' && explanations[explanationKey(match.candidateId)] !== 'error' && (() => { const ex = explanations[explanationKey(match.candidateId)] as MatchExplanation; return <>
                   <p className="text-sm">{ex.summary}</p>
                   {ex.llmError && <p className="mt-1 text-xs text-[#B45309]">AI explanation unavailable, showing exact matcher facts instead.</p>}

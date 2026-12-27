@@ -2001,6 +2001,20 @@ export function createApp() {
   });
 
   // Reset the screening Q&A memory bank entirely (career-track switch).
+  app.post('/api/qa-memory/save', async (req, res) => {
+    try {
+      const question = String(req.body?.question ?? '').trim();
+      const answer = String(req.body?.answer ?? '').trim();
+      if (!question || !answer) return res.status(400).json({ ok: false, error: 'question and answer required' });
+      if (question.length > 500 || answer.length > 2000) return res.status(400).json({ ok: false, error: 'question or answer too long' });
+      const { saveAnswer } = await import('./services/qaMemoryBank.mjs');
+      await saveAnswer(question, answer);
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'save failed' });
+    }
+  });
+
   app.post('/api/qa-memory/clear', async (req, res) => {
     try {
       // destructive action — same server-side confirmation token as the other
