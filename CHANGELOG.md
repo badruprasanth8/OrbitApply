@@ -1,3 +1,29 @@
+# resume-scan v1.1.5 — Release Notes
+
+## Realtime matching
+
+Creating or editing a JD now scores the entire candidate pool immediately, and uploading a resume scores it against every open JD — no manual "run matching" step. Matches, cockpit, and exports are current the moment you look at them.
+
+## Candidate improvements
+
+- **Guided onboarding** — the empty-profile gate is now a four-step visual checklist: upload, ATS readiness, tailor, track.
+- **Question-first gap enrichment** — honest gaps in the AI Editor's skill-gap cards offer targeted questions; answers save to the QA memory bank and are reused in future application forms. Nothing is ever claimed that you didn't type yourself.
+
+## Recruiter improvements
+
+- Expanding a match row auto-loads the plain-language explanation **when inference is local** — with a cloud provider configured it stays a deliberate click, with a clear warning that candidate evidence would leave the machine.
+- Passing gates collapse into a count chip so attention lands on gates needing review.
+- Explanations are keyed to the score and evidence they were written from — rescoring regenerates rather than showing stale narratives.
+- Documentation recommends `qwen2.5:1.5b` as the minimum model for recruiter pool narratives at scale.
+
+## Fixes hardened through review
+
+- Email extraction redesigned to token-based repair: PDF whitespace artifacts are recovered without inventing addresses from headlines, referee emails can no longer replace candidate emails, and fabricated addresses can no longer merge distinct people.
+- QA memory bank keeps punctuation-bearing skills distinct (C++, C#, F#) and unifies version spellings without mixing versions.
+- Removing the last requirement from a JD clears its now-meaningless match rows.
+
+# v1.1.4 — previous release notes
+
 # resume-scan v1.1.4 — Release Notes
 
 Date: 2026-12-27
