@@ -23,7 +23,7 @@ files:
   - employers/**/*
   - extension/**/*
   - dist/**/*
-  - orbitapply.config.toml
+  - resume-scan.config.toml
   - package.json
 
 asarUnpack:

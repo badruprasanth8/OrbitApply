@@ -1,5 +1,5 @@
 /**
- * Platform configuration — orbitapply.config.toml loader.
+ * Platform configuration — resume-scan.config.toml loader.
  *
  * Single source of truth for service topology, LLM provider selection,
  * automation guardrails, and hardware floors. Supports ${ENV_VAR}
@@ -16,7 +16,7 @@ const require = createRequire(import.meta.url);
 const { parse } = require('smol-toml');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CONFIG_FILE = path.join(__dirname, '..', '..', 'orbitapply.config.toml');
+const CONFIG_FILE = path.join(__dirname, '..', '..', 'resume-scan.config.toml');
 
 const DEFAULTS = {
   platform: { edition: 'open-core', database: 'sqlite' },

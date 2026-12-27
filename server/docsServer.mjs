@@ -99,7 +99,7 @@ export const DIAGRAMS = {
     subtitle: 'Free offline AI by default — cloud keys optional. Every inference returns validated structure or an honest error.',
     steps: [
       { label: 'Frontend + WASM Scorer', detail: 'The React workspace scores resumes in-process through a WASM engine — microsecond analysis, zero network. The UI never waits on a server for local truth.' },
-      { label: 'Backend Config Router', detail: 'orbitapply.config.toml decides where inference goes. The router probes the active provider honestly — the UI badge reflects real connectivity, never assumed health.' },
+      { label: 'Backend Config Router', detail: 'resume-scan.config.toml decides where inference goes. The router probes the active provider honestly — the UI badge reflects real connectivity, never assumed health.' },
       { label: 'Local Docker Qwen / Cloud', detail: 'qwen2.5:1.5b in Docker on :8000 handles rewriting free and offline; OpenAI, Azure or Anthropic keys plug into the same OpenAI-compatible interface when you want a bigger brain.' },
       { label: 'Validated JSON Patch', detail: 'Model output is parsed, count-checked, digit-gated, and dropped back to deterministic fallback when malformed. You see real inference — or an honest fallback label, never a silent fake.' },
     ],
