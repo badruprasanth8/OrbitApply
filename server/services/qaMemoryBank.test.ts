@@ -120,5 +120,9 @@ describe('screening Q&A memory bank', () => {
     expect(cpp).toContain('cplusplus');
     expect(csharp).toContain('csharp');
     expect(normalizeQuestion('rate your C++17 experience')).toBe(normalizeQuestion('rate your C++ 17 experience'));
+    expect(normalizeQuestion('rate your C++17 experience')).not.toBe(normalizeQuestion('rate your C++20 experience'));
+    // joining direction preserves the pre-change key shape for embedded
+    // spellings, so existing bank entries keep answering
+    expect(normalizeQuestion('python3 experience')).toBe(normalizeQuestion('python 3 experience'));
   });
 });

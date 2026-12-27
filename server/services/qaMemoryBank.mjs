@@ -164,17 +164,13 @@ export function normalizeQuestion(text) {
     .replace(/c\+\+/g, 'cplusplus')
     .replace(/c#/g, 'csharp')
     .replace(/f#/g, 'fsharp')
-    // version spellings vary ('C++17' vs 'C++ 17') — split letter/digit
-    // boundaries so both collapse to the same tokens. consistency is all a
-    // normalizer needs: every spelling of the same question gets one key
-    .replace(/([a-z])(\d)/g, '$1 $2')
-    .replace(/(\d)([a-z])/g, '$1 $2')
     .replace(/[*]+/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
     .replace(/\s+/g, ' ');
   const tokens = base.split(' ').filter((t) => t && !QUESTION_STOPWORDS.has(t));
-  return tokens.length > 0 ? tokens.join(' ') : base;
+  return (tokens.length > 0 ? tokens.join(' ') : base)
+    .replace(/([a-z]) (\d)/g, '$1$2');
 }
 
 /** Pure cosine similarity — exported for unit tests. */
