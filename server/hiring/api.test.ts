@@ -710,6 +710,6 @@ describe('review-round 2 regression tests', () => {
     expect(csvRes.status).toBe(200);
     const csv = await csvRes.text();
     expect(csv).toContain('Pat Lane');
-    expect(csv).toContain('unknown');
+    expect(csv).toContain('"1","Pat Lane","","pass"');
   });
 });

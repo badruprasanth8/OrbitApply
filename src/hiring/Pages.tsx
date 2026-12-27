@@ -143,6 +143,12 @@ function ProjectsPage({ onNavigate }: PageProps) {
     }).catch((cause: Error) => { if (active) setError(cause.message); });
     return () => { active = false; };
   }, [selectedClient, projectQuery, statusFilter, showArchived]);
+  useEffect(() => {
+    if (!expandedProject) return;
+    void hiringRequest<HiringList<Team>>(`/teams?projectId=${encodeURIComponent(expandedProject)}&includeArchived=${showArchived ? '1' : '0'}&limit=100`)
+      .then((result) => setTeamsByProject((items) => ({ ...items, [expandedProject]: result.items })))
+      .catch((cause: Error) => setError(cause.message));
+  }, [showArchived]);
   const addClient = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
@@ -159,7 +165,7 @@ function ProjectsPage({ onNavigate }: PageProps) {
     try {
       await hiringRequest('/projects', json('POST', { clientId: selectedClient, name: newProject }));
       setNewProject('');
-      const result = await hiringRequest<HiringList<Project>>(`/projects?clientId=${encodeURIComponent(selectedClient)}&limit=100`);
+      const result = await hiringRequest<HiringList<Project>>(`/projects?clientId=${encodeURIComponent(selectedClient)}&includeArchived=${showArchived ? '1' : '0'}&limit=100`);
       setProjects(result.items);
     } catch (cause) { setError((cause as Error).message); }
   };
@@ -179,7 +185,7 @@ function ProjectsPage({ onNavigate }: PageProps) {
     event.preventDefault();
     try {
       await hiringRequest('/teams', json('POST', { projectId, name: newTeam[projectId] ?? '' }));
-      const result = await hiringRequest<HiringList<Team>>(`/teams?projectId=${encodeURIComponent(projectId)}&limit=100`);
+      const result = await hiringRequest<HiringList<Team>>(`/teams?projectId=${encodeURIComponent(projectId)}&includeArchived=${showArchived ? '1' : '0'}&limit=100`);
       setTeamsByProject((items) => ({ ...items, [projectId]: result.items }));
       setNewTeam((items) => ({ ...items, [projectId]: '' }));
     } catch (cause) { setError((cause as Error).message); }

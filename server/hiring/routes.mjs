@@ -871,13 +871,12 @@ export function registerHiringRoutes(app) {
         `).all(requisitionId);
       const upsert = db.prepare(MATCH_UPSERT_SQL);
       const hasRequirements = JSON.parse(requisition.requirements).length > 0;
-      const unscoredResult = () => ({ engineVersion: ENGINE_VERSION, score: null, gateStatus: 'unknown', gates: [], items: [], notFound: [] });
       const refreshed = matches.map((row) => {
-        if (!hasRequirements) return { ...row, score: null, result: unscoredResult() };
         let result;
         let score = row.matchScore;
         const stale = !row.matchResult || row.matchedRevision !== requisition.revision
-          || row.matchedEngineVersion !== ENGINE_VERSION || row.matchedDocumentId !== row.currentDocumentId;
+          || row.matchedEngineVersion !== ENGINE_VERSION || row.matchedDocumentId !== row.currentDocumentId
+          || (!hasRequirements && row.matchScore !== null);
         if (stale) {
           const input = buildMatchInput({
             candidateId: row.candidateId,
@@ -890,7 +889,7 @@ export function registerHiringRoutes(app) {
           }, requisition);
           result = matchResume(input);
           score = result.score;
-          upsert.run(...matchInsertArgs(input, result));
+          if (hasRequirements) upsert.run(...matchInsertArgs(input, result));
         } else {
           result = JSON.parse(row.matchResult);
         }
