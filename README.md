@@ -68,6 +68,10 @@ Original resume files are not retained, and audit details avoid candidate names,
 
 ![Hiring matches with quoted resume evidence](docs/assets/hiring-matches.png)
 
+## Evidence-checked match explanations
+
+Recruiters can ask **why** a candidate scored the way they did. The local AI model writes a plain-language explanation — but it is only shown after the trust shield verifies every factual anchor: quoted evidence must appear verbatim in the resume, every number must come from the match inputs, no skill may be discussed that the matcher did not evaluate, and claimed gaps must be requirements the matcher actually reported missing. Anything unverifiable — or the model being offline — degrades honestly to an exact rule-based explanation. Hide-names mode redacts names, emails, and phone numbers inside explanations while preserving employment and certification dates.
+
 ## Architecture
 
 ```text
