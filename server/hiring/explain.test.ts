@@ -218,6 +218,13 @@ describe('redactExplanation', () => {
     const out = redactExplanation({ source: 'rules', summary: 'Reachable at 5550 1324 about the role.', strengths: [], gaps: [] }, {});
     expect(out.summary).not.toContain('5550 1324');
   });
+
+  it('keeps certification dates in hide-names mode', async () => {
+    const { redactExplanation } = await import('./explain.mjs');
+    // @ts-ignore
+    const out = redactExplanation({ source: 'rules', summary: 'AWS certified 2024-09-15, renewed 10/2024.', strengths: [], gaps: [] }, {});
+    expect(out.summary).toContain('2024-09-15');
+  });
 });
 
 

@@ -194,8 +194,8 @@ export function redactExplanation(explanation, { displayName } = {}) {
     out = out.replace(/\+?\d[\d\s().-]{6,16}\d/g, (m) => {
       const digits = m.replace(/\D/g, '');
       if (digits.length < 8 || digits.length > 15) return m;
-      // employment ranges are not phone numbers
-      if (/^\d{4}\s*[-–]\s*\d{4}$/.test(m.trim())) return m;
+      // dates are not phone numbers: employment ranges and ISO-ish dates
+      if (/^(\d{4}\s*[-–]\s*\d{4}|\d{4}[-/]\d{1,2}([-/]\d{1,2})?|\d{1,2}[-/]\d{1,2}[-/]\d{2,4})$/.test(m.trim())) return m;
       return '[redacted]';
     });
     if (displayName) {
