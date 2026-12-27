@@ -14,7 +14,7 @@ describe('docs portal compilation — module-segregated manual', () => {
   });
 
   it('renders the 6 module guide sections with stable anchors', () => {
-    for (const anchor of ['setup', 'architecture', 'studio', 'orbitai', 'jobs', 'settings']) {
+    for (const anchor of ['setup', 'architecture', 'studio', 'ai-editor', 'jobs', 'settings']) {
       expect(html).toContain(`id="${anchor}"`);
     }
   });
@@ -56,7 +56,7 @@ describe('docs portal compilation — module-segregated manual', () => {
         expect(html).toContain(`cat=${cat.id}`);
       }
     }
-    expect(html).toContain('Try in Orbit AI');
+    expect(html).toContain('Try in AI Editor');
     expect(html).toContain('data-copy=');
   });
 
@@ -66,9 +66,9 @@ describe('docs portal compilation — module-segregated manual', () => {
   });
 
   it('deep-links target the configured app origin', () => {
-    expect(html).toContain('http://localhost:5173/?mode=orbitai');
+    expect(html).toContain('http://localhost:5173/?mode=ai-editor');
     const prodHtml = compileDocsPage('');
-    expect(prodHtml).toContain('href="/?mode=orbitai');
+    expect(prodHtml).toContain('href="/?mode=ai-editor');
   });
 
   it('examples.json is the single registry — client chips match it exactly', () => {
@@ -86,7 +86,7 @@ describe('docs portal compilation — module-segregated manual', () => {
   it('all 7 module content files exist and carry real content', () => {
     for (const file of [
       '01-first-time-setup', '02-system-architecture', '03-profiles-and-resume-studio',
-      '04-orbit-ai-subagents-and-skills', '05-jobs-directory-and-extension-fill', '06-activity-vault-and-settings',
+      '04-ai-editor-subagents-and-skills', '05-jobs-directory-and-extension-fill', '06-activity-vault-and-settings',
       '07-system-tray-control-center',
     ]) {
       const md = readFileSync(join(__dirname, `../../docs/content/${file}.md`), 'utf8');

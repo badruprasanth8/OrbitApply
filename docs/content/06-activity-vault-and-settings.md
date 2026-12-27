@@ -6,7 +6,7 @@ Every meaningful event — applications submitted, fills completed, notes saved,
 
 ## Follow-up nudges
 
-Applications without movement surface gentle 7-day follow-up reminders, and the copilot drafts grounded follow-up notes from your real application history — never generic templates with invented details.
+Applications without movement surface gentle 7-day follow-up reminders, and the AI editor drafts grounded follow-up notes from your real application history — never generic templates with invented details.
 
 ## Credential Vault
 

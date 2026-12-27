@@ -19,7 +19,7 @@ import { LocalVoiceEngine, type VoiceProgress } from '../services/localVoiceEngi
 import type { CopilotPatch } from './OrbitAiCopilot';
 
 /**
- * Orbit AI — conversational resume workspace in the
+ * AI Editor — conversational resume workspace in the
  * Executive Light slate/cobalt design system. Composer: `+` action menu,
  * `@skill` mentions backed by industry-standard SKILL.md files, mode
  * selector (edit vs ask-only), and the Firefox-style on-device voice engine.
@@ -233,8 +233,8 @@ export function OrbitAiChatTab({
   // docs portal is served by the backend; dev and production frontends proxy /docs.
   const docsBase = '/docs';
 
-  /* ---- deep-link hydration: ?mode=orbitai&cat=X&prompt=Y from the docs
-     portal's "Try in Orbit AI →" buttons. Parsed once at module load (see
+  /* ---- deep-link hydration: ?mode=ai-editor&cat=X&prompt=Y from the docs
+     portal's "Try in AI Editor →" buttons. Parsed once at module load (see
      lib/deepLink.ts) — here we only apply category + composer prefill. ---- */
   useEffect(() => {
     if (deepLink.cat && ['design', 'content', 'profile', 'tailor', 'interview'].includes(deepLink.cat)) {
@@ -297,7 +297,7 @@ export function OrbitAiChatTab({
 
       if (!out.json?.ok) {
         msgId += 1;
-        setMessages((m) => [...m, { id: msgId, role: 'assistant', text: out.json?.error ?? 'Copilot request failed — is the server running?', failed: true }]);
+        setMessages((m) => [...m, { id: msgId, role: 'assistant', text: out.json?.error ?? 'AI editor request failed — is the server running?', failed: true }]);
         return;
       }
 
@@ -357,7 +357,7 @@ export function OrbitAiChatTab({
       ]);
     } catch {
       msgId += 1;
-      setMessages((m) => [...m, { id: msgId, role: 'assistant', text: 'Copilot unreachable — is the resume-scan server running?', failed: true }]);
+      setMessages((m) => [...m, { id: msgId, role: 'assistant', text: 'AI editor unreachable — is the resume-scan server running?', failed: true }]);
     } finally {
       setThinking(false);
     }
@@ -511,7 +511,7 @@ export function OrbitAiChatTab({
             <Sparkles size={13} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-semibold text-[#0F172A]">Orbit AI</div>
+            <div className="text-[13px] font-semibold text-[#0F172A]">AI Editor</div>
             <div className="text-[10px] text-[#64748B]">Edits stay in an unsaved draft until you choose to save them</div>
           </div>
           <button
@@ -627,7 +627,7 @@ export function OrbitAiChatTab({
         <div ref={threadRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-2.5">
           {messages.length === 0 && (
             <div className="pt-6 space-y-2.5">
-              <p className="text-center text-xs text-[#64748B] mb-3">Ask Orbit AI to restyle, tighten, or polish your resume — or type <span className="font-medium text-[#0052CC]">@</span> to invoke a skill.</p>
+              <p className="text-center text-xs text-[#64748B] mb-3">Ask AI Editor to restyle, tighten, or polish your resume — or type <span className="font-medium text-[#0052CC]">@</span> to invoke a skill.</p>
               {activeCategory.chips.map((chip) => (
                 <button
                   key={chip.label}

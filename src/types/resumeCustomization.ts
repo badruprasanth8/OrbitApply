@@ -4,7 +4,7 @@
  * headless-Chromium PDF all consume this one shape).
  *
  * Templates in `templates/*.json` are pure JSON presets of this object;
- * switching a template or running an Orbit AI design action is simply a
+ * switching a template or running an AI Editor design action is simply a
  * key patch on top of it. The conversion logic itself lives in
  * `shared/customizationBridge.mjs` (plain ESM) so client and server run the
  * identical bridge — this file is the typed client-facing wrapper.

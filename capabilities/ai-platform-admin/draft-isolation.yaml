@@ -1,6 +1,6 @@
 id: draft-isolation
 version: 1
-lane: copilot-platform-admin
+lane: ai-platform-admin
 title: Draft isolation
 description: Verify session-scoped draft isolation, optimistic-concurrency revision tracking, and the rule-engine
   draft-only persistence boundary.

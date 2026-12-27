@@ -1,6 +1,6 @@
 id: offline-fallback-mode
 version: 1
-lane: copilot-platform-admin
+lane: ai-platform-admin
 title: Offline fallback mode
 description: Audit local-first offline readiness across loaded capabilities, active LLM fallback posture, and deterministic
   execution guarantees.

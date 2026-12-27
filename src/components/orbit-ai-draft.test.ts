@@ -33,7 +33,7 @@ function bodyOf(fnSignature: string): string {
   return '';
 }
 
-describe('Orbit AI draft isolation — source wiring contract', () => {
+describe('AI Editor draft isolation — source wiring contract', () => {
   it('set() never persists to the master profile', () => {
     expect(bodyOf('const set = (patch')).not.toContain('onProfileChange');
   });

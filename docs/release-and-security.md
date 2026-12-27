@@ -1,6 +1,6 @@
 # Releases & Security Scanning
 
-OrbitApply ships through two GitHub Actions workflows:
+resume-scan ships through two GitHub Actions workflows:
 
 - **`.github/workflows/ci.yml`** — on every push/PR to `master`: typecheck,
   full vitest suite, production build (`npm run build`), an informational
@@ -45,10 +45,10 @@ its assets:
 
 | Asset | Job |
 |---|---|
-| `OrbitApply-Setup-<tag>.exe` / `<tag>.dmg` / `.AppImage` | `desktop` matrix |
-| `orbitapply-<tag>-bundle.tar.gz` — web `dist/` + `server/` + `extension/` + `electron/` + Docker assets | `package` |
-| `orbitapply-<tag>-extension.zip` — static MV3 extension | `package` |
-| `orbitapply-<tag>-sbom.cdx.json` — CycloneDX SBOM | `package` |
+| `resume-scan-Setup-<tag>.exe` / `<tag>.dmg` / `.AppImage` | `desktop` matrix |
+| `resume-scan-<tag>-bundle.tar.gz` — web `dist/` + `server/` + `extension/` + `electron/` + Docker assets | `package` |
+| `resume-scan-<tag>-extension.zip` — static MV3 extension | `package` |
+| `resume-scan-<tag>-sbom.cdx.json` — CycloneDX SBOM | `package` |
 | `SHA256SUMS.txt` — covers all `dist-release/` artifacts | `package` |
 | `ghcr.io/<owner>/orbitapply-backend:<tag>` + `:latest` (and `-frontend`) | `docker` |
 
@@ -61,7 +61,7 @@ macOS `.dmg` is unsigned — first launch needs right-click → Open.
 sha256sum -c SHA256SUMS.txt
 
 # build-provenance attestation (added by the package job)
-gh attestation verify orbitapply-<tag>-bundle.tar.gz --repo <owner>/OrbitApply
+gh attestation verify resume-scan-<tag>-bundle.tar.gz --repo <owner>/OrbitApply
 ```
 
 ## Notes

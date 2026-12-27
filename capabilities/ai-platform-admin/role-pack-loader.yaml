@@ -1,6 +1,6 @@
 id: role-pack-loader
 version: 1
-lane: copilot-platform-admin
+lane: ai-platform-admin
 title: Role pack loader
 description: Load domain role packs from YAML and match the verified profile to scoring weights, expected sections,
   and gap coaching rules.

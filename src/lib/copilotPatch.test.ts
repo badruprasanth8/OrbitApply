@@ -4,7 +4,7 @@ import { createHistoryStack, DEFAULT_RESUME_DESIGN, clampDesignConfig } from './
 import type { ResumeProfile } from '../types';
 import type { CopilotPatch } from '../components/OrbitAiCopilot';
 
-// Orbit AI chat tab session semantics — multi-patch commands must merge into
+// AI Editor chat tab session semantics — multi-patch commands must merge into
 // ONE history entry so a single undo restores the exact pre-command state,
 // and patches must never mutate the source profile object.
 

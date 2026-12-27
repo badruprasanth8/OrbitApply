@@ -1,6 +1,6 @@
 id: model-provider-health
 version: 1
-lane: copilot-platform-admin
+lane: ai-platform-admin
 title: Model provider health
 description: Inspect active LLM provider configuration, credential readiness, endpoint resolution, and local concurrency
   settings without exposing secrets or making paid calls.

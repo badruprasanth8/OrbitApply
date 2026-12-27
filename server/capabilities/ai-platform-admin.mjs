@@ -1,5 +1,5 @@
 /**
- * Declarative capability lane: copilot-platform-admin
+ * Declarative capability lane: ai-platform-admin
  *
  * Platform introspection, routing diagnostics, conformance verification,
  * provider/offline readiness audits, session-scoped undo/redo, draft isolation

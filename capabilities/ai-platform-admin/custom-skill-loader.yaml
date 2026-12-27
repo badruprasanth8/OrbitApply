@@ -1,6 +1,6 @@
 id: custom-skill-loader
 version: 1
-lane: copilot-platform-admin
+lane: ai-platform-admin
 title: Custom skill loader
 description: List bundled and user SKILL.md definitions, resolve enabled @skill mentions, and report skill toggle
   status and frontmatter rules.

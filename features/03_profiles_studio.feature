@@ -7,7 +7,7 @@ Feature: Profiles & Resume Studio
     Then the file import input accepts ".pdf"
 
   Scenario: Chat edits never leak into the master profile
-    Given the app is open in mode "orbitai"
+    Given the app is open in mode "ai-editor"
     When I send the copilot prompt "change the accent color to crimson"
     And the draft bar appears
     And I reload the page
@@ -23,7 +23,7 @@ Feature: Profiles & Resume Studio
     Then the profile model supports headshot upload and the ATS photo toggle
 
   Scenario: Explicit save persists the draft
-    Given the app is open in mode "orbitai"
+    Given the app is open in mode "ai-editor"
     When I send the copilot prompt "change the accent color to crimson"
     And the draft bar appears
     And I click "Save to Active Profile"
@@ -64,13 +64,13 @@ Feature: Profiles & Resume Studio
     Then the print control prints the preview iframe content window
 
   Scenario: Edit feedback flash and confirmation pill surface on AI edits
-    Given the app is open in mode "orbitai"
+    Given the app is open in mode "ai-editor"
     When I send the copilot prompt "change the accent color to crimson"
     Then the edit confirmation pill appears
 
   Scenario: Undo redo and mirror compare are wired to the revision stack
     Given the backend is healthy
-    Then the copilot source implements undo redo and the mirror compare slider
+    Then the AI editor source implements undo redo and the mirror compare slider
 
   Scenario: Two-page resume packs deterministically with page-count parity and zero orphaned headings
     Given the backend is healthy

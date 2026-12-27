@@ -5,7 +5,7 @@ import type { CopilotPatch } from '../components/OrbitAiCopilot';
 /**
  * Shared MCP copilot patch resolver — converts a validated server tool patch
  * into a partial profile update. Used identically by the Profiles workspace
- * and the Orbit AI chat tab so both mutate state through the same semantics.
+ * and the AI Editor chat tab so both mutate state through the same semantics.
  *
  * Anti-hallucination is structural: polish only rewords existing bullets
  * (enhanceBulletWithAi invents nothing), skills/experience land only when the

@@ -1,4 +1,4 @@
-/* OrbitApply docs — interactive step-by-step animated diagrams.
+/* resume-scan docs — interactive step-by-step animated diagrams.
  * Modeled on Devin's engineering blog visuals: numbered step pills, animated
  * SVG flow arrows, auto-advancing timer with Pause/Play, clickable steps.
  * Diagram data is injected by the server as window.DOCS_DIAGRAMS; placeholder

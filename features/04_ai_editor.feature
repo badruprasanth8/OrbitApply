@@ -1,8 +1,8 @@
-Feature: Orbit AI, Subagents & Skills
-  Spec: docs/content/04-orbit-ai-subagents-and-skills.md
+Feature: AI Editor, Subagents & Skills
+  Spec: docs/content/04-ai-editor-subagents-and-skills.md
 
   Scenario: Five specialized sub-tabs render and switch
-    Given the app is open in mode "orbitai"
+    Given the app is open in mode "ai-editor"
     Then I see "Design & UI"
     And I see "Resume Content"
     And I see "Profile & Data"
@@ -11,23 +11,23 @@ Feature: Orbit AI, Subagents & Skills
 
   Scenario: Sub-tab bar does not clip at 1280x800
     Given the viewport is 1280x800
-    And the app is open in mode "orbitai"
+    And the app is open in mode "ai-editor"
     Then there is no horizontal overflow
 
-  Scenario: Copilot composer renders in the workspace
-    Given the app is open in mode "orbitai"
+  Scenario: AI editor composer renders in the workspace
+    Given the app is open in mode "ai-editor"
     Then the composer input exists
 
   Scenario: Voice engine control ships in the composer
-    Given the app is open in mode "orbitai"
+    Given the app is open in mode "ai-editor"
     Then the composer ships the voice microphone control
 
   Scenario: Processing shimmer is wired to tool execution
     Given the backend is healthy
-    Then the copilot source implements the processing shimmer
+    Then the AI editor source implements the processing shimmer
 
   Scenario: Quick examples strip persists after chat history exists
-    Given the app is open in mode "orbitai"
+    Given the app is open in mode "ai-editor"
     When I send the copilot prompt "change the accent color to crimson"
     And the draft bar appears
     And I click the sub-tab "Resume Content"
@@ -35,7 +35,7 @@ Feature: Orbit AI, Subagents & Skills
     And I see "@quantify-impact polish my bullets"
 
   Scenario: Quick example chips carry Guide links into the docs portal
-    Given the app is open in mode "orbitai"
+    Given the app is open in mode "ai-editor"
     Then the quick examples strip links to the docs portal
 
   Scenario: Model provider gate reflects real connectivity
@@ -43,13 +43,13 @@ Feature: Orbit AI, Subagents & Skills
     Then the provider status endpoint matches the UI provider badge
 
   Scenario: Grounded generation uses only verified facts
-    Given the app is open in mode "orbitai"
+    Given the app is open in mode "ai-editor"
     When I click the sub-tab "Interview & Offer"
     And I send the copilot prompt "Prep STAR stories from my resume"
     Then the copilot reply mentions real profile facts
 
   Scenario: Interview prep renders a structured insight card in chat
-    Given the app is open in mode "orbitai"
+    Given the app is open in mode "ai-editor"
     When I click the sub-tab "Interview & Offer"
     And I send the copilot prompt "Prep STAR stories from my resume"
     Then the chat shows a structured insight card with a copy button
@@ -91,24 +91,24 @@ Feature: Orbit AI, Subagents & Skills
     Then the outreach note is at most 300 characters
 
   Scenario: Manage Subagents studio lists inspects and toggles subagents
-    Given the app is open in mode "orbitai"
+    Given the app is open in mode "ai-editor"
     When I click the subagents button
     Then the subagent manager modal lists the five core subagents
     And the guardrails editor is editable
 
   Scenario: Custom subagent creation writes and hot-reloads live
-    Given the app is open in mode "orbitai"
+    Given the app is open in mode "ai-editor"
     When I click the subagents button
     And I create a custom subagent named "ATS Optimizer QA"
     Then the subagent registry reflects the new subagent without restart
     And I remove the custom subagent file
 
   Scenario: Subagent badge renders in the chat trace
-    Given the app is open in mode "orbitai"
+    Given the app is open in mode "ai-editor"
     When I click the Auto-Route pill
     And I send the copilot prompt "change the accent color to crimson"
     Then the chat trace shows a subagent badge
 
   Scenario: Undo redo and mirror compare are wired to the revision stack
     Given the backend is healthy
-    Then the copilot source implements undo redo and the mirror compare slider
+    Then the AI editor source implements undo redo and the mirror compare slider

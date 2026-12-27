@@ -1,10 +1,10 @@
 # System Architecture
 
-OrbitApply is four cooperating modules, each independently inspectable and extensible. Data never leaves your machine unless you explicitly configure a cloud AI provider.
+resume-scan is four cooperating modules, each independently inspectable and extensible. Data never leaves your machine unless you explicitly configure a cloud AI provider.
 
 ## Module 1 — Desktop & Web Workspace (`src/`)
 
-The React workspace is where you work: multi-role profile editing, the 24-template resume studio with its isolated A4 preview, Orbit AI chat, the jobs directory, and settings. Two design decisions matter:
+The React workspace is where you work: multi-role profile editing, the 24-template resume studio with its isolated A4 preview, AI Editor chat, the jobs directory, and settings. Two design decisions matter:
 
 - **Client-side scoring** — resume analysis runs in-process through a WASM engine: microsecond feedback, zero network.
 - **On-device voice** — the microphone downloads a compact Whisper model once into the browser cache and transcribes locally; audio never leaves the machine.
@@ -24,7 +24,7 @@ A thin MV3 content script that pairs to the backend with a short code. It inject
 
 ## Module 4 — AI Orchestration & Guardrails (`subagents/`, `roles/`, `skills/`)
 
-Every Orbit AI turn runs a strict five-stage pipeline:
+Every AI Editor turn runs a strict five-stage pipeline:
 
 ```
 Trust Shield → Subagent Router → Knowledge Graph Hydrator → Model Gateway → Hard Rule Engine
@@ -72,4 +72,4 @@ gapCoachingRules: []
 
 **Add an employer dossier** — create `employers/acme.yaml` with hiring signals, portal family and culture notes; it joins the company directory.
 
-> **Note:** The Manage Subagents studio in the Orbit AI header does all of this visually too — inspect, toggle, edit guardrails live, or create new subagents without touching the filesystem.
+> **Note:** The Manage Subagents studio in the AI Editor header does all of this visually too — inspect, toggle, edit guardrails live, or create new subagents without touching the filesystem.

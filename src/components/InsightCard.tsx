@@ -1,5 +1,5 @@
 /**
- * Structured interactive insight card — rendered in the Orbit AI chat pane
+ * Structured interactive insight card — rendered in the AI Editor chat pane
  * when read-only subagents (Interview & Offer, Job Tailor) generate STAR
  * stories, honest-gap defense scripts or skill-gap diffs. Gives immediate,
  * tangible UI output: section headers, verified metric badges, and a

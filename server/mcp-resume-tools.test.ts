@@ -45,7 +45,7 @@ describe('session-scoped MCP resume tools', () => {
 
   it('JSON-RPC initialize + tools/list expose the full registry', async () => {
     const init = await mcp('initialize');
-    expect(init.json.result.serverInfo.name).toBe('orbitapply-resume-tools');
+    expect(init.json.result.serverInfo.name).toBe('resume-scan-resume-tools');
 
     const list = await mcp('tools/list');
     const names = list.json.result.tools.map((t: { name: string }) => t.name);

@@ -53,7 +53,7 @@ function createWindow() {
     minWidth: 1100,
     minHeight: 720,
     backgroundColor: '#050811',
-    title: 'OrbitApply',
+    title: 'resume-scan',
     webPreferences: {
       webviewTag: true,
       contextIsolation: true,
@@ -110,7 +110,7 @@ function createWindow() {
 
   // Minimize-to-tray: closing the window hides it so the backend (:4177)
   // stays alive and the browser extension side panel remains paired while
-  // the user browses job boards. Only tray "Quit OrbitApply" exits cleanly.
+  // the user browses job boards. Only tray "Quit resume-scan" exits cleanly.
   mainWindow.on('close', (e) => {
     if (!isQuitting) {
       e.preventDefault();
@@ -176,7 +176,7 @@ async function bootServiceManager() {
   return serviceManager;
 }
 
-function quitOrbitApply() {
+function quitResumeScan() {
   isQuitting = true;
   const done = () => {
     if (trayCenter) trayCenter.destroy();
@@ -234,7 +234,7 @@ app.whenReady().then(async () => {
     openDashboard,
     openDesignStudio,
     dataDir: path.join(app.getPath('userData'), 'orbit-data'),
-    onQuit: quitOrbitApply,
+    onQuit: quitResumeScan,
   });
   app.on('activate', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -246,7 +246,7 @@ app.whenReady().then(async () => {
 });
 
 // window-all-closed no longer quits — the app lives in the tray until the
-// user explicitly chooses Quit OrbitApply (keeps the extension paired).
+// user explicitly chooses Quit resume-scan (keeps the extension paired).
 app.on('window-all-closed', () => {
   // intentionally empty — tray-resident lifecycle
 });

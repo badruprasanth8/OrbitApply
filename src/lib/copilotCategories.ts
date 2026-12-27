@@ -1,5 +1,5 @@
 /**
- * Orbit AI workflow categories — the 5 specialized sub-tabs of the copilot.
+ * AI Editor workflow categories — the 5 specialized sub-tabs of the copilot.
  * The canonical example/chip registry lives in `docs/examples.json` — the
  * SAME data that powers the `/docs` interactive docs portal — so adding or
  * editing an example in one place updates both the in-app chips and the

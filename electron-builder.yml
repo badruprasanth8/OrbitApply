@@ -1,11 +1,11 @@
-# OrbitApply desktop installer packaging — electron-builder
+# resume-scan desktop installer packaging — electron-builder
 # Heavy runtime assets (Playwright Chromium, ONNX weights) are NOT bundled here:
 # electron/assetDownloader.cjs fetches them into app.getPath('userData')/orbit-assets
 # on first run, keeping the installer small and the app self-updating for models.
 
-appId: ai.orbitapply.desktop
-productName: OrbitApply
-copyright: Copyright © 2026 OrbitApply
+appId: ai.resumescan.desktop
+productName: resume-scan
+copyright: Copyright © 2026 resume-scan
 
 directories:
   output: release
@@ -49,13 +49,13 @@ nsis:
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true
-  shortcutName: OrbitApply
+  shortcutName: resume-scan
 
 mac:
   target:
     - target: dmg
       # universal single artifact — one .dmg runs on both Intel and Apple Silicon,
-      # matching the release pipeline's single-file naming (OrbitApply-vX.Y.Z.dmg)
+      # matching the release pipeline's single-file naming (resume-scan-vX.Y.Z.dmg)
       arch: [universal]
   category: public.app-category.productivity
   artifactName: ${productName}-Setup-${version}-mac-${arch}.${ext}

@@ -1,6 +1,6 @@
 id: declarative-capability-loader
 version: 1
-lane: copilot-platform-admin
+lane: ai-platform-admin
 title: Declarative capability loader
 description: Inspect hot-reloaded YAML capability manifests, lane counts, user overlays, and manifest schema validation
   errors.

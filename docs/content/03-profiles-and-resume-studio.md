@@ -2,7 +2,7 @@
 
 ## Master profile and tailored copies
 
-Your **master profile** is the verified career record everything branches from. When you tailor for a specific application, save as a **tailored copy** — the master stays pristine, and each copy carries its own name and accent in the profile switcher. Orbit AI edits always land in an unsaved **draft** first: nothing persists until you explicitly choose **Save to Active Profile**, **Save as Tailored Copy**, or **Discard Draft**.
+Your **master profile** is the verified career record everything branches from. When you tailor for a specific application, save as a **tailored copy** — the master stays pristine, and each copy carries its own name and accent in the profile switcher. AI Editor edits always land in an unsaved **draft** first: nothing persists until you explicitly choose **Save to Active Profile**, **Save as Tailored Copy**, or **Discard Draft**.
 
 ## Verified Career Evidence Cards
 
@@ -20,7 +20,7 @@ The gallery ships 24 templates across four families — clean single-column pars
 
 ## The parametric JSON template engine
 
-Every template in the gallery is a **pure JSON preset** (`templates/<id>.json`) — no hardcoded layouts anywhere. One typed `customization` object (~40 keys: `layout`, `columnSplit`, `marginsMm`, `typography`, `colors`, `headerStyle`, `showPhoto` + `photoShape`, `skillDisplay`, `sectionOrder`, and friends) drives a single parametric renderer. Switching templates or asking Orbit AI for a design change is just a clean key-patch on this object — the same patch propagates identically to preview, print, PDF and Word.
+Every template in the gallery is a **pure JSON preset** (`templates/<id>.json`) — no hardcoded layouts anywhere. One typed `customization` object (~40 keys: `layout`, `columnSplit`, `marginsMm`, `typography`, `colors`, `headerStyle`, `showPhoto` + `photoShape`, `skillDisplay`, `sectionOrder`, and friends) drives a single parametric renderer. Switching templates or asking AI Editor for a design change is just a clean key-patch on this object — the same patch propagates identically to preview, print, PDF and Word.
 
 **100% inline-styled canvas.** Inside the resume canvas there are zero external CSS classes: every color, `mm` margin, `pt` font size, line height and `%` column split is a self-contained inline `style` attribute. The document therefore renders pixel-identically in the editor, the print path, and headless Chromium — there is nothing upstream that can drift.
 

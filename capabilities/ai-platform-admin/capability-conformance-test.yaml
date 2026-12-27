@@ -1,6 +1,6 @@
 id: capability-conformance-test
 version: 1
-lane: copilot-platform-admin
+lane: ai-platform-admin
 title: Capability conformance test
 description: Run the deterministic conformance harness across all loaded capabilities to verify manifest schemas,
   positive routing, and Trust Shield adversarial fixtures.

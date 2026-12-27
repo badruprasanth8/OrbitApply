@@ -883,7 +883,7 @@ export function ScannerWorkspace({
                 scanning={scanning}
                 hasMarketResults={jobs.length > 0}
                 onViewMarket={() => onModeChange('market')}
-                onOpenOrbitAi={() => onModeChange('orbitai')}
+                onOpenOrbitAi={() => onModeChange('ai-editor')}
                 notify={notify}
               activeProfileId={activeProfileId}
               />
@@ -955,7 +955,7 @@ export function ScannerWorkspace({
         );
       })()}
 
-      {mode === 'orbitai' && (
+      {mode === 'ai-editor' && (
         <div className="h-full min-h-0">
           <OrbitAiChatTab
             profile={profile}

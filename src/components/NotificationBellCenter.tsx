@@ -108,7 +108,7 @@ export function NotificationBellCenter({
       title: 'AI / LLM Model',
       ok: aiConfigured === true,
       okText: 'Configured — tailoring and polish powered on',
-      missingText: aiConfigured === null ? 'Checking…' : 'AI Model Provider Not Connected — Orbit AI cannot edit until a model is reachable',
+      missingText: aiConfigured === null ? 'Checking…' : 'AI Model Provider Not Connected — AI Editor cannot edit until a model is reachable',
       actionLabel: 'Connect AI',
       action: () => {
         setOpen(false);

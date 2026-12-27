@@ -12,7 +12,7 @@ The repository was formerly developed under the name OrbitApply; **resume-scan**
 
 ## Why it is different
 
-- **120 declarative AI capabilities** — capability behavior lives in YAML manifests across 12 lanes, not hard-coded copilot branches. Manifests are hot-reloadable and user overlays can extend them.
+- **120 declarative AI capabilities** — capability behavior lives in YAML manifests across 12 lanes, not hard-coded AI editing branches. Manifests are hot-reloadable and user overlays can extend them.
 - **Trust Shield before AI** — prompt-injection and career-fabrication checks run before inference; schema, evidence, output-grounding, rule-engine, approval, and audit validation surround execution.
 - **Evidence-bound output** — capabilities must not invent employers, skills, dates, metrics, citations, salaries, market data, or application outcomes. Missing evidence produces an honest degraded result.
 - **Human approval for external effects** — CAPTCHA, OTP, low-confidence fields, final submission, scheduling, and automation state changes pause or require explicit approval.
@@ -34,7 +34,7 @@ The repository was formerly developed under the name OrbitApply; **resume-scan**
 | Workflow lifecycle/tracking | durable checkpoints, recovery, scheduling, concurrency, approval gates, audit trail |
 | Analytics/KPI learning | funnel, template outcomes, portal rates, weekly reports, quality metrics |
 | Privacy/security/data control | injection/fabrication shields, redaction, PII boundary, export, purge, egress review |
-| Copilot platform/admin | capability loader/conformance, subagents, role packs, provider health, undo/redo, replay |
+| AI platform/admin | capability loader/conformance, subagents, role packs, provider health, undo/redo, replay |
 
 Capabilities that need live scan/portal/workflow context return truthful `evidence required`, `degraded`, or `approval required` outcomes when that context is absent.
 

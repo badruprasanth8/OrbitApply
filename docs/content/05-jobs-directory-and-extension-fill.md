@@ -11,7 +11,7 @@ The Jobs workspace opens with a real 3D globe of hiring hubs — markers correct
 
 ## Domain-accurate role prediction
 
-Role predictions follow your actual domain, informed by the same declarative `roles/*.yaml` domain packs that hydrate Orbit AI context — an HR operations profile predicts HR Generalist / HRBP / Talent Acquisition clusters, never a default software-engineering fallback. When scan data is thin, the UI says so honestly.
+Role predictions follow your actual domain, informed by the same declarative `roles/*.yaml` domain packs that hydrate AI Editor context — an HR operations profile predicts HR Generalist / HRBP / Talent Acquisition clusters, never a default software-engineering fallback. When scan data is thin, the UI says so honestly.
 
 ## Honest fit signals
 
@@ -35,7 +35,7 @@ The extension docks as a real browser side panel (Manifest V3 chrome.sidePanel, 
 
 ## Ambient job detection and live analysis
 
-The content script reads every posting you browse — LinkedIn, Naukri, Wellfound, Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Workable — extracting title, company, location, posted age and description, even on listing pages with no application form. The panel streams this context to POST /api/extension/analyze-session, which scores it against your verified evidence graph and answers honestly: a match badge (percent plus Strong/Moderate/Low-Fit label), a freshness badge distinguishing early-bird postings under 24h from stale or reposted ones, verified matched strengths, and the gaps you genuinely do not have evidence for. Low-fit postings hide the guided fill behind the honesty gate — the copilot never helps you bluff.
+The content script reads every posting you browse — LinkedIn, Naukri, Wellfound, Greenhouse, Lever, Workday, Ashby, SmartRecruiters, Workable — extracting title, company, location, posted age and description, even on listing pages with no application form. The panel streams this context to POST /api/extension/analyze-session, which scores it against your verified evidence graph and answers honestly: a match badge (percent plus Strong/Moderate/Low-Fit label), a freshness badge distinguishing early-bird postings under 24h from stale or reposted ones, verified matched strengths, and the gaps you genuinely do not have evidence for. Low-fit postings hide the guided fill behind the honesty gate — the extension never helps you bluff.
 
 ## Pinterest-style pin to jobs board
 
@@ -51,5 +51,5 @@ The semantic form mapper carries dedicated slots for the fields Indian and globa
 
 ## Session activity timeline
 
-Every milestone — page scanned, job pinned, draft tailored, fill paused for review, submission confirmed — is written durably to the SQLite activity log and merged into the dashboard Activity timeline, so the complete audit of every copilot session survives restarts and is inspectable in one place.
+Every milestone — page scanned, job pinned, draft tailored, fill paused for review, submission confirmed — is written durably to the SQLite activity log and merged into the dashboard Activity timeline, so the complete audit of every form-fill session survives restarts and is inspectable in one place.
 

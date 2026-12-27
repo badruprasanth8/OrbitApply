@@ -1,6 +1,6 @@
 id: telemetry-replay-debugger
 version: 1
-lane: copilot-platform-admin
+lane: ai-platform-admin
 title: Telemetry replay debugger
 description: Inspect append-only local automation telemetry logs, low-confidence field mappings, Stagehand engine
   counters, and deterministic replay digests.

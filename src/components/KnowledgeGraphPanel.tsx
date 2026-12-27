@@ -152,10 +152,6 @@ export function KnowledgeGraphPanel({
               <stop offset="100%" stopColor="#0052CC" stopOpacity="0" />
             </radialGradient>
           </defs>
-          {/* orbit rings */}
-          {[95, 128, 152].map((r, i) => (
-            <ellipse key={i} cx={CX} cy={CY} rx={r * 1.55} ry={r * 0.62 * 1.55} fill="none" stroke="#D1D5DB" strokeWidth={1} strokeDasharray="3 5" />
-          ))}
           {/* hub glow */}
           <circle cx={CX} cy={CY} r={46} fill="url(#kgHub)" />
 

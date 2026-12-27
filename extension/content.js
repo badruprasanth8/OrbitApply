@@ -1,4 +1,4 @@
-﻿// OrbitApply Copilot â€” content script.
+﻿// resume-scan Form Fill â€” content script.
 // Runs INSIDE the user's own browser tab on supported ATS application pages.
 // No automation framework, no remote control â€” this is the user's own session,
 // which is exactly why portals treat it as human. The user clicks the floating
@@ -398,7 +398,7 @@
   async function runGuidedFill() {
     const auth = await chrome.runtime.sendMessage({ type: 'orbit-status' });
     if (!auth?.paired) {
-      reportStep(1, 'active', auth?.online === false ? 'OrbitApply dashboard offline — launch it first' : 'Not paired — pair the extension first');
+      reportStep(1, 'active', auth?.online === false ? 'resume-scan dashboard offline — launch it first' : 'Not paired — pair the extension first');
       return { ok: false, error: 'not-paired' };
     }
 
@@ -504,7 +504,7 @@
         chip.id = 'orbit-memory-chip';
         chip.type = 'button';
         chip.className = 'orbit-memory-chip';
-        chip.textContent = '+ Save to OrbitApply Memory';
+        chip.textContent = '+ Save to resume-scan Memory';
         const rect = input.getBoundingClientRect();
         chip.style.position = 'absolute';
         chip.style.top = (window.scrollY + rect.bottom + 4) + 'px';
@@ -529,11 +529,11 @@
     fab.id = 'orbit-copilot-fab';
     fab.innerHTML = `
       <div class="orbit-fab-main" title="Drag to move · click to fill">
-        <span class="orbit-fab-logo">O</span>
-        <span class="orbit-fab-label">Fill with OrbitApply</span>
+        <span class="orbit-fab-logo">rs</span>
+        <span class="orbit-fab-label">Fill with resume-scan</span>
       </div>
       <button class="orbit-fab-applied" type="button" style="display:none">✓ Mark Applied</button>
-      <button class="orbit-fab-panel" type="button" title="Open the OrbitApply side panel">▤ Panel</button>
+      <button class="orbit-fab-panel" type="button" title="Open the resume-scan side panel">▤ Panel</button>
       <button class="orbit-fab-close" type="button" title="Dismiss">×</button>
       <div class="orbit-fab-status" style="display:none"></div>`;
     document.body.appendChild(fab);
@@ -584,7 +584,7 @@
       label.textContent = 'Working…';
       const result = await runGuidedFill();
       if (!result?.ok) {
-        label.textContent = result?.error === 'not-paired' ? 'Not paired / offline' : 'Fill with OrbitApply';
+        label.textContent = result?.error === 'not-paired' ? 'Not paired / offline' : 'Fill with resume-scan';
         status.textContent = result?.error === 'not-paired'
           ? 'Pair via the side panel and make sure the dashboard is running.'
           : (result?.error ?? 'Could not complete the fill');

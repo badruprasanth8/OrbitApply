@@ -1,4 +1,4 @@
-// OrbitApply Copilot — side panel controller.
+// resume-scan Form Fill — side panel controller.
 // The persistent session surface: live job analysis, Pinterest-style pinning,
 // tailoring summary, and the 4-step guided walkthrough — all synced with the
 // local dashboard (:4177). Talks to the backend DIRECTLY with the device
@@ -55,7 +55,7 @@ async function refreshConnection() {
     return true;
   }
   $('connDot').className = 'dot off';
-  $('connText').textContent = st.error === 'backend-offline' ? 'Dashboard offline — launch OrbitApply' : 'Pairing expired';
+  $('connText').textContent = st.error === 'backend-offline' ? 'Dashboard offline — launch resume-scan' : 'Pairing expired';
   if (st.error !== 'backend-offline') $('pairCard').classList.remove('hidden');
   return false;
 }
@@ -195,13 +195,13 @@ $('tailorBtn').addEventListener('click', async () => {
 
 $('fillBtn').addEventListener('click', async () => {
   $('stepsCard').classList.remove('hidden');
-  setStep(1, 'active', 'Asking the page copilot to start…');
+  setStep(1, 'active', 'Asking the form-fill script to start…');
   // tell the content script in the active job tab to run its guided fill
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) return;
   chrome.tabs.sendMessage(tab.id, { type: 'orbit-start-guided-fill' }, () => {
     if (chrome.runtime.lastError) {
-      setStep(1, 'active', 'Page copilot not detected — click the floating OrbitApply button on the page instead');
+      setStep(1, 'active', 'Form-fill script not detected — click the floating resume-scan button on the page instead');
     }
   });
 });

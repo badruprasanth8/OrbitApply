@@ -2,7 +2,7 @@ import type { GENERATED_TEMPLATE_IDS } from './lib/generated/templateCatalog.gen
 
 export type AccountProvider = 'google' | 'hotmail' | 'email' | 'linkedin';
 
-export type WorkspaceMode = 'status' | 'studio' | 'orbitai' | 'workflows' | 'market' | 'autopilot' | 'analytics' | 'ailab';
+export type WorkspaceMode = 'status' | 'studio' | 'ai-editor' | 'workflows' | 'market' | 'autopilot' | 'analytics' | 'ailab';
 
 export interface AccountItem {
   id: string;

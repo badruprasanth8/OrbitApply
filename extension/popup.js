@@ -24,7 +24,7 @@ async function refresh() {
     return;
   }
   show('statusCard');
-  $('statusText').textContent = 'Connected to OrbitApply';
+  $('statusText').textContent = 'Connected to resume-scan';
   $('profileHint').innerHTML = res.profile
     ? 'Filling as <span class="profile-name">' + escapeHtml(res.profile) + '</span>' + (res.email ? ' &middot; ' + escapeHtml(res.email) : '')
     : 'No active profile — set one in the dashboard.';

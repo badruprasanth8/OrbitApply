@@ -1,5 +1,5 @@
 /**
- * Deterministic grounded content generators for the Orbit AI copilot.
+ * Deterministic grounded content generators for the AI Editor copilot.
  *
  * Every generator builds its output exclusively from facts already present in
  * the user's own profile — names, roles, companies, bullets, and skills are

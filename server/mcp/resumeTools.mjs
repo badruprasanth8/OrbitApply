@@ -298,7 +298,7 @@ export const TOOL_DEFS = [
 const toolByName = new Map(TOOL_DEFS.map((t) => [t.name, t]));
 
 // ---------- category scoping ----------
-// The Orbit AI workspace is organized into 5 focused sub-tabs. Small local
+// The AI Editor workspace is organized into 5 focused sub-tabs. Small local
 // models perform measurably better when the tool schema they are offered is
 // scoped to the active workflow instead of the full registry — so each
 // category exposes only its relevant subset. undo/redo are always available.

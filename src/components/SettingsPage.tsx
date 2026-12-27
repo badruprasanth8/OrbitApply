@@ -25,7 +25,7 @@ const SECTIONS: SectionMeta[] = [
   { id: 'ai', icon: Sparkles, title: 'AI Provider Config', summary: 'Choose where AI runs — local model, cloud API, or free paste-back.', testid: 'settings-card-ai' },
   { id: 'pace', icon: Gauge, title: 'Submission Pace & Safety', summary: 'How fast applications go out, and the encrypted credential vault.', testid: 'settings-card-pace' },
   { id: 'answers', icon: FileCheck, title: 'Saved Screening Answers', summary: 'Answers reused across application forms — never guessed.', testid: 'settings-card-answers' },
-  { id: 'copilot', icon: Puzzle, title: 'Browser Copilot', summary: 'Pair the Chrome extension — fill applications inside your own browser.', testid: 'settings-card-copilot' },
+  { id: 'copilot', icon: Puzzle, title: 'Browser Extension', summary: 'Pair the Chrome extension — fill applications inside your own browser.', testid: 'settings-card-copilot' },
   { id: 'privacy', icon: ShieldCheck, title: 'Privacy & Data Guarantee', summary: 'What leaves your machine, and what never does.', testid: 'settings-card-privacy' },
   { id: 'diagnostics', icon: Activity, title: 'System Diagnostics', summary: 'Hardware, services, and technical details for power users.', testid: 'settings-card-diagnostics' },
 ];
@@ -263,7 +263,7 @@ function CopilotDetail({ notify }: { notify: (msg: string) => void }) {
       <div className="surface-card p-6">
         <h3 className="text-sm font-bold text-[#0F172A] mb-2">Pair the browser extension</h3>
         <p className="text-[13px] text-[#334155] leading-relaxed mb-4">
-          The resume-scan Copilot extension fills application forms inside your own Chrome — using your real browser sessions,
+          The resume-scan Form Fill extension fills application forms inside your own Chrome — using your real browser sessions,
           so portals see you, not an automation framework. You always review and click submit yourself.
         </p>
         <button

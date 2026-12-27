@@ -34,7 +34,7 @@ let toastId = 0;
 const RAIL_ITEMS: Array<{ id: WorkspaceMode; label: string; icon: 'home' | 'file' | 'sparkles' | 'target' | 'zap' | 'chart' | 'flask' }> = [
   { id: 'status', label: 'Overview', icon: 'home' },
   { id: 'studio', label: 'Profiles', icon: 'file' },
-  { id: 'orbitai', label: 'Orbit AI', icon: 'sparkles' },
+  { id: 'ai-editor', label: 'AI Editor', icon: 'sparkles' },
   { id: 'market', label: 'Jobs', icon: 'target' },
   { id: 'autopilot', label: 'Apply', icon: 'zap' },
   { id: 'analytics', label: 'Activity', icon: 'chart' },
@@ -72,10 +72,10 @@ export default function App() {
     return () => window.removeEventListener('orbit:otp-awaiting', handler);
   }, []);
 
-  // deep-link initial mode — the docs portal's "Try in Orbit AI →" buttons
-  // open /?mode=orbitai&cat=X&prompt=Y; captured once at module load
+  // deep-link initial mode — the docs portal's "Try in AI Editor →" buttons
+  // open /?mode=ai-editor&cat=X&prompt=Y; captured once at module load
   const [mode, setMode] = useState<WorkspaceMode>(() =>
-    deepLink.mode && ['status', 'studio', 'orbitai', 'market', 'autopilot', 'analytics', 'ailab'].includes(deepLink.mode)
+    deepLink.mode && ['status', 'studio', 'ai-editor', 'market', 'autopilot', 'analytics', 'ailab'].includes(deepLink.mode)
       ? (deepLink.mode as WorkspaceMode)
       : 'status',
 
@@ -572,7 +572,7 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  <strong>Local AI model offline.</strong> Orbit AI, resume extraction, and tailoring are degraded; editing and locally saved workspace data remain available.{serviceHealth.detail ? ` ${serviceHealth.detail}` : ''}
+                  <strong>Local AI model offline.</strong> AI Editor, resume extraction, and tailoring are degraded; editing and locally saved workspace data remain available.{serviceHealth.detail ? ` ${serviceHealth.detail}` : ''}
                 </>
               )}
             </div>

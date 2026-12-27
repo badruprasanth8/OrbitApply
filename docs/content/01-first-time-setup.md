@@ -4,7 +4,7 @@ Everything here runs on your machine. This guide takes you from download to a fu
 
 ## 1. Launch the app
 
-**Desktop (recommended):** download the installer for your platform from Releases — `OrbitApply-Setup.exe` on Windows, `.dmg` on macOS, `.AppImage` on Linux — and launch OrbitApply. The embedded backend starts automatically; heavy assets (browser automation engine, voice model weights) download to your user-data folder on first run.
+**Desktop (recommended):** download the installer for your platform from Releases — `resume-scan-Setup.exe` on Windows, `.dmg` on macOS, `.AppImage` on Linux — and launch resume-scan. The embedded backend starts automatically; heavy assets (browser automation engine, voice model weights) download to your user-data folder on first run.
 
 > **Note:** macOS builds are unsigned open-core artifacts — right-click the app and choose **Open** on first launch.
 
@@ -19,7 +19,7 @@ npm run dev            # frontend dev server → http://localhost:5173
 
 ## The desktop control center (Windows / macOS / Linux)
 
-If you are running the desktop app, closing the window does **not** quit OrbitApply — it hides into the system tray so the browser extension stays paired while you browse job boards. Left-click the tray icon for the **Control Center**: live status for the core engine, workspace, local AI model and extension bridge, one-click Start / Stop / Restart, a streaming log drawer, and a **Start OrbitApply when I log in** toggle. The status dot is green when everything is healthy, amber when the core is up but the optional local model is stopped, and red when the core engine is down. Full details live in **System Tray Control Center** (module 07). Only **Quit OrbitApply** in the tray menu shuts services down.
+If you are running the desktop app, closing the window does **not** quit resume-scan — it hides into the system tray so the browser extension stays paired while you browse job boards. Left-click the tray icon for the **Control Center**: live status for the core engine, workspace, local AI model and extension bridge, one-click Start / Stop / Restart, a streaming log drawer, and a **Start resume-scan when I log in** toggle. The status dot is green when everything is healthy, amber when the core is up but the optional local model is stopped, and red when the core engine is down. Full details live in **System Tray Control Center** (module 07). Only **Quit resume-scan** in the tray menu shuts services down.
 
 ## 2. Create your Master Profile
 
@@ -36,16 +36,16 @@ The dotted completion ring shows profile completeness at a glance, and missing c
 
 ## 4. Connect an AI provider
 
-OrbitApply works offline-first. The free local path:
+resume-scan works offline-first. The free local path:
 
 ```bash
 docker compose up -d model-server          # model server on :8000
 docker exec orbit-apply-model-server-1 ollama pull qwen2.5:1.5b   # one-time ~1 GB
 ```
 
-Once the container is healthy, bullet polishing, resume extraction assistance and copilot reasoning run entirely offline — no GPU needed. Cloud providers (OpenAI, Azure, Anthropic) are drop-in alternatives: edit `orbitapply.config.toml` or use **Settings → AI Provider Config** and paste a key.
+Once the container is healthy, bullet polishing, resume extraction assistance and AI editing run entirely offline — no GPU needed. Cloud providers (OpenAI, Azure, Anthropic) are drop-in alternatives: edit `orbitapply.config.toml` or use **Settings → AI Provider Config** and paste a key.
 
-> **Tip:** With no provider connected, Orbit AI honestly disables model-backed editing with a calm banner — deterministic commands (colors, layout, page-fit) keep working regardless, because they need no model.
+> **Tip:** With no provider connected, AI Editor honestly disables model-backed editing with a calm banner — deterministic commands (colors, layout, page-fit) keep working regardless, because they need no model.
 
 ## 5. Email & OTP readiness
 

@@ -1,6 +1,6 @@
-# OrbitApply Japanese-Editorial Template System
+# resume-scan Japanese-Editorial Template System
 
-OrbitApply's template catalog is generated from reusable design-system data rather than maintained as dozens of unrelated template implementations.
+resume-scan's template catalog is generated from reusable design-system data rather than maintained as dozens of unrelated template implementations.
 
 ## Reusable design-system artifacts
 
@@ -12,7 +12,7 @@ OrbitApply's template catalog is generated from reusable design-system data rath
 | `templates/design-system/typography-voices.json` | Gothic, Mincho, and hybrid typography voices plus archetype voice-selection rules |
 | `templates/design-system/legacy-template-map.json` | Compatibility mapping from the original 24 ids into the new matrix |
 | `templates/design-system/catalog-matrix.json` | Full 9×6 catalog matrix: template id, archetype, colorway, voice, density, notes, and legacy design config |
-| `templates/design-system/research-findings.json` | Machine-readable FlowCV reverse-engineering findings and OrbitApply implementation decisions |
+| `templates/design-system/research-findings.json` | Machine-readable FlowCV reverse-engineering findings and resume-scan implementation decisions |
 | `templates/<id>.json` | Server-consumable parametric preset for each template |
 | `src/lib/generated/templateCatalog.generated.ts` | Static browser catalog generated from the same matrix |
 | `src/lib/generated/templatePresets.generated.ts` | Static browser customization registry generated from the same presets |
@@ -60,7 +60,7 @@ All 24 pre-existing template ids remain valid compatibility anchors; their visua
 
 The FlowCV inspection found 150 published templates but 149 unique customization configs. Their quality comes primarily from bounded parametric recipes over a shared renderer: 87 one-column, 43 two-column, and 20 mixed layouts; disciplined font/spacing scales; content-preserving template application; measured physical pagination; and real-text PDF output.
 
-The corresponding OrbitApply implementation work is:
+The corresponding resume-scan implementation work is:
 
 - independent sidebar/two-column pagination across pages
 - measured splitting for oversized line-item blocks such as long skill inventories

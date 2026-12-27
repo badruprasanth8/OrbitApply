@@ -53,7 +53,7 @@ const SAMPLE_PROFILE = {
 const ORIGINAL_DATA_DIR = process.env.ORBIT_DATA_DIR;
 const ORIGINAL_LLM_PROVIDER = process.env.ORBITAPPLY_LLM_PROVIDER;
 
-describe('copilot-platform-admin capability lane', () => {
+describe('ai-platform-admin capability lane', () => {
   let tempDataDir: string;
 
   beforeEach(() => {
@@ -75,7 +75,7 @@ describe('copilot-platform-admin capability lane', () => {
     const registry = loadCapabilityRegistry();
     expect(registry.errors).toEqual([]);
 
-    const laneCaps = registry.capabilities.filter((c) => c.lane === 'copilot-platform-admin');
+    const laneCaps = registry.capabilities.filter((c) => c.lane === 'ai-platform-admin');
     expect(laneCaps.map((c) => c.id)).toEqual(EXPECTED_IDS);
 
     for (const cap of laneCaps) {
@@ -95,7 +95,7 @@ describe('copilot-platform-admin capability lane', () => {
 
   it('passes conformance evaluation for every manifest in the lane', () => {
     const report = evaluateCapabilityConformance();
-    const laneRows = report.rows.filter((r) => r.lane === 'copilot-platform-admin');
+    const laneRows = report.rows.filter((r) => r.lane === 'ai-platform-admin');
     expect(laneRows).toHaveLength(10);
     for (const row of laneRows) {
       expect(row.findings, `${row.id} conformance findings`).toEqual([]);
@@ -148,13 +148,13 @@ describe('copilot-platform-admin capability lane', () => {
   it('executes declarative-capability-loader with lane filtering and read-only write guidance', async () => {
     const res = await executeCapability({
       id: 'declarative-capability-loader',
-      message: 'inspect the declarative capability registry for copilot-platform-admin and register a manifest',
+      message: 'inspect the declarative capability registry for ai-platform-admin and register a manifest',
       profile: SAMPLE_PROFILE,
       sessionId: 's1',
       profileId: 'p1',
     });
     expect(res.noOp).toBe(true);
-    expect(res.data.laneFilter).toBe('copilot-platform-admin');
+    expect(res.data.laneFilter).toBe('ai-platform-admin');
     expect(res.data.total).toBe(10);
     expect(res.data.errors).toEqual([]);
     expect(res.data.guidance).toContain('POST /api/capabilities');
@@ -215,14 +215,14 @@ describe('copilot-platform-admin capability lane', () => {
   it('executes capability-conformance-test and reports per-lane pass counts', async () => {
     const res = await executeCapability({
       id: 'capability-conformance-test',
-      message: 'run capability conformance test for copilot-platform-admin',
+      message: 'run capability conformance test for ai-platform-admin',
       profile: SAMPLE_PROFILE,
       sessionId: 's1',
       profileId: 'p1',
     });
     expect(res.noOp).toBe(true);
     expect(res.data.ok).toBe(true);
-    expect(res.data.laneFilter).toBe('copilot-platform-admin');
+    expect(res.data.laneFilter).toBe('ai-platform-admin');
     expect(res.data.passed).toBe(10);
     expect(res.data.failed).toBe(0);
   });

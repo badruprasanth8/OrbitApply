@@ -23,7 +23,7 @@ The current catalog contains 120 validated capabilities across 12 lanes:
 | workflow-lifecycle-tracking | 10 | durable checkpoint/audit state and approval gates |
 | analytics-kpi-learning | 10 | local outcome/telemetry evidence only |
 | privacy-security-data-control | 10 | local data boundary, redaction, export/purge review |
-| copilot-platform-admin | 10 | registry/provider/session/platform introspection |
+| ai-platform-admin | 10 | registry/provider/session/platform introspection |
 
 ## Trust pipeline
 

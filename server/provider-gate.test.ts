@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import http from 'node:http';
 
 /**
- * The provider gate is the honesty contract: Orbit AI must NEVER fake
+ * The provider gate is the honesty contract: AI Editor must NEVER fake
  * intelligent edits when no live model is connected. These tests prove the
  * /api/ai/provider-status endpoint tells the truth in both directions.
  */

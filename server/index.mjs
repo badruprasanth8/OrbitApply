@@ -220,7 +220,7 @@ function normalizeJob(partial, source) {
 async function fetchJson(url) {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(5500),
-    headers: { 'User-Agent': 'OrbitApply/0.1 (+https://orbitapply.local)', Accept: 'application/json' },
+    headers: { 'User-Agent': 'resume-scan/0.1 (+https://resume-scan.local)', Accept: 'application/json' },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
@@ -717,7 +717,7 @@ export function createApp() {
     });
   });
 
-  // ---- OrbitApply v2: platform config + 4-service topology ----
+  // ---- resume-scan v2: platform config + 4-service topology ----
   app.get('/api/config/platform', (req, res) => {
     const loaded = loadPlatformConfig();
     const { config } = loaded;
@@ -799,7 +799,7 @@ export function createApp() {
         return res.status(404).json({ ok: false, error: 'extension folder not found on this installation' });
       }
       res.setHeader('Content-Type', 'application/zip');
-      res.setHeader('Content-Disposition', 'attachment; filename="orbitapply-chrome-extension.zip"');
+      res.setHeader('Content-Disposition', 'attachment; filename="resume-scan-browser-extension.zip"');
       const archive = archiver('zip', { zlib: { level: 6 } });
       archive.on('error', (err) => {
         if (!res.headersSent) res.status(500).json({ ok: false, error: String(err?.message ?? err) });
@@ -829,7 +829,7 @@ export function createApp() {
       if (rpc.method === 'initialize') {
         return reply({
           protocolVersion: '2024-11-05',
-          serverInfo: { name: 'orbitapply-resume-tools', version: '1.0.0' },
+          serverInfo: { name: 'resume-scan-resume-tools', version: '1.0.0' },
           capabilities: { tools: {} },
         });
       }
@@ -863,7 +863,7 @@ export function createApp() {
     }
   });
 
-  // ---- Orbit AI resume copilot: model-agnostic tool-calling with deterministic offline router ----
+  // ---- AI Editor resume copilot: model-agnostic tool-calling with deterministic offline router ----
   
   // ---- Document export — .hbs-compiled PDF (selectable text) + editable .docx ----
   // ---- declarative registries: subagents + role packs (hot-reloaded) ----
@@ -1048,7 +1048,7 @@ export function createApp() {
     }
   });
 
-  // ---- Honest live provider status for the Orbit AI connection gate ----
+  // ---- Honest live provider status for the AI Editor connection gate ----
   // connected = the app can genuinely call a model right now:
   //   local_model_server -> /health must actually answer
   //   cloud providers    -> api key present (no cheap probe; honest detail note)
@@ -1059,7 +1059,7 @@ export function createApp() {
       let reachable = false;
       let detail = null;
       if (provider.id === 'byo_hbs_paste') {
-        detail = 'Copy-paste mode is manual — there is no live model for Orbit AI to call';
+        detail = 'Copy-paste mode is manual — there is no live model for AI Editor to call';
       } else if (provider.id === 'local_model_server') {
         if (!provider.baseUrl) {
           detail = 'no base_url configured for the local model server';
@@ -1145,7 +1145,7 @@ export function createApp() {
       const message = String(req.body?.message ?? '').trim();
       const expectedRevision = typeof req.body?.expectedRevision === 'number' ? req.body.expectedRevision : undefined;
       const mode = req.body?.mode === 'ask' ? 'ask' : 'edit';
-      // Category-scoped workflows (Orbit AI sub-tabs): the LLM is offered only
+      // Category-scoped workflows (AI Editor sub-tabs): the LLM is offered only
       // the tool subset relevant to the active workflow — small local models
       // pick the right tool far more reliably from a focused schema.
       let category = typeof req.body?.category === 'string' ? req.body.category : null;
@@ -1400,7 +1400,7 @@ export function createApp() {
               body: JSON.stringify({
                 model: req2.model,
                 messages: [
-                  { role: 'system', content: `${focusLine}You are the OrbitApply resume copilot. You may ONLY edit the resume by calling the provided tools. STRICT RULE: never invent companies, roles, metrics or facts — content edits use only what the user explicitly states. Styling commands (colors, fonts, layout) are always safe. If the request is not a resume edit, call no tools.` },
+                  { role: 'system', content: `${focusLine}You are the resume-scan AI resume editor. You may ONLY edit the resume by calling the provided tools. STRICT RULE: never invent companies, roles, metrics or facts — content edits use only what the user explicitly states. Styling commands (colors, fonts, layout) are always safe. If the request is not a resume edit, call no tools.` },
                   { role: 'user', content: message },
                 ],
                 tools: scopedDefs.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })),

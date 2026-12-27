@@ -1,4 +1,4 @@
-# OrbitApply multi-platform release pipeline.
+# resume-scan multi-platform release pipeline.
 # Every version tag (v*) runs the full verification suite + a strict Trivy
 # gate first — a broken or vulnerable tree never produces a release — then
 # builds desktop installers on native OS runners, packages the Chrome
@@ -93,7 +93,7 @@ jobs:
           if [ -f RELEASE_NOTES_v1.0.md ]; then
             cp RELEASE_NOTES_v1.0.md RELEASE_BODY.md
           else
-            echo "# OrbitApply ${{ github.ref_name }}" > RELEASE_BODY.md
+            echo "# resume-scan ${{ github.ref_name }}" > RELEASE_BODY.md
           fi
           cat >> RELEASE_BODY.md <<'EOF'
 
@@ -103,12 +103,12 @@ jobs:
 
           | Platform | Artifact |
           |---|---|
-          | Windows | `OrbitApply-Setup-${{ github.ref_name }}.exe` (NSIS installer) |
-          | macOS | `OrbitApply-${{ github.ref_name }}.dmg` — **unsigned**: right-click → Open on first launch |
-          | Linux | `OrbitApply-${{ github.ref_name }}.AppImage` |
-          | App bundle | `orbitapply-${{ github.ref_name }}-bundle.tar.gz` — web dist + server + extension + Docker assets |
-          | Chrome Extension | `orbitapply-${{ github.ref_name }}-extension.zip` — load unpacked at `chrome://extensions` (Developer mode) |
-          | SBOM | `orbitapply-${{ github.ref_name }}-sbom.cdx.json` (CycloneDX) |
+          | Windows | `resume-scan-Setup-${{ github.ref_name }}.exe` (NSIS installer) |
+          | macOS | `resume-scan-${{ github.ref_name }}.dmg` — **unsigned**: right-click → Open on first launch |
+          | Linux | `resume-scan-${{ github.ref_name }}.AppImage` |
+          | App bundle | `resume-scan-${{ github.ref_name }}-bundle.tar.gz` — web dist + server + extension + Docker assets |
+          | Chrome Extension | `resume-scan-${{ github.ref_name }}-extension.zip` — load unpacked at `chrome://extensions` (Developer mode) |
+          | SBOM | `resume-scan-${{ github.ref_name }}-sbom.cdx.json` (CycloneDX) |
           | Checksums | `SHA256SUMS.txt` — covers every `dist-release/` artifact |
           | Containers | `ghcr.io/${{ github.repository }}-backend:${{ github.ref_name }}` / `-frontend:${{ github.ref_name }}` |
 
@@ -138,17 +138,17 @@ jobs:
             name: Windows
             bflag: --win
             bglob: release/*-x64.exe
-            artifact: OrbitApply-Setup-${{ github.ref_name }}.exe
+            artifact: resume-scan-Setup-${{ github.ref_name }}.exe
           - os: macos-latest
             name: macOS
             bflag: --mac
             bglob: release/*.dmg
-            artifact: OrbitApply-${{ github.ref_name }}.dmg
+            artifact: resume-scan-${{ github.ref_name }}.dmg
           - os: ubuntu-latest
             name: Linux
             bflag: --linux
             bglob: release/*.AppImage
-            artifact: OrbitApply-${{ github.ref_name }}.AppImage
+            artifact: resume-scan-${{ github.ref_name }}.AppImage
     steps:
       - uses: actions/checkout@v4
 
@@ -211,13 +211,13 @@ jobs:
 
           # deployable app archive: built web client + API server + shared engine
           # + extension + desktop shell + container/compose assets
-          tar -czf "dist-release/orbitapply-${TAG}-bundle.tar.gz" \
+          tar -czf "dist-release/resume-scan-${TAG}-bundle.tar.gz" \
             dist server shared extension electron job-runner \
             package.json package-lock.json orbitapply.config.toml \
             docker-compose.yml backend.Dockerfile frontend.Dockerfile job-runner.Dockerfile
 
           # MV3 extension is static — zip the directory as-is
-          (cd extension && zip -qr "../dist-release/orbitapply-${TAG}-extension.zip" . -x '*.map')
+          (cd extension && zip -qr "../dist-release/resume-scan-${TAG}-extension.zip" . -x '*.map')
 
           ls -la dist-release/
 
@@ -228,14 +228,14 @@ jobs:
           cache: true
 
       - name: Generate CycloneDX SBOM
-        run: trivy fs --scanners vuln --format cyclonedx --output "dist-release/orbitapply-${{ github.ref_name }}-sbom.cdx.json" .
+        run: trivy fs --scanners vuln --format cyclonedx --output "dist-release/resume-scan-${{ github.ref_name }}-sbom.cdx.json" .
 
       - name: Checksums for all artifacts
         run: |
           cd dist-release
           # explicit prefix glob — `sha256sum * > SHA256SUMS.txt` would hash the
           # (already-created, empty) checksum file itself
-          sha256sum orbitapply-* > SHA256SUMS.txt
+          sha256sum resume-scan-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Attest artifact provenance

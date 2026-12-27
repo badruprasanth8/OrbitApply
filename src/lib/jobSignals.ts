@@ -9,7 +9,7 @@
 
 export type JobSignalInput = {
   postedAt?: string | null;      // ISO date the role was first posted
-  firstSeenAt?: string | null;   // when OrbitApply first saw it
+  firstSeenAt?: string | null;   // when resume-scan first saw it
   repostCount?: number;          // how many times it has been reposted/refreshed
   alignmentPct?: number | null;  // verified resume alignment score
 };

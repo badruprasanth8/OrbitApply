@@ -1,6 +1,6 @@
 id: dynamic-subagent-router
 version: 1
-lane: copilot-platform-admin
+lane: ai-platform-admin
 title: Dynamic subagent router
 description: Resolve and inspect declarative subagent routing, keyword scoring, category bindings, and hydrated
   turn constraints.
