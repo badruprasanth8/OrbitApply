@@ -16,7 +16,7 @@ services:
       - "127.0.0.1:4177:4177"
     volumes:
       - orbitapply-data:/app/data
-      - ./orbitapply.config.toml:/app/orbitapply.config.toml:ro
+      - ./resume-scan.config.toml:/app/resume-scan.config.toml:ro
     extra_hosts:
       # lets operators point ORBITAPPLY_MODEL_SERVER_URL at a host-native Ollama
       - "host.docker.internal:host-gateway"
@@ -90,7 +90,7 @@ services:
       model-server:
         condition: service_healthy
     volumes:
-      - ./orbitapply.config.toml:/app/orbitapply.config.toml:ro
+      - ./resume-scan.config.toml:/app/resume-scan.config.toml:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:

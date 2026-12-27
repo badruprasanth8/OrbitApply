@@ -43,7 +43,7 @@ docker compose up -d model-server          # model server on :8000
 docker exec orbit-apply-model-server-1 ollama pull qwen2.5:1.5b   # one-time ~1 GB
 ```
 
-Once the container is healthy, bullet polishing, resume extraction assistance and AI editing run entirely offline — no GPU needed. Cloud providers (OpenAI, Azure, Anthropic) are drop-in alternatives: edit `orbitapply.config.toml` or use **Settings → AI Provider Config** and paste a key.
+Once the container is healthy, bullet polishing, resume extraction assistance and AI editing run entirely offline — no GPU needed. Cloud providers (OpenAI, Azure, Anthropic) are drop-in alternatives: edit `resume-scan.config.toml` or use **Settings → AI Provider Config** and paste a key.
 
 > **Tip:** With no provider connected, AI Editor honestly disables model-backed editing with a calm banner — deterministic commands (colors, layout, page-fit) keep working regardless, because they need no model.
 

@@ -80,7 +80,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ patch: { llm: { active_provider: id } } }),
       }).then((r) => r.json());
-      if (res?.ok) notify(`LLM provider switched to ${id.replace(/_/g, ' ')} — saved to orbitapply.config.toml`);
+      if (res?.ok) notify(`LLM provider switched to ${id.replace(/_/g, ' ')} — saved to resume-scan.config.toml`);
       else notify(`Provider switch failed: ${res?.error ?? 'unknown'}`);
     } catch (err) {
       notify(`Provider switch failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -205,7 +205,7 @@ function ProviderConfigForm({ provider, notify }: { provider: ProviderInfo | nul
         body: JSON.stringify({ patch: { llm: { [provider.id]: body } } }),
       }).then((r) => r.json());
       if (res?.ok) {
-        notify(`${provider.label} settings saved — stored in orbitapply.config.toml`);
+        notify(`${provider.label} settings saved — stored in resume-scan.config.toml`);
         setApiKey('');
       } else {
         notify(`Save failed: ${res?.error ?? 'unknown'}`);
@@ -273,7 +273,7 @@ function ProviderConfigForm({ provider, notify }: { provider: ProviderInfo | nul
             onChange={(e) => setApiKey(e.target.value)}
             placeholder={provider.hasKey ? 'Key configured — enter a new one to replace' : 'Paste your API key'}
           />
-          <p className="text-[10px] text-[#94A3B8] mt-1">Stored locally in orbitapply.config.toml — never sent anywhere except the provider itself.</p>
+          <p className="text-[10px] text-[#94A3B8] mt-1">Stored locally in resume-scan.config.toml — never sent anywhere except the provider itself.</p>
         </div>
       )}
       <div className="flex items-center gap-2 pt-1">

@@ -517,7 +517,7 @@ export const handlers = {
     const switchGuidance = localOnly
       ? ['Local-only inference is already enforced — no prompts leave this machine.']
       : [
-          'Set [llm].active_provider = "local_model_server" (or "byo_hbs_paste" for zero network) in orbitapply.config.toml.',
+          'Set [llm].active_provider = "local_model_server" (or "byo_hbs_paste" for zero network) in resume-scan.config.toml.',
           'Or start resume-scan with ORBITAPPLY_LLM_PROVIDER=local_model_server (or byo_hbs_paste).',
         ];
 

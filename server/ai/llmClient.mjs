@@ -2,7 +2,7 @@
  * Unified LLM client — all providers behind one OpenAI-compatible
  * POST /v1/chat/completions interface.
  *
- * Providers (selected via orbitapply.config.toml [llm].active_provider):
+ * Providers (selected via resume-scan.config.toml [llm].active_provider):
  *  - local_model_server : gunicorn+FastAPI Qwen2.5 service on :8000
  *  - azure_openai       : Azure OpenAI deployment (api-key header)
  *  - openai             : OpenAI Bearer token

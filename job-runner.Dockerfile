@@ -10,7 +10,7 @@ RUN npm ci --omit=dev && npx playwright install --with-deps chromium \
     && chown -R node:node /ms-playwright /app
 COPY server ./server
 COPY job-runner ./job-runner
-COPY orbitapply.config.toml ./
+COPY resume-scan.config.toml ./
 USER node
 # Workers consume DBOS jobs; in open-core single-host this container is optional.
 CMD ["node", "-e", "console.log('job-runner pool online ? consuming via backend at', process.env.ORBITAPPLY_BACKEND_URL || 'http://backend:4177'); setInterval(()=>{}, 60000)"]

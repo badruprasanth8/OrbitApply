@@ -213,7 +213,7 @@ jobs:
           # + extension + desktop shell + container/compose assets
           tar -czf "dist-release/resume-scan-${TAG}-bundle.tar.gz" \
             dist server shared extension electron job-runner \
-            package.json package-lock.json orbitapply.config.toml \
+            package.json package-lock.json resume-scan.config.toml \
             docker-compose.yml backend.Dockerfile frontend.Dockerfile job-runner.Dockerfile
 
           # MV3 extension is static — zip the directory as-is

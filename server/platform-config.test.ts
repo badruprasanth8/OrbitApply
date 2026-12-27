@@ -4,7 +4,7 @@ import { loadPlatformConfig, activeLlmProvider, evaluateLowSpec, LLM_PROVIDERS }
 // @ts-expect-error mjs module without types
 import { describeProviders, resolveProviderRequest } from './ai/llmClient.mjs';
 
-describe('platform config (orbitapply.config.toml)', () => {
+describe('platform config (resume-scan.config.toml)', () => {
   it('loads the TOML file with all four service boundaries', () => {
     const { config, source } = loadPlatformConfig();
     expect(source).toBe('toml');

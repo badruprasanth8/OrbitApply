@@ -26,7 +26,7 @@ Workflows default to **Review Before Sending**. Pace presets (Gentle, Balanced, 
 
 ## Settings workspace
 
-The settings grid covers provider configuration, vault, memory bank, notifications, data controls and extension pairing in one scan view. `orbitapply.config.toml` documents every provider option in plain comments for users who prefer files.
+The settings grid covers provider configuration, vault, memory bank, notifications, data controls and extension pairing in one scan view. `resume-scan.config.toml` documents every provider option in plain comments for users who prefer files.
 
 ## Data & purge controls
 
