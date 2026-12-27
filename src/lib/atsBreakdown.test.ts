@@ -135,6 +135,18 @@ describe('computeAtsBreakdown — expanded checks', () => {
     expect(r.improvements.find((i) => i.id === 'write-summary')).toBeUndefined();
   });
 
+  it('hidden summary never produces expand-summary advice', () => {
+    const hiddenDesign = { ...singleColumn, hiddenSections: ['summary'] } as unknown as ResumeDesignConfig;
+    const r = computeAtsBreakdown(baseProfile({ summary: 'short' }), hiddenDesign);
+    expect(r.improvements.find((i) => i.id === 'expand-summary')).toBeUndefined();
+    expect(r.improvements.find((i) => i.id === 'write-summary')).toBeUndefined();
+    // visible thin summary still advises expansion with a real length
+    const visible = computeAtsBreakdown(baseProfile({ summary: 'short' }), singleColumn);
+    const advice = visible.improvements.find((i) => i.id === 'expand-summary');
+    expect(advice).toBeTruthy();
+    expect(advice!.evidence).not.toContain('-1');
+  });
+
   it('no invented content — every improvement cites evidence', () => {
     const r = computeAtsBreakdown(baseProfile({ skills: [], summary: '' }), singleColumn);
     for (const imp of r.improvements) {

@@ -279,7 +279,7 @@ export function computeAtsBreakdown(
   if (fit.status === 'overflow') push('fit-pages', 'high', `content overflows at ${fit.fillPct}% page fill`, 'Use Auto-Fit or trim bullets — multi-page overflow loses keywords off page one');
   if (design.columns !== 'one') push('consider-single-column', 'medium', `${design.columns} layout active`, 'For strict-ATS applications switch to the single-column layout — reading order stays top-to-bottom');
   if (summaryLen === 0) push('write-summary', 'high', 'summary is empty', 'Write a 200–500 character summary naming your role, years, and 2–3 core skills');
-  else if (summaryLen < 120) push('expand-summary', 'medium', `summary is only ${summaryLen} characters`, 'Expand the summary with your target role title and core skills — it is the first block parsers weight');
+  else if (summaryLen >= 0 && summaryLen < 120) push('expand-summary', 'medium', `summary is only ${summaryLen} characters`, 'Expand the summary with your target role title and core skills — it is the first block parsers weight');
   if (skills.length < 8) push('add-skills', 'high', `${skills.length} skills listed`, 'List 8–15 relevant skills — keyword matching is the main ATS ranking input');
   if (unevidenced.length > 0 && skills.length >= 3) {
     push(
