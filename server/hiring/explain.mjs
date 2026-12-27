@@ -20,10 +20,7 @@ function quotesVerbatim(quotes, resumeText) {
   return quotes.every((q) => typeof q === 'string' && q.length >= 8 && hay.includes(q.replace(/\s+/g, ' ').toLowerCase()));
 }
 
-function skillsInScope(output, items, notFound) {
-  // any requirement skill mentioned must be one the matcher evaluated —
-  // the explanation may never discuss a skill outside the requirement set,
-  // because that is where fabrication enters.
+function scopeSet(items, notFound) {
   const inScope = new Set();
   for (const it of items ?? []) {
     inScope.add(String(it.skill).toLowerCase());
@@ -31,19 +28,39 @@ function skillsInScope(output, items, notFound) {
   }
   for (const nf of notFound ?? []) inScope.add(String(typeof nf === 'string' ? nf : nf?.skill ?? '').toLowerCase());
   inScope.delete('');
-  const lower = output.toLowerCase();
-  for (const skill of inScope) {
-    if (!skill) continue;
-    // fine — skills in scope may be mentioned freely
-    void skill;
+  return inScope;
+}
+
+// Tokens that look like technology names: mid-sentence capitalized words
+// (TypeScript, React, Kubernetes) and all-caps abbreviations (AWS, SQL, CI/CD).
+// Normal English prose is lowercase mid-sentence, so anything capitalized there
+// must be a fact the matcher provided — otherwise it is an invented claim.
+function unsupportedSkillTokens(prose, factsJson) {
+  const factsLower = factsJson.toLowerCase();
+  const violations = [];
+  const cleaned = String(prose).replace(/["'()[\]{}:;]/g, ' ');
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  for (let i = 0; i < words.length; i++) {
+    const raw = words[i].replace(/[,.]$/, '');
+    if (raw.length < 2) continue;
+    const isAllCaps = /^[A-Z][A-Z0-9+#./-]+$/.test(raw) && /[A-Z]/.test(raw);
+    const isCamel = /^[A-Z][a-zA-Z0-9+#.]*$/.test(raw);
+    if (!isAllCaps && !isCamel) continue;
+    // skip the first word of a sentence — capitalization there is grammar, not a claim
+    const prev = words[i - 1];
+    const sentenceStart = i === 0 || (prev && /[.!?]$/.test(prev));
+    if (sentenceStart && !isAllCaps) continue;
+    if (!factsLower.includes(raw.toLowerCase())) violations.push(raw);
   }
-  return { inScope, lower };
+  return violations;
 }
 
 export function buildRulesExplanation({ score, items = [], notFound = [], gates = [], gateStatus }) {
   const found = items.filter((i) => i.found);
   const missing = notFound.map((n) => (typeof n === 'string' ? n : n?.skill)).filter(Boolean);
-  const total = items.length + missing.length;
+  // items already contains every requirement (found and missing) — matchResume
+  // derives notFound from it — so the total is items.length, never more.
+  const total = items.length;
   const parts = [];
   parts.push(
     `${found.length} of ${total} requirements were found in the resume text, giving a score of ${score} out of 100.`,
@@ -95,7 +112,8 @@ export async function explainMatch({ score, items = [], notFound = [], gates = [
         'You write short explanations of resume-to-job match scores for non-technical recruiters. ' +
         'STRICT RULES: use only facts present in the JSON the user provides; never invent skills, experience, seniority, or numbers; ' +
         'never speculate about the person. If something is not in the JSON, say it is not verified. ' +
-        'Respond ONLY as JSON: {"summary": string (2-4 plain sentences), "strengths": [{"skill": string, "quote": string}], "gaps": [string], "read": string (one of "strong-evidence","partial-evidence","little-evidence")}. ' +
+        'Respond ONLY as JSON: {"summary": string (2-4 plain sentences), "strengths": [{"skill": string, "quote": string}], "gaps": [string], "mentionedSkills": [string], "read": string (one of "strong-evidence","partial-evidence","little-evidence")}. ' +
+        'mentionedSkills must list every skill or technology you name anywhere in your output. ' +
         'Every quote must be copied exactly from the evidenceQuotes given. Every number you write must come from the input.',
     },
     { role: 'user', content: factsJson },
@@ -123,8 +141,13 @@ export async function explainMatch({ score, items = [], notFound = [], gates = [
   const quotes = strengths.map((s) => s?.quote).filter(Boolean);
 
   // ---- trust-shield validation: the output is only shown if every anchor verifies ----
-  skillsInScope(summary, items, notFound);
   const violations = [];
+  const inScope = scopeSet(items, notFound);
+  const declared = Array.isArray(parsed.mentionedSkills) ? parsed.mentionedSkills.map((v) => String(v).toLowerCase()) : [];
+  const undeclaredScope = declared.filter((sk) => sk && !inScope.has(sk));
+  if (undeclaredScope.length > 0) violations.push(`declared-skill-out-of-scope:${undeclaredScope[0]}`);
+  const invented = unsupportedSkillTokens(`${summary} ${gaps.join(' ')}`, factsJson);
+  if (invented.length > 0) violations.push(`skill-not-in-evidence:${invented[0]}`);
   if (!quotesVerbatim(quotes, resumeText ?? '')) violations.push('quote-not-verbatim');
   const allText = `${summary} ${gaps.join(' ')}`;
   if (!digitsCloaked(allText, factsJson)) violations.push('number-not-in-evidence');
@@ -147,5 +170,31 @@ export async function explainMatch({ score, items = [], notFound = [], gates = [
     gaps,
     gateStatus: gateStatus ?? 'unknown',
     read: typeof parsed.read === 'string' ? parsed.read : undefined,
+  };
+}
+
+// Hide-names redaction, applied after trust-shield validation: even a fully
+// valid explanation quotes resume text verbatim, and that text can carry the
+// candidate's name, email or phone. Recruiters sharing screens or exports
+// with hide-names on must never see them.
+export function redactExplanation(explanation, { displayName } = {}) {
+  const scrub = (text) => {
+    if (typeof text !== 'string') return text;
+    let out = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted]');
+    out = out.replace(/\+?\d[\d\s().-]{8,16}\d/g, '[redacted]');
+    if (displayName) {
+      out = out.replace(new RegExp(displayName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), 'the candidate');
+      const parts = displayName.split(/\s+/).filter((w) => w.length > 2);
+      for (const part of parts) {
+        out = out.replace(new RegExp(`\\b${part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi'), 'the candidate');
+      }
+    }
+    return out;
+  };
+  return {
+    ...explanation,
+    summary: scrub(explanation.summary),
+    gaps: (explanation.gaps ?? []).map(scrub),
+    strengths: (explanation.strengths ?? []).map((st) => ({ ...st, evidence: scrub(st.evidence) })),
   };
 }

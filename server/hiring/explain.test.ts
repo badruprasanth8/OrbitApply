@@ -11,6 +11,7 @@ Worked with Node.js services backed by PostgreSQL for five years.`;
 const items = [
   { skill: 'React', level: 'must', found: true, evidence: [{ line: 4, quote: 'Built a hiring dashboard in React and TypeScript that cut screening time by 40 percent.', term: 'React' }] },
   { skill: 'TypeScript', level: 'must', found: true, evidence: [{ line: 3, quote: 'Skills: React, TypeScript, Node.js, PostgreSQL', term: 'TypeScript' }] },
+  { skill: 'Kafka', level: 'must', found: false, evidence: [] },
 ];
 const notFound = ['Kafka'];
 
@@ -127,5 +128,42 @@ describe('explainMatch trust shield', () => {
     expect(out.source).toBe('rules');
     expect(out.llmError).toContain('trust-shield');
   });
+
+  it('rejects a summary inventing a skill the matcher never evaluated', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      content: JSON.stringify({
+        summary: 'Scored 67 out of 100. Strong Kubernetes background evident.',
+        strengths: [{ skill: 'React', quote: 'Built a hiring dashboard in React and TypeScript that cut screening time by 40 percent.' }],
+        gaps: ['Kafka'],
+        mentionedSkills: ['React', 'Kubernetes'],
+      }),
+    });
+    // @ts-ignore
+    const out = await explainMatch(base, { chat });
+    expect(out.source).toBe('rules');
+    expect(out.llmError).toContain('trust-shield');
+  });
 });
+
+describe('redactExplanation', () => {
+  it('removes name, email and phone from a valid explanation', async () => {
+    const { redactExplanation } = await import('./explain.mjs');
+    const dirty = {
+      source: 'llm',
+      summary: 'Avery Bennett (avery@example.com, +1 415 555 0132) scored 67 out of 100.',
+      strengths: [{ skill: 'React', evidence: 'Avery Bennett built dashboards — avery@example.com' }],
+      gaps: [],
+    };
+    // @ts-ignore
+    const clean = redactExplanation(dirty, { displayName: 'Avery Bennett' });
+    expect(clean.summary).not.toContain('Avery');
+    expect(clean.summary).not.toContain('avery@example.com');
+    expect(clean.summary).not.toContain('415 555 0132');
+    expect(clean.strengths[0].evidence).not.toContain('Avery');
+    expect(clean.strengths[0].evidence).not.toContain('@');
+  });
+});
+
 

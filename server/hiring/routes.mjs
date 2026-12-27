@@ -8,7 +8,7 @@ import { audit, closeHiringDb, dataDir, getHiringDb, hiringDbPath, hiringStatus,
 import { decideIdentity, extractContacts, guessName, nameKey } from './identity.mjs';
 import { extractTextFromFile } from '../services/resumeFileExtractor.mjs';
 import { ENGINE_VERSION, matchResume } from './match.mjs';
-import { explainMatch } from './explain.mjs';
+import { explainMatch, redactExplanation } from './explain.mjs';
 
 class HiringRouteError extends Error {
   constructor(status, code, error) {
@@ -1178,7 +1178,7 @@ export function registerHiringRoutes(app) {
     const result = JSON.parse(row.result);
     const doc = db.prepare(`SELECT text FROM documents WHERE candidateId = ?
       ORDER BY createdAt DESC, rowid DESC LIMIT 1`).get(candidateId);
-    const explanation = await explainMatch({
+    let explanation = await explainMatch({
       score: row.score,
       items: result.items ?? [],
       notFound: result.notFound ?? [],
@@ -1187,6 +1187,10 @@ export function registerHiringRoutes(app) {
       resumeText: doc?.text ?? '',
       jdTitle: requisition.title,
     });
+    if (req.query.hideNames === '1') {
+      const candidate = db.prepare('SELECT displayName FROM candidates WHERE id = ?').get(candidateId);
+      explanation = redactExplanation(explanation, { displayName: candidate?.displayName });
+    }
     audit(db, 'match.explain', 'requisition', id, { candidateId, source: explanation.source });
     res.json({ ok: true, explanation });
   }));
