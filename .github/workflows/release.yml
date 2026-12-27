@@ -143,7 +143,9 @@ jobs:
             name: macOS
             bflag: --mac
             bglob: release/*.dmg
-            artifact: resume-scan-${{ github.ref_name }}.dmg
+            # per-arch dmgs: electron-builder's own names are already release-grade
+            # (resume-scan-Setup-<ver>-mac-arm64.dmg / -mac-x64.dmg) — upload as-is
+            artifact: release/*.dmg
           - os: ubuntu-22.04
             name: Linux
             bflag: --linux
@@ -177,6 +179,15 @@ jobs:
         shell: bash
         run: rm -rf node_modules/bufferutil node_modules/utf-8-validate
 
+      # npm ci on the arm64 runner installs only arm64 native binaries (os/cpu
+      # filtering on optional deps). The x64 dmg needs the Intel binaries in
+      # node_modules as well — same script local dist:mac builds use, so CI
+      # and local packaging cannot diverge.
+      - name: Install x64 native binaries for the Intel dmg
+        if: ${{ matrix.name == 'macOS' }}
+        shell: bash
+        run: node scripts/install-mac-x64-natives.mjs
+
       - name: Build frontend (wasm + typecheck + vite)
         run: npm run build:vite
 
@@ -188,6 +199,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Rename artifact to release naming
+        if: ${{ matrix.name != 'macOS' }}
         shell: bash
         run: |
           set -e

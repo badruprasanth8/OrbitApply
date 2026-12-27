@@ -26,7 +26,8 @@
     "generate:templates": "node scripts/gen-template-presets.mjs",
     "validate:templates": "node scripts/validate-template-renders.mjs",
     "docs:build": "cd docs-site && hugo --minify --destination ../dist-docs",
-    "validate:docs": "npm run docs:build"
+    "validate:docs": "npm run docs:build",
+    "predist:mac": "node scripts/install-mac-x64-natives.mjs"
   },
   "dependencies": {
     "@browserbasehq/stagehand": "3.7.5",
@@ -74,7 +75,7 @@
     "vitest": "3.2.7",
     "wait-on": "8.0.3"
   },
-  "description": "Local-first job-search automation platform — tailored resumes, guided application workflow, zero data leaves your machine without approval.",
+  "description": "Local-first job-search automation platform \u2014 tailored resumes, guided application workflow, zero data leaves your machine without approval.",
   "author": "resume-scan",
   "overrides": {
     "onnxruntime-node": {
