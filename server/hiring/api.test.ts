@@ -194,7 +194,7 @@ describe('Hiring structure and requisition API', () => {
 
     const second = await request('/api/hiring/documents', 'POST', {
       fileName: 'tara-v2.txt',
-      base64: Buffer.from(`Tara Singh\n${email}\nReact and Node developer`).toString('base64'),
+      base64: Buffer.from(`Tara Singh\n${email}\nReact, Node`).toString('base64'),
       vendorId: vendor.id, requisitionId: jd.id,
     });
     expect(second.response.status).toBe(201);
