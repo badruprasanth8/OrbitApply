@@ -70,11 +70,15 @@ function migrateJsonToSqlite() {
       (id, questionText, normalizedText, embeddingBlob, answerText, category, usageCount, createdAt, updatedAt)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
     // The same question may already live in SQLite under a different id —
-    // both stores accumulated answers independently while the fallback was
-    // active. Keep only the more recently updated answer per normalized
-    // question; otherwise lookup order, not correctness, decides which
-    // version autofills.
-    const findByNorm = db.prepare('SELECT id, updatedAt FROM screening_qa_memory WHERE normalizedText = ?');
+    // both stores accumulated answers independently. The JSON copy always
+    // reflects the later era: it was written while SQLite was unreachable,
+    // i.e. after every SQLite-era answer. So on conflict the JSON answer
+    // text wins — updatedAt is useless as a freshness signal here because
+    // incrementUsage bumps it for mere autofill reuse of a stale answer.
+    // The SQLite row is not wasted though: if the JSON row never got an
+    // embedding (offline era), the migrated row inherits the SQLite one so
+    // paraphrase matching keeps working.
+    const findByNorm = db.prepare('SELECT id, embeddingBlob FROM screening_qa_memory WHERE normalizedText = ?');
     const deleteById = db.prepare('DELETE FROM screening_qa_memory WHERE id = ?');
     let imported = 0;
     for (const row of entries.map(deserializeRow)) {
@@ -82,8 +86,7 @@ function migrateJsonToSqlite() {
       if (row.normalizedText) {
         const dup = findByNorm.get(row.normalizedText);
         if (dup && dup.id !== row.id) {
-          const jsonIsNewer = String(row.updatedAt ?? '') > String(dup.updatedAt ?? '');
-          if (!jsonIsNewer) continue;
+          if (!row.embeddingBlob && dup.embeddingBlob) row.embeddingBlob = dup.embeddingBlob;
           deleteById.run(dup.id);
         }
       }
