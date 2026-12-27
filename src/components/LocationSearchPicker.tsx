@@ -35,6 +35,7 @@ export function LocationSearchPicker({
 }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
+  const [highlightIdx, setHighlightIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const selected = new Set(selectedLocations);
@@ -50,11 +51,29 @@ export function LocationSearchPicker({
   const customValue = query.trim();
   const showCustom = customValue.length >= 2 && !exactMatch && !selected.has(customValue);
 
+  /** normalize casing for locations typed all-lowercase or ALL-CAPS —
+   *  "mountain view" → "Mountain View"; mixed-case input is kept as typed */
+  const canonicalize = (loc: string): string => {
+    const t = loc.trim();
+    if (t.length < 2) return t;
+    if (t !== t.toLowerCase() && t !== t.toUpperCase()) return t; // mixed case — respect the user
+    return t.toLowerCase().replace(/(?:^|\s|\(|-)([a-z])/g, (m) => m.toUpperCase());
+  };
+
   const addLocation = (loc: string) => {
-    if (selected.has(loc)) return;
-    onChange({ preferredLocations: [...selectedLocations, loc] });
+    const canonical = canonicalize(loc);
+    if (selected.has(canonical) || selected.has(loc)) return;
+    onChange({ preferredLocations: [...selectedLocations, canonical] });
     setQuery('');
+    setHighlightIdx(0);
     inputRef.current?.focus();
+  };
+
+  // flat keyboard-navigable option list: city suggestions then the custom entry
+  const optionCount = suggestions.length + (showCustom ? 1 : 0);
+  const pickOption = (idx: number) => {
+    if (idx < suggestions.length) addLocation(suggestions[idx].city);
+    else if (showCustom) addLocation(customValue);
   };
 
   const removeLocation = (loc: string) => {
@@ -99,31 +118,45 @@ export function LocationSearchPicker({
             ref={inputRef}
             data-testid="location-search-input"
             value={query}
-            onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
+            onChange={(e) => { setQuery(e.target.value); setOpen(true); setHighlightIdx(0); }}
             onFocus={() => setOpen(true)}
             onBlur={() => window.setTimeout(() => setOpen(false), 150)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                if (suggestions.length > 0) addLocation(suggestions[0].city);
-                else if (showCustom) addLocation(customValue);
+                pickOption(Math.min(highlightIdx, optionCount - 1));
+              } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setOpen(true);
+                setHighlightIdx((i) => Math.min(optionCount - 1, i + 1));
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setHighlightIdx((i) => Math.max(0, i - 1));
               } else if (e.key === 'Escape') {
                 setOpen(false);
               }
             }}
+            role="combobox"
+            aria-expanded={open && optionCount > 0}
+            aria-controls="location-suggestions-listbox"
+            aria-activedescendant={optionCount > 0 ? `location-option-${Math.min(highlightIdx, optionCount - 1)}` : undefined}
             placeholder="Type a city — e.g. Bengaluru, Austin, Amsterdam…"
             className="flex-1 min-w-0 text-sm text-[#0F172A] placeholder:text-[#94A3B8] outline-none bg-transparent"
           />
         </div>
 
         {open && query.trim().length > 0 && (suggestions.length > 0 || showCustom) && (
-          <div data-testid="location-suggestions" className="absolute z-20 left-0 right-0 mt-1 rounded-lg border border-[#E2E8F0] bg-white shadow-lg overflow-hidden">
-            {suggestions.map((c: CityEntry) => (
+          <div data-testid="location-suggestions" id="location-suggestions-listbox" role="listbox" className="absolute z-20 left-0 right-0 mt-1 rounded-lg border border-[#E2E8F0] bg-white shadow-lg overflow-hidden">
+            {suggestions.map((c: CityEntry, idx: number) => (
               <button
                 key={`${c.city}|${c.country}`}
+                id={`location-option-${idx}`}
+                role="option"
+                aria-selected={idx === highlightIdx}
                 data-testid={`suggestion-${c.city.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
                 onMouseDown={(e) => { e.preventDefault(); addLocation(c.city); }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-[#EBF4FF]/60 transition-colors"
+                onMouseEnter={() => setHighlightIdx(idx)}
+                className={`w-full flex items-center gap-2 px-3 py-2 text-left transition-colors ${idx === highlightIdx ? 'bg-[#EBF4FF]' : 'hover:bg-[#EBF4FF]/60'}`}
               >
                 <MapPin size={12} className={c.region === 'india' ? 'text-[#10B981]' : 'text-[#0052CC]'} />
                 <span className="text-sm text-[#0F172A] font-medium">{c.city}</span>
@@ -132,9 +165,13 @@ export function LocationSearchPicker({
             ))}
             {showCustom && (
               <button
+                id={`location-option-${suggestions.length}`}
+                role="option"
+                aria-selected={highlightIdx === suggestions.length}
                 data-testid="suggestion-custom"
                 onMouseDown={(e) => { e.preventDefault(); addLocation(customValue); }}
-                className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-[#EBF4FF]/60 transition-colors border-t border-[#F1F3F5]"
+                onMouseEnter={() => setHighlightIdx(suggestions.length)}
+                className={`w-full flex items-center gap-2 px-3 py-2 text-left transition-colors border-t border-[#F1F3F5] ${highlightIdx === suggestions.length ? 'bg-[#EBF4FF]' : 'hover:bg-[#EBF4FF]/60'}`}
               >
                 <Plus size={12} className="text-[#0052CC]" />
                 <span className="text-sm text-[#0052CC] font-medium">Add “{customValue}”</span>
