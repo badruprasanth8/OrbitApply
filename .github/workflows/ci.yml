@@ -1,4 +1,4 @@
-# resume-scan CI gate — the full verification suite on every push/PR to master,
+# resume-scan CI gate — the full verification suite on every push/PR to main,
 # plus a Trivy filesystem scan (vulns, misconfig, secrets) whose SARIF feeds
 # GitHub code scanning.
 # Tests are hermetic by design: vitest.setup.ts isolates ORBIT_DATA_DIR per
@@ -7,9 +7,9 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [main]
   pull_request:
-    branches: [master]
+    branches: [main]
 
 permissions:
   contents: read
