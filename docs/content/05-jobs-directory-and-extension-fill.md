@@ -1,8 +1,8 @@
 # Jobs Directory & Extension Fill
 
-## Interactive 3D region map
+## Location search with market-verification links
 
-The Jobs workspace opens with a real 3D globe of hiring hubs — markers correctly occluded as they rotate behind the sphere — with clickable city chips that rotate the globe to each hub for mouse-free exploration.
+The Jobs workspace opens with a search-first location picker — type any city from the built-in index of 100+ hiring markets or add a custom location, multi-select any combination, and remove chips freely. Every selected location carries direct LinkedIn, Indeed, Naukri, and Google Jobs links pre-filled with your target role so you can verify the real market yourself in one click instead of trusting a visualization.
 
 ## Dual-mode discovery
 

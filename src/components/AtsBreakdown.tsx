@@ -129,6 +129,67 @@ export function AtsBreakdownDrawer({
                   );
                 })}
               </ul>
+
+              {/* prioritized improvement plan — evidence-bound actions */}
+              {data.improvements.length > 0 && (
+                <div className="mt-5" data-testid="ats-improvements">
+                  <div className="flex items-center gap-2 mb-2.5">
+                    <span className="font-mono text-[10px] tracking-widest text-[#64748B] uppercase">Improvement plan</span>
+                    <span className="text-[10px] font-mono text-[#94A3B8]">{data.improvements.length} action{data.improvements.length === 1 ? '' : 's'} · highest impact first</span>
+                  </div>
+                  <ul className="space-y-2">
+                    {data.improvements.map((imp) => (
+                      <li
+                        key={imp.id}
+                        data-testid={`ats-improvement-${imp.id}`}
+                        className={`rounded-md border px-3 py-2.5 ${
+                          imp.priority === 'high'
+                            ? 'border-[#FECDD3] bg-[#FFF7F7]'
+                            : imp.priority === 'medium'
+                              ? 'border-[#FDE68A]/60 bg-[#FFFDF5]'
+                              : 'border-[#E2E8F0] bg-[#FAFBFC]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span className={`text-[9px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
+                            imp.priority === 'high'
+                              ? 'bg-[#FEF2F2] text-[#BE123C]'
+                              : imp.priority === 'medium'
+                                ? 'bg-[#FFFBEB] text-[#B45309]'
+                                : 'bg-[#F1F3F5] text-[#64748B]'
+                          }`}>{imp.priority}</span>
+                          <span className="text-[10px] font-mono text-[#94A3B8] truncate">{imp.evidence}</span>
+                        </div>
+                        <div className="mt-1 text-[11.5px] leading-snug text-[#1E293B] font-medium">{imp.action}</div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {/* keyword evidence detail */}
+              {data.keywordCoverage && data.keywordCoverage.listed > 0 && (
+                <div className="mt-5" data-testid="ats-keyword-coverage">
+                  <div className="font-mono text-[10px] tracking-widest text-[#64748B] uppercase mb-2">Keyword evidence</div>
+                  <div className="rounded-md border border-[#E2E8F0] px-3 py-2.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-[#475569]">Skills evidenced in bullets/summary</span>
+                      <span className="font-mono font-semibold text-[#1E293B] tabular-nums">{data.keywordCoverage.evidenced}/{data.keywordCoverage.listed}</span>
+                    </div>
+                    <div className="mt-1.5 h-1.5 rounded-full bg-[#F1F3F5] overflow-hidden">
+                      <div
+                        className="h-full bg-[#0052CC] transition-all"
+                        style={{ width: `${Math.round((data.keywordCoverage.evidenced / data.keywordCoverage.listed) * 100)}%` }}
+                      />
+                    </div>
+                    {data.keywordCoverage.unevidenced.length > 0 && (
+                      <div className="mt-2 text-[10.5px] leading-relaxed text-[#64748B]">
+                        Not yet evidenced: <span className="text-[#B45309]">{data.keywordCoverage.unevidenced.slice(0, 6).join(', ')}{data.keywordCoverage.unevidenced.length > 6 ? ` +${data.keywordCoverage.unevidenced.length - 6} more` : ''}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* footer */}

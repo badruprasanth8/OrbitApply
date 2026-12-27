@@ -85,7 +85,7 @@ export function ContactAnswersCard({
           <div className="text-xs font-semibold text-[#0F172A] mb-1">Target locations</div>
           <div className="flex flex-wrap gap-1.5">
             {(ext.preferredLocations ?? []).length === 0 && (
-              <span className="text-xs text-[#64748B]">None yet — pick them on the globe in Jobs.</span>
+              <span className="text-xs text-[#64748B]">None yet — search and pick them in Jobs.</span>
             )}
             {(ext.preferredLocations ?? []).map((loc) => (
               <span key={loc} className="badge badge-blue">{loc}</span>

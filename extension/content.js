@@ -353,6 +353,10 @@
       return false;
     }
     if (msg?.type === 'orbit-start-guided-fill') {
+      // explicit re-engagement from the side panel cancels the page dismissal —
+      // the user clearly wants the copilot active on this application again
+      clearFabDismissal();
+      mountButton();
       runGuidedFill().then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
       return true;
     }
@@ -523,8 +527,23 @@
     }
   }
 
+  // dismissal persists per-PAGE for the life of this tab — a user who dismissed
+  // the button must never see it re-mount over the SPA's constant DOM mutations
+  // on this posting, but later applications on other pages of the same site keep
+  // the fill + Mark Applied affordances, and explicitly starting a guided fill
+  // from the side panel re-engages the button
+  function fabDismissKey() {
+    return 'orbit-fab-dismissed:' + location.host + location.pathname;
+  }
+  function fabDismissed() {
+    try { return sessionStorage.getItem(fabDismissKey()) === '1'; } catch { return false; }
+  }
+  function clearFabDismissal() {
+    try { sessionStorage.removeItem(fabDismissKey()); } catch { /* storage unavailable */ }
+  }
+
   function mountButton() {
-    if (document.getElementById('orbit-copilot-fab') || !formPresent()) return;
+    if (document.getElementById('orbit-copilot-fab') || !formPresent() || fabDismissed()) return;
     const fab = document.createElement('div');
     fab.id = 'orbit-copilot-fab';
     fab.innerHTML = `
@@ -540,6 +559,7 @@
 
     fab.querySelector('.orbit-fab-close').addEventListener('click', (ev) => {
       ev.stopPropagation();
+      try { sessionStorage.setItem(fabDismissKey(), '1'); } catch { /* storage unavailable — removal still applies for this mount */ }
       fab.remove();
     });
 

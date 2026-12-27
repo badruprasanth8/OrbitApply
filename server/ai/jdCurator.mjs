@@ -390,7 +390,16 @@ const STRONG_VERB_OVERRIDES = [
 function scoreBulletForJd(bullet, jdKeywords) {
   const lower = bullet.toLowerCase();
   let score = 0;
-  for (const k of jdKeywords) if (lower.includes(k.toLowerCase())) score += 2;
+  for (const k of jdKeywords) {
+    // token-boundary matching: 'go' must not match inside 'ongoing', 'ai'
+    // inside 'campaigns'; '+', '#' count as token characters so c++/c# stay whole
+    // keywords with leading punctuation ('.NET') match on their alphanumeric
+    // core: '.' is a token separator, so 'ASP.NET Core' correctly counts as
+    // .NET evidence instead of being excluded by the boundary check
+    const core = String(k).toLowerCase().replace(/^[^a-z0-9]+/, '');
+    const esc = core.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (core && new RegExp(`(^|[^a-z0-9+#])${esc}($|[^a-z0-9+#])`).test(lower)) score += 2;
+  }
   if (/\d/.test(bullet)) score += 2;
   return score;
 }
@@ -509,14 +518,80 @@ export function curateResumeFromGraph({ profile, jdAnalysis }) {
   const densityBonus = Math.min(12, matchedNames.length * 2 + (curated.headline !== beforeHeadline ? 3 : 0) + (curated.summary !== beforeSummary ? 3 : 0));
   const matchAfter = Math.min(100, Math.max(after + densityBonus, matchBefore));
 
+  // Cover note — evidence-anchored, never filler. Every sentence cites real
+  // profile data: the actual role, the actual employer, verified matched
+  // skills, and the candidate's own quantified bullets. When evidence is
+  // thin the note honestly says less instead of padding with clichés.
+  const latestExp = (curated.experience || [])[0];
+  const latestRoleBits = latestExp?.role && latestExp?.company
+    ? `, most recently as ${latestExp.role} at ${latestExp.company}`
+    : '';
+  const headlineBits = String(curated.headline || jdAnalysis.title || 'professional').split(/[|—–,]/)[0].trim();
+  // attribution must be truthful: a quantified bullet from the LATEST role is
+  // "recent work"; one from an older employer is attributed to that employer —
+  // never presented as recent. evidence quotes come from the ORIGINAL profile
+  // bullets — never the verb-upgraded curation rewrites, which strengthen the
+  // opening verb and would put words in the candidate's mouth
+  const cleanFragment = (h) => {
+    const stripped = String(h || '').replace(/^[•\-\*\s]+/, '').replace(/[.\s]+$/, '');
+    if (stripped.length <= 140) return stripped;
+    // never split a word or figure mid-token: cut at the last whitespace and
+    // mark the omission — 'covering 100 services' must never become 'covering 1'
+    const cut = stripped.slice(0, 140);
+    const boundary = cut.lastIndexOf(' ');
+    return `${boundary > 60 ? cut.slice(0, boundary) : cut}…`;
+  };
+  const originalExperience = Array.isArray(profile?.experience) ? profile.experience : [];
+  const perExpQuantified = originalExperience.map((e, idx) => ({
+    idx,
+    company: String(e?.company ?? '').trim(),
+    bullets: (e?.highlights || []).filter((h) => /\d/.test(h || '')),
+  })).filter((x) => x.bullets.length > 0);
+  // grammar-safe evidence weaving: bullets opening with a past-tense verb
+  // conjugate naturally after "I" ("Led migration…" → "I led migration…");
+  // anything else ("Responsible for…", noun phrases, present tense) is quoted
+  // verbatim instead — never mangled into broken grammar like "I responsible for"
+  const IRREGULAR_PAST = new Set(['led', 'built', 'wrote', 'shipped', 'drove', 'ran', 'grew', 'cut', 'won', 'took', 'kept', 'held', 'met', 'taught', 'caught', 'sold', 'sent', 'found', 'gave', 'chose', 'began', 'owned', 'spearheaded', 'architected']);
+  const weaveableVerb = (frag) => {
+    const first = (frag.trim().match(/^[A-Za-z]+/)?.[0] ?? '').toLowerCase();
+    return IRREGULAR_PAST.has(first) || /^[a-z]+ed$/.test(first);
+  };
+  const evidenceFor = (frag, prefix, quotePrefix) => {
+    if (!frag) return '';
+    if (weaveableVerb(frag)) return ` ${prefix}, I ${frag.charAt(0).toLowerCase()}${frag.slice(1)}.`;
+    return ` ${quotePrefix}: “${frag}”.`;
+  };
+  // pick the most JD-relevant quantified bullet in the role, not just the first
+  const bestBullet = (bullets) => {
+    const kws = Array.isArray(jdAnalysis?.atsKeywords) ? jdAnalysis.atsKeywords : [];
+    if (kws.length === 0 || bullets.length <= 1) return bullets[0];
+    return [...bullets].sort((a, b) => scoreBulletForJd(b, kws) - scoreBulletForJd(a, kws))[0];
+  };
+  let evidenceSentence = '';
+  const latestQuantified = perExpQuantified.find((x) => x.idx === 0);
+  const olderQuantified = perExpQuantified.find((x) => x.idx > 0);
+  if (latestQuantified) {
+    const frag = cleanFragment(bestBullet(latestQuantified.bullets));
+    evidenceSentence = evidenceFor(frag, 'In my recent work', 'One measured outcome from my recent work');
+  } else if (olderQuantified) {
+    const frag = cleanFragment(bestBullet(olderQuantified.bullets));
+    evidenceSentence = evidenceFor(
+      frag,
+      olderQuantified.company ? `At ${olderQuantified.company}` : 'In earlier work',
+      olderQuantified.company ? `One measured outcome at ${olderQuantified.company}` : 'One measured outcome from earlier work',
+    );
+  }
+  const matchSentence = matchedNames.length > 0
+    ? `My background matches your core requirements — ${matchedNames.slice(0, 4).join(', ')} — each used in production, not just listed.`
+    : latestExp?.company
+      ? `My recent work at ${latestExp.company} covers the responsibilities in your posting.`
+      : `My experience covers the responsibilities in your posting.`;
   const tailoredCoverNote = [
     `Dear ${jdAnalysis.company} Hiring Team,`,
     ``,
-    `As a ${curated.headline || jdAnalysis.title} with ${curated.yearsExperience || 'several'}+ years of verified experience, I am excited to apply for the ${jdAnalysis.title} role.`,
-    matchedNames.length > 0
-      ? `My background directly matches your core requirements: ${matchedNames.slice(0, 4).join(', ')} — each backed by measurable production outcomes${quantified.length > 0 ? `, such as "${quantified[0].slice(0, 110)}"` : ''}.`
-      : `My production track record aligns closely with the responsibilities in your posting.`,
-    `I would welcome the chance to discuss how I can deliver the same measurable impact for ${jdAnalysis.company}.`,
+    `I am applying for the ${jdAnalysis.title} role at ${jdAnalysis.company}. As a ${headlineBits} with ${curated.yearsExperience || 'several'}+ years of verified experience${latestRoleBits}, this role maps closely to work I have already done.${evidenceSentence}`,
+    matchSentence,
+    `I would welcome the chance to discuss how I can contribute to ${jdAnalysis.company}.`,
     ``,
     `— ${curated.fullName || 'Candidate'}`,
   ].join('\n');

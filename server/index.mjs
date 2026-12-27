@@ -510,7 +510,7 @@ export function createApp() {
         company: company || 'Unknown',
         source: 'copilot-extension',
         url: jobUrl,
-        matchScore: matchScore ?? 0,
+        matchScore: typeof matchScore === 'number' ? matchScore : null,
       };
       const state = loadState();
       const account = (state.accounts ?? []).find((a) => a?.status === 'connected') ?? state.accounts?.[0] ?? { id: 'copilot', label: device ?? 'copilot' };

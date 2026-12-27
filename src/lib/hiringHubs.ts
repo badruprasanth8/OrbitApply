@@ -1,4 +1,4 @@
-/** Key global & India hiring hubs rendered as beacons on the 3D globe. */
+/** Legacy hiring-hub geographic data — retained for market analytics grouping; the location picker is now search-first. */
 export interface HiringHub {
   city: string;
   country: string;

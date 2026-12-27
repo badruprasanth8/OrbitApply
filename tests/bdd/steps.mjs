@@ -1250,13 +1250,37 @@ r.register('the docs portal is free of leaked markdown headings', async (ctx) =>
     assert(/without experience backing|No direct evidence/i.test(code), 'honest no-evidence flag missing');
   });
 
-  r.register('the region map canvas and hub chips render', async (ctx) => {
-    const picker = await ctx.page.waitForSelector('[data-testid="globe-location-picker"]', { timeout: 12000 }).catch(() => null);
-    assert(picker, 'globe location picker (interactive region map) did not render in the jobs workspace');
-    const canvas = await ctx.page.$('[data-testid="globe-canvas"]');
-    assert(canvas, 'region map canvas missing');
-    const chips = await ctx.page.$('[data-testid="hub-chips"]');
-    assert(chips, 'city hub chips missing — mouse-free exploration affordance absent');
+  r.register('the location search picker and quick-pick cities render', async (ctx) => {
+    const picker = await ctx.page.waitForSelector('[data-testid="location-search-picker"]', { timeout: 12000 }).catch(() => null);
+    assert(picker, 'location search picker did not render in the jobs workspace');
+    const input = await ctx.page.$('[data-testid="location-search-input"]');
+    assert(input, 'location search input missing — users cannot type arbitrary cities');
+    const quick = await ctx.page.$$('[data-testid^="quickpick-"]');
+    assert(quick.length >= 5, `expected at least 5 popular quick-pick cities, got ${quick.length}`);
+
+    // typing a partial city surfaces autocomplete suggestions
+    await input.click();
+    await input.type('benga', { delay: 12 });
+    const sug = await ctx.page.waitForSelector('[data-testid="suggestion-bengaluru"]', { timeout: 4000 }).catch(() => null);
+    assert(sug, 'typing "benga" did not surface the Bengaluru autocomplete suggestion');
+    await sug.click();
+
+    // selection produces a removable chip carrying direct job-board verification links
+    const chip = await ctx.page.waitForSelector('[data-testid="selected-location-bengaluru"]', { timeout: 4000 }).catch(() => null);
+    assert(chip, 'selecting Bengaluru did not produce a selected-location chip');
+    const link = await ctx.page.$('[data-testid^="joblink-linkedin-bengaluru"]');
+    assert(link, 'selected location carries no direct LinkedIn market-verification link');
+    const href = await link.evaluate((el) => el.getAttribute('href') ?? '');
+    assert(href.includes('linkedin.com/jobs/search'), `LinkedIn link malformed: ${href}`);
+    assert(href.includes('Bengaluru'), 'LinkedIn link does not carry the selected location');
+
+    // the chip is removable
+    const rm = await ctx.page.$('[data-testid="remove-location-bengaluru"]');
+    assert(rm, 'selected location chip has no remove control');
+    await rm.click();
+    await ctx.page.waitForSelector('[data-testid="selected-location-bengaluru"]', { hidden: true, timeout: 3000 }).catch(() => null);
+    const gone = await ctx.page.$('[data-testid="selected-location-bengaluru"]');
+    assert(!gone, 'remove control did not remove the Bengaluru chip');
   });
 
   /* ---------- extended parametric customization surface ---------- */

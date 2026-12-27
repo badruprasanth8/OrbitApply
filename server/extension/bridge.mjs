@@ -321,7 +321,17 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
         const evidence = exp?.role && exp?.company ? `, most recently as ${exp.role} at ${exp.company}` : '';
         const identity = String(profile.headline ?? exp?.role ?? 'professional').split(/[|—–,]/)[0].trim().slice(0, 60) || 'professional';
         const topSkills = (Array.isArray(profile.skills) ? profile.skills : []).slice(0, 4).join(', ');
-        payload.coverNote = `Dear ${org || 'Hiring'} Team,\n\nAs a ${identity} with ${years} verified experience${evidence}, I am excited to apply for the ${role} position${org ? ` at ${org}` : ''}. My background in ${topSkills || 'my core discipline'} aligns directly with what this role requires, and I would welcome the chance to discuss how I can contribute to your team.\n\nWarm regards,\n${profile.fullName ?? ''}`.trim();
+        // Evidence anchor: weave one real achievement fragment from the most
+        // recent experience so every note is distinct and grounded — never
+        // invented metrics, only the user's own verified bullet text.
+        const firstBullet = (Array.isArray(exp?.highlights) ? exp.highlights : []).map((h) => String(h ?? '').trim()).find((h) => h.length > 25);
+        const fragment = firstBullet
+          ? firstBullet.replace(/^[•\-\*\s]+/, '').replace(/[.\s]+$/, '').slice(0, 180)
+          : '';
+        const evidenceSentence = fragment
+          ? ` In my recent work, I ${fragment.charAt(0).toLowerCase()}${fragment.slice(1)}.`
+          : '';
+        payload.coverNote = `Dear ${org || 'Hiring'} Team,\n\nAs a ${identity} with ${years} verified experience${evidence}, I am applying for the ${role} position${org ? ` at ${org}` : ''}.${evidenceSentence} My background in ${topSkills || 'my core discipline'} matches the core of what this role requires, and I would welcome the chance to discuss how I can contribute to your team.\n\nWarm regards,\n${profile.fullName ?? ''}`.trim();
         payload.coverNoteChars = payload.coverNote.length;
         payload.tailored = true;
       }
