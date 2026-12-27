@@ -8,6 +8,19 @@ export function extractContacts(text) {
   return { email, phoneKey: phone ? phone.slice(-10) : null };
 }
 
+export function guessName(text, fileName) {
+  const line = String(text ?? '').split('\n').map((value) => value.trim()).filter(Boolean).slice(0, 6)
+    .find((value) => {
+      const words = value.split(/\s+/);
+      return words.length >= 2 && words.length <= 4
+        && value.length <= 40
+        && !/\d|@/.test(value)
+        && !/resume|curriculum|vitae|profile|summary/i.test(value);
+    });
+  if (line) return line;
+  return String(fileName ?? '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Unknown candidate';
+}
+
 /** matches: existing candidates sharing the email, phone or name. Never merges on one signal alone. */
 export function decideIdentity(incoming, matches) {
   const contact = (c) => (incoming.email && c.email === incoming.email) || (incoming.phoneKey && c.phoneKey === incoming.phoneKey);

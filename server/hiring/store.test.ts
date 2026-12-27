@@ -15,12 +15,12 @@ afterEach(() => {
 });
 
 describe('Hiring database store', () => {
-  it('creates hiring.db lazily with schema version 1', () => {
+  it('creates hiring.db lazily with the latest schema version', () => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'hiring-store-'));
     process.env.ORBIT_DATA_DIR = tempDir;
     const db = getHiringDb();
     expect(fs.existsSync(path.join(tempDir, 'hiring.db'))).toBe(true);
-    expect(db.pragma('user_version', { simple: true })).toBe(1);
+    expect(db.pragma('user_version', { simple: true })).toBe(2);
   });
 
   it('opens the current schema idempotently', () => {
@@ -30,7 +30,7 @@ describe('Hiring database store', () => {
     first.prepare("INSERT INTO clients (id, name, createdAt, updatedAt) VALUES ('c1', 'Client', 'now', 'now')").run();
     _resetHiringDbForTests();
     const second = getHiringDb();
-    expect(second.pragma('user_version', { simple: true })).toBe(1);
+    expect(second.pragma('user_version', { simple: true })).toBe(2);
     expect(second.prepare('SELECT name FROM clients WHERE id = ?').get('c1')).toEqual({ name: 'Client' });
   });
 });

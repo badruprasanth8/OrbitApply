@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
-import { migrateHiringDb } from './schema.mjs';
+import { HIRING_SCHEMA_SQL, migrateHiringDb } from './schema.mjs';
 import { matchResume, findEvidence, evaluateGates } from './match.mjs';
-import { nameKey, extractContacts, decideIdentity } from './identity.mjs';
+import { nameKey, extractContacts, decideIdentity, guessName } from './identity.mjs';
 
 const Database = createRequire(import.meta.url)('better-sqlite3');
 const now = '2026-01-01T00:00:00.000Z';
@@ -11,7 +11,21 @@ const open = () => { const db = new Database(':memory:'); migrateHiringDb(db); r
 describe('hiring schema', () => {
   it('migrates once and is safe to run again', () => {
     const db = open(); migrateHiringDb(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(1);
+    expect(db.pragma('user_version', { simple: true })).toBe(2);
+  });
+  it('upgrades v1 submissions without losing existing rows', () => {
+    const db = new Database(':memory:');
+    db.exec(HIRING_SCHEMA_SQL);
+    db.pragma('user_version = 1');
+    db.exec(`INSERT INTO clients VALUES('cl','C',NULL,'${now}','${now}');
+      INSERT INTO projects(id,clientId,name,createdAt,updatedAt) VALUES('p','cl','P','${now}','${now}');
+      INSERT INTO requisitions(id,projectId,title,jdText,createdAt,updatedAt) VALUES('r','p','T','J','${now}','${now}');
+      INSERT INTO candidates(id,displayName,nameKey,createdAt,updatedAt) VALUES('c','A','a','${now}','${now}');
+      INSERT INTO submissions(id,candidateId,requisitionId,stage,isOwner,submittedAt,updatedAt)
+        VALUES('s','c','r','received',1,'${now}','${now}');`);
+    migrateHiringDb(db);
+    expect(db.pragma('user_version', { simple: true })).toBe(2);
+    expect(db.prepare("SELECT id, ownerReason FROM submissions WHERE id = 's'").get()).toEqual({ id: 's', ownerReason: null });
   });
   it('keeps the audit log append-only and the text index in sync', () => {
     const db = open();
@@ -78,5 +92,9 @@ describe('identity', () => {
   it('reads contacts and ignores year ranges', () => {
     expect(extractContacts('A@X.com\n+91 98765 43210')).toEqual({ email: 'a@x.com', phoneKey: '9876543210' });
     expect(extractContacts('Acme 2019 - 2023').phoneKey).toBeNull();
+  });
+  it('guesses a name from the first six eligible lines or falls back to the filename', () => {
+    expect(guessName('Resume Profile\nAsha Rao\nSkills: React', 'candidate.txt')).toBe('Asha Rao');
+    expect(guessName('Senior2025\nContact: a@b.com', 'asha_rao-final.pdf')).toBe('asha rao final');
   });
 });

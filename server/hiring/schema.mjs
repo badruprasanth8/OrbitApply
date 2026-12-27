@@ -1,4 +1,4 @@
-export const HIRING_SCHEMA_VERSION = 1;
+export const HIRING_SCHEMA_VERSION = 2;
 
 export const HIRING_SCHEMA_SQL = `
 CREATE TABLE clients (
@@ -85,7 +85,13 @@ export function migrateHiringDb(db) {
   if (version === 0) {
     db.transaction(() => {
       db.exec(HIRING_SCHEMA_SQL);
-      db.pragma(`user_version = ${HIRING_SCHEMA_VERSION}`);
+      db.pragma('user_version = 1');
+    })();
+  }
+  if (db.pragma('user_version', { simple: true }) === 1) {
+    db.transaction(() => {
+      db.exec('ALTER TABLE submissions ADD COLUMN ownerReason TEXT');
+      db.pragma('user_version = 2');
     })();
   }
 }
