@@ -67,9 +67,11 @@ linux:
   category: Office
   artifactName: ${productName}-Setup-${version}-x64.${ext}
 
-# better-sqlite3 is built against Node-API (ABI-stable) — no per-electron
-# rebuild needed, and skipping it avoids node-gyp toolchain requirements
-npmRebuild: false
+# better-sqlite3 must be rebuilt against Electron's headers: its binding
+# imports raw v8 C++ symbols (verified: _ZN2v8* imports, zero napi_*
+# symbols), so it is ABI-sensitive, NOT Node-API-stable. With npmRebuild
+# disabled the shipped binary silently failed to load in every desktop
+# build and the app degraded to the JSON fallback store.
 
 # publishing is manual — never auto-publish from a build machine
 publish: null
