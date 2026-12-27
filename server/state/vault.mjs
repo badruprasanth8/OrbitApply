@@ -149,7 +149,9 @@ function createJsonStore() {
 function migrateJsonToSqlite(sqliteStore) {
   try {
     if (!fs.existsSync(JSON_FILE)) return;
-    if (sqliteStore.all().length > 0) return;
+    // No "table already has rows" gate: an interrupted import must resume on
+    // the next boot. Per-row existence checks make the import idempotent, so
+    // the only completion signal is the file rename after every row is in.
     const rows = JSON.parse(fs.readFileSync(JSON_FILE, 'utf8'));
     if (!Array.isArray(rows) || rows.length === 0) return;
     let imported = 0;

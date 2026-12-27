@@ -63,8 +63,9 @@ function migrateJsonToSqlite() {
     const entries = raw.entries ?? [];
     if (entries.length === 0) return;
     const db = openDb();
-    const existing = db.prepare('SELECT COUNT(*) AS n FROM screening_qa_memory').get().n;
-    if (existing > 0) { db.close(); return; }
+    // No "table already has rows" gate: an interrupted import must resume on
+    // the next boot. INSERT OR IGNORE makes each row idempotent, so the only
+    // completion signal is the file rename after every row is in.
     const insert = db.prepare(`INSERT OR IGNORE INTO screening_qa_memory
       (id, questionText, normalizedText, embeddingBlob, answerText, category, usageCount, createdAt, updatedAt)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
