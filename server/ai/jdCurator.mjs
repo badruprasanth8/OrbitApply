@@ -518,12 +518,29 @@ export function curateResumeFromGraph({ profile, jdAnalysis }) {
     ? `, most recently as ${latestExp.role} at ${latestExp.company}`
     : '';
   const headlineBits = String(curated.headline || jdAnalysis.title || 'professional').split(/[|—–,]/)[0].trim();
-  const quantifiedFragment = quantified.length > 0
-    ? quantified[0].replace(/^[•\-\*\s]+/, '').replace(/[.\s]+$/, '').slice(0, 140)
-    : '';
-  const evidenceSentence = quantifiedFragment
-    ? ` In my recent work, I ${quantifiedFragment.charAt(0).toLowerCase()}${quantifiedFragment.slice(1)}.`
-    : '';
+  // attribution must be truthful: a quantified bullet from the LATEST role is
+  // "recent work"; one from an older employer is attributed to that employer —
+  // never presented as recent
+  const cleanFragment = (h) => String(h || '').replace(/^[•\-\*\s]+/, '').replace(/[.\s]+$/, '').slice(0, 140);
+  const perExpQuantified = (curated.experience || []).map((e, idx) => ({
+    idx,
+    company: String(e?.company ?? '').trim(),
+    bullets: (e?.highlights || []).filter((h) => /\d/.test(h || '')),
+  })).filter((x) => x.bullets.length > 0);
+  let evidenceSentence = '';
+  const latestQuantified = perExpQuantified.find((x) => x.idx === 0);
+  const olderQuantified = perExpQuantified.find((x) => x.idx > 0);
+  if (latestQuantified) {
+    const frag = cleanFragment(latestQuantified.bullets[0]);
+    if (frag) evidenceSentence = ` In my recent work, I ${frag.charAt(0).toLowerCase()}${frag.slice(1)}.`;
+  } else if (olderQuantified) {
+    const frag = cleanFragment(olderQuantified.bullets[0]);
+    if (frag) {
+      evidenceSentence = olderQuantified.company
+        ? ` At ${olderQuantified.company}, I ${frag.charAt(0).toLowerCase()}${frag.slice(1)}.`
+        : ` In earlier work, I ${frag.charAt(0).toLowerCase()}${frag.slice(1)}.`;
+    }
+  }
   const matchSentence = matchedNames.length > 0
     ? `My background matches your core requirements — ${matchedNames.slice(0, 4).join(', ')} — each used in production, not just listed.`
     : latestExp?.company
