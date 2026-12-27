@@ -111,7 +111,7 @@ describe('computeAtsBreakdown — expanded checks', () => {
 
   it('hidden experience is neither scored nor targeted by advice', () => {
     const p = baseProfile({
-      experience: [{ role: 'Eng', company: 'Acme', duration: 'Jan 2020 - Present', highlights: ['did stuff', 'worked on things'] }],
+      experience: [{ id: 'e1', role: 'Eng', company: 'Acme', duration: 'Jan 2020 - Present', highlights: ['did stuff', 'worked on things'] }],
     });
     const hiddenDesign = { ...singleColumn, hiddenSections: ['experience'] } as unknown as ResumeDesignConfig;
     const r = computeAtsBreakdown(p, hiddenDesign);
