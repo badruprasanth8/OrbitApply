@@ -155,14 +155,27 @@ const QUESTION_STOPWORDS = new Set([
 ]);
 
 export function normalizeQuestion(text) {
+  // punctuation-bearing language tokens must survive the strip: 'c++' and
+  // 'c#' both collapse to 'c' otherwise, so an applicant's answers about two
+  // different skills would overwrite each other. canonicalize first — the
+  // same transform applies on save and lookup, so matching stays consistent
   const base = String(text ?? '')
     .toLowerCase()
+    .replace(/c\+\+/g, 'cplusplus')
+    .replace(/c#/g, 'csharp')
+    .replace(/f#/g, 'fsharp')
     .replace(/[*]+/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
     .replace(/\s+/g, ' ');
   const tokens = base.split(' ').filter((t) => t && !QUESTION_STOPWORDS.has(t));
-  return tokens.length > 0 ? tokens.join(' ') : base;
+  // join version digits only to canonicalized language tokens: 'c++ 17' and
+  // 'c++17' both become cplusplus17 while distinct versions stay distinct.
+  // arbitrary words must NOT join ('lift 50 pounds' is not a version) —
+  // anything broader would re-key ordinary questions and orphan the answers
+  // already stored under them
+  return (tokens.length > 0 ? tokens.join(' ') : base)
+    .replace(/\b(cplusplus|csharp|fsharp) (\d)/g, '$1$2');
 }
 
 /** Pure cosine similarity — exported for unit tests. */

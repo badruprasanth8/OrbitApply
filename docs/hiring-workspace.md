@@ -1,5 +1,7 @@
 # Hiring workspace
 
+> **Model recommendation:** the evidence-checked AI narratives work with any Ollama-compatible model, but pool narratives at scale need a model that can follow ordering constraints. `qwen2.5:1.5b` is the recommended minimum for recruiter machines — the smaller `0.5b` often fails validation and falls back to exact rule-based facts (correct, but not AI-phrased).
+
 Hiring is a local-first workspace for staffing and delivery teams. It stores clients, projects, teams, job descriptions (JDs), resumes, submissions, and audit events in a database separate from the My job search workspace.
 
 ## Open and switch workspaces

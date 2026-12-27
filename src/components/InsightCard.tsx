@@ -125,12 +125,71 @@ export function InsightCard({ insight }: { insight: InsightPayload }) {
                     <span key={k} className="px-1.5 py-0.5 rounded-md bg-[#FFFBEB] text-[#B45309] text-[9.5px] font-medium border border-[#FDE68A]">{k}</span>
                   ))}
                 </div>
+                <GapQuestions gaps={insight.missing!} />
               </div>
             )}
             {insight.script && <p className="text-[10.5px] text-[#475569] leading-relaxed border-t border-[#F1F5F9] pt-1.5">{insight.script}</p>}
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Question-first enrichment: instead of silently accepting a gap, ask the
+ * user whether they actually have the experience — real careers rarely fit in
+ * one resume, and a genuine answer both closes the tailoring loop and gets
+ * banked for future application forms. Never claims anything the user did
+ * not type themselves.
+ */
+function GapQuestions({ gaps }: { gaps: string[] }) {
+  const [open, setOpen] = useState(false);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [saved, setSaved] = useState<Record<string, boolean>>({});
+  const shown = gaps.slice(0, 3);
+
+  const save = async (skill: string) => {
+    const answer = (answers[skill] ?? '').trim();
+    if (!answer) return;
+    try {
+      const res = await fetch('/api/qa-memory/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: `Do you have experience with ${skill}?`, answer }),
+      });
+      if (res.ok) setSaved((cur) => ({ ...cur, [skill]: true }));
+    } catch { /* best-effort — the input stays so nothing is lost */ }
+  };
+
+  if (!open) {
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="mt-1.5 text-[10px] font-medium text-[#0052CC] hover:underline">
+        Have experience with any of these? Answer once — reused in future applications
+      </button>
+    );
+  }
+  return (
+    <div className="mt-1.5 space-y-1.5">
+      {shown.map((skill) => (
+        <div key={skill}>
+          {saved[skill] ? (
+            <p className="text-[10px] text-[#059669] flex items-center gap-1"><Check size={10} /> {skill} — answer saved to your memory bank</p>
+          ) : (
+            <div className="flex gap-1">
+              <input
+                aria-label={`Your experience with ${skill}`}
+                value={answers[skill] ?? ''}
+                onChange={(e) => setAnswers((cur) => ({ ...cur, [skill]: e.target.value }))}
+                onKeyDown={(e) => { if (e.key === 'Enter') void save(skill); }}
+                placeholder={`Your real experience with ${skill} (or leave empty)`}
+                className="flex-1 rounded-md border border-[#E2E8F0] px-2 py-1 text-[10.5px] focus:outline-none focus:border-[#0052CC]"
+              />
+              <button type="button" onClick={() => void save(skill)} className="rounded-md bg-[#0052CC] px-2 py-1 text-[10px] font-medium text-white disabled:opacity-40" disabled={!(answers[skill] ?? '').trim()}>Save</button>
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

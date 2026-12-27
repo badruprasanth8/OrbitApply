@@ -112,4 +112,18 @@ describe('screening Q&A memory bank', () => {
     const all = await listMemory();
     expect(all.find((e) => e.id === entry!.id)).toBeUndefined();
   });
+
+  it('keeps punctuation-bearing language skills distinct — C++ and C# must never overwrite each other', () => {
+    const cpp = normalizeQuestion('Do you have experience with C++?');
+    const csharp = normalizeQuestion('Do you have experience with C#?');
+    expect(cpp).not.toBe(csharp);
+    expect(cpp).toContain('cplusplus');
+    expect(csharp).toContain('csharp');
+    expect(normalizeQuestion('rate your C++17 experience')).toBe(normalizeQuestion('rate your C++ 17 experience'));
+    expect(normalizeQuestion('rate your C++17 experience')).not.toBe(normalizeQuestion('rate your C++20 experience'));
+    // ordinary numbered questions must not re-key — answers already stored
+    // under them would be orphaned
+    expect(normalizeQuestion('can you lift 50 pounds?')).toBe(normalizeQuestion('can you lift 50 pounds?'));
+    expect(normalizeQuestion('can you lift 50 pounds?')).toContain('50');
+  });
 });

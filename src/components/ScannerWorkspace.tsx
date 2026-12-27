@@ -745,10 +745,26 @@ export function ScannerWorkspace({
             <span className="w-14 h-14 rounded-full bg-[#EBF4FF] text-[#0052CC] flex items-center justify-center mb-4">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M19 8v6" /><path d="M22 11h-6" /></svg>
             </span>
-            <h2 className="text-xl font-bold text-[#0F172A]">Add a profile to continue</h2>
-            <p className="text-sm text-[#475569] mt-2 leading-relaxed max-w-[400px]">
+            <h2 className="text-xl font-bold text-[#0F172A]">Get interview-ready in four steps</h2>
+            <p className="text-sm text-[#475569] mt-2 leading-relaxed max-w-[420px]">
               Upload an existing resume to extract your career graph automatically, or start fresh.
             </p>
+            <ol className="mt-5 w-full max-w-[400px] space-y-2.5 text-left">
+              {[
+                ['1', 'Upload your resume', 'PDF, DOCX, or TXT — extraction runs locally, nothing leaves your machine'],
+                ['2', 'Review your ATS readiness', 'See exactly what automated screening will miss and how to fix it'],
+                ['3', 'Tailor to each job', 'Evidence-bound rewrites — the AI can never invent experience you don\'t have'],
+                ['4', 'Track every application', 'Stages, follow-ups and interview prep in one place'],
+              ].map(([step, title, detail]) => (
+                <li key={step} className="flex items-start gap-3">
+                  <span className="w-6 h-6 rounded-full bg-[#EBF4FF] text-[#0052CC] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">{step}</span>
+                  <span>
+                    <span className="block text-sm font-semibold text-[#0F172A]">{title}</span>
+                    <span className="block text-[11px] text-[#475569] leading-snug">{detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
             <button
               data-testid="lets-build-profile"
               onClick={() => setWizardOpen(true)}
