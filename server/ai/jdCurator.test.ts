@@ -56,6 +56,36 @@ describe('cover note evidence attribution', () => {
     expect(tailoredCoverNote).toContain('migration reducing incidents 30%');
   });
 
+  it('never produces broken grammar like "I responsible for"', () => {
+    const profile = profileWith([
+      { role: 'Senior Engineer', company: 'RecentCo', highlights: ['Responsible for migration reducing incidents 30% across the platform'] },
+    ]);
+    const { tailoredCoverNote } = curateResumeFromGraph({ profile, jdAnalysis });
+    expect(tailoredCoverNote).not.toMatch(/I responsible for/i);
+    // non-verb openings are quoted verbatim instead
+    expect(tailoredCoverNote).toContain('“Responsible for migration reducing incidents 30% across the platform”');
+  });
+
+  it('past-tense openings still weave naturally after "I"', () => {
+    const profile = profileWith([
+      { role: 'Senior Engineer', company: 'RecentCo', highlights: ['Reduced incident rate 30% across the platform'] },
+    ]);
+    const { tailoredCoverNote } = curateResumeFromGraph({ profile, jdAnalysis });
+    expect(tailoredCoverNote).toContain('I reduced incident rate 30%');
+  });
+
+  it('prefers the most JD-relevant quantified bullet over the first', () => {
+    const profile = profileWith([
+      { role: 'Senior Engineer', company: 'RecentCo', highlights: [
+        'Rebuilt reporting pipeline processing 2M rows/day',
+        'Scaled Kubernetes platform to 400 nodes across 3 regions',
+      ] },
+    ]);
+    const jd = { ...jdAnalysis, atsKeywords: ['kubernetes'] };
+    const { tailoredCoverNote } = curateResumeFromGraph({ profile, jdAnalysis: jd });
+    expect(tailoredCoverNote).toContain('Kubernetes platform to 400 nodes');
+  });
+
   it('no filler clichés in any path', () => {
     const profile = profileWith([
       { role: 'Senior Engineer', company: 'RecentCo', highlights: ['Maintained production systems'] },

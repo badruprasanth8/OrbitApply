@@ -530,19 +530,39 @@ export function curateResumeFromGraph({ profile, jdAnalysis }) {
     company: String(e?.company ?? '').trim(),
     bullets: (e?.highlights || []).filter((h) => /\d/.test(h || '')),
   })).filter((x) => x.bullets.length > 0);
+  // grammar-safe evidence weaving: bullets opening with a past-tense verb
+  // conjugate naturally after "I" ("Led migration…" → "I led migration…");
+  // anything else ("Responsible for…", noun phrases, present tense) is quoted
+  // verbatim instead — never mangled into broken grammar like "I responsible for"
+  const IRREGULAR_PAST = new Set(['led', 'built', 'wrote', 'shipped', 'drove', 'ran', 'grew', 'cut', 'won', 'took', 'kept', 'held', 'met', 'taught', 'caught', 'sold', 'sent', 'found', 'gave', 'chose', 'began', 'owned', 'spearheaded', 'architected']);
+  const weaveableVerb = (frag) => {
+    const first = (frag.trim().match(/^[A-Za-z]+/)?.[0] ?? '').toLowerCase();
+    return IRREGULAR_PAST.has(first) || /^[a-z]+ed$/.test(first);
+  };
+  const evidenceFor = (frag, prefix, quotePrefix) => {
+    if (!frag) return '';
+    if (weaveableVerb(frag)) return ` ${prefix}, I ${frag.charAt(0).toLowerCase()}${frag.slice(1)}.`;
+    return ` ${quotePrefix}: “${frag}”.`;
+  };
+  // pick the most JD-relevant quantified bullet in the role, not just the first
+  const bestBullet = (bullets) => {
+    const kws = Array.isArray(jdAnalysis?.atsKeywords) ? jdAnalysis.atsKeywords : [];
+    if (kws.length === 0 || bullets.length <= 1) return bullets[0];
+    return [...bullets].sort((a, b) => scoreBulletForJd(b, kws) - scoreBulletForJd(a, kws))[0];
+  };
   let evidenceSentence = '';
   const latestQuantified = perExpQuantified.find((x) => x.idx === 0);
   const olderQuantified = perExpQuantified.find((x) => x.idx > 0);
   if (latestQuantified) {
-    const frag = cleanFragment(latestQuantified.bullets[0]);
-    if (frag) evidenceSentence = ` In my recent work, I ${frag.charAt(0).toLowerCase()}${frag.slice(1)}.`;
+    const frag = cleanFragment(bestBullet(latestQuantified.bullets));
+    evidenceSentence = evidenceFor(frag, 'In my recent work', 'One measured outcome from my recent work');
   } else if (olderQuantified) {
-    const frag = cleanFragment(olderQuantified.bullets[0]);
-    if (frag) {
-      evidenceSentence = olderQuantified.company
-        ? ` At ${olderQuantified.company}, I ${frag.charAt(0).toLowerCase()}${frag.slice(1)}.`
-        : ` In earlier work, I ${frag.charAt(0).toLowerCase()}${frag.slice(1)}.`;
-    }
+    const frag = cleanFragment(bestBullet(olderQuantified.bullets));
+    evidenceSentence = evidenceFor(
+      frag,
+      olderQuantified.company ? `At ${olderQuantified.company}` : 'In earlier work',
+      olderQuantified.company ? `One measured outcome at ${olderQuantified.company}` : 'One measured outcome from earlier work',
+    );
   }
   const matchSentence = matchedNames.length > 0
     ? `My background matches your core requirements — ${matchedNames.slice(0, 4).join(', ')} — each used in production, not just listed.`
