@@ -807,14 +807,6 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId, onNavigate
   const [expanded, setExpanded] = useState('');
   const [explanations, setExplanations] = useState<Record<string, MatchExplanation | 'loading' | 'error'>>({});
   const [localInference, setLocalInference] = useState<boolean | null>(null);
-  useEffect(() => {
-    let active = true;
-    void fetch('/api/ai/provider-status')
-      .then((res) => res.json())
-      .then((body) => { if (active) setLocalInference(body?.providerId === 'local_model_server'); })
-      .catch(() => { if (active) setLocalInference(false); });
-    return () => { active = false; };
-  }, []);
   const [submitVendor, setSubmitVendor] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -892,7 +884,18 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId, onNavigate
     // local. candidate evidence is other people's resumes: sending it to a
     // cloud provider must stay a deliberate click, not a side effect of
     // opening a row
-    if (opening && localInference === true && !explanations[explanationKey(match)]) void loadExplanation(match);
+    if (!opening || explanations[explanationKey(match)]) return;
+    // probe at expand time, not just on mount: switching the provider in
+    // Settings must immediately change the consent boundary — a stale cached
+    // 'local' would keep auto-sending evidence after the user moved to cloud
+    void fetch('/api/ai/provider-status')
+      .then((res) => res.json())
+      .then((body) => {
+        const local = body?.providerId === 'local_model_server';
+        setLocalInference(local);
+        if (local) void loadExplanation(match);
+      })
+      .catch(() => setLocalInference(false));
   };
 
   const updateStage = async (match: HiringMatch, nextStage: Submission['stage']) => {

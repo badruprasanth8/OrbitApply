@@ -119,5 +119,6 @@ describe('screening Q&A memory bank', () => {
     expect(cpp).not.toBe(csharp);
     expect(cpp).toContain('cplusplus');
     expect(csharp).toContain('csharp');
+    expect(normalizeQuestion('rate your C++17 experience')).toBe(normalizeQuestion('rate your C++ 17 experience'));
   });
 });
