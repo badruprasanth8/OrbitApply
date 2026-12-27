@@ -415,8 +415,12 @@ function JdsPage({ onNavigate, initialRequisitionId, initialProjectId }: PagePro
   const addRequirement = () => setRequirements((list) => [...list, { skill: '', level: 'must', aliases: [] }]);
   const updateRequirement = (index: number, patch: Partial<Requirement>) => setRequirements((list) => list.map((item, i) => i === index ? { ...item, ...patch } : item));
   const startNewJd = () => {
-    setSelected(null); setTitle(''); setProjectId(initialProjectId ?? projects[0]?.id ?? ''); setTeamId('');
-    setJdText(''); setRequirements([]); setOpenings(1); setStatus('draft'); setFormOpen(true);
+    setSelected(null); setSuggested(false); setTitle('');
+    setProjectId(initialProjectId ?? projects[0]?.id ?? ''); setTeamId('');
+    setOpenings(1); setStatus('draft'); setJdText(''); setRequirements([]);
+    setRateAmount(''); setRateCurrency('USD'); setRatePeriod('hour');
+    setWorkAuthorization(''); setLocations(''); setAvailableBy('');
+    setError(''); setFormOpen(true);
   };
   const closeEditor = () => { setFormOpen(false); setSelected(null); setSuggested(false); };
   if (loading) return <LoadingLine label="Loading JDs" />;
