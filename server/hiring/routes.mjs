@@ -1020,6 +1020,7 @@ export function registerHiringRoutes(app) {
     const minScore = req.query.minScore === undefined ? null : Number(req.query.minScore);
     if (minScore !== null && (!Number.isFinite(minScore) || minScore < 0 || minScore > 100)) fail(400, 'invalid', 'minScore must be between 0 and 100');
     const submittedOnly = req.query.submittedOnly === '1';
+    const hideNames = req.query.hideNames === '1';
     const filters = ['m.requisitionId = ?', 'c.archivedAt IS NULL'];
     const values = [id];
     if (gate !== 'all') {
@@ -1076,12 +1077,18 @@ export function registerHiringRoutes(app) {
       const stale = row.requisitionRevision !== requisition.revision || row.engineVersion !== ENGINE_VERSION || row.documentId !== row.currentDocumentId;
       return {
         candidateId: row.candidateId,
-        displayName: row.displayName,
-        email: row.email,
+        displayName: hideNames ? candidateLabel(row.candidateId) : row.displayName,
+        email: hideNames ? null : row.email,
         score: row.score,
         gateStatus: result.gateStatus,
         gates: result.gates,
-        items: result.items,
+        items: hideNames ? result.items.map((item) => ({
+          ...item,
+          evidence: item.evidence.map((evidence) => ({
+            ...evidence,
+            quote: redactCandidateName(evidence.quote, row.displayName),
+          })),
+        })) : result.items,
         notFound: result.notFound,
         documentId: row.documentId,
         stale,

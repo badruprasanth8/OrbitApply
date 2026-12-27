@@ -449,7 +449,7 @@ describe('Hiring structure and requisition API', () => {
     });
     const email = `csv-${suffix}@example.test`;
     const phone = '+1 415 555 1234';
-    const name = 'Row Candidate';
+    const name = 'Row Person';
     const upload = await request('/api/hiring/documents', 'POST', {
       fileName: 'csv.txt',
       base64: Buffer.from(`${name}\n${email}\nReact developer ${name.toLowerCase()} reachable at ${email} and ${phone}.`).toString('base64'),
@@ -465,6 +465,14 @@ describe('Hiring structure and requisition API', () => {
     await request(`/api/hiring/submissions/${submission.body.submission.id}`, 'PATCH', { stage: 'shortlisted' });
     await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
 
+    const hidden = await request(`/api/hiring/requisitions/${jd.id}/matches?hideNames=1`);
+    const hiddenRow = hidden.body.items.find((row: { candidateId: string }) => row.candidateId === upload.body.candidateId);
+    expect(hiddenRow.displayName).toBe(candidateLabel(upload.body.candidateId));
+    expect(hiddenRow.email).toBeNull();
+    expect(JSON.stringify(hiddenRow).toLowerCase()).not.toContain('row');
+    expect(JSON.stringify(hiddenRow).toLowerCase()).not.toContain('person');
+    expect(JSON.stringify(hiddenRow)).not.toContain(email);
+
     const response = await fetch(`${base}/api/hiring/requisitions/${jd.id}/shortlist.csv?hideNames=1`);
     const csv = await response.text();
     expect(response.status).toBe(200);
@@ -472,7 +480,7 @@ describe('Hiring structure and requisition API', () => {
     expect(csv).toContain('React developer [redacted] [redacted] reachable at [redacted] and [redacted].');
     expect(csv).toContain('[redacted]');
     expect(csv).not.toContain(name);
-    expect(csv).not.toContain('row candidate');
+    expect(csv).not.toContain('row person');
     expect(csv).not.toContain(email);
     expect(csv).not.toContain(phone);
     expect(csv).toContain(`"'=HYPERLINK(""http://example.test"",""formula"")"`);

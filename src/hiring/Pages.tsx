@@ -811,6 +811,7 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId }: PageProp
     if (submittedOnly) query.set('submittedOnly', '1');
     if (vendorId) query.set('vendorId', vendorId);
     if (stage) query.set('stage', stage);
+    if (hideNames) query.set('hideNames', '1');
     if (nextCursor) query.set('cursor', nextCursor);
     return `/requisitions/${requisitionId}/matches?${query}`;
   };
@@ -827,7 +828,7 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId }: PageProp
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   };
-  useEffect(() => { setCursor(null); setExpanded(''); void loadMatches(false); }, [requisitionId, gate, minScore, submittedOnly, vendorId, stage]);
+  useEffect(() => { setCursor(null); setExpanded(''); void loadMatches(false); }, [requisitionId, gate, minScore, submittedOnly, vendorId, stage, hideNames]);
   const runMatching = async () => {
     if (!requisitionId) return;
     setBusy(true); setError('');
