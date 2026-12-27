@@ -10,7 +10,7 @@ FROM node:20-slim
 WORKDIR /app
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
-    && npm install -g npm@latest \
+    && npm install -g npm@11 \
     && npm cache clean --force
 ENV ORBITAPPLY_BACKEND_URL=http://backend:4177
 COPY frontend-server.mjs ./frontend-server.mjs
