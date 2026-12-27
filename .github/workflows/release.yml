@@ -90,8 +90,8 @@ jobs:
       - name: Extract release notes for this tag
         id: notes
         run: |
-          if [ -f RELEASE_NOTES_v1.0.md ]; then
-            cp RELEASE_NOTES_v1.0.md RELEASE_BODY.md
+          if [ -f CHANGELOG.md ]; then
+            cp CHANGELOG.md RELEASE_BODY.md
           else
             echo "# resume-scan ${{ github.ref_name }}" > RELEASE_BODY.md
           fi

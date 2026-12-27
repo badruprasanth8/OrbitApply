@@ -34,6 +34,6 @@ Dashboard (:5173) ←→ Backend (:4177) ←→ Extension background worker ←�
 
 ## Why this architecture
 
-See OPENSOURCE_ASSESSMENT.md and the project docs — in short: the extension model deletes the entire
+See docs/reports/OPENSOURCE_ASSESSMENT.md and the project docs — in short: the extension model deletes the entire
 bot-detection problem class instead of fighting it, because there is no automation to detect.
 Your real browser, your real sessions, human-paced by design.

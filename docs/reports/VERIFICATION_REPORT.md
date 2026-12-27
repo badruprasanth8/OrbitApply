@@ -53,7 +53,7 @@ Date: 2026-12-24 · Test gate: 356/356 · Live BDD: 86/86 at both viewports
 
 ## 0. Archive cycle — closing the FlowCV customization gaps
 
-Driven by the forensic teardown (`COMPETITIVE_TEARDOWN_FLOWCV_VS_ORBITAPPLY.md`); every gap closed is executable-verified, not anecdotal:
+Driven by the forensic teardown (`../internal/COMPETITIVE_TEARDOWN_FLOWCV_VS_ORBITAPPLY.md`); every gap closed is executable-verified, not anecdotal:
 
 | Upgrade (teardown ranking) | Status | Evidence |
 |---|---|---|

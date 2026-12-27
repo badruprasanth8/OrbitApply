@@ -44,7 +44,7 @@ Verification surfaces used honestly per claim: real browser DOM at both viewport
 
 ## What this iteration added (FlowCV-parity customization surface cycle)
 
-New executable coverage beyond the previous cycle — driven by the forensic competitive teardown (`COMPETITIVE_TEARDOWN_FLOWCV_VS_ORBITAPPLY.md`), closing the customization-depth gaps FlowCV held:
+New executable coverage beyond the previous cycle — driven by the forensic competitive teardown (`../internal/COMPETITIVE_TEARDOWN_FLOWCV_VS_ORBITAPPLY.md`), closing the customization-depth gaps FlowCV held:
 
 - **WYSIWYG inline rich text** — bullets/summary/descriptions carrying the markdown-lite marker set compile into real `<strong>`/`<em>`/`<u>`/`<a>` spans in the packed document (engine-level scenario, 4 element types asserted).
 - **Footer band** — a two-page compile with footers enabled must render the candidate name, custom center text and correct `Page X of 2` numbering on *every* page.

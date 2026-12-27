@@ -6,9 +6,19 @@
   <img src="docs/assets/brand/resume-scan-social.png" alt="resume-scan — local-first AI resume scanning and trusted job application workflows" width="720" />
 </p>
 
-**resume-scan** is an open-core, local-first AI resume and job-application workspace. It parses resumes locally, measures ATS readiness, renders professional templates, tailors applications against real job descriptions, and assists with portal workflows without silently submitting anything or inventing career facts.
+**resume-scan** is an open-source, local-first AI resume and job-application workspace. It parses resumes locally, measures ATS readiness, renders professional templates, tailors applications against real job descriptions, and assists with portal workflows without silently submitting anything or inventing career facts.
 
 The repository was formerly developed under the name OrbitApply; **resume-scan** is the product/public brand.
+
+## Quick start
+
+```bash
+git clone https://github.com/badruprasanth8/resume-scan.git
+cd resume-scan
+docker compose --profile core up -d   # → http://localhost:5173
+```
+
+No Docker? `npm ci && npm run build && node server/index.mjs` serves the app on `http://127.0.0.1:4177`. Full setup types (desktop, offline, extension) are below.
 
 ## Screenshots
 
@@ -74,14 +84,16 @@ Use the packaged Electron app when releases are available. The desktop shell sta
 
 ### Docker Compose
 
+Every service is profile-gated so low-spec machines can run a minimal footprint:
+
 ```bash
-docker compose up -d
+docker compose --profile core up -d   # frontend + backend → http://localhost:5173
 ```
 
-Optional local model service:
+Full topology with the local model service and job runner:
 
 ```bash
-docker compose up -d model-server
+docker compose --profile full up -d
 docker exec orbit-apply-model-server-1 ollama pull qwen2.5:1.5b
 ```
 
@@ -138,3 +150,7 @@ CI runs typecheck, the full test suite, template validation, production build, a
 ## Honesty boundaries
 
 resume-scan is not a “guaranteed interview” product. It does not claim employer-side ATS scores, fabricate market demand, bypass application controls, auto-submit without review, or treat deterministic fallback output as model-generated AI. Those boundaries are product features, not missing polish.
+
+## License
+
+resume-scan is open source under the [EPL-2.0](LICENSE) (Eclipse Public License 2.0). Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for the DCO sign-off workflow, and [SECURITY.md](SECURITY.md) for vulnerability reporting.

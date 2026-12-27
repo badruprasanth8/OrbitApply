@@ -4,6 +4,6 @@ enableRobotsTXT: true
 summaryLength: 28
 params:
   description: "Local-first AI resume scanning, tailoring, ATS analysis, and trusted job application workflows."
-  repository: "https://github.com/badruprasanth8/OrbitApply"
+  repository: "https://github.com/badruprasanth8/resume-scan"
 outputs:
   home: ["HTML", "RSS"]
