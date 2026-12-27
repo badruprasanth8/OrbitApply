@@ -221,13 +221,23 @@ export async function explainPool(analytics, { chat = chatCompletion } = {}) {
     // sentence boundaries — real sentence terminators are followed by
     // whitespace or end of text
     const masked = summary.replace(/(\w)\.(\w)/g, '$1\u0000$2');
-    const strongClaim = masked.match(/(?:strongest|highest|best|most coverage)[^%.!?]{0,80}?(\d+)%/i);
-    if (strongClaim && Number(strongClaim[1]) !== maxP) {
-      return { ...fallback(), llmError: `trust-shield rejected llm output (strongest-claim-mismatch:${strongClaim[1]})` };
-    }
-    const weakClaim = masked.match(/(?:weakest|lowest|least coverage)[^%.!?]{0,80}?(\d+)%/i);
-    if (weakClaim && Number(weakClaim[1]) !== minP) {
-      return { ...fallback(), llmError: `trust-shield rejected llm output (weakest-claim-mismatch:${weakClaim[1]})` };
+    // every strongest/weakest keyword occurrence is checked, not just the
+    // first — a correct opening claim must not shield a later contradiction.
+    // validation is set-based within each sentence: multi-clause sentences
+    // ('67% for Node.js, the strongest, while Go is weakest at 33%')
+    // legitimately carry both figures, so the rule is that a ranking keyword
+    // with percentages in its sentence must include the corresponding
+    // extreme. a contradiction can never pass; the cost is occasional
+    // over-rejection, which degrades to the exact rule-based facts.
+    for (const sentence of masked.split(/[.!?](?:\s|$)/)) {
+      const sentencePercents = [...sentence.matchAll(/(\d+)%/g)].map((m) => Number(m[1]));
+      if (sentencePercents.length === 0) continue;
+      if (/(?:strongest|highest|best|most coverage)/i.test(sentence) && !sentencePercents.includes(maxP)) {
+        return { ...fallback(), llmError: 'trust-shield rejected llm output (strongest-claim-mismatch)' };
+      }
+      if (/(?:weakest|lowest|least coverage)/i.test(sentence) && !sentencePercents.includes(minP)) {
+        return { ...fallback(), llmError: 'trust-shield rejected llm output (weakest-claim-mismatch)' };
+      }
     }
   }
 

@@ -240,6 +240,29 @@ describe('explainPool trust shield', () => {
     expect(outBad.source).toBe('rules');
   });
 
+  it('accepts multi-clause sentences carrying both extremes', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      content: JSON.stringify({ summary: 'At 67% Kubernetes is the strongest in the pool of 3 candidates, while Go is the weakest at 33%. Average score of 57.', mentionedSkills: ['kubernetes', 'go'] }),
+    });
+    // @ts-ignore
+    const out = await explainPool(baseAnalytics, { chat });
+    expect(out.source).toBe('llm');
+  });
+
+  it('rejects a contradiction hidden behind a correct opening claim', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      // first strongest claim correct; second one contradicts
+      content: JSON.stringify({ summary: 'Kubernetes is the strongest at 67% among the 3 candidates matched. Go is also the strongest at 33%. Average score of 57.', mentionedSkills: ['kubernetes', 'go'] }),
+    });
+    // @ts-ignore
+    const out = await explainPool(baseAnalytics, { chat });
+    expect(out.source).toBe('rules');
+  });
+
   it('flags analytics stale when matches predate the current revision', () => {
     const db = seededDb();
     db.prepare("UPDATE requisitions SET revision = 3 WHERE id = 'req1'").run();
