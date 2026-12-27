@@ -8,6 +8,7 @@ import { audit, closeHiringDb, dataDir, getHiringDb, hiringDbPath, hiringStatus,
 import { decideIdentity, extractContacts, guessName, nameKey } from './identity.mjs';
 import { extractTextFromFile } from '../services/resumeFileExtractor.mjs';
 import { ENGINE_VERSION, matchResume } from './match.mjs';
+import { explainMatch } from './explain.mjs';
 
 class HiringRouteError extends Error {
   constructor(status, code, error) {
@@ -1160,6 +1161,34 @@ export function registerHiringRoutes(app) {
       ? Buffer.from(JSON.stringify([last.gateRank, last.score, last.candidateId])).toString('base64url')
       : null;
     res.json({ ok: true, fresh: freshMatches === allCandidates, total, items, nextCursor });
+  }));
+
+  // Evidence-bound plain-language explanation of one match. The LLM may write
+  // the prose, but every quote must verify verbatim against the resume text and
+  // every number must come from the matcher inputs — violations degrade to the
+  // deterministic rules explanation (server/hiring/explain.mjs).
+  app.post('/api/hiring/requisitions/:id/explain/:candidateId', route('explain match', async (req, res) => {
+    const id = idParam(req);
+    const candidateId = String(req.params.candidateId ?? '');
+    const db = getHiringDb();
+    const requisition = db.prepare('SELECT id, title, revision FROM requisitions WHERE id = ?').get(id);
+    if (!requisition) notFound();
+    const row = db.prepare('SELECT m.score, m.result FROM matches m WHERE m.requisitionId = ? AND m.candidateId = ?').get(id, candidateId);
+    if (!row) fail(404, 'not-found', 'no match row — run matching first');
+    const result = JSON.parse(row.result);
+    const doc = db.prepare(`SELECT text FROM documents WHERE candidateId = ?
+      ORDER BY createdAt DESC, rowid DESC LIMIT 1`).get(candidateId);
+    const explanation = await explainMatch({
+      score: row.score,
+      items: result.items ?? [],
+      notFound: result.notFound ?? [],
+      gates: result.gates ?? [],
+      gateStatus: result.gateStatus,
+      resumeText: doc?.text ?? '',
+      jdTitle: requisition.title,
+    });
+    audit(db, 'match.explain', 'requisition', id, { candidateId, source: explanation.source });
+    res.json({ ok: true, explanation });
   }));
 
   app.post('/api/hiring/requisitions', route('create requisition', async (req, res) => {

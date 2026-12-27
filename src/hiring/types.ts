@@ -149,3 +149,13 @@ export interface HiringList<T> {
   items: T[];
   nextCursor: string | null;
 }
+
+export interface MatchExplanation {
+  source: 'llm' | 'rules';
+  summary: string;
+  strengths: { skill: string; evidence: string | null }[];
+  gaps: string[];
+  gateStatus: string;
+  read?: string;
+  llmError?: string;
+}

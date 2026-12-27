@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+// @ts-ignore — plain-ESM module without type declarations
+import { buildRulesExplanation, explainMatch } from './explain.mjs';
+
+const RESUME = `Avery Bennett
+avery@example.com
+Skills: React, TypeScript, Node.js, PostgreSQL
+Built a hiring dashboard in React and TypeScript that cut screening time by 40 percent.
+Worked with Node.js services backed by PostgreSQL for five years.`;
+
+const items = [
+  { skill: 'React', level: 'must', found: true, evidence: [{ line: 4, quote: 'Built a hiring dashboard in React and TypeScript that cut screening time by 40 percent.', term: 'React' }] },
+  { skill: 'TypeScript', level: 'must', found: true, evidence: [{ line: 3, quote: 'Skills: React, TypeScript, Node.js, PostgreSQL', term: 'TypeScript' }] },
+];
+const notFound = ['Kafka'];
+
+const base = { score: 67, items, notFound, gates: [], gateStatus: 'unknown', resumeText: RESUME, jdTitle: 'Frontend Engineer' };
+
+describe('buildRulesExplanation', () => {
+  it('states exact counts and never embellishes', () => {
+    const out = buildRulesExplanation(base);
+    expect(out.source).toBe('rules');
+    expect(out.summary).toContain('2 of 3 requirements');
+    expect(out.summary).toContain('67 out of 100');
+    expect(out.summary).toContain('Kafka');
+    expect(out.strengths[0].skill).toBe('React');
+    expect(out.strengths[0].evidence).toContain('React and TypeScript');
+  });
+});
+
+describe('explainMatch trust shield', () => {
+  it('accepts a well-formed llm explanation', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      content: JSON.stringify({
+        summary: 'This candidate scored 67 out of 100. Evidence in the resume text supports React and TypeScript experience.',
+        strengths: [{ skill: 'React', quote: 'Built a hiring dashboard in React and TypeScript that cut screening time by 40 percent.' }],
+        gaps: ['Kafka'],
+        read: 'partial-evidence',
+      }),
+    });
+    // @ts-ignore
+    const out = await explainMatch(base, { chat });
+    expect(out.source).toBe('llm');
+    expect(out.summary).toContain('67');
+    expect(out.strengths[0].evidence).toContain('hiring dashboard');
+  });
+
+  it('rejects llm output with a number that is not in the evidence', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      content: JSON.stringify({
+        summary: 'This candidate has 12 years of experience and scored 67.',
+        strengths: [{ skill: 'React', quote: 'Built a hiring dashboard in React and TypeScript that cut screening time by 40 percent.' }],
+        gaps: ['Kafka'],
+      }),
+    });
+    // @ts-ignore
+    const out = await explainMatch(base, { chat });
+    expect(out.source).toBe('rules');
+    expect(out.llmError).toContain('trust-shield');
+  });
+
+  it('rejects llm output quoting text that is not verbatim in the resume', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      content: JSON.stringify({
+        summary: 'Scored 67 out of 100.',
+        strengths: [{ skill: 'React', quote: 'Led a team of thirty engineers building React apps.' }],
+        gaps: ['Kafka'],
+      }),
+    });
+    // @ts-ignore
+    const out = await explainMatch(base, { chat });
+    expect(out.source).toBe('rules');
+    expect(out.llmError).toContain('quote-not-verbatim');
+  });
+
+  it('rejects llm output listing a gap the matcher never evaluated', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      content: JSON.stringify({
+        summary: 'Scored 67 out of 100.',
+        strengths: [{ skill: 'React', quote: 'Built a hiring dashboard in React and TypeScript that cut screening time by 40 percent.' }],
+        gaps: ['Kubernetes'],
+      }),
+    });
+    // @ts-ignore
+    const out = await explainMatch(base, { chat });
+    expect(out.source).toBe('rules');
+    expect(out.llmError).toContain('trust-shield');
+  });
+
+  it('falls back honestly when the provider is not configured', async () => {
+    const chat = async () => ({ ok: false, provider: 'none', error: 'not configured' });
+    // @ts-ignore
+    const out = await explainMatch(base, { chat });
+    expect(out.source).toBe('rules');
+    expect(out.llmError).toBe('not configured');
+  });
+
+  it('falls back honestly when the llm returns unparseable output', async () => {
+    const chat = async () => ({ ok: true, provider: 'test', content: 'sorry, I cannot help with that' });
+    // @ts-ignore
+    const out = await explainMatch(base, { chat });
+    expect(out.source).toBe('rules');
+    expect(out.llmError).toBe('unparseable llm output');
+  });
+
+  it('rejects fabricated gaps when the matcher found everything', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      content: JSON.stringify({
+        summary: 'Scored 67 out of 100.',
+        strengths: [{ skill: 'React', quote: 'Built a hiring dashboard in React and TypeScript that cut screening time by 40 percent.' }],
+        gaps: ['TypeScript'],
+      }),
+    });
+    const noGaps = { ...base, notFound: [] };
+    // @ts-ignore
+    const out = await explainMatch(noGaps, { chat });
+    expect(out.source).toBe('rules');
+    expect(out.llmError).toContain('trust-shield');
+  });
+});
+
