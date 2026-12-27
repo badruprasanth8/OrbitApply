@@ -806,6 +806,15 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId, onNavigate
   const [cursor, setCursor] = useState<string | null>(null);
   const [expanded, setExpanded] = useState('');
   const [explanations, setExplanations] = useState<Record<string, MatchExplanation | 'loading' | 'error'>>({});
+  const [localInference, setLocalInference] = useState<boolean | null>(null);
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/ai/provider-status')
+      .then((res) => res.json())
+      .then((body) => { if (active) setLocalInference(body?.providerId === 'local_model_server'); })
+      .catch(() => { if (active) setLocalInference(false); });
+    return () => { active = false; };
+  }, []);
   const [submitVendor, setSubmitVendor] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -858,9 +867,15 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId, onNavigate
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   };
-  const explanationKey = (candidateId: string) => `${requisitionId}:${candidateId}:${hideNames ? 'hidden' : 'named'}`;
+  const explanationKey = (match: HiringMatch) => {
+    // the cache key must die with the inputs it was written from: after a
+    // rescoring changes score/evidence, a stale narrative beside new numbers
+    // is worse than no narrative
+    const fingerprint = `${match.score}|${match.items.map((item) => `${item.skill}:${item.evidence.length}`).join(',')}|${match.notFound.join(',')}`;
+    return `${requisitionId}:${match.candidateId}:${hideNames ? 'hidden' : 'named'}:${fingerprint}`;
+  };
   const loadExplanation = async (match: HiringMatch) => {
-    const key = explanationKey(match.candidateId);
+    const key = explanationKey(match);
     setExplanations((current) => ({ ...current, [key]: 'loading' }));
     try {
       const result = await hiringRequest<{ explanation: MatchExplanation }>(`/requisitions/${encodeURIComponent(requisitionId)}/explain/${encodeURIComponent(match.candidateId)}${hideNames ? '?hideNames=1' : ''}`, hiringJson('POST'));
@@ -871,11 +886,13 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId, onNavigate
   };
 
   const toggleExpanded = (match: HiringMatch) => {
-    // expanding auto-loads the explanation — the 'why' is the whole point of
-    // opening a row, so it should never be a second click away
     const opening = expanded !== match.candidateId;
     setExpanded(opening ? match.candidateId : '');
-    if (opening && !explanations[explanationKey(match.candidateId)]) void loadExplanation(match);
+    // expanding auto-loads the explanation — but only when inference is
+    // local. candidate evidence is other people's resumes: sending it to a
+    // cloud provider must stay a deliberate click, not a side effect of
+    // opening a row
+    if (opening && localInference === true && !explanations[explanationKey(match)]) void loadExplanation(match);
   };
 
   const updateStage = async (match: HiringMatch, nextStage: Submission['stage']) => {
@@ -948,16 +965,22 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId, onNavigate
               <div className="mb-3 rounded border border-[#E2E8F0] bg-white p-3">
                 <div className="mb-1 flex items-center gap-2">
                   <p className="text-xs font-semibold text-[#475569]">Why this score</p>
-                  {explanations[explanationKey(match.candidateId)] && explanations[explanationKey(match.candidateId)] !== 'loading' && explanations[explanationKey(match.candidateId)] !== 'error' && (
-                    <span className={`rounded px-2 py-0.5 text-xs ${(explanations[explanationKey(match.candidateId)] as MatchExplanation).source === 'llm' ? 'bg-emerald-50 text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>
-                      {(explanations[explanationKey(match.candidateId)] as MatchExplanation).source === 'llm' ? 'AI-written, evidence-checked' : 'Rule-based'}
+                  {explanations[explanationKey(match)] && explanations[explanationKey(match)] !== 'loading' && explanations[explanationKey(match)] !== 'error' && (
+                    <span className={`rounded px-2 py-0.5 text-xs ${(explanations[explanationKey(match)] as MatchExplanation).source === 'llm' ? 'bg-emerald-50 text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>
+                      {(explanations[explanationKey(match)] as MatchExplanation).source === 'llm' ? 'AI-written, evidence-checked' : 'Rule-based'}
                     </span>
                   )}
                 </div>
                 
-                {explanations[explanationKey(match.candidateId)] === 'loading' && <p className="flex items-center gap-2 text-sm text-[#475569]"><HiringIcon name="busy" />Writing explanation…</p>}
-                {explanations[explanationKey(match.candidateId)] === 'error' && <p className="text-sm text-[#B91C1C]">Could not write an explanation — the evidence below still shows exactly what was found. <button type="button" className="underline" onClick={() => void loadExplanation(match)}>Retry</button></p>}
-                {explanations[explanationKey(match.candidateId)] && explanations[explanationKey(match.candidateId)] !== 'loading' && explanations[explanationKey(match.candidateId)] !== 'error' && (() => { const ex = explanations[explanationKey(match.candidateId)] as MatchExplanation; return <>
+                {!explanations[explanationKey(match)] && localInference !== true && (
+                  <div>
+                    <button type="button" className={buttonClass} onClick={() => void loadExplanation(match)}>Explain in plain language</button>
+                    {localInference === false && <p className="mt-1 text-xs text-[#B45309]">Writes with the configured AI provider — if that is a cloud service, candidate evidence leaves this machine when you click.</p>}
+                  </div>
+                )}
+                {explanations[explanationKey(match)] === 'loading' && <p className="flex items-center gap-2 text-sm text-[#475569]"><HiringIcon name="busy" />Writing explanation…</p>}
+                {explanations[explanationKey(match)] === 'error' && <p className="text-sm text-[#B91C1C]">Could not write an explanation — the evidence below still shows exactly what was found. <button type="button" className="underline" onClick={() => void loadExplanation(match)}>Retry</button></p>}
+                {explanations[explanationKey(match)] && explanations[explanationKey(match)] !== 'loading' && explanations[explanationKey(match)] !== 'error' && (() => { const ex = explanations[explanationKey(match)] as MatchExplanation; return <>
                   <p className="text-sm">{ex.summary}</p>
                   {ex.llmError && <p className="mt-1 text-xs text-[#B45309]">AI explanation unavailable, showing exact matcher facts instead.</p>}
                   {ex.gaps.length > 0 && <p className="mt-1 text-sm text-[#475569]">Gaps: {ex.gaps.join(', ')}</p>}

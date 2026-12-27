@@ -112,4 +112,12 @@ describe('screening Q&A memory bank', () => {
     const all = await listMemory();
     expect(all.find((e) => e.id === entry!.id)).toBeUndefined();
   });
+
+  it('keeps punctuation-bearing language skills distinct — C++ and C# must never overwrite each other', () => {
+    const cpp = normalizeQuestion('Do you have experience with C++?');
+    const csharp = normalizeQuestion('Do you have experience with C#?');
+    expect(cpp).not.toBe(csharp);
+    expect(cpp).toContain('cplusplus');
+    expect(csharp).toContain('csharp');
+  });
 });

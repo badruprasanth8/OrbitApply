@@ -155,8 +155,15 @@ const QUESTION_STOPWORDS = new Set([
 ]);
 
 export function normalizeQuestion(text) {
+  // punctuation-bearing language tokens must survive the strip: 'c++' and
+  // 'c#' both collapse to 'c' otherwise, so an applicant's answers about two
+  // different skills would overwrite each other. canonicalize first — the
+  // same transform applies on save and lookup, so matching stays consistent
   const base = String(text ?? '')
     .toLowerCase()
+    .replace(/c\+\+/g, 'cplusplus')
+    .replace(/c#/g, 'csharp')
+    .replace(/f#/g, 'fsharp')
     .replace(/[*]+/g, '')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
