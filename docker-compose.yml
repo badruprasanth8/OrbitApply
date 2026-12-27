@@ -34,6 +34,7 @@ services:
       - RESUMESCAN_MODEL_SERVER_URL=${RESUMESCAN_MODEL_SERVER_URL:-${ORBITAPPLY_MODEL_SERVER_URL:-http://model-server:11434}}
       - RESUMESCAN_LLM_BASE_URL
       - RESUMESCAN_LLM_MODEL
+      - RESUMESCAN_EXPLAIN_TIMEOUT_MS
       # legacy pre-rename host settings still steer the containers: they pass
       # through and the in-process shim maps them onto the new names
       - ORBITAPPLY_MODEL_SERVER_URL
@@ -102,6 +103,7 @@ services:
       - RESUMESCAN_MODEL_SERVER_URL=${RESUMESCAN_MODEL_SERVER_URL:-${ORBITAPPLY_MODEL_SERVER_URL:-http://model-server:11434}}
       - RESUMESCAN_LLM_BASE_URL
       - RESUMESCAN_LLM_MODEL
+      - RESUMESCAN_EXPLAIN_TIMEOUT_MS
       # legacy pre-rename host settings still steer the containers: they pass
       # through and the in-process shim maps them onto the new names
       - ORBITAPPLY_MODEL_SERVER_URL

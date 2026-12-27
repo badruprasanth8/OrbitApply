@@ -241,6 +241,14 @@ describe('redactExplanation', () => {
     expect(out.summary).toContain('09-15-2024');
     expect(out.summary).toContain('15-09-2025');
   });
+
+  it('names the actual gates in the rules fallback', async () => {
+    const { buildRulesExplanation } = await import('./explain.mjs');
+    // @ts-ignore — evaluateGates names its entries gate, not label/type
+    const out = buildRulesExplanation({ ...base, gates: [{ gate: 'workAuthorization', status: 'fail' }, { gate: 'location', status: 'unknown' }] });
+    expect(out.summary).toContain('workAuthorization');
+    expect(out.summary).not.toContain('entered: .');
+  });
 });
 
 
