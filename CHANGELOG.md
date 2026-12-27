@@ -1,6 +1,17 @@
-# resume-scan v1.1.3 — Release Notes
+# resume-scan v1.1.4 — Release Notes
 
 Date: 2026-12-27
+
+## Pinned-JD KPI cockpit
+
+- **Pin any job description** in the Hiring workspace header (up to 4, persisted across restarts) and open its KPI cockpit: score-distribution bars, requirement-coverage heatmap, submission funnel, vendor comparison donut, and weekly-submissions trend — all dependency-free SVG, no chart library, fully offline.
+- **AI pool narrative**: the local model explains in plain language why the pool looks the way it does, validated by the trust shield against the exact chart numbers before anything is shown — digit-token gate, skill-scope scan, pool-count/average attachment checks, and sentence-set ordering validation. Anything unverifiable degrades honestly to exact rule-based facts.
+- Drill-down from charts into the matching candidates; stale-score warning when a JD edit outdates the underlying matches.
+
+---
+
+# v1.1.3 — previous release notes
+
 
 ## Evidence-bound match explanations for recruiters
 
