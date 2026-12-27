@@ -96,7 +96,7 @@ function SourceEffectiveness({ applications, overrides }: { applications: Applic
       const st = classifyApplication(a, overrides);
       if (st === 'interviewing') row.interviewing += 1;
       if (st === 'failed') row.failed += 1;
-      if (typeof a.matchScore === 'number') row.scores.push(a.matchScore);
+      if (typeof a.matchScore === 'number' && a.matchScore > 0) row.scores.push(a.matchScore);
       bySource.set(key, row);
     }
     return [...bySource.entries()]
@@ -152,7 +152,7 @@ function MatchScoreStats({ jobs, applications }: { jobs: JobListing[]; applicati
     const scored = jobs.filter((j) => typeof j.matchScore === 'number' && j.matchScore > 0);
     const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
     const scannedAvg = avg(scored.map((j) => j.matchScore as number));
-    const appliedAvg = avg(applications.map((a) => a.matchScore).filter((n) => typeof n === 'number'));
+    const appliedAvg = avg(applications.map((a) => a.matchScore).filter((n) => typeof n === 'number' && (n as number) > 0) as number[]);
     const high = scored.filter((j) => (j.matchScore as number) >= 75).length;
     const mid = scored.filter((j) => (j.matchScore as number) >= 50 && (j.matchScore as number) < 75).length;
     const low = scored.filter((j) => (j.matchScore as number) < 50).length;
