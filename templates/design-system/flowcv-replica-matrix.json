@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "source": "FlowCV public template catalog observations collected in-session; no copy of HTML/CSS/content/assets. Values are normalized style measurements used to implement original OrbitApply replicas.",
+  "source": "FlowCV public template catalog observations collected in-session; no copy of HTML/CSS/content/assets. Values are normalized style measurements used to implement original resume-scan replicas.",
   "templateCount": 50,
   "scaleMaps": {
     "fontSizeIndexToPt": {

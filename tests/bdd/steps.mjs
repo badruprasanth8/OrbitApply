@@ -310,7 +310,7 @@ export function buildRegistry() {
     const key = crypto.randomBytes(32);
     const iv = crypto.randomBytes(12);
     const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-    const secret = 'orbitapply-vault-roundtrip';
+    const secret = 'resume-scan-vault-roundtrip';
     const enc = Buffer.concat([cipher.update(secret, 'utf8'), cipher.final()]);
     const tag = cipher.getAuthTag();
     const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
@@ -334,7 +334,7 @@ export function buildRegistry() {
     const portals = cat?.portals ?? cat;
     assert(Array.isArray(portals) && portals.length > 0, 'test ATS catalog empty');
     const portal = portals[0]?.portal ?? portals[0]?.id ?? portals[0];
-    const email = 'bdd-test@temp.orbitapply.local';
+    const email = 'bdd-test@temp.resume-scan.local';
     // 1. send delivers honestly
     const send = await fetch(`${api(ctx)}/api/test-ats/${portal}/send-otp`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
@@ -1864,7 +1864,7 @@ r.register('the docs portal is free of leaked markdown headings', async (ctx) =>
     assert(/isQuitting/.test(src), 'no isQuitting quit-flag guard');
     assert(/window-all-closed/.test(src), 'window-all-closed handler missing');
     const tray = await readSrc('electron/trayControlPanel.cjs');
-    for (const entry of ['Open OrbitApply Dashboard', 'Control Center', 'Design Studio', 'Start All Services', 'Restart All Services', 'Stop All Services', 'Launch at Login', 'Quit OrbitApply']) {
+    for (const entry of ['Open resume-scan Dashboard', 'Control Center', 'Design Studio', 'Start All Services', 'Restart All Services', 'Stop All Services', 'Launch at Login', 'Quit resume-scan']) {
       assert(tray.includes(entry), `tray menu missing entry: ${entry}`);
     }
     assert(/setLoginItemSettings/.test(tray), 'login item settings not wired');

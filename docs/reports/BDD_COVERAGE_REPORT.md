@@ -2,7 +2,7 @@
 
 **Result: 106/106 scenarios passed at 1440×900 · 106/106 at 1280×800 · 100% doc-to-BDD coverage · zero console errors**
 
-OrbitApply's `/docs` portal is the authoritative, executable specification of the product: every documented behavior maps to at least one Gherkin scenario, every scenario runs against the live app (real Chromium, real backend, real Docker qwen inference), and the loop iterated until docs and reality agreed exactly.
+resume-scan's `/docs` portal is the authoritative, executable specification of the product: every documented behavior maps to at least one Gherkin scenario, every scenario runs against the live app (real Chromium, real backend, real Docker qwen inference), and the loop iterated until docs and reality agreed exactly.
 
 ## How the machine works
 
@@ -44,7 +44,7 @@ Verification surfaces used honestly per claim: real browser DOM at both viewport
 
 ## What this iteration added (FlowCV-parity customization surface cycle)
 
-New executable coverage beyond the previous cycle — driven by the forensic competitive teardown (`../internal/COMPETITIVE_TEARDOWN_FLOWCV_VS_ORBITAPPLY.md`), closing the customization-depth gaps FlowCV held:
+New executable coverage beyond the previous cycle — driven by the forensic competitive teardown (`../internal/COMPETITIVE_TEARDOWN_FLOWCV_VS_RESUME_SCAN.md`), closing the customization-depth gaps FlowCV held:
 
 - **WYSIWYG inline rich text** — bullets/summary/descriptions carrying the markdown-lite marker set compile into real `<strong>`/`<em>`/`<u>`/`<a>` spans in the packed document (engine-level scenario, 4 element types asserted).
 - **Footer band** — a two-page compile with footers enabled must render the candidate name, custom center text and correct `Page X of 2` numbering on *every* page.

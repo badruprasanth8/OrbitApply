@@ -19,13 +19,13 @@ afterAll(async () => {
   await new Promise((resolve) => server.close(resolve));
 });
 
-describe('orbit-apply api', () => {
+describe('resume-scan api', () => {
   it('GET /api/health returns ok', async () => {
     const res = await fetch(`${base}/api/health`);
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.ok).toBe(true);
-    expect(body.service).toBe('orbit-apply-api');
+    expect(body.service).toBe('resume-scan-api');
     expect(typeof body.uptimeSec).toBe('number');
   });
 

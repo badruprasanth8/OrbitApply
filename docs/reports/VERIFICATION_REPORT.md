@@ -21,7 +21,7 @@ Healed: templates-tab blind fine-tuning (live A4 preview mounted), stale-palette
 | Requirement | Status | Evidence |
 |---|---|---|
 | MV3 `chrome.sidePanel` + Firefox `sidebar_action` | ✅ | `extension/manifest.json` — `sidePanel` permission, `side_panel.default_path`, `sidebar_action`; toolbar click opens the docked panel (`setPanelBehavior` + `chrome.action.onClicked` fallback); zip whitelist ships `sidepanel.html/js`; BDD asserts the bundle structure byte-honestly |
-| Persistent panel in OrbitApply aesthetic | ✅ | `extension/sidepanel.html/js` — #F8FAFC canvas, white bordered cards, cobalt CTAs; pairing flow lives inside the panel (popup removed from action); connection dot names the active profile |
+| Persistent panel in resume-scan aesthetic | ✅ | `extension/sidepanel.html/js` — #F8FAFC canvas, white bordered cards, cobalt CTAs; pairing flow lives inside the panel (popup removed from action); connection dot names the active profile |
 | Ambient job detection on all portals | ✅ | `extractJobContext()` in `content.js` — per-site selectors for LinkedIn/Naukri/Wellfound/Workday + Greenhouse/Lever/generic fallbacks; title/company/location/postedAge/JD; publishes `orbit-session-context` even without a form present; debounced re-scan on SPA mutations; manifest matches + host_permissions extended to LinkedIn/Naukri/Wellfound |
 | Live Orbit AI analysis (`POST /api/extension/analyze-session`) | ✅ | match badge (Strong/Moderate/Low-Fit), freshness badge (early-bird <24h / active / repost / ghost warnings), verified matched strengths with evidence counts, honest missing skills, ordered next-best-actions; **low-fit postings hide guided fill — the honesty gate is verified in a live browser** |
 | Pinterest-style pin (`POST /api/jobs/pin`) | ✅ | deduped by URL or title+company, `data/pinned-jobs.json` (500 cap), carries match score; BDD proves exactly-one-pin after repeat pinning |
@@ -53,7 +53,7 @@ Date: 2026-12-24 · Test gate: 356/356 · Live BDD: 86/86 at both viewports
 
 ## 0. Archive cycle — closing the FlowCV customization gaps
 
-Driven by the forensic teardown (`../internal/COMPETITIVE_TEARDOWN_FLOWCV_VS_ORBITAPPLY.md`); every gap closed is executable-verified, not anecdotal:
+Driven by the forensic teardown (`../internal/COMPETITIVE_TEARDOWN_FLOWCV_VS_RESUME_SCAN.md`); every gap closed is executable-verified, not anecdotal:
 
 | Upgrade (teardown ranking) | Status | Evidence |
 |---|---|---|
@@ -148,15 +148,15 @@ Date: 2026-12-23 · Branch: master · Test gate: **251/251 passing (30 files)** 
 |---|---|---|
 | Pairing token + backendUrl in `chrome.storage.local` | ✅ | `background.js` — token persisted, `orbitBackendUrl` configurable, default `http://127.0.0.1:4177` |
 | MV3 keepalive (alarms heartbeat) | ✅ | `chrome.alarms` heartbeat every 30s survives service-worker suspension; cached conn state in storage for instant popup render |
-| Graceful backend-offline banner | ✅ | popup shows calm "OrbitApply Desktop/Server Offline — Launch app to sync" — verified visually; never raw fetch errors |
+| Graceful backend-offline banner | ✅ | popup shows calm "resume-scan Desktop/Server Offline — Launch app to sync" — verified visually; never raw fetch errors |
 | `Extension Connected` pill in dashboard top bar | ✅ | SSE events + device-freshness polling (2-min window); verified green when device heartbeats, honestly flips to Offline when stale |
-| `Connected to OrbitApply` badge in popup | ✅ | popup.js status card |
+| `Connected to resume-scan` badge in popup | ✅ | popup.js status card |
 | Per-tab job correlation (`Map<tabId, …>`) | ✅ | `saveTabJob`/`loadTabJob` in background.js, persisted across worker suspension, 2h pruning, tab-close cleanup. **Caveat:** verified logically + unit-level; multi-tab live verification requires the packaged extension installed in real Chrome |
 | React/Angular-safe filling (native setter + input/change/blur) | ✅ | `setNativeValue` uses `Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set` — verified live on sandbox Lever form |
 | Shadow-root traversal | ✅ | `deepQueryAll` recursive shadow-walking for inputs/selects/file-inputs |
 | DataTransfer PDF attachment | ✅ | verified live in prior session (Bloomreach Greenhouse) + sandbox harness |
 | Non-empty cover note guarantee (`noteChars > 0`) | ✅ | backend honesty floor: evidence-bound fallback note synthesized when curation yields empty; `coverNoteChars` in payload; live-verified 576 chars for the 100ms JD |
-| Inline "Save to OrbitApply Memory" chip | ✅ | blur-watcher on unclassified fields → cobalt chip → `/api/qa-memory/save` (0.84 threshold bank) |
+| Inline "Save to resume-scan Memory" chip | ✅ | blur-watcher on unclassified fields → cobalt chip → `/api/qa-memory/save` (0.84 threshold bank) |
 | SSE event stream (`GET /api/events`) | ✅ | `eventBus.mjs` — EXTENSION_PAIRED, FILL_STARTED, FIELDS_POPULATED, AWAITING_USER_SUBMIT, USER_CONFIRMED_SUBMITTED, QA_MEMORY_SAVED; 25s keepalive; dashboard auto-reconnects |
 | Strict submission honesty | ✅ | applications are written ONLY on user-attested confirm (`✓ Mark Applied`) or executor success-page detection. **Sandbox/localhost/example.com confirms are rejected as practice** — never booked |
 
@@ -212,11 +212,11 @@ Date: 2026-12-23 · Test gate: **256/256 passing (31 files)** · tsc: clean · a
 | Saved Screening Answers rendered developer diagnostics | Now routes to a real Q&A memory bank editor (list/add/delete); Stagehand/ONNX/mail.tm/E2E moved strictly under System Diagnostics behind a Developer tooling divider | Clicked card -> Q&A editor with Add a screening answer, zero jargon |
 | Topbar Gmail Connected vs card Needs Sign-In mismatch | Root cause: sign-in popup auto-marked accounts connected the instant a window opened. Removed that lie; ghost demo account me@gmail.com deleted; real primary aram010522@gmail.com wired into the Google scaffolding account | Topbar now honestly reads Connect Email; card shows Sign in as aram010522@gmail.com + Needs Sign-In — both agree |
 | Legacy controls | Quick Mark Connected, Cloud Remote Browser Stream, Electron session partition copy, CLOUD MODE badge all removed; replaced with plain-language sign-in explainer + honest I have completed sign-in confirm | grep of rendered snapshot: zero matches for legacy strings |
-| AI Provider Config shallow | Per-provider Base URL / Model-or-Deployment / API Key inputs (synced to orbitapply.config.toml via existing PUT) + honest Test Connection endpoint; .hbs Paste-Back renamed Free Copy-Paste Mode (ChatGPT / Gemini Web) | Test Connection clicked live: correctly reported ECONNREFUSED for the offline local model server — honesty over theater |
+| AI Provider Config shallow | Per-provider Base URL / Model-or-Deployment / API Key inputs (synced to resume-scan.config.toml via existing PUT) + honest Test Connection endpoint; .hbs Paste-Back renamed Free Copy-Paste Mode (ChatGPT / Gemini Web) | Test Connection clicked live: correctly reported ECONNREFUSED for the offline local model server — honesty over theater |
 
 ## Purge & data controls (all confirmation-guarded)
 
-- POST /api/system/purge-sandbox — live-verified: deleted the 3 residual orbit_g3ycty15@temp.orbitapply.local vault rows while Shanmathi profile + real applications untouched
+- POST /api/system/purge-sandbox — live-verified: deleted the 3 residual orbit_g3ycty15@temp.resume-scan.local vault rows while Shanmathi profile + real applications untouched
 - POST /api/system/purge-applications — clears tracker rows + cached tailored PDFs, reports counts
 - POST /api/qa-memory/clear — wipes screening memory bank
 - DELETE /api/vault/credentials/:id — row-level delete; verified live (probe credential removed, vault honestly at zero)
@@ -421,7 +421,7 @@ Red-team audit fixes — all browser-verified at 1440×900 AND 1280×800, 311/31
 - **P0-3 Applications button**: RETRACTED as false positive — drawer always worked; audit probe was confounded by the stuck popover.
 - **P1 jargon sweep**: 13 leaks scrubbed across 11 files incl. server resources copy; zero jargon in rendered DOM on all 6 primary tabs + System Diagnostics. FormIntelligencePanel collapsed behind Developer tooling disclosure.
 - **P1 domain-aware roles**: 30+ non-tech patterns + honest per-title fallback; HR profile now clusters HR Generalist/HR Operations (avg 71%) — zero Software Engineer fallback. Locked by new unit test.
-- **P2 electron-builder**: electron-builder.yml + dist:win/mac/linux scripts; --dir dry-run succeeded (release/win-unpacked/OrbitApply.exe). npmRebuild false (Node-API better-sqlite3); winCodeSign cache pre-seeded for symlink-less Windows.
+- **P2 electron-builder**: electron-builder.yml + dist:win/mac/linux scripts; --dir dry-run succeeded (release/win-unpacked/resume-scan.exe). npmRebuild false (Node-API better-sqlite3); winCodeSign cache pre-seeded for symlink-less Windows.
 
 ---
 
@@ -433,8 +433,8 @@ Date: 2026-12-23 · Test gate: **311/311 passing (40 files)** · tsc: clean
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| `ollama/ollama:latest` container on `:8000` | ✅ | `orbit-apply-model-server-1` via docker-compose `model-server` service, host port 8000 → container 11434 |
-| `qwen2.5:1.5b` in persistent volume | ✅ | pulled once into `orbitapply_models` volume (~1 GB, Q4_K_M); survives container restarts |
+| `ollama/ollama:latest` container on `:8000` | ✅ | container via docker-compose `model-server` service, host port 8000 → container 11434 |
+| `qwen2.5:1.5b` in persistent volume | ✅ | pulled once into `resume-scan_models` volume (~1 GB, Q4_K_M); survives container restarts |
 | OpenAI-compatible `/v1/chat/completions` | ✅ | native Ollama OpenAI shim — no adapter code needed |
 | Inference latency (CPU, this machine) | ✅ measured | cold first-token ~5.6s for short prompts; warm **~14.9 tok/s**; full 7-bullet experience rewrite ~8–12s; 11-bullet full-profile rewrite (2 sequential per-experience calls) **~26–32s** end-to-end |
 
@@ -442,10 +442,10 @@ Date: 2026-12-23 · Test gate: **311/311 passing (40 files)** · tsc: clean
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| `orbitapply.config.toml` → `active_provider = "local_model_server"` | ✅ | `model = "qwen2.5:1.5b"`, `base_url = http://127.0.0.1:8000` |
+| `resume-scan.config.toml` → `active_provider = "local_model_server"` | ✅ | `model = "qwen2.5:1.5b"`, `base_url = http://127.0.0.1:8000` |
 | `GET /api/ai/provider-status` connected:true | ✅ | live `/v1/models` probe with latency ms |
 | Bell warning cleared + composer enabled | ✅ | browser-verified: amber banner gone, send enabled |
-| `ORBITAPPLY_LLM_PROVIDER` env override | ✅ added | dev/CI can pin provider without editing user config; used by tests |
+| `RESUMESCAN_LLM_PROVIDER` env override | ✅ added | dev/CI can pin provider without editing user config; used by tests |
 
 ## 3. Real-Inference Wiring (was dead code — honest audit)
 
@@ -474,7 +474,7 @@ The first browser run put EXL bullets under the Teva heading. Root-caused with a
 | Zero fabricated metrics/companies | ✅ digit-gate + manual inspection: no new numbers, no KPMG/ServiceNow in Teva |
 | Compare Before/After slider | ✅ BEFORE/AFTER badges render, mirror diff live |
 | Undo Change | ✅ original bullets restored (`System & Lifecycle Ownership` back) |
-| Test suite | ✅ **311/311 (40 files)** — 2 pre-existing tests updated: they asserted pre-LLM-config reality (default provider / no-network gibberish path); now pin `ORBITAPPLY_LLM_PROVIDER=byo_hbs_paste` to test the deterministic layer honestly |
+| Test suite | ✅ **311/311 (40 files)** — 2 pre-existing tests updated: they asserted pre-LLM-config reality (default provider / no-network gibberish path); now pin `RESUMESCAN_LLM_PROVIDER=byo_hbs_paste` to test the deterministic layer honestly |
 
 ## 6. Honest Quality Note
 

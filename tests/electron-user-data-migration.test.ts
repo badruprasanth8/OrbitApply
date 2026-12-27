@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const { migrateLegacyUserData } = require('../electron/userDataMigration.cjs');
 
 describe('legacy desktop user-data migration', () => {
-  it('copies OrbitApply orbit-data into the renamed userData directory once', () => {
+  it('copies legacy OrbitApply orbit-data into the renamed userData directory once', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'resume-scan-migrate-'));
     const appData = path.join(root, 'appData');
     const userData = path.join(root, 'userData');

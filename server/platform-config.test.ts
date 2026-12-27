@@ -23,8 +23,8 @@ describe('platform config (resume-scan.config.toml)', () => {
 
   it('byo_hbs_paste is zero-cost, always configured, never hits the network', () => {
     // Independent of the user's active config: pin via env override.
-    const prev = process.env.ORBITAPPLY_LLM_PROVIDER;
-    process.env.ORBITAPPLY_LLM_PROVIDER = 'byo_hbs_paste';
+    const prev = process.env.RESUMESCAN_LLM_PROVIDER;
+    process.env.RESUMESCAN_LLM_PROVIDER = 'byo_hbs_paste';
     try {
       const provider = activeLlmProvider();
       expect(provider.id).toBe('byo_hbs_paste');
@@ -32,32 +32,32 @@ describe('platform config (resume-scan.config.toml)', () => {
       // paste-back never hits the network
       expect(resolveProviderRequest(provider)).toBeNull();
     } finally {
-      if (prev === undefined) delete process.env.ORBITAPPLY_LLM_PROVIDER;
-      else process.env.ORBITAPPLY_LLM_PROVIDER = prev;
+      if (prev === undefined) delete process.env.RESUMESCAN_LLM_PROVIDER;
+      else process.env.RESUMESCAN_LLM_PROVIDER = prev;
     }
   });
 
   it('honors local model endpoint and model environment overrides without treating empty compose values as configured', () => {
-    const prevBase = process.env.ORBITAPPLY_LLM_BASE_URL;
-    const prevModelServer = process.env.ORBITAPPLY_MODEL_SERVER_URL;
-    const prevModel = process.env.ORBITAPPLY_LLM_MODEL;
+    const prevBase = process.env.RESUMESCAN_LLM_BASE_URL;
+    const prevModelServer = process.env.RESUMESCAN_MODEL_SERVER_URL;
+    const prevModel = process.env.RESUMESCAN_LLM_MODEL;
     try {
-      process.env.ORBITAPPLY_MODEL_SERVER_URL = 'http://model-server:11434';
-      process.env.ORBITAPPLY_LLM_BASE_URL = '';
-      process.env.ORBITAPPLY_LLM_MODEL = '';
+      process.env.RESUMESCAN_MODEL_SERVER_URL = 'http://model-server:11434';
+      process.env.RESUMESCAN_LLM_BASE_URL = '';
+      process.env.RESUMESCAN_LLM_MODEL = '';
       expect(activeLlmProvider().baseUrl).toBe('http://model-server:11434');
       expect(activeLlmProvider().model).toBe('qwen2.5:1.5b');
-      process.env.ORBITAPPLY_LLM_BASE_URL = 'http://host.docker.internal:11434';
-      process.env.ORBITAPPLY_LLM_MODEL = 'qwen2.5:0.5b';
+      process.env.RESUMESCAN_LLM_BASE_URL = 'http://host.docker.internal:11434';
+      process.env.RESUMESCAN_LLM_MODEL = 'qwen2.5:0.5b';
       expect(activeLlmProvider().baseUrl).toBe('http://host.docker.internal:11434');
       expect(activeLlmProvider().model).toBe('qwen2.5:0.5b');
     } finally {
-      if (prevBase === undefined) delete process.env.ORBITAPPLY_LLM_BASE_URL;
-      else process.env.ORBITAPPLY_LLM_BASE_URL = prevBase;
-      if (prevModelServer === undefined) delete process.env.ORBITAPPLY_MODEL_SERVER_URL;
-      else process.env.ORBITAPPLY_MODEL_SERVER_URL = prevModelServer;
-      if (prevModel === undefined) delete process.env.ORBITAPPLY_LLM_MODEL;
-      else process.env.ORBITAPPLY_LLM_MODEL = prevModel;
+      if (prevBase === undefined) delete process.env.RESUMESCAN_LLM_BASE_URL;
+      else process.env.RESUMESCAN_LLM_BASE_URL = prevBase;
+      if (prevModelServer === undefined) delete process.env.RESUMESCAN_MODEL_SERVER_URL;
+      else process.env.RESUMESCAN_MODEL_SERVER_URL = prevModelServer;
+      if (prevModel === undefined) delete process.env.RESUMESCAN_LLM_MODEL;
+      else process.env.RESUMESCAN_LLM_MODEL = prevModel;
     }
   });
 

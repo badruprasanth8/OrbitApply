@@ -29,8 +29,8 @@ trivy fs --scanners vuln,misconfig,secret --severity CRITICAL,HIGH \
 trivy fs --scanners vuln --format cyclonedx --output sbom.cdx.json .
 
 # scan a locally built image before pushing
-docker build -f backend.Dockerfile -t orbitapply-backend:scan .
-trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 orbitapply-backend:scan
+docker build -f backend.Dockerfile -t resume-scan-backend:scan .
+trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 resume-scan-backend:scan
 ```
 
 ## Cut a release
@@ -50,7 +50,7 @@ its assets:
 | `resume-scan-<tag>-extension.zip` — static MV3 extension | `package` |
 | `resume-scan-<tag>-sbom.cdx.json` — CycloneDX SBOM | `package` |
 | `SHA256SUMS.txt` — covers all `dist-release/` artifacts | `package` |
-| `ghcr.io/<owner>/orbitapply-backend:<tag>` + `:latest` (and `-frontend`) | `docker` |
+| `ghcr.io/<owner>/resume-scan-backend:<tag>` + `:latest` (and `-frontend`) | `docker` |
 
 macOS `.dmg` is unsigned — first launch needs right-click → Open.
 
@@ -61,7 +61,7 @@ macOS `.dmg` is unsigned — first launch needs right-click → Open.
 sha256sum -c SHA256SUMS.txt
 
 # build-provenance attestation (added by the package job)
-gh attestation verify resume-scan-<tag>-bundle.tar.gz --repo <owner>/OrbitApply
+gh attestation verify resume-scan-<tag>-bundle.tar.gz --repo <owner>/resume-scan
 ```
 
 ## Notes
@@ -72,4 +72,4 @@ gh attestation verify resume-scan-<tag>-bundle.tar.gz --repo <owner>/OrbitApply
 - **`npm audit`** in CI is informational only (dependency fixes land as normal
   commits, not release blockers).
 - Image names under ghcr.io are lowercased by the workflow — pull paths are
-  `ghcr.io/<owner>/orbitapply-backend` regardless of repo-name casing.
+  `ghcr.io/<owner>/resume-scan-backend` regardless of repo-name casing.

@@ -7,15 +7,15 @@ describe('resolveOllamaPullRequest', () => {
 
   it('targets the explicit inference URL before the health/model-server URL', () => {
     const req = resolveOllamaPullRequest({
-      ORBITAPPLY_MODEL_SERVER_URL: 'http://model-server:11434',
-      ORBITAPPLY_LLM_BASE_URL: 'https://inference.example.com',
+      RESUMESCAN_MODEL_SERVER_URL: 'http://model-server:11434',
+      RESUMESCAN_LLM_BASE_URL: 'https://inference.example.com',
     }, local);
     expect(req.url).toBe('https://inference.example.com/api/pull');
     expect(req.model).toBe('qwen2.5:1.5b');
   });
 
   it('falls back to the health endpoint and then the TOML endpoint', () => {
-    expect(resolveOllamaPullRequest({ ORBITAPPLY_MODEL_SERVER_URL: 'http://model-server:11434' }, local).url)
+    expect(resolveOllamaPullRequest({ RESUMESCAN_MODEL_SERVER_URL: 'http://model-server:11434' }, local).url)
       .toBe('http://model-server:11434/api/pull');
     expect(resolveOllamaPullRequest({}, local).url).toBe('http://toml-ollama:11434/api/pull');
   });
@@ -27,7 +27,7 @@ describe('resolveOllamaPullRequest', () => {
   });
 
   it('uses the explicit model override', () => {
-    expect(resolveOllamaPullRequest({ ORBITAPPLY_LLM_MODEL: 'qwen2.5:0.5b' }, local).model).toBe('qwen2.5:0.5b');
+    expect(resolveOllamaPullRequest({ RESUMESCAN_LLM_MODEL: 'qwen2.5:0.5b' }, local).model).toBe('qwen2.5:0.5b');
   });
 
   it('classifies inference-only endpoints without treating real pull failures as success', () => {

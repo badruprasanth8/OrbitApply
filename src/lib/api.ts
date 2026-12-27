@@ -27,6 +27,7 @@ export interface ScanResponse {
   scannedAt: string;
 }
 
+// intentionally keeps the pre-rename key — renaming would orphan existing users' backups
 const LS_KEY = 'orbit-apply-state-backup';
 
 function lsLoad(): Partial<WorkspaceState> | null {

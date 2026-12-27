@@ -7,9 +7,18 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, 'dist');
 const port = Number(process.env.PORT || 5173);
-const backendUrl = new URL(process.env.ORBITAPPLY_BACKEND_URL || 'http://backend:4177');
+// Legacy ORBITAPPLY_* settings keep working on upgrade (same rule as the
+// backend compat shim): the new name wins when both are set.
+// empty means unset for a URL — there is no valid empty backend
+const env = (key, fallback) =>
+  process.env[`RESUMESCAN_${key}`] || process.env[`ORBITAPPLY_${key}`] || fallback;
+// …but an allowlist must fail closed: an explicitly empty value stays empty
+// rather than widening to the default
+const envClosed = (key, fallback) =>
+  process.env[`RESUMESCAN_${key}`] ?? process.env[`ORBITAPPLY_${key}`] ?? fallback;
+const backendUrl = new URL(env('BACKEND_URL', 'http://backend:4177'));
 const allowedHostnames = new Set(
-  (process.env.ORBITAPPLY_ALLOWED_HOSTS ?? 'localhost,127.0.0.1,::1,0.0.0.0,frontend')
+  (envClosed('ALLOWED_HOSTS', 'localhost,127.0.0.1,::1,0.0.0.0,frontend'))
     .split(',')
     .map((host) => host.trim().toLowerCase())
     .filter(Boolean),
@@ -128,13 +137,13 @@ const server = http.createServer((req, res) => {
   serveStatic(req, res);
 });
 server.listen(port, '0.0.0.0', () => {
-  console.log(`[orbit-apply-web] listening on :${port}, proxying /api to ${backendUrl.origin}`);
+  console.log(`[resume-scan-web] listening on :${port}, proxying /api to ${backendUrl.origin}`);
 });
 let shuttingDown = false;
 const shutdown = (signal) => {
   if (shuttingDown) return;
   shuttingDown = true;
-  console.log(`[orbit-apply-web] ${signal} received; closing listener`);
+  console.log(`[resume-scan-web] ${signal} received; closing listener`);
   server.close(() => process.exit(0));
   setTimeout(() => server.closeAllConnections?.(), 1000).unref();
   setTimeout(() => process.exit(0), 2500).unref();

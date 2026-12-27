@@ -1,4 +1,4 @@
-// OrbitApply scanner engine — pure numeric WASM exports.
+// resume-scan scanner engine — pure numeric WASM exports.
 
 function clampScore(v: i32): i32 {
   if (v < 0) return 0;

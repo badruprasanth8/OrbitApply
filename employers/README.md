@@ -1,4 +1,4 @@
-# OrbitApply Open Company Registry
+# resume-scan Open Company Registry
 
 Community-extensible registry of real employers and their direct ATS career
 boards. The backend merges every valid JSON file in this directory into the

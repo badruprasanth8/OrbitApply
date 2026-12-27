@@ -18,7 +18,7 @@ import { activeLlmProvider, loadPlatformConfig } from '../config/platformConfig.
 let localActive = 0;
 const localWaiters = [];
 function localConcurrencyLimit() {
-  return Math.max(1, Number(process.env.ORBITAPPLY_LLM_CONCURRENCY ?? 1) || 1);
+  return Math.max(1, Number(process.env.RESUMESCAN_LLM_CONCURRENCY ?? 1) || 1);
 }
 async function acquireLocalSlot() {
   if (localActive < localConcurrencyLimit()) {

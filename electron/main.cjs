@@ -66,7 +66,7 @@ function createWindow() {
   // Clean user-agent compatibility for webview partitions so Google / Microsoft /
   // LinkedIn auth flows render smoothly.
   const patchSession = (ses) => {
-    const ua = ses.getUserAgent().replace(/Electron\/\S+\s?/, '').replace(/orbit-apply\/\S+\s?/i, '');
+    const ua = ses.getUserAgent().replace(/Electron\/\S+\s?/, '').replace(/resume-scan\/\S+\s?/i, '');
     ses.setUserAgent(ua);
   };
   patchSession(session.defaultSession);

@@ -81,7 +81,7 @@ function ensureDataDir() {
 }
 
 const allowedBackendHostnames = new Set(
-  (process.env.ORBITAPPLY_ALLOWED_HOSTS ?? 'localhost,127.0.0.1,::1,0.0.0.0,backend,host.docker.internal')
+  (process.env.RESUMESCAN_ALLOWED_HOSTS ?? 'localhost,127.0.0.1,::1,0.0.0.0,backend,host.docker.internal')
     .split(',')
     .map((host) => host.trim().toLowerCase())
     .filter(Boolean),
@@ -483,7 +483,7 @@ export function createApp() {
     const mem = process.memoryUsage();
     res.json({
       ok: true,
-      service: 'orbit-apply-api',
+      service: 'resume-scan-api',
       timestamp: new Date().toISOString(),
       uptimeSec: Math.round(process.uptime()),
       store: await getStoreKind(),
@@ -1643,9 +1643,9 @@ export function createApp() {
         return { ok: false, status: 0, error: String(err?.message ?? err).slice(0, 120) };
       }
     };
-    const frontendUrl = process.env.ORBITAPPLY_FRONTEND_URL || config.services.frontend_url;
-    const backendUrl = process.env.ORBITAPPLY_BACKEND_URL || config.services.backend_url;
-    const modelServerUrl = process.env.ORBITAPPLY_MODEL_SERVER_URL || config.services.model_server_url;
+    const frontendUrl = process.env.RESUMESCAN_FRONTEND_URL || config.services.frontend_url;
+    const backendUrl = process.env.RESUMESCAN_BACKEND_URL || config.services.backend_url;
+    const modelServerUrl = process.env.RESUMESCAN_MODEL_SERVER_URL || config.services.model_server_url;
     const probeModelServer = async () => {
       // Ollama has no /health route; /api/version is its lightweight health surface.
       const version = await probe(modelServerUrl.replace(/\/$/, '') + '/api/version');
@@ -2415,13 +2415,13 @@ if (invokedDirectly) {
   // that front it with real auth.
   const host = process.env.ORBIT_BIND_HOST || '127.0.0.1';
   const server = createApp().listen(port, host, () => {
-    console.log(`[orbit-apply-api] listening on http://${host}:${port}`);
+    console.log(`[resume-scan-api] listening on http://${host}:${port}`);
   });
   let shuttingDown = false;
   const shutdown = (signal) => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log(`[orbit-apply-api] ${signal} received; closing listener`);
+    console.log(`[resume-scan-api] ${signal} received; closing listener`);
     server.close(() => process.exit(0));
     // SSE/event-stream clients are intentionally long-lived. Give ordinary
     // requests a brief grace period, then close the remaining sockets so a

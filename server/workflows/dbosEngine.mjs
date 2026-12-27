@@ -394,7 +394,7 @@ export async function initDbosEngine() {
     try {
       const { DBOS } = await import('@dbos-inc/dbos-sdk');
       DBOS.setConfig({
-        name: 'orbit-apply',
+        name: 'resume-scan',
         systemDatabaseUrl: process.env.DBOS_SYSTEM_DATABASE_URL,
       });
       await DBOS.launch();

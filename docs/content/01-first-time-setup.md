@@ -40,7 +40,7 @@ resume-scan works offline-first. The free local path:
 
 ```bash
 docker compose up -d model-server          # model server on :8000
-docker exec orbit-apply-model-server-1 ollama pull qwen2.5:1.5b   # one-time ~1 GB
+docker compose exec model-server ollama pull qwen2.5:1.5b   # one-time ~1 GB
 ```
 
 Once the container is healthy, bullet polishing, resume extraction assistance and AI editing run entirely offline — no GPU needed. Cloud providers (OpenAI, Azure, Anthropic) are drop-in alternatives: edit `resume-scan.config.toml` or use **Settings → AI Provider Config** and paste a key.

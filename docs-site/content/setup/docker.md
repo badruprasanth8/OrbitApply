@@ -13,7 +13,7 @@ For local AI:
 
 ```bash
 docker compose up -d model-server
-docker exec orbit-apply-model-server-1 ollama pull qwen2.5:1.5b
+docker compose exec model-server ollama pull qwen2.5:1.5b
 ```
 
 Docker networking note: `host.docker.internal` normally resolves to the Docker bridge gateway, not host loopback. Configure provider URLs from the container's point of view.

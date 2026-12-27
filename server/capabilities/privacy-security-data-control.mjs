@@ -436,7 +436,7 @@ export const handlers = {
     const sanitized = credentials.map((c) => {
       const refIso = c.lastUsedAt ?? c.createdAt ?? null;
       const ageDays = refIso ? Math.max(0, Math.floor((nowMs - Date.parse(refIso)) / (1000 * 60 * 60 * 24))) : null;
-      const isSandbox = String(c.username ?? '').endsWith('@temp.orbitapply.local');
+      const isSandbox = String(c.username ?? '').endsWith('@temp.resume-scan.local');
       const stale = typeof ageDays === 'number' && !Number.isNaN(ageDays) && ageDays >= STALE_DAYS;
       return {
         id: c.id,
@@ -518,7 +518,7 @@ export const handlers = {
       ? ['Local-only inference is already enforced — no prompts leave this machine.']
       : [
           'Set [llm].active_provider = "local_model_server" (or "byo_hbs_paste" for zero network) in resume-scan.config.toml.',
-          'Or start resume-scan with ORBITAPPLY_LLM_PROVIDER=local_model_server (or byo_hbs_paste).',
+          'Or start resume-scan with RESUMESCAN_LLM_PROVIDER=local_model_server (or byo_hbs_paste).',
         ];
 
     const summary = localOnly
@@ -641,7 +641,7 @@ export const handlers = {
 
     const sandboxApps = applications.filter((a) => a?.source === 'test' || String(a?.applyUrl ?? '').includes('/api/test-ats/'));
     const realApps = applications.filter((a) => !sandboxApps.includes(a));
-    const sandboxCreds = creds.filter((c) => String(c?.username ?? '').endsWith('@temp.orbitapply.local'));
+    const sandboxCreds = creds.filter((c) => String(c?.username ?? '').endsWith('@temp.resume-scan.local'));
     const realCreds = creds.filter((c) => !sandboxCreds.includes(c));
 
     const impact = {

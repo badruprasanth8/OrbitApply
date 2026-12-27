@@ -1,4 +1,4 @@
-# OrbitApply backend ? API gateway + Knowledge Graph + DBOS coordinator
+# resume-scan backend ? API gateway + Knowledge Graph + DBOS coordinator
 FROM node:20-slim
 WORKDIR /app
 ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip

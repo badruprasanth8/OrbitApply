@@ -329,7 +329,7 @@ export const handlers = {
             endpointResolved: Boolean(resolvedReq),
             timeoutMs: active.timeoutMs,
             maxTokens: active.maxTokens,
-            localConcurrencyLimit: Math.max(1, Number(process.env.ORBITAPPLY_LLM_CONCURRENCY ?? 1) || 1),
+            localConcurrencyLimit: Math.max(1, Number(process.env.RESUMESCAN_LLM_CONCURRENCY ?? 1) || 1),
           },
           edition: config.platform?.edition ?? 'open-core',
           providers: described.providers.map((p) => ({

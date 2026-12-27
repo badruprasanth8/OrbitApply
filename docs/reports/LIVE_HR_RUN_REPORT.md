@@ -64,7 +64,7 @@ Import result: **"Imported 7 roles — 0 dupes, 0 bad URLs dropped"** — strict
 Evidence: `live_run_autopilot_otp.png` — both OTP cards live with countdown timers.
 
 ### User action required
-The OTP cards are paused waiting for codes. **In this sandbox execution layer, final submission never reaches the real portals** — OrbitApply's architecture fills forms and runs the OTP gate against the test-ats sandbox (`submitPortal`), so nothing irreversible happened on any real company site; the "pause before final submit" guardrail is structural. To complete lanes: enter the OTP from the connected inbox in each card; workers then finish through `finalize_submission` into the Applications tracker, freeing slots for the 3 queued lanes.
+The OTP cards are paused waiting for codes. **In this sandbox execution layer, final submission never reaches the real portals** — resume-scan's architecture fills forms and runs the OTP gate against the test-ats sandbox (`submitPortal`), so nothing irreversible happened on any real company site; the "pause before final submit" guardrail is structural. To complete lanes: enter the OTP from the connected inbox in each card; workers then finish through `finalize_submission` into the Applications tracker, freeing slots for the 3 queued lanes.
 
 ### Known fidelity notes (honest)
 1. The two paused workflows snapshotted the lane account email **before** it was corrected to aram010522@gmail.com — their OTP cards mask `me***@gmail.com`. Restart within a workflow replays the original snapshot by design; the corrected account email applies to subsequent lanes. Profile/form data (name, phone, location, skills) is unaffected.

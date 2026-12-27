@@ -314,7 +314,7 @@ export function WorkflowCommandHub({
             url: '',
             matchScore: curated?.matchAfter ?? 80,
           };
-      const account = accounts.find((a) => a.status === 'connected') ?? accounts[0] ?? { id: 'acct-demo', label: 'Demo Account', email: 'demo@orbitapply.dev' };
+      const account = accounts.find((a) => a.status === 'connected') ?? accounts[0] ?? { id: 'acct-demo', label: 'Demo Account', email: 'demo@resume-scan.dev' };
       const startRes = await startDurableWorkflow({
         job: {
           id: target.id,
@@ -325,7 +325,7 @@ export function WorkflowCommandHub({
           matchScore: target.matchScore ?? 80,
         },
         profile: curated?.curatedProfile ?? profile,
-        account: { id: account.id, label: account.label ?? account.id, email: account.email ?? 'demo@orbitapply.dev' },
+        account: { id: account.id, label: account.label ?? account.id, email: account.email ?? 'demo@resume-scan.dev' },
         mode: 'smart-auto',
         tailoredCoverNote: curated?.tailoredCoverNote ?? '',
         emailOtpGuard: true,

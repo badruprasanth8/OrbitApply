@@ -2,7 +2,7 @@ id: permissioned-network-egress
 version: 1
 lane: privacy-security-data-control
 title: Permissioned network egress
-description: Audit configured outbound endpoints and candidate external domains against OrbitApply's deny-by-default
+description: Audit configured outbound endpoints and candidate external domains against resume-scan's deny-by-default
   egress policy, distinguishing loopback, configured cloud LLMs, ATS portals, and unapproved hosts.
 kind: security
 maturity: validated

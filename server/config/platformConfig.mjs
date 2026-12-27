@@ -1,3 +1,15 @@
+
+// Branding migration: the platform was formerly named OrbitApply. Legacy
+// ORBITAPPLY_* environment variables still work — they are copied to their
+// RESUMESCAN_* equivalents at startup when the new name is unset.
+for (const key of ["LLM_PROVIDER", "LLM_BASE_URL", "LLM_MODEL", "LLM_CONCURRENCY", "MODEL_SERVER_URL", "FRONTEND_URL", "BACKEND_URL", "ALLOWED_HOSTS", "MAX_NEW_TOKENS", "MODEL"]) {
+  const legacyName = `ORBITAPPLY_${key}`;
+  const newName = `RESUMESCAN_${key}`;
+  if (process.env[newName] === undefined && process.env[legacyName] !== undefined) {
+    process.env[newName] = process.env[legacyName];
+  }
+}
+
 /**
  * Platform configuration — resume-scan.config.toml loader.
  *
@@ -19,7 +31,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_FILE = path.join(__dirname, '..', '..', 'resume-scan.config.toml');
 const LEGACY_CONFIG_FILE = path.join(__dirname, '..', '..', 'orbitapply.config.toml');
 
-// Installations upgraded from the OrbitApply era may carry edited settings in
+// Installations upgraded from the resume-scan era may carry edited settings in
 // the legacy filename. Prefer the new name, fall back to the legacy one so an
 // upgrade never silently drops a user's provider settings.
 function resolveConfigFile() {
@@ -120,9 +132,9 @@ export function loadPlatformConfig() {
 /** Active LLM provider block, resolved with credentials (never logged). */
 export function activeLlmProvider() {
   const { config } = loadPlatformConfig();
-  // ORBITAPPLY_LLM_PROVIDER env override — dev/CI can pin the provider
+  // RESUMESCAN_LLM_PROVIDER env override — dev/CI can pin the provider
   // (e.g. byo_hbs_paste) without editing the user's config file.
-  const id = process.env.ORBITAPPLY_LLM_PROVIDER || config.llm.active_provider;
+  const id = process.env.RESUMESCAN_LLM_PROVIDER || config.llm.active_provider;
   const providerConfig = config.llm[id] ?? {};
   return {
     id,
@@ -131,10 +143,10 @@ export function activeLlmProvider() {
     // host-native configuration. That override is only for the local model
     // server; cloud providers keep their own configured endpoints.
     baseUrl: id === 'local_model_server'
-      ? (process.env.ORBITAPPLY_LLM_BASE_URL || process.env.ORBITAPPLY_MODEL_SERVER_URL || providerConfig.base_url || '')
+      ? (process.env.RESUMESCAN_LLM_BASE_URL || process.env.RESUMESCAN_MODEL_SERVER_URL || providerConfig.base_url || '')
       : (providerConfig.base_url ?? ''),
     model: id === 'local_model_server'
-      ? (process.env.ORBITAPPLY_LLM_MODEL || providerConfig.model || providerConfig.deployment || '')
+      ? (process.env.RESUMESCAN_LLM_MODEL || providerConfig.model || providerConfig.deployment || '')
       : (providerConfig.model ?? providerConfig.deployment ?? ''),
     deployment: providerConfig.deployment ?? '',
     apiVersion: providerConfig.api_version ?? '',

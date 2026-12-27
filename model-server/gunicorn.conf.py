@@ -1,4 +1,4 @@
-# gunicorn configuration for orbitapply-model-server
+# gunicorn configuration for resume-scan-model-server
 # Single worker: quantized model inference is memory-bound; scale via container replicas.
 bind = "127.0.0.1:8000"
 workers = 1

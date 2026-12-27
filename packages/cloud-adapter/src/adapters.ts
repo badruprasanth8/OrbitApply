@@ -1,5 +1,5 @@
 /**
- * OrbitApply Open-Core — cloud adapter interfaces.
+ * resume-scan Open-Core — cloud adapter interfaces.
  *
  * The open-source desktop engine (MIT/Apache-2.0) implements these interfaces with
  * local backends (better-sqlite3 + Electron Chromium). The managed cloud swaps in
@@ -100,6 +100,6 @@ export interface OrbitAdapters {
  * and inbound OTP forwarding. Core pipeline code only ever sees `OrbitAdapters`.
  */
 export function assertAdapters(a: OrbitAdapters): OrbitAdapters {
-  if (!a.storage || !a.browser) throw new Error('OrbitApply adapters incompletely bound');
+  if (!a.storage || !a.browser) throw new Error('resume-scan adapters incompletely bound');
   return a;
 }
