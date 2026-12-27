@@ -95,13 +95,13 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
         </div>
       ) : (
         <main className="flex-1 min-w-0 overflow-auto p-6">
-          {!statusError ? (
-            <p role="status" className="text-sm text-[#475569]"><HiringIcon name="busy" className="mr-2 inline animate-spin" />Checking Hiring workspace…</p>
-          ) : (
+          {statusError || (status && !status.available) ? (
             <div role="alert" className="w-full rounded-md border border-amber-300 bg-amber-50 p-5 text-[#7C2D12]">
               <h2 className="font-semibold">Hiring workspace is unavailable</h2>
               <p className="mt-1 text-sm">{status?.reason ?? statusError}</p>
             </div>
+          ) : (
+            <p role="status" className="text-sm text-[#475569]"><HiringIcon name="busy" className="mr-2 inline animate-spin" />Checking Hiring workspace…</p>
           )}
         </main>
       )}
