@@ -52,11 +52,44 @@ function openDb() {
 // the bank stays functional instead of 500ing every qa-memory endpoint.
 let backend = null;
 
+// One-shot import for upgrades from builds where the native binding was
+// unavailable: answers written to the JSON fallback must not become
+// invisible when SQLite starts loading. Runs once — the JSON file is
+// renamed afterwards so the import never repeats.
+function migrateJsonToSqlite() {
+  try {
+    if (!fs.existsSync(JSON_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(JSON_FILE, 'utf8'));
+    const entries = raw.entries ?? [];
+    if (entries.length === 0) return;
+    const db = openDb();
+    const existing = db.prepare('SELECT COUNT(*) AS n FROM screening_qa_memory').get().n;
+    if (existing > 0) { db.close(); return; }
+    const insert = db.prepare(`INSERT OR IGNORE INTO screening_qa_memory
+      (id, questionText, normalizedText, embeddingBlob, answerText, category, usageCount, createdAt, updatedAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    let imported = 0;
+    for (const row of entries.map(deserializeRow)) {
+      if (!row?.id) continue;
+      insert.run(row.id, row.questionText ?? null, row.normalizedText ?? null,
+        row.embeddingBlob ?? null, row.answerText ?? null, row.category ?? null,
+        row.usageCount ?? 1, row.createdAt ?? null, row.updatedAt ?? null);
+      imported += 1;
+    }
+    db.close();
+    fs.renameSync(JSON_FILE, `${JSON_FILE}.migrated-backup`);
+    if (imported > 0) console.log(`[qa-memory] migrated ${imported} answer(s) from JSON fallback into SQLite`);
+  } catch (err) {
+    console.warn('[qa-memory] JSON-to-SQLite migration skipped:', err?.message ?? err);
+  }
+}
+
 function storage() {
   if (!backend) {
     try {
       openDb().close();
       backend = 'sqlite';
+      migrateJsonToSqlite();
     } catch {
       backend = 'json';
     }

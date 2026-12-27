@@ -142,11 +142,35 @@ function createJsonStore() {
   };
 }
 
+// One-shot import for upgrades from builds where the native binding was
+// unavailable: credentials written to the JSON fallback must not become
+// invisible when SQLite starts loading. Runs once — the JSON file is
+// renamed afterwards so the import never repeats.
+function migrateJsonToSqlite(sqliteStore) {
+  try {
+    if (!fs.existsSync(JSON_FILE)) return;
+    if (sqliteStore.all().length > 0) return;
+    const rows = JSON.parse(fs.readFileSync(JSON_FILE, 'utf8'));
+    if (!Array.isArray(rows) || rows.length === 0) return;
+    let imported = 0;
+    for (const row of rows) {
+      if (!row?.id || sqliteStore.get(row.id)) continue;
+      sqliteStore.insert(row);
+      imported += 1;
+    }
+    fs.renameSync(JSON_FILE, `${JSON_FILE}.migrated-backup`);
+    if (imported > 0) console.log(`[orbit-vault] migrated ${imported} credential(s) from JSON fallback into SQLite`);
+  } catch (err) {
+    console.warn('[orbit-vault] JSON-to-SQLite migration skipped:', err?.message ?? err);
+  }
+}
+
 let storeInstance = null;
 function store() {
   if (storeInstance) return storeInstance;
   try {
     storeInstance = createSqliteStore();
+    migrateJsonToSqlite(storeInstance);
   } catch (err) {
     console.warn('[orbit-vault] better-sqlite3 unavailable, using JSON fallback:', err?.message ?? err);
     storeInstance = createJsonStore();
