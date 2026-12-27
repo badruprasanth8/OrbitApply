@@ -116,32 +116,33 @@ function ProjectsPage({ onNavigate }: PageProps) {
   const [editingTeamId, setEditingTeamId] = useState('');
   const [editingTeamName, setEditingTeamName] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const refreshClients = async () => {
-    const result = await hiringRequest<HiringList<Client>>(`/clients?q=${encodeURIComponent(clientQuery)}&limit=100`);
+    const result = await hiringRequest<HiringList<Client>>(`/clients?q=${encodeURIComponent(clientQuery)}&includeArchived=${showArchived ? '1' : '0'}&limit=100`);
     setClients(result.items);
     if (!selectedClient && result.items[0]) setSelectedClient(result.items[0].id);
   };
   useEffect(() => {
     let active = true;
     setLoading(true);
-    void hiringRequest<HiringList<Client>>(`/clients?q=${encodeURIComponent(clientQuery)}&limit=100`)
+    void hiringRequest<HiringList<Client>>(`/clients?q=${encodeURIComponent(clientQuery)}&includeArchived=${showArchived ? '1' : '0'}&limit=100`)
       .then((result) => { if (active) { setClients(result.items); if (!selectedClient && result.items[0]) setSelectedClient(result.items[0].id); } })
       .catch((cause: Error) => { if (active) setError(cause.message); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [clientQuery]);
+  }, [clientQuery, showArchived]);
   useEffect(() => {
     if (!selectedClient) { setProjects([]); return; }
     let active = true;
-    const query = new URLSearchParams({ clientId: selectedClient, q: projectQuery, includeArchived: '0', limit: '100' });
+    const query = new URLSearchParams({ clientId: selectedClient, q: projectQuery, includeArchived: showArchived ? '1' : '0', limit: '100' });
     if (statusFilter) query.set('status', statusFilter);
     void hiringRequest<HiringList<Project>>(`/projects?${query}`).then((result) => {
       if (active) setProjects(result.items);
     }).catch((cause: Error) => { if (active) setError(cause.message); });
     return () => { active = false; };
-  }, [selectedClient, projectQuery, statusFilter]);
+  }, [selectedClient, projectQuery, statusFilter, showArchived]);
   const addClient = async (event: FormEvent) => {
     event.preventDefault();
     setError('');
@@ -167,7 +168,7 @@ function ProjectsPage({ onNavigate }: PageProps) {
     setExpandedProject(project.id);
     try {
       const [teamResult, jdResult] = await Promise.all([
-        hiringRequest<HiringList<Team>>(`/teams?projectId=${encodeURIComponent(project.id)}&includeArchived=0&limit=100`),
+        hiringRequest<HiringList<Team>>(`/teams?projectId=${encodeURIComponent(project.id)}&includeArchived=${showArchived ? '1' : '0'}&limit=100`),
         hiringRequest<{ items: Requisition[] }>(`/requisitions?projectId=${encodeURIComponent(project.id)}`),
       ]);
       setTeamsByProject((items) => ({ ...items, [project.id]: teamResult.items }));
@@ -197,10 +198,15 @@ function ProjectsPage({ onNavigate }: PageProps) {
   };
   const archive = async (collection: string, id: string, archived: boolean) => {
     try {
-      await hiringRequest(`/${collection}/${id}`, json('PATCH', { archived }));
-      if (collection === 'projects') {
+      const result = await hiringRequest<{ project?: Project; team?: Team }>(`/${collection}/${id}`, json('PATCH', { archived }));
+      if (showArchived && collection === 'projects') {
+        setProjects((items) => items.map((item) => (item.id === id && result.project ? result.project : item)));
+      } else if (showArchived && collection === 'teams') {
+        setTeamsByProject((all) => Object.fromEntries(Object.entries(all).map(([k, teams]) => [k, teams.map((t) => (t.id === id && result.team ? result.team : t))])));
+      }
+      if (!showArchived && collection === 'projects') {
         setProjects((items) => items.filter((item) => item.id !== id));
-      } else if (collection === 'teams' && selectedClient) {
+      } else if (!showArchived && collection === 'teams' && selectedClient) {
         const next = { ...teamsByProject };
         for (const key of Object.keys(next)) next[key] = next[key].filter((team) => team.id !== id);
         setTeamsByProject(next);
@@ -241,6 +247,7 @@ function ProjectsPage({ onNavigate }: PageProps) {
                 <option value="">All statuses</option><option value="active">Active</option><option value="on_hold">On hold</option><option value="closed">Closed</option>
               </select>
             </label>
+            <label className="flex items-center gap-2 pb-2 text-sm font-medium"><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />Show archived</label>
           </div>
           <form className="mb-4 flex gap-2" onSubmit={addProject}>
             <label className="sr-only" htmlFor="new-project">New project name</label>
@@ -255,11 +262,11 @@ function ProjectsPage({ onNavigate }: PageProps) {
                 <div className="flex flex-wrap items-center justify-between gap-2 p-3">
                   <button type="button" aria-expanded={expandedProject === project.id} aria-controls={`project-teams-${project.id}`} className="flex items-center gap-2 text-left font-medium" onClick={() => void toggleProject(project)}>
                     <HiringIcon name="open" className={expandedProject === project.id ? 'rotate-90' : ''} />
-                    {project.name}<span className="text-xs font-normal text-[#475569]">{project.status.replace('_', ' ')}</span>
+                    {project.name}<span className="text-xs font-normal text-[#475569]">{project.status.replace('_', ' ')}</span>{project.archivedAt && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-[#B45309]">Archived</span>}
                   </button>
                   <div className="flex items-center gap-2">
                     <button type="button" className={buttonClass} onClick={() => onNavigate('jds', project.id)}>JDs ({jdCounts[project.id] ?? '…'})</button>
-                    <button type="button" className={buttonClass} onClick={() => void archive('projects', project.id, true)}><HiringIcon name="archive" />Archive</button>
+                    <button type="button" className={buttonClass} onClick={() => void archive('projects', project.id, !project.archivedAt)}><HiringIcon name="archive" />{project.archivedAt ? 'Unarchive' : 'Archive'}</button>
                   </div>
                 </div>
                 {expandedProject === project.id && (
@@ -278,7 +285,8 @@ function ProjectsPage({ onNavigate }: PageProps) {
                           <span className="flex items-center gap-2"><HiringIcon name="team" />{team.name}{team.leadName && <span className="text-[#475569]">· {team.leadName}</span>}</span>
                         )}
                         {editingTeamId !== team.id && <button type="button" className={buttonClass} onClick={() => { setEditingTeamId(team.id); setEditingTeamName(team.name); }}>Rename</button>}
-                        <button type="button" className={buttonClass} onClick={() => void archive('teams', team.id, true)}><HiringIcon name="archive" />Archive</button>
+                        {team.archivedAt && <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs text-[#B45309]">Archived</span>}
+                        <button type="button" className={buttonClass} onClick={() => void archive('teams', team.id, !team.archivedAt)}><HiringIcon name="archive" />{team.archivedAt ? 'Unarchive' : 'Archive'}</button>
                       </div>
                     ))}
                     <form className="mt-2 flex gap-2" onSubmit={(event) => void addTeam(event, project.id)}>
@@ -917,10 +925,11 @@ function VendorsPage() {
   const [contactName, setContactName] = useState('');
   const [contactEmail, setContactEmail] = useState('');
   const [editing, setEditing] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const refresh = async () => {
-    const result = await hiringRequest<HiringList<Vendor>>(`/vendors?q=${encodeURIComponent(q)}&limit=100`);
+    const result = await hiringRequest<HiringList<Vendor>>(`/vendors?q=${encodeURIComponent(q)}&includeArchived=${showArchived ? '1' : '0'}&limit=100`);
     setItems(result.items);
   };
   useEffect(() => {
@@ -930,7 +939,7 @@ function VendorsPage() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
-  useEffect(() => { void refresh().catch((cause: Error) => setError(cause.message)); }, [q]);
+  useEffect(() => { void refresh().catch((cause: Error) => setError(cause.message)); }, [q, showArchived]);
   const save = async (event: FormEvent) => {
     event.preventDefault(); setError('');
     try {
@@ -942,8 +951,8 @@ function VendorsPage() {
   const edit = (vendor: Vendor) => {
     setEditing(vendor.id); setName(vendor.name); setContactName(vendor.contactName ?? ''); setContactEmail(vendor.contactEmail ?? '');
   };
-  const archive = async (vendor: Vendor) => {
-    try { await hiringRequest(`/vendors/${vendor.id}`, json('PATCH', { archived: true })); await refresh(); }
+  const archive = async (vendor: Vendor, archived: boolean) => {
+    try { await hiringRequest(`/vendors/${vendor.id}`, json('PATCH', { archived })); await refresh(); }
     catch (cause) { setError((cause as Error).message); }
   };
   if (loading) return <LoadingLine label="Loading vendors" />;
@@ -955,8 +964,8 @@ function VendorsPage() {
       <button type="submit" className={`${primaryClass} self-end`}>{editing ? 'Save vendor' : 'Add vendor'}</button>
     </form>
     <section className={`${cardClass} overflow-x-auto`}>
-      <label className="mb-3 block text-sm font-medium">Search vendors<input className={`${inputClass} mt-1 max-w-md`} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Vendor name" /></label>
-      {!items.length ? <EmptyState title="No vendors match this search." action="Add a vendor" /> : <table className="w-full min-w-[620px] text-left text-sm"><thead className="border-b border-[#E2E8F0] text-xs uppercase text-[#475569]"><tr><th className="p-2">Vendor</th><th className="p-2">Contact</th><th className="p-2">Submissions</th><th className="p-2">Owned</th><th /></tr></thead><tbody>{items.map((vendor) => <tr key={vendor.id} className="border-b border-[#E2E8F0] last:border-0"><td className="p-2 font-medium">{vendor.name}</td><td className="p-2">{vendor.contactName ?? '—'}{vendor.contactEmail && <span className="block text-xs text-[#475569]">{vendor.contactEmail}</span>}</td><td className="p-2">{vendor.submissionCount}</td><td className="p-2">{vendor.ownerCount}</td><td className="p-2"><button type="button" className={buttonClass} onClick={() => edit(vendor)}>Edit</button><button type="button" className={`${buttonClass} ml-2`} onClick={() => void archive(vendor)}><HiringIcon name="archive" />Archive</button></td></tr>)}</tbody></table>}
+      <div className="mb-3 flex flex-wrap items-end gap-4"><label className="block text-sm font-medium">Search vendors<input className={`${inputClass} mt-1 max-w-md`} value={q} onChange={(event) => setQ(event.target.value)} placeholder="Vendor name" /></label><label className="flex items-center gap-2 pb-2 text-sm font-medium"><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />Show archived</label></div>
+      {!items.length ? <EmptyState title="No vendors match this search." action="Add a vendor" /> : <table className="w-full min-w-[620px] text-left text-sm"><thead className="border-b border-[#E2E8F0] text-xs uppercase text-[#475569]"><tr><th className="p-2">Vendor</th><th className="p-2">Contact</th><th className="p-2">Submissions</th><th className="p-2">Owned</th><th /></tr></thead><tbody>{items.map((vendor) => <tr key={vendor.id} className="border-b border-[#E2E8F0] last:border-0"><td className="p-2 font-medium">{vendor.name}{vendor.archivedAt && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-[#B45309]">Archived</span>}</td><td className="p-2">{vendor.contactName ?? '—'}{vendor.contactEmail && <span className="block text-xs text-[#475569]">{vendor.contactEmail}</span>}</td><td className="p-2">{vendor.submissionCount}</td><td className="p-2">{vendor.ownerCount}</td><td className="p-2"><button type="button" className={buttonClass} onClick={() => edit(vendor)}>Edit</button><button type="button" className={`${buttonClass} ml-2`} onClick={() => void archive(vendor, !vendor.archivedAt)}><HiringIcon name="archive" />{vendor.archivedAt ? 'Unarchive' : 'Archive'}</button></td></tr>)}</tbody></table>}
     </section>
   </div>;
 }

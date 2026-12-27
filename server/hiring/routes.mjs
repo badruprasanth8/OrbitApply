@@ -870,7 +870,10 @@ export function registerHiringRoutes(app) {
           AND s.stage IN ('shortlisted','interview','offer','placed')
         `).all(requisitionId);
       const upsert = db.prepare(MATCH_UPSERT_SQL);
+      const hasRequirements = JSON.parse(requisition.requirements).length > 0;
+      const unscoredResult = () => ({ engineVersion: ENGINE_VERSION, score: null, gateStatus: 'unknown', gates: [], items: [], notFound: [] });
       const refreshed = matches.map((row) => {
+        if (!hasRequirements) return { ...row, score: null, result: unscoredResult() };
         let result;
         let score = row.matchScore;
         const stale = !row.matchResult || row.matchedRevision !== requisition.revision

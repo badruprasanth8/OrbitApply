@@ -660,3 +660,56 @@ describe('Hiring structure and requisition API', () => {
     expect(after.requisitionsNeedingMatch).toBe(expectedNeedsMatch);
   });
 });
+
+describe('review-round 2 regression tests', () => {
+  it('hidden exports redact single-letter initials in evidence quotes', async () => {
+    const client = await request('/api/hiring/clients', 'POST', { name: 'Round2 Client' });
+    const project = await request('/api/hiring/projects', 'POST', { clientId: client.body.client.id, name: 'Round2 Project' });
+    const vendor = await request('/api/hiring/vendors', 'POST', { name: 'Round2 Vendor' });
+    const jd = await request('/api/hiring/requisitions', 'POST', {
+      projectId: project.body.project.id,
+      title: 'Round2 Engineer',
+      jdText: 'Needs React and Kubernetes. Nice to have: Terraform.',
+    });
+    const resume = 'A.J. Cook\naj.cook@example.test\nSkills: React, Kubernetes, Terraform';
+    const upload = await request('/api/hiring/documents', 'POST', {
+      fileName: 'cook.txt',
+      base64: Buffer.from(resume).toString('base64'),
+      vendorId: vendor.body.vendor.id,
+      requisitionId: jd.body.requisition.id,
+    });
+    expect(upload.response.status).toBe(201);
+    const move = await request(`/api/hiring/submissions/${upload.body.submission.id}`, 'PATCH', { stage: 'shortlisted' });
+    expect(move.response.status).toBe(200);
+    const csvRes = await fetch(`${base}/api/hiring/requisitions/${jd.body.requisition.id}/shortlist.csv?hideNames=1`);
+    expect(csvRes.status).toBe(200);
+    const csv = await csvRes.text();
+    expect(csv).not.toContain('A.J.');
+    expect(csv).not.toContain('Cook');
+    expect(csv).not.toContain('aj.cook@example.test');
+  });
+
+  it('shortlist export works when the JD has no requirements left', async () => {
+    const client = await request('/api/hiring/clients', 'POST', { name: 'Round2b Client' });
+    const project = await request('/api/hiring/projects', 'POST', { clientId: client.body.client.id, name: 'Round2b Project' });
+    const jd = await request('/api/hiring/requisitions', 'POST', {
+      projectId: project.body.project.id,
+      title: 'Round2b Engineer',
+      jdText: 'Needs React.',
+    });
+    expect(jd.body.requisition.requirements.length).toBeGreaterThan(0);
+    const upload = await request('/api/hiring/documents', 'POST', {
+      fileName: 'round2b.txt',
+      base64: Buffer.from('Pat Lane\npat@example.test\nSkills: React').toString('base64'),
+      requisitionId: jd.body.requisition.id,
+    });
+    await request(`/api/hiring/submissions/${upload.body.submission.id}`, 'PATCH', { stage: 'shortlisted' });
+    const cleared = await request(`/api/hiring/requisitions/${jd.body.requisition.id}`, 'PATCH', { requirements: [] });
+    expect(cleared.response.status).toBe(200);
+    const csvRes = await fetch(`${base}/api/hiring/requisitions/${jd.body.requisition.id}/shortlist.csv`);
+    expect(csvRes.status).toBe(200);
+    const csv = await csvRes.text();
+    expect(csv).toContain('Pat Lane');
+    expect(csv).toContain('unknown');
+  });
+});
