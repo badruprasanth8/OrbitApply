@@ -6,22 +6,24 @@ export function extractContacts(text) {
   // font spacing artifacts) — emails never contain spaces, so collapsing
   // whitespace adjacent to the at-sign can only repair, never corrupt
   const source = String(text);
-  // a clean match needs no judgment — trust it outright
-  const clean = source.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
-  const repaired = source.replace(/\s+@/g, '@').replace(/@\s+/g, '@');
-  const candidate = repaired.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
-  // …but a repair can also invent an address from a job-title line like
-  // 'Senior Engineer @ Acme Corp' — that false signal merges distinct people
-  // in decideIdentity, which is far worse than a missed email. so a match that
-  // only exists after repair must prove itself: the local part carries a
-  // non-alpha signal (digit, dot, dash, underscore — real personal addresses
-  // almost always do) or the domain is a known mailbox provider
   const PROVIDERS = /^(gmail|yahoo|hotmail|outlook|icloud|proton|protonmail|aol|live|msn|rediffmail)\./i;
-  const plausible = candidate && (function () {
-    const [local, domain] = candidate.split('@');
-    return /[0-9._-]/.test(local) || PROVIDERS.test(domain);
-  })();
-  const email = clean ?? (plausible ? candidate : null);
+  const lowered = source.toLowerCase();
+  const repaired = source.replace(/\s+@/g, '@').replace(/@\s+/g, '@');
+  // scan in document order — the candidate's own address sits in the header,
+  // referees' and managers' deeper down. a match that also exists verbatim in
+  // the original text needs no judgment; one that only exists after repair
+  // must prove itself, because repair can invent an address from a job-title
+  // line like 'Senior Engineer @ Acme Corp' — a false merge signal, far worse
+  // than a missed email. proof: non-alpha signal in the local part (digit,
+  // dot, dash, underscore — real personal addresses almost always have one)
+  // or a known mailbox provider
+  const email = [...repaired.matchAll(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)]
+    .map((m) => m[0].toLowerCase())
+    .find((candidate) => {
+      if (lowered.includes(candidate)) return true;
+      const [local, domain] = candidate.split('@');
+      return /[0-9._-]/.test(local) || PROVIDERS.test(domain);
+    }) ?? null;
   const phone = [...String(text).matchAll(/\+?\d[\d\s().-]{8,16}\d/g)].map((m) => m[0].replace(/\D/g, ''))
     .find((d) => d.length >= 10 && d.length <= 15);
   return { email, phoneKey: phone ? phone.slice(-10) : null };

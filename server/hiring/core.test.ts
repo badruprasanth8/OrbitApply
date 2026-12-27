@@ -104,6 +104,10 @@ describe('identity', () => {
     expect(extractContacts('Senior Engineer @ Acme Corp since 2019').email).toBeNull();
     expect(extractContacts('Engineer @ example.org').email).toBeNull();
     expect(extractContacts('Contact me\njohn @gmail.com').email).toBe('john@gmail.com');
+    // the candidate's own header email wins even when it needs repair and a
+    // referee's clean address appears deeper in the document
+    const headerWins = extractContacts('Candidate Name\naram010522 @gmail.com\nExperience\nReferences: referee@corp.example');
+    expect(headerWins.email).toBe('aram010522@gmail.com');
     expect(extractContacts('Acme 2019 - 2023').phoneKey).toBeNull();
   });
   it('guesses a name from the first six eligible lines or falls back to the filename', () => {
