@@ -138,8 +138,17 @@ export function computeAtsBreakdown(
         : `${entries.length - dated.length} of ${entries.length} entries lack a parseable date`,
   });
 
+  // hidden sections do not render, so their content cannot count for or against
+  // ATS readiness — measuring hidden bullets would score invisible text and the
+  // advice would target edits that change nothing on the rendered resume
+  const hiddenEarly = new Set(design.hiddenSections ?? []);
+  const experienceVisible = !hiddenEarly.has('experience');
+  const summaryVisible = !hiddenEarly.has('summary');
+
   // 6 — quantified impact bullets
-  const bullets = (profile.experience ?? []).flatMap((e) => (Array.isArray(e.highlights) ? e.highlights : [])).filter((b) => b.trim());
+  const bullets = experienceVisible
+    ? (profile.experience ?? []).flatMap((e) => (Array.isArray(e.highlights) ? e.highlights : [])).filter((b) => b.trim())
+    : [];
   const metricBullets = bullets.filter((b) => METRIC_RE.test(b));
   const metricPct = bullets.length ? Math.round((metricBullets.length / bullets.length) * 100) : 0;
   checks.push({
@@ -147,7 +156,9 @@ export function computeAtsBreakdown(
     label: 'Quantified impact bullets',
     status: bullets.length === 0 ? 'warn' : metricPct >= 40 ? 'pass' : metricPct >= 20 ? 'warn' : 'warn',
     detail: bullets.length === 0
-      ? 'No experience bullets yet — measurable outcomes are the strongest ATS + recruiter signal'
+      ? experienceVisible
+        ? 'No experience bullets yet — measurable outcomes are the strongest ATS + recruiter signal'
+        : 'Experience section is hidden — its bullets are not rendered, so there is no visible impact text to measure'
       : `${metricBullets.length} of ${bullets.length} bullets (${metricPct}%) include a measurable metric — aim for 40%+`,
   });
 
@@ -167,7 +178,7 @@ export function computeAtsBreakdown(
   //     bullets/summary are weighted higher by relevance-ranking parsers.
   //     the corpus is the RENDERED text only — hidden sections are omitted by
   //     the resume renderer, so their text cannot count as visible evidence
-  const hiddenForEvidence = new Set(design.hiddenSections ?? []);
+  const hiddenForEvidence = hiddenEarly;
   const corpusParts: string[] = [];
   if (!hiddenForEvidence.has('summary')) corpusParts.push(profile.summary ?? '');
   if (!hiddenForEvidence.has('experience')) {
@@ -190,12 +201,14 @@ export function computeAtsBreakdown(
   });
 
   // 9 — summary length & substance
-  const summaryLen = (profile.summary ?? '').trim().length;
+  const summaryLen = summaryVisible ? (profile.summary ?? '').trim().length : -1;
   checks.push({
     id: 'summary-substance',
     label: 'Summary substance',
-    status: summaryLen === 0 ? 'fail' : summaryLen < 120 ? 'warn' : summaryLen <= 700 ? 'pass' : 'warn',
-    detail: summaryLen === 0
+    status: summaryLen === -1 ? 'warn' : summaryLen === 0 ? 'fail' : summaryLen < 120 ? 'warn' : summaryLen <= 700 ? 'pass' : 'warn',
+    detail: summaryLen === -1
+      ? 'Summary section is hidden — not measured, and no summary text renders for parsers'
+      : summaryLen === 0
       ? 'No professional summary — the top-of-file block parsers read first is empty'
       : summaryLen < 120
         ? `Summary is ${summaryLen} characters — thin; 200–500 characters with role keywords reads best`

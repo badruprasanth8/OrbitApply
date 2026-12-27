@@ -109,6 +109,32 @@ describe('computeAtsBreakdown — expanded checks', () => {
     expect(hidden.checks.find((c) => c.id === 'keyword-evidence')?.detail).toContain('hidden sections excluded');
   });
 
+  it('hidden experience is neither scored nor targeted by advice', () => {
+    const p = baseProfile({
+      experience: [{ role: 'Eng', company: 'Acme', duration: 'Jan 2020 - Present', highlights: ['did stuff', 'worked on things'] }],
+    });
+    const hiddenDesign = { ...singleColumn, hiddenSections: ['experience'] } as unknown as ResumeDesignConfig;
+    const r = computeAtsBreakdown(p, hiddenDesign);
+    // no advice may target invisible bullets
+    expect(r.improvements.find((i) => i.id === 'quantify-bullets')).toBeUndefined();
+    expect(r.improvements.find((i) => i.id === 'verb-openings')).toBeUndefined();
+    expect(r.improvements.find((i) => i.id === 'trim-long-bullets')).toBeUndefined();
+    // the measurement itself must say why nothing is measured
+    expect(r.checks.find((c) => c.id === 'quantified-impact')?.detail).toContain('hidden');
+    // with experience visible the same profile DOES get bullet advice
+    const visible = computeAtsBreakdown(p, singleColumn);
+    expect(visible.improvements.find((i) => i.id === 'quantify-bullets')).toBeTruthy();
+  });
+
+  it('hidden summary is reported as not measured instead of scored', () => {
+    const hiddenDesign = { ...singleColumn, hiddenSections: ['summary'] } as unknown as ResumeDesignConfig;
+    const r = computeAtsBreakdown(baseProfile(), hiddenDesign);
+    const check = r.checks.find((c) => c.id === 'summary-substance');
+    expect(check?.detail).toContain('hidden');
+    expect(check?.status).toBe('warn');
+    expect(r.improvements.find((i) => i.id === 'write-summary')).toBeUndefined();
+  });
+
   it('no invented content — every improvement cites evidence', () => {
     const r = computeAtsBreakdown(baseProfile({ skills: [], summary: '' }), singleColumn);
     for (const imp of r.improvements) {
