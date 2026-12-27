@@ -84,6 +84,7 @@ function deepMerge(base, override) {
 
 let cached = null;
 let cachedMtime = 0;
+let cachedFile = null;
 
 /** Load (and cache by mtime) the platform config with env interpolation applied. */
 export function loadPlatformConfig() {
@@ -96,7 +97,7 @@ export function loadPlatformConfig() {
     if (!cached) cached = { config: structuredClone(DEFAULTS), missingEnv: [], source: 'defaults' };
     return cached;
   }
-  if (cached && cachedMtime === stat.mtimeMs) return cached;
+  if (cached && cachedMtime === stat.mtimeMs && cachedFile === file) return cached;
   let parsed = {};
   const missing = [];
   try {
@@ -106,11 +107,13 @@ export function loadPlatformConfig() {
   } catch (err) {
     cached = { config: structuredClone(DEFAULTS), missingEnv: [], source: 'defaults', error: String(err) };
     cachedMtime = stat.mtimeMs;
+    cachedFile = file;
     return cached;
   }
   const config = deepMerge(structuredClone(DEFAULTS), parsed);
   cached = { config, missingEnv: missing, source: 'toml', file };
   cachedMtime = stat.mtimeMs;
+  cachedFile = file;
   return cached;
 }
 
