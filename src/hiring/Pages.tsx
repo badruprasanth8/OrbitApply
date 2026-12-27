@@ -857,7 +857,7 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId }: PageProp
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   };
-  const explanationKey = (candidateId: string) => `${requisitionId}:${candidateId}`;
+  const explanationKey = (candidateId: string) => `${requisitionId}:${candidateId}:${hideNames ? 'hidden' : 'named'}`;
   const loadExplanation = async (match: HiringMatch) => {
     const key = explanationKey(match.candidateId);
     setExplanations((current) => ({ ...current, [key]: 'loading' }));
