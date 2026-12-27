@@ -1,3 +1,16 @@
+# resume-scan v1.1.0 — Release Notes
+
+Date: 2026-12-27 · Test gate: **758/758 passing (73 files)**
+
+## Hiring workspace
+
+- Added a dedicated local-first Hiring workspace for clients, projects, teams, JDs, vendors, candidates, submissions, and audit events, backed by an isolated `ORBIT_DATA_DIR/hiring.db`.
+- Added resume intake with text extraction and source-byte SHA-256, conservative identity attachment, and a review queue for possible duplicates.
+- Added deterministic requirement scoring with exact resume-line evidence, separate gate labels and ordering, and matching in both JD-to-candidate and candidate-to-JD directions.
+- Added first-vendor submission ownership with reasoned ownership changes, editable submission stages, candidate and JD management, and shortlist/audit CSV exports.
+- Added Hiring chooser, page navigation, settings and purge controls, evidence review, responsive pages, and keyboard-accessible candidate drawer.
+- Added an idempotent API-based demo seed, Hiring user/API documentation, architecture notes, and seeded match evidence in the README.
+
 # OrbitApply v1.0 — Release Notes
 
 Date: 2026-12-23 · Test gate: **317/317 passing (41 files)** · tsc: clean

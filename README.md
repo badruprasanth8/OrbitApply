@@ -38,6 +38,7 @@ No Docker? `npm ci && npm run build && node server/index.mjs` serves the app on 
 - **Human approval for external effects** — CAPTCHA, OTP, low-confidence fields, final submission, scheduling, and automation state changes pause or require explicit approval.
 - **Measured template system** — reusable JSON design artifacts drive the resume renderer, including FlowCV-inspired measured replicas, multipage sidebar continuation, ATS-friendly text output, and PDF parity validation.
 - **Local-first privacy** — deterministic scoring/editing works offline; Ollama-compatible local inference avoids paid API tokens and keeps career data on the machine.
+- **Hiring workspace** — a separate local workflow for clients, projects, JDs, resume intake, duplicate review, evidence-backed matching, vendor ownership, and shortlist exports.
 
 ## AI capability lanes
 
@@ -57,6 +58,15 @@ No Docker? `npm ci && npm run build && node server/index.mjs` serves the app on 
 | AI platform/admin | capability loader/conformance, subagents, role packs, provider health, undo/redo, replay |
 
 Capabilities that need live scan/portal/workflow context return truthful `evidence required`, `degraded`, or `approval required` outcomes when that context is absent.
+
+## Hiring workspace
+
+The Hiring workspace organizes clients, projects, teams, JDs, candidates, and vendor submissions in a separate local SQLite database.
+Matching is deterministic: scores count explicitly found JD requirements, and each match can show the exact resume line used as evidence.
+Missing requirements are shown as not found; gate failures affect sorting and labels, never automatic rejection.
+Original resume files are not retained, and audit details avoid candidate names, email addresses, and phone numbers.
+
+![Hiring matches with quoted resume evidence](docs/assets/hiring-matches.png)
 
 ## Architecture
 
@@ -140,6 +150,7 @@ CI runs typecheck, the full test suite, template validation, production build, a
 | Document | Contents |
 |---|---|
 | `docs-site/` | Hugo-powered product documentation, setup types, compatibility, security, templates, capabilities |
+| `docs/hiring-workspace.md` | Hiring workspace user guide, scoring rules, data controls, and API |
 | `docs/capability-system.md` | Declarative capability implementation contract |
 | `docs/architecture.md` | Repository/module map |
 | `docs/security-and-privacy.md` | Local trust boundary and privacy implementation |
