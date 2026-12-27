@@ -202,6 +202,54 @@ function matchInsertArgs(input, result) {
   ];
 }
 
+/**
+ * Score every candidate against one requisition and store the results.
+ * Incremental: rows whose document, JD revision, and engine version are all
+ * unchanged are reused, so re-running after an unrelated edit costs nothing.
+ * Returns null when the requisition has no requirements (nothing to score
+ * against) — callers decide whether that is an error or a skip.
+ */
+function runRequisitionMatching(db, requisition) {
+  const requirements = JSON.parse(requisition.requirements);
+  if (!requirements.length) return null;
+  const started = performance.now();
+  const id = requisition.id;
+  const candidates = db.prepare(`SELECT c.id AS candidateId, c.facts, d.id AS documentId, d.text
+    , s.rateAmount AS rateAmount, s.rateCurrency AS rateCurrency, s.ratePeriod AS ratePeriod
+    FROM candidates c JOIN documents d ON d.candidateId = c.id AND d.rowid = (
+      SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+      ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
+    ) LEFT JOIN submissions s ON s.candidateId = c.id AND s.requisitionId = ? AND s.isOwner = 1
+    WHERE c.archivedAt IS NULL`).all(id);
+  const previous = new Map(db.prepare(`SELECT candidateId, documentId, requisitionRevision, engineVersion
+    , gateRank, result FROM matches WHERE requisitionId = ?`).all(id).map((row) => [row.candidateId, row]));
+  const computed = [];
+  const rankUpdates = [];
+  let reused = 0;
+  for (const candidate of candidates) {
+    const cached = previous.get(candidate.candidateId);
+    if (cached && cached.documentId === candidate.documentId
+      && cached.requisitionRevision === requisition.revision && cached.engineVersion === ENGINE_VERSION) {
+      reused += 1;
+      const expectedRank = matchGateRank(JSON.parse(cached.result).gateStatus);
+      if (cached.gateRank !== expectedRank) rankUpdates.push({ candidateId: candidate.candidateId, gateRank: expectedRank });
+      continue;
+    }
+    const input = buildMatchInput(candidate, requisition);
+    computed.push({ input, result: matchResume(input) });
+  }
+  db.transaction(() => {
+    const upsert = db.prepare(MATCH_UPSERT_SQL);
+    for (let index = 0; index < computed.length; index += 500) {
+      for (const row of computed.slice(index, index + 500)) upsert.run(...matchInsertArgs(row.input, row.result));
+    }
+    const updateRank = db.prepare('UPDATE matches SET gateRank = ? WHERE requisitionId = ? AND candidateId = ?');
+    for (const row of rankUpdates) updateRank.run(row.gateRank, id, row.candidateId);
+    audit(db, 'match.run', 'requisition', id, { computed: computed.length, reused, total: candidates.length });
+  })();
+  return { computed: computed.length, reused, total: candidates.length, ms: Math.round(performance.now() - started) };
+}
+
 function findSubmission(db, { candidateId, requisitionId, vendorId = null }) {
   return db.prepare(`SELECT * FROM submissions
     WHERE candidateId = ? AND requisitionId = ? AND IFNULL(vendorId, '') = IFNULL(?, '')`)
@@ -1031,43 +1079,9 @@ export function registerHiringRoutes(app) {
     const db = getHiringDb();
     const requisition = db.prepare('SELECT * FROM requisitions WHERE id = ?').get(id);
     if (!requisition) notFound();
-    const requirements = JSON.parse(requisition.requirements);
-    if (!requirements.length) fail(400, 'no-requirements', 'add at least one requirement before matching');
-    const started = performance.now();
-    const candidates = db.prepare(`SELECT c.id AS candidateId, c.facts, d.id AS documentId, d.text
-      , s.rateAmount AS rateAmount, s.rateCurrency AS rateCurrency, s.ratePeriod AS ratePeriod
-      FROM candidates c JOIN documents d ON d.candidateId = c.id AND d.rowid = (
-        SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
-        ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
-      ) LEFT JOIN submissions s ON s.candidateId = c.id AND s.requisitionId = ? AND s.isOwner = 1
-      WHERE c.archivedAt IS NULL`).all(id);
-    const previous = new Map(db.prepare(`SELECT candidateId, documentId, requisitionRevision, engineVersion
-      , gateRank, result FROM matches WHERE requisitionId = ?`).all(id).map((row) => [row.candidateId, row]));
-    const computed = [];
-    const rankUpdates = [];
-    let reused = 0;
-    for (const candidate of candidates) {
-      const cached = previous.get(candidate.candidateId);
-      if (cached && cached.documentId === candidate.documentId
-        && cached.requisitionRevision === requisition.revision && cached.engineVersion === ENGINE_VERSION) {
-        reused += 1;
-        const expectedRank = matchGateRank(JSON.parse(cached.result).gateStatus);
-        if (cached.gateRank !== expectedRank) rankUpdates.push({ candidateId: candidate.candidateId, gateRank: expectedRank });
-        continue;
-      }
-      const input = buildMatchInput(candidate, requisition);
-      computed.push({ input, result: matchResume(input) });
-    }
-    db.transaction(() => {
-      const upsert = db.prepare(MATCH_UPSERT_SQL);
-      for (let index = 0; index < computed.length; index += 500) {
-        for (const row of computed.slice(index, index + 500)) upsert.run(...matchInsertArgs(row.input, row.result));
-      }
-      const updateRank = db.prepare('UPDATE matches SET gateRank = ? WHERE requisitionId = ? AND candidateId = ?');
-      for (const row of rankUpdates) updateRank.run(row.gateRank, id, row.candidateId);
-      audit(db, 'match.run', 'requisition', id, { computed: computed.length, reused, total: candidates.length });
-    })();
-    res.json({ ok: true, computed: computed.length, reused, total: candidates.length, ms: Math.round(performance.now() - started) });
+    const outcome = runRequisitionMatching(db, requisition);
+    if (!outcome) fail(400, 'no-requirements', 'add at least one requirement before matching');
+    res.json({ ok: true, ...outcome });
   }));
 
   app.get('/api/hiring/requisitions/:id/matches', route('list requisition matches', (req, res) => {
@@ -1244,10 +1258,17 @@ export function registerHiringRoutes(app) {
         .run(id, data.projectId, data.teamId ?? null, data.title, data.jdText, data.openings ?? 1, JSON.stringify(requirements), timestamp, timestamp);
       audit(db, 'requisition.create', 'requisition', id, { fields: Object.keys(data) });
     })();
+    // realtime matching: a newly created JD scores the whole pool immediately,
+    // so the matches table and cockpit have results the moment the recruiter
+    // navigates to them — no manual 'run matching' step. skipped quietly when
+    // requirement extraction found nothing to score against.
+    const created = db.prepare('SELECT * FROM requisitions WHERE id = ?').get(id);
+    const matching = runRequisitionMatching(db, created);
     res.status(201).json({
       ok: true,
-      requisition: { ...db.prepare('SELECT * FROM requisitions WHERE id = ?').get(id), requirements, gates: {} },
+      requisition: { ...created, requirements, gates: {} },
       suggested: true,
+      ...(matching ? { matching } : {}),
     });
   }));
 
@@ -1308,6 +1329,14 @@ export function registerHiringRoutes(app) {
       })();
     }
     const row = db.prepare('SELECT * FROM requisitions WHERE id = ?').get(id);
-    res.json({ ok: true, requisition: { ...row, requirements: JSON.parse(row.requirements), gates: JSON.parse(row.gates) } });
+    // a revision bump invalidates every cached score — recompute now so the
+    // matches table, cockpit, and staleness warnings never show a stale pool
+    // as if it were current
+    const matching = bumpsRevision ? runRequisitionMatching(db, row) : null;
+    res.json({
+      ok: true,
+      requisition: { ...row, requirements: JSON.parse(row.requirements), gates: JSON.parse(row.gates) },
+      ...(matching ? { matching } : {}),
+    });
   }));
 }

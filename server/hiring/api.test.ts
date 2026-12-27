@@ -297,11 +297,14 @@ describe('Hiring structure and requisition API', () => {
       }
     }
 
-    await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', {
+    // editing requirements auto-recomputes the pool in the PATCH itself —
+    // matches are never stale after an edit, and a manual re-run reuses everything
+    const patched = await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', {
       requirements: [{ skill: 'React', level: 'must' }, { skill: 'Terraform', level: 'nice' }, { skill: 'Kafka', level: 'nice' }],
     });
-    expect((await request(`/api/hiring/requisitions/${jd.id}/matches`)).body.fresh).toBe(false);
-    expect((await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST')).body.computed).toBe(3);
+    expect(patched.body.matching).toMatchObject({ computed: 3 });
+    expect((await request(`/api/hiring/requisitions/${jd.id}/matches`)).body.fresh).toBe(true);
+    expect((await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST')).body.computed).toBe(0);
   });
 
   it('ranks unknown candidates above lower-scoring passing candidates and filters exact gate status', async () => {
