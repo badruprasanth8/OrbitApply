@@ -5,8 +5,23 @@ export function extractContacts(text) {
   // pdf text extraction often inserts whitespace around the @ (proportional
   // font spacing artifacts) — emails never contain spaces, so collapsing
   // whitespace adjacent to the at-sign can only repair, never corrupt
-  const repaired = String(text).replace(/\s+@/g, '@').replace(/@\s+/g, '@');
-  const email = repaired.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
+  const source = String(text);
+  // a clean match needs no judgment — trust it outright
+  const clean = source.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
+  const repaired = source.replace(/\s+@/g, '@').replace(/@\s+/g, '@');
+  const candidate = repaired.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
+  // …but a repair can also invent an address from a job-title line like
+  // 'Senior Engineer @ Acme Corp' — that false signal merges distinct people
+  // in decideIdentity, which is far worse than a missed email. so a match that
+  // only exists after repair must prove itself: the local part carries a
+  // non-alpha signal (digit, dot, dash, underscore — real personal addresses
+  // almost always do) or the domain is a known mailbox provider
+  const PROVIDERS = /^(gmail|yahoo|hotmail|outlook|icloud|proton|protonmail|aol|live|msn|rediffmail)\./i;
+  const plausible = candidate && (function () {
+    const [local, domain] = candidate.split('@');
+    return /[0-9._-]/.test(local) || PROVIDERS.test(domain);
+  })();
+  const email = clean ?? (plausible ? candidate : null);
   const phone = [...String(text).matchAll(/\+?\d[\d\s().-]{8,16}\d/g)].map((m) => m[0].replace(/\D/g, ''))
     .find((d) => d.length >= 10 && d.length <= 15);
   return { email, phoneKey: phone ? phone.slice(-10) : null };

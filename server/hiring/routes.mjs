@@ -1368,8 +1368,20 @@ export function registerHiringRoutes(app) {
     const row = db.prepare('SELECT * FROM requisitions WHERE id = ?').get(id);
     // a revision bump invalidates every cached score — recompute now so the
     // matches table, cockpit, and staleness warnings never show a stale pool
-    // as if it were current
-    const matching = bumpsRevision ? runRequisitionMatching(db, row) : null;
+    // as if it were current. when the edit removes the last requirement the
+    // scores become meaningless entirely: delete them rather than leave
+    // fabricated-looking rows behind
+    let matching = null;
+    if (bumpsRevision) {
+      if (JSON.parse(row.requirements).length) {
+        matching = runRequisitionMatching(db, row);
+      } else {
+        db.transaction(() => {
+          db.prepare('DELETE FROM matches WHERE requisitionId = ?').run(id);
+          audit(db, 'match.clear', 'requisition', id, { reason: 'requirements-removed' });
+        })();
+      }
+    }
     res.json({
       ok: true,
       requisition: { ...row, requirements: JSON.parse(row.requirements), gates: JSON.parse(row.gates) },

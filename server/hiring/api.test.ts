@@ -309,6 +309,23 @@ describe('Hiring structure and requisition API', () => {
     expect((await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST')).body.computed).toBe(0);
   });
 
+  it('clears match rows when the last requirement is removed', async () => {
+    const suffix = Date.now();
+    const client = (await request('/api/hiring/clients', 'POST', { name: `Clear Client ${suffix}` })).body.client;
+    const project = (await request('/api/hiring/projects', 'POST', { clientId: client.id, name: 'Clear Project' })).body.project;
+    const jd = (await request('/api/hiring/requisitions', 'POST', {
+      projectId: project.id, title: 'Clear Engineer', jdText: 'React and TypeScript engineer.',
+    })).body.requisition;
+    const upload = await request('/api/hiring/documents', 'POST', {
+      fileName: 'clear-candidate.txt',
+      base64: Buffer.from(`Clear Candidate\nclear-${suffix}@example.test\nSkills: React, TypeScript`).toString('base64'),
+    });
+    const countFor = () => getHiringDb().prepare('SELECT count(*) AS count FROM matches WHERE requisitionId = ? AND candidateId = ?').get(jd.id, upload.body.candidateId).count;
+    expect(countFor()).toBe(1);
+    await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', { requirements: [] });
+    expect(countFor()).toBe(0);
+  });
+
   it('ranks unknown candidates above lower-scoring passing candidates and filters exact gate status', async () => {
     getHiringDb().prepare('DELETE FROM candidates').run();
     const suffix = Date.now();

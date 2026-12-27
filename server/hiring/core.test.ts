@@ -94,11 +94,28 @@ describe('identity', () => {
     // pdf extraction artifacts insert whitespace around the at-sign — the exact
     // shape observed in a real extracted resume (aram010522 @gmail.com)
     expect(extractContacts('Name\naram010522 @gmail.com\nCity').email).toBe('aram010522@gmail.com');
-    expect(extractContacts('Name\nuser@ example.com').email).toBe('user@example.com');
+    // repair-only matches must prove themselves: pure-alpha local parts on
+    // unknown domains stay null (a missed email degrades to review queue —
+    // safe; a false email merges distinct people — unsafe)
+    expect(extractContacts('Name\nuser@ example.com').email).toBeNull();
+    expect(extractContacts('Name\nuser-2@ example.com').email).toBe('user-2@example.com');
+    // …but a job-title at-sign must not become an email — that false signal
+    // would merge distinct people in identity resolution
+    expect(extractContacts('Senior Engineer @ Acme Corp since 2019').email).toBeNull();
+    expect(extractContacts('Engineer @ example.org').email).toBeNull();
+    expect(extractContacts('Contact me\njohn @gmail.com').email).toBe('john@gmail.com');
     expect(extractContacts('Acme 2019 - 2023').phoneKey).toBeNull();
   });
   it('guesses a name from the first six eligible lines or falls back to the filename', () => {
     expect(guessName('Resume Profile\nAsha Rao\nSkills: React', 'candidate.txt')).toBe('Asha Rao');
     expect(guessName('Senior2025\nContact: a@b.com', 'asha_rao-final.pdf')).toBe('asha rao final');
+  });
+
+
+  it('does not throw on requirement names that shadow Object members', () => {
+    // 'constructor' reads Object.prototype.constructor off a plain object —
+    // spreading it used to kill the whole matching run
+    expect(() => findEvidence('Skills: construction, contractor\nBuilt things', 'Constructor')).not.toThrow();
+    expect(() => findEvidence('text', 'toString')).not.toThrow();
   });
 });
