@@ -857,13 +857,15 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId }: PageProp
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   };
+  const explanationKey = (candidateId: string) => `${requisitionId}:${candidateId}`;
   const loadExplanation = async (match: HiringMatch) => {
-    setExplanations((current) => ({ ...current, [match.candidateId]: 'loading' }));
+    const key = explanationKey(match.candidateId);
+    setExplanations((current) => ({ ...current, [key]: 'loading' }));
     try {
-      const result = await hiringRequest<{ explanation: MatchExplanation }>(`/requisitions/${encodeURIComponent(requisitionId)}/explain/${encodeURIComponent(match.candidateId)}`, hiringJson('POST'));
-      setExplanations((current) => ({ ...current, [match.candidateId]: result.explanation }));
+      const result = await hiringRequest<{ explanation: MatchExplanation }>(`/requisitions/${encodeURIComponent(requisitionId)}/explain/${encodeURIComponent(match.candidateId)}${hideNames ? '?hideNames=1' : ''}`, hiringJson('POST'));
+      setExplanations((current) => ({ ...current, [key]: result.explanation }));
     } catch {
-      setExplanations((current) => ({ ...current, [match.candidateId]: 'error' }));
+      setExplanations((current) => ({ ...current, [key]: 'error' }));
     }
   };
 
@@ -927,16 +929,16 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId }: PageProp
               <div className="mb-3 rounded border border-[#E2E8F0] bg-white p-3">
                 <div className="mb-1 flex items-center gap-2">
                   <p className="text-xs font-semibold text-[#475569]">Why this score</p>
-                  {explanations[match.candidateId] && explanations[match.candidateId] !== 'loading' && explanations[match.candidateId] !== 'error' && (
-                    <span className={`rounded px-2 py-0.5 text-xs ${(explanations[match.candidateId] as MatchExplanation).source === 'llm' ? 'bg-emerald-50 text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>
-                      {(explanations[match.candidateId] as MatchExplanation).source === 'llm' ? 'AI-written, evidence-checked' : 'Rule-based'}
+                  {explanations[explanationKey(match.candidateId)] && explanations[explanationKey(match.candidateId)] !== 'loading' && explanations[explanationKey(match.candidateId)] !== 'error' && (
+                    <span className={`rounded px-2 py-0.5 text-xs ${(explanations[explanationKey(match.candidateId)] as MatchExplanation).source === 'llm' ? 'bg-emerald-50 text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>
+                      {(explanations[explanationKey(match.candidateId)] as MatchExplanation).source === 'llm' ? 'AI-written, evidence-checked' : 'Rule-based'}
                     </span>
                   )}
                 </div>
-                {!explanations[match.candidateId] && <button type="button" className={buttonClass} onClick={() => void loadExplanation(match)}>Explain in plain language</button>}
-                {explanations[match.candidateId] === 'loading' && <p className="flex items-center gap-2 text-sm text-[#475569]"><HiringIcon name="busy" />Writing explanation…</p>}
-                {explanations[match.candidateId] === 'error' && <p className="text-sm text-[#B91C1C]">Could not write an explanation — the evidence below still shows exactly what was found.</p>}
-                {explanations[match.candidateId] && explanations[match.candidateId] !== 'loading' && explanations[match.candidateId] !== 'error' && (() => { const ex = explanations[match.candidateId] as MatchExplanation; return <>
+                {!explanations[explanationKey(match.candidateId)] && <button type="button" className={buttonClass} onClick={() => void loadExplanation(match)}>Explain in plain language</button>}
+                {explanations[explanationKey(match.candidateId)] === 'loading' && <p className="flex items-center gap-2 text-sm text-[#475569]"><HiringIcon name="busy" />Writing explanation…</p>}
+                {explanations[explanationKey(match.candidateId)] === 'error' && <p className="text-sm text-[#B91C1C]">Could not write an explanation — the evidence below still shows exactly what was found.</p>}
+                {explanations[explanationKey(match.candidateId)] && explanations[explanationKey(match.candidateId)] !== 'loading' && explanations[explanationKey(match.candidateId)] !== 'error' && (() => { const ex = explanations[explanationKey(match.candidateId)] as MatchExplanation; return <>
                   <p className="text-sm">{ex.summary}</p>
                   {ex.llmError && <p className="mt-1 text-xs text-[#B45309]">AI explanation unavailable, showing exact matcher facts instead.</p>}
                   {ex.gaps.length > 0 && <p className="mt-1 text-sm text-[#475569]">Gaps: {ex.gaps.join(', ')}</p>}
