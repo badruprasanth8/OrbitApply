@@ -6,9 +6,19 @@
   <img src="docs/assets/brand/resume-scan-social.png" alt="resume-scan — local-first AI resume scanning and trusted job application workflows" width="720" />
 </p>
 
-**resume-scan** is an open-core, local-first AI resume and job-application workspace. It parses resumes locally, measures ATS readiness, renders professional templates, tailors applications against real job descriptions, and assists with portal workflows without silently submitting anything or inventing career facts.
+**resume-scan** is an open-source, local-first AI resume and job-application workspace. It parses resumes locally, measures ATS readiness, renders professional templates, tailors applications against real job descriptions, and assists with portal workflows without silently submitting anything or inventing career facts.
 
 The repository was formerly developed under the name OrbitApply; **resume-scan** is the product/public brand.
+
+## Quick start
+
+```bash
+git clone https://github.com/badruprasanth8/resume-scan.git
+cd resume-scan
+docker compose up -d   # → http://localhost:5173
+```
+
+No Docker? `npm ci && npm run build && node server/index.mjs` serves the app on `http://127.0.0.1:4177`. Full setup types (desktop, offline, extension) are below.
 
 ## Screenshots
 
@@ -138,3 +148,7 @@ CI runs typecheck, the full test suite, template validation, production build, a
 ## Honesty boundaries
 
 resume-scan is not a “guaranteed interview” product. It does not claim employer-side ATS scores, fabricate market demand, bypass application controls, auto-submit without review, or treat deterministic fallback output as model-generated AI. Those boundaries are product features, not missing polish.
+
+## License
+
+resume-scan is open source under the [EPL-2.0](LICENSE) (Eclipse Public License 2.0). Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for the DCO sign-off workflow, and [SECURITY.md](SECURITY.md) for vulnerability reporting.
