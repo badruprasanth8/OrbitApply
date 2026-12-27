@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type Fo
 import { downloadHiringCsv, hiringJson, hiringRequest } from './api';
 import { HiringIcon } from './icons';
 import type {
-  Candidate, Client, Gates, HiringAudit, HiringList, HiringMatch, HiringPage, HiringStatus,
+  Candidate, Client, Gates, HiringAudit, HiringList, HiringMatch, HiringPage, HiringStatus, MatchExplanation,
   Project, Requisition, Requirement, Submission, Team, Vendor,
 } from './types';
 
@@ -804,6 +804,7 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId }: PageProp
   const [total, setTotal] = useState(0);
   const [cursor, setCursor] = useState<string | null>(null);
   const [expanded, setExpanded] = useState('');
+  const [explanations, setExplanations] = useState<Record<string, MatchExplanation | 'loading' | 'error'>>({});
   const [submitVendor, setSubmitVendor] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -856,6 +857,18 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId }: PageProp
     } catch (cause) { setError((cause as Error).message); }
     finally { setBusy(false); }
   };
+  const explanationKey = (candidateId: string) => `${requisitionId}:${candidateId}:${hideNames ? 'hidden' : 'named'}`;
+  const loadExplanation = async (match: HiringMatch) => {
+    const key = explanationKey(match.candidateId);
+    setExplanations((current) => ({ ...current, [key]: 'loading' }));
+    try {
+      const result = await hiringRequest<{ explanation: MatchExplanation }>(`/requisitions/${encodeURIComponent(requisitionId)}/explain/${encodeURIComponent(match.candidateId)}${hideNames ? '?hideNames=1' : ''}`, hiringJson('POST'));
+      setExplanations((current) => ({ ...current, [key]: result.explanation }));
+    } catch {
+      setExplanations((current) => ({ ...current, [key]: 'error' }));
+    }
+  };
+
   const updateStage = async (match: HiringMatch, nextStage: Submission['stage']) => {
     if (!match.submission) return;
     try {
@@ -913,6 +926,24 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId }: PageProp
               <td className="p-2"><button type="button" aria-label={`Open evidence for ${hideNames ? 'candidate' : match.displayName}`} className={buttonClass} aria-expanded={expanded === match.candidateId} onClick={() => setExpanded((current) => current === match.candidateId ? '' : match.candidateId)}><HiringIcon name="open" /></button></td>
             </tr>
             {expanded === match.candidateId && <tr className="border-b border-[#E2E8F0]"><td colSpan={7} className="bg-[#F8FAFC] p-3">
+              <div className="mb-3 rounded border border-[#E2E8F0] bg-white p-3">
+                <div className="mb-1 flex items-center gap-2">
+                  <p className="text-xs font-semibold text-[#475569]">Why this score</p>
+                  {explanations[explanationKey(match.candidateId)] && explanations[explanationKey(match.candidateId)] !== 'loading' && explanations[explanationKey(match.candidateId)] !== 'error' && (
+                    <span className={`rounded px-2 py-0.5 text-xs ${(explanations[explanationKey(match.candidateId)] as MatchExplanation).source === 'llm' ? 'bg-emerald-50 text-[#047857]' : 'bg-[#F1F5F9] text-[#475569]'}`}>
+                      {(explanations[explanationKey(match.candidateId)] as MatchExplanation).source === 'llm' ? 'AI-written, evidence-checked' : 'Rule-based'}
+                    </span>
+                  )}
+                </div>
+                {!explanations[explanationKey(match.candidateId)] && <button type="button" className={buttonClass} onClick={() => void loadExplanation(match)}>Explain in plain language</button>}
+                {explanations[explanationKey(match.candidateId)] === 'loading' && <p className="flex items-center gap-2 text-sm text-[#475569]"><HiringIcon name="busy" />Writing explanation…</p>}
+                {explanations[explanationKey(match.candidateId)] === 'error' && <p className="text-sm text-[#B91C1C]">Could not write an explanation — the evidence below still shows exactly what was found.</p>}
+                {explanations[explanationKey(match.candidateId)] && explanations[explanationKey(match.candidateId)] !== 'loading' && explanations[explanationKey(match.candidateId)] !== 'error' && (() => { const ex = explanations[explanationKey(match.candidateId)] as MatchExplanation; return <>
+                  <p className="text-sm">{ex.summary}</p>
+                  {ex.llmError && <p className="mt-1 text-xs text-[#B45309]">AI explanation unavailable, showing exact matcher facts instead.</p>}
+                  {ex.gaps.length > 0 && <p className="mt-1 text-sm text-[#475569]">Gaps: {ex.gaps.join(', ')}</p>}
+                </>; })()}
+              </div>
               {match.items.filter((item) => item.evidence.length).map((item) => <div key={item.skill} className="mb-2"><p className="text-xs font-semibold text-[#475569]">{item.skill}</p>{item.evidence.map((evidence) => <p key={`${item.skill}-${evidence.line}`} className="flex gap-2 text-sm"><HiringIcon name="evidence" /><span>Line {evidence.line}: “{evidence.quote}”</span></p>)}</div>)}
               {match.notFound.length > 0 && <p className="text-sm text-[#475569]">Not found in this resume: {match.notFound.join(', ')}</p>}
             </td></tr>}
