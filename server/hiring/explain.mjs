@@ -82,10 +82,13 @@ export function buildRulesExplanation({ score, items = [], notFound = [], gates 
   }
   const failedGates = (gates ?? []).filter((g) => g.status === 'fail');
   const unknownGates = (gates ?? []).filter((g) => g.status === 'unknown');
-  if (failedGates.length > 0) {
-    parts.push(`Failed checks: ${failedGates.map((g) => g.label ?? g.type).join('; ')}.`);
-  } else if (unknownGates.length > 0) {
-    parts.push(`Some checks could not be verified from the information entered: ${unknownGates.map((g) => g.label ?? g.type).join('; ')}.`);
+  const gateNames = (list) => list.map((g) => g.label || g.type).filter(Boolean);
+  const failedNames = gateNames(failedGates);
+  const unknownNames = gateNames(unknownGates);
+  if (failedNames.length > 0) {
+    parts.push(`Failed checks: ${failedNames.join('; ')}.`);
+  } else if (unknownNames.length > 0) {
+    parts.push(`Some checks could not be verified from the information entered: ${unknownNames.join('; ')}.`);
   }
   parts.push('Every claim above is tied to a quoted line from the resume — nothing is inferred beyond the text.');
   return {
@@ -131,7 +134,14 @@ export async function explainMatch({ score, items = [], notFound = [], gates = [
 
   let llm;
   try {
-    llm = await chat(messages, { jsonMode: true, maxTokens: 600, timeoutMs: 25000 });
+    llm = await chat(messages, {
+      jsonMode: true,
+      maxTokens: 380,
+      // local CPU inference (qwen2.5:1.5b) generates ~10 tok/s — a hard
+      // 25s abort made the AI explanation unreachable offline. Configurable
+      // for faster hosted providers.
+      timeoutMs: Number(process.env.RESUMESCAN_EXPLAIN_TIMEOUT_MS) || 120000,
+    });
   } catch {
     return fallback();
   }
