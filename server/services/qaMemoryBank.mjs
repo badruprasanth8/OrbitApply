@@ -69,9 +69,24 @@ function migrateJsonToSqlite() {
     const insert = db.prepare(`INSERT OR IGNORE INTO screening_qa_memory
       (id, questionText, normalizedText, embeddingBlob, answerText, category, usageCount, createdAt, updatedAt)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    // The same question may already live in SQLite under a different id —
+    // both stores accumulated answers independently while the fallback was
+    // active. Keep only the more recently updated answer per normalized
+    // question; otherwise lookup order, not correctness, decides which
+    // version autofills.
+    const findByNorm = db.prepare('SELECT id, updatedAt FROM screening_qa_memory WHERE normalizedText = ?');
+    const deleteById = db.prepare('DELETE FROM screening_qa_memory WHERE id = ?');
     let imported = 0;
     for (const row of entries.map(deserializeRow)) {
       if (!row?.id) continue;
+      if (row.normalizedText) {
+        const dup = findByNorm.get(row.normalizedText);
+        if (dup && dup.id !== row.id) {
+          const jsonIsNewer = String(row.updatedAt ?? '') > String(dup.updatedAt ?? '');
+          if (!jsonIsNewer) continue;
+          deleteById.run(dup.id);
+        }
+      }
       insert.run(row.id, row.questionText ?? null, row.normalizedText ?? null,
         row.embeddingBlob ?? null, row.answerText ?? null, row.category ?? null,
         row.usageCount ?? 1, row.createdAt ?? null, row.updatedAt ?? null);
