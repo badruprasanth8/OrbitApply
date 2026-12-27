@@ -3,6 +3,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { ensureAssets, getAssetStatus } = require('./assetDownloader.cjs');
 const { initTrayControlCenter } = require('./trayControlPanel.cjs');
+const { migrateLegacyUserData } = require('./userDataMigration.cjs');
 const { execFile } = require('node:child_process');
 
 const DEV_SERVER_URL = 'http://localhost:5173';
@@ -219,6 +220,11 @@ ipcMain.handle('orbit:asset-status', async () => {
 });
 
 app.whenReady().then(async () => {
+  try {
+    migrateLegacyUserData({ appDataDir: app.getPath('appData'), userDataDir: app.getPath('userData') });
+  } catch (err) {
+    console.error('legacy user-data migration failed', err);
+  }
   await bootServiceManager();
   // packaged mode: the tray service manager owns the core child (log capture,
   // restart control) — no separate fire-and-forget spawn. dev mode: the dev
