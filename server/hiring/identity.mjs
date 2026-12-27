@@ -2,7 +2,11 @@ export const nameKey = (name) => String(name ?? '').normalize('NFKD').replace(/\
   .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
 
 export function extractContacts(text) {
-  const email = String(text).match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
+  // pdf text extraction often inserts whitespace around the @ (proportional
+  // font spacing artifacts) — emails never contain spaces, so collapsing
+  // whitespace adjacent to the at-sign can only repair, never corrupt
+  const repaired = String(text).replace(/\s+@/g, '@').replace(/@\s+/g, '@');
+  const email = repaired.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
   const phone = [...String(text).matchAll(/\+?\d[\d\s().-]{8,16}\d/g)].map((m) => m[0].replace(/\D/g, ''))
     .find((d) => d.length >= 10 && d.length <= 15);
   return { email, phoneKey: phone ? phone.slice(-10) : null };

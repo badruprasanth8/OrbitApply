@@ -91,6 +91,10 @@ describe('identity', () => {
   });
   it('reads contacts and ignores year ranges', () => {
     expect(extractContacts('A@X.com\n+91 98765 43210')).toEqual({ email: 'a@x.com', phoneKey: '9876543210' });
+    // pdf extraction artifacts insert whitespace around the at-sign — the exact
+    // shape observed in a real extracted resume (aram010522 @gmail.com)
+    expect(extractContacts('Name\naram010522 @gmail.com\nCity').email).toBe('aram010522@gmail.com');
+    expect(extractContacts('Name\nuser@ example.com').email).toBe('user@example.com');
     expect(extractContacts('Acme 2019 - 2023').phoneKey).toBeNull();
   });
   it('guesses a name from the first six eligible lines or falls back to the filename', () => {
