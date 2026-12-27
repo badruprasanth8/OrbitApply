@@ -52,11 +52,63 @@ function openDb() {
 // the bank stays functional instead of 500ing every qa-memory endpoint.
 let backend = null;
 
+// One-shot import for upgrades from builds where the native binding was
+// unavailable: answers written to the JSON fallback must not become
+// invisible when SQLite starts loading. Runs once — the JSON file is
+// renamed afterwards so the import never repeats.
+function migrateJsonToSqlite() {
+  try {
+    if (!fs.existsSync(JSON_FILE)) return;
+    const raw = JSON.parse(fs.readFileSync(JSON_FILE, 'utf8'));
+    const entries = raw.entries ?? [];
+    if (entries.length === 0) return;
+    const db = openDb();
+    // No "table already has rows" gate: an interrupted import must resume on
+    // the next boot. INSERT OR IGNORE makes each row idempotent, so the only
+    // completion signal is the file rename after every row is in.
+    const insert = db.prepare(`INSERT OR IGNORE INTO screening_qa_memory
+      (id, questionText, normalizedText, embeddingBlob, answerText, category, usageCount, createdAt, updatedAt)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+    // The same question may already live in SQLite under a different id —
+    // both stores accumulated answers independently. The JSON copy always
+    // reflects the later era: it was written while SQLite was unreachable,
+    // i.e. after every SQLite-era answer. So on conflict the JSON answer
+    // text wins — updatedAt is useless as a freshness signal here because
+    // incrementUsage bumps it for mere autofill reuse of a stale answer.
+    // The SQLite row is not wasted though: if the JSON row never got an
+    // embedding (offline era), the migrated row inherits the SQLite one so
+    // paraphrase matching keeps working.
+    const findByNorm = db.prepare('SELECT id, embeddingBlob FROM screening_qa_memory WHERE normalizedText = ?');
+    const deleteById = db.prepare('DELETE FROM screening_qa_memory WHERE id = ?');
+    let imported = 0;
+    for (const row of entries.map(deserializeRow)) {
+      if (!row?.id) continue;
+      if (row.normalizedText) {
+        const dup = findByNorm.get(row.normalizedText);
+        if (dup && dup.id !== row.id) {
+          if (!row.embeddingBlob && dup.embeddingBlob) row.embeddingBlob = dup.embeddingBlob;
+          deleteById.run(dup.id);
+        }
+      }
+      insert.run(row.id, row.questionText ?? null, row.normalizedText ?? null,
+        row.embeddingBlob ?? null, row.answerText ?? null, row.category ?? null,
+        row.usageCount ?? 1, row.createdAt ?? null, row.updatedAt ?? null);
+      imported += 1;
+    }
+    db.close();
+    fs.renameSync(JSON_FILE, `${JSON_FILE}.migrated-backup`);
+    if (imported > 0) console.log(`[qa-memory] migrated ${imported} answer(s) from JSON fallback into SQLite`);
+  } catch (err) {
+    console.warn('[qa-memory] JSON-to-SQLite migration skipped:', err?.message ?? err);
+  }
+}
+
 function storage() {
   if (!backend) {
     try {
       openDb().close();
       backend = 'sqlite';
+      migrateJsonToSqlite();
     } catch {
       backend = 'json';
     }
