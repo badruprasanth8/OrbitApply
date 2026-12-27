@@ -2,7 +2,54 @@ export const nameKey = (name) => String(name ?? '').normalize('NFKD').replace(/\
   .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
 
 export function extractContacts(text) {
-  const email = String(text).match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
+  // pdf text extraction often inserts whitespace around the @ (proportional
+  // font spacing artifacts) — emails never contain spaces, so collapsing
+  // whitespace adjacent to the at-sign can only repair, never corrupt
+  const source = String(text);
+  const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+  const PROVIDERS = /^(gmail|yahoo|hotmail|outlook|icloud|proton|protonmail|aol|live|msn|rediffmail)\./i;
+  // pdf extraction inserts whitespace around the @ of real addresses — but a
+  // global regex repair destroys token boundaries and invents addresses from
+  // headlines like 'Co-Founder @ acme.io' (each review round found a new
+  // shape). so repair is token-based: for every whitespace-adjacent @, the
+  // local part must be the maximal contiguous email-char run ending exactly
+  // at the gap and the domain the maximal run starting exactly after it.
+  // 'Senior Engineer @ Acme Corp' fails because 'Acme' has no TLD; a run
+  // containing a second @ fails the domain charset, so no scan position is
+  // ever consumed and a following intact email is never hidden
+  const candidates = [];
+  for (const m of source.matchAll(new RegExp(EMAIL_RE, 'gi'))) {
+    candidates.push({ at: m.index, value: m[0].toLowerCase(), clean: true });
+  }
+  for (const m of source.matchAll(/@/g)) {
+    const before = source.slice(0, m.index);
+    const after = source.slice(m.index + 1);
+    if (!/\s$/.test(before) && !/^\s/.test(after)) continue; // intact — already collected
+    const local = before.replace(/\s+$/, '').match(/([A-Z0-9._%+-]+)$/i)?.[1];
+    const domain = after.replace(/^\s+/, '').match(/^([A-Z0-9][A-Z0-9.-]*\.[A-Z]{2,})/i)?.[1];
+    if (!local || !domain) continue;
+    const value = `${local}@${domain}`.toLowerCase();
+    candidates.push({ at: m.index - local.length, value, clean: false });
+  }
+  // scan in document order — the candidate's own address sits in the header,
+  // referees' and managers' deeper down. intact matches need no judgment; a
+  // repaired one must still prove itself, because even token-exact repair can
+  // coincidence-match a headline like 'ceo-fio @ acme.io': the local part
+  // must carry a non-alpha signal (digit, dot, dash, underscore — real
+  // personal addresses almost always have one) or use a known mailbox
+  // provider. a missed email degrades to the review queue (safe); a false one
+  // merges distinct people (unsafe)
+  const email = candidates
+    .sort((a, b) => a.at - b.at)
+    .find((c) => {
+      if (c.clean) return true;
+      const [local, domain] = c.value.split('@');
+      // hyphen deliberately excluded: hyphenated words are everywhere in
+      // English headlines ('Co-Founder @ acme.io'), so a hyphen proves
+      // nothing. digits, dots, underscores do — headlines don't look like
+      // that, personal addresses do
+      return /[0-9._]/.test(local) || PROVIDERS.test(domain);
+    })?.value ?? null;
   const phone = [...String(text).matchAll(/\+?\d[\d\s().-]{8,16}\d/g)].map((m) => m[0].replace(/\D/g, ''))
     .find((d) => d.length >= 10 && d.length <= 15);
   return { email, phoneKey: phone ? phone.slice(-10) : null };

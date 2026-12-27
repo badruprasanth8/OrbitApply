@@ -274,8 +274,10 @@ describe('Hiring structure and requisition API', () => {
         fileName: `${candidate.name.replaceAll(' ', '-')}.txt`,
         base64: Buffer.from(`${candidate.name}\n${candidate.email}\nSkills: ${candidate.skills}\nExperienced engineer with a long record of product delivery.`).toString('base64'),
       })));
+    // uploads auto-matched against every open JD — manual runs reuse everything
+    for (const upload of created) expect(upload.body.matchedRequisitions).toBeGreaterThan(0);
     const run = await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
-    expect(run.body).toMatchObject({ computed: 3, reused: 0, total: 3 });
+    expect(run.body).toMatchObject({ computed: 0, reused: 3, total: 3 });
     const cached = await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
     expect(cached.body).toMatchObject({ computed: 0, reused: 3, total: 3 });
 
@@ -297,11 +299,31 @@ describe('Hiring structure and requisition API', () => {
       }
     }
 
-    await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', {
+    // editing requirements auto-recomputes the pool in the PATCH itself —
+    // matches are never stale after an edit, and a manual re-run reuses everything
+    const patched = await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', {
       requirements: [{ skill: 'React', level: 'must' }, { skill: 'Terraform', level: 'nice' }, { skill: 'Kafka', level: 'nice' }],
     });
-    expect((await request(`/api/hiring/requisitions/${jd.id}/matches`)).body.fresh).toBe(false);
-    expect((await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST')).body.computed).toBe(3);
+    expect(patched.body.matching).toMatchObject({ computed: 3 });
+    expect((await request(`/api/hiring/requisitions/${jd.id}/matches`)).body.fresh).toBe(true);
+    expect((await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST')).body.computed).toBe(0);
+  });
+
+  it('clears match rows when the last requirement is removed', async () => {
+    const suffix = Date.now();
+    const client = (await request('/api/hiring/clients', 'POST', { name: `Clear Client ${suffix}` })).body.client;
+    const project = (await request('/api/hiring/projects', 'POST', { clientId: client.id, name: 'Clear Project' })).body.project;
+    const jd = (await request('/api/hiring/requisitions', 'POST', {
+      projectId: project.id, title: 'Clear Engineer', jdText: 'React and TypeScript engineer.',
+    })).body.requisition;
+    const upload = await request('/api/hiring/documents', 'POST', {
+      fileName: 'clear-candidate.txt',
+      base64: Buffer.from(`Clear Candidate\nclear-${suffix}@example.test\nSkills: React, TypeScript`).toString('base64'),
+    });
+    const countFor = () => getHiringDb().prepare('SELECT count(*) AS count FROM matches WHERE requisitionId = ? AND candidateId = ?').get(jd.id, upload.body.candidateId).count;
+    expect(countFor()).toBe(1);
+    await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', { requirements: [] });
+    expect(countFor()).toBe(0);
   });
 
   it('ranks unknown candidates above lower-scoring passing candidates and filters exact gate status', async () => {
@@ -608,7 +630,8 @@ describe('Hiring structure and requisition API', () => {
       candidateId: uploaded.body.candidateId, requisitionId: jd.id,
     });
     await request(`/api/hiring/submissions/${submission.body.submission.id}`, 'PATCH', { stage: 'shortlisted' });
-    expect(getHiringDb().prepare('SELECT count(*) AS count FROM matches WHERE requisitionId = ?').get(jd.id).count).toBe(0);
+    // auto-match on upload already produced the row — export no longer needs lazy computation
+    expect(getHiringDb().prepare('SELECT count(*) AS count FROM matches WHERE requisitionId = ?').get(jd.id).count).toBe(1);
 
     const response = await fetch(`${base}/api/hiring/requisitions/${jd.id}/shortlist.csv`);
     const csv = await response.text();

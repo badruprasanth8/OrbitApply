@@ -118,6 +118,8 @@ export default function CockpitPage({
   onNavigate: (page: HiringPage, target?: string) => void;
 }) {
   const [requisitionId, setRequisitionId] = useState(initialRequisitionId || readPinnedJds()[0]?.id || '');
+  // all non-archived JDs — including drafts, which are exactly what a
+  // recruiter pins while still reviewing requirements
   const [openJds, setOpenJds] = useState<Requisition[]>([]);
   const [analytics, setAnalytics] = useState<RequisitionAnalytics | null>(null);
   const [narrative, setNarrative] = useState<PoolNarrative | null>(null);
@@ -136,7 +138,7 @@ export default function CockpitPage({
   }, []);
 
   useEffect(() => {
-    void hiringRequest<{ items: Requisition[] }>('/requisitions?status=open&pageSize=100')
+    void hiringRequest<{ items: Requisition[] }>('/requisitions?pageSize=100')
       .then((result) => setOpenJds(result.items ?? []))
       .catch(() => setOpenJds([]));
   }, []);

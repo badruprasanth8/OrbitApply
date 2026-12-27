@@ -27,7 +27,11 @@ function lineHasTerm(line, term) {
  * this is the grounding the trust shield validates explanations against.
  */
 export function findEvidence(text, skill, aliases = [], limit = 3) {
-  const terms = [...new Set([skill, ...(ALIASES[skill.toLowerCase()] ?? []), ...aliases])];
+  // ALIASES is a plain object: a skill literally named 'constructor' (or
+  // 'toString', …) would read the inherited Object member instead of missing —
+  // spreading that function throws and kills the whole matching run
+  const builtIn = Object.hasOwn(ALIASES, skill.toLowerCase()) ? ALIASES[skill.toLowerCase()] : [];
+  const terms = [...new Set([skill, ...builtIn, ...aliases])];
   const hits = [];
   const lines = String(text).split('\n');
   for (let i = 0; i < lines.length && hits.length < limit; i += 1) {
