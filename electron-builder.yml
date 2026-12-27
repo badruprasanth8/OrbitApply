@@ -54,9 +54,12 @@ nsis:
 mac:
   target:
     - target: dmg
-      # universal single artifact — one .dmg runs on both Intel and Apple Silicon,
-      # matching the release pipeline's single-file naming (resume-scan-vX.Y.Z.dmg)
-      arch: [universal]
+      # per-arch builds, not universal: @electron/universal lipo-merges the x64 and
+      # arm64 app trees, and it hard-fails when the same single-arch .node file
+      # (sharp, onnxruntime's in-package darwin/x64+binaries) is bit-identical in
+      # both — which is unavoidable when npm installs only the runner's own-arch
+      # optional binaries. Separate per-arch dmgs are the robust standard answer.
+      arch: [arm64, x64]
   category: public.app-category.productivity
   artifactName: ${productName}-Setup-${version}-mac-${arch}.${ext}
 
