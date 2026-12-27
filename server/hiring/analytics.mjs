@@ -207,18 +207,21 @@ export async function explainPool(analytics, { chat = chatCompletion } = {}) {
     }
   }
 
-  // ordering claims are validated against the actual extremes: the small
+  // ordering claims are validated against the actual extremes, same
+  // sentence only — a percentage in a neighbouring sentence belongs to a
+  // different claim, and over-rejecting correct narratives is worse than
+  // missing an inverted phrasing. The small
   // model was observed calling the weakest coverage "strongest" with the
   // numbers technically present — technically-grounded but analytically wrong
   const percents = analytics.requirementCoverage.map((r) => r.percent);
   if (percents.length > 0) {
     const maxP = Math.max(...percents);
     const minP = Math.min(...percents);
-    const strongClaim = summary.match(/(?:strongest|highest|best|most coverage)[^%]{0,80}?(\d+)%/i);
+    const strongClaim = summary.match(/(?:strongest|highest|best|most coverage)[^%.!?]{0,80}?(\d+)%/i);
     if (strongClaim && Number(strongClaim[1]) !== maxP) {
       return { ...fallback(), llmError: `trust-shield rejected llm output (strongest-claim-mismatch:${strongClaim[1]})` };
     }
-    const weakClaim = summary.match(/(?:weakest|lowest|least coverage)[^%]{0,80}?(\d+)%/i);
+    const weakClaim = summary.match(/(?:weakest|lowest|least coverage)[^%.!?]{0,80}?(\d+)%/i);
     if (weakClaim && Number(weakClaim[1]) !== minP) {
       return { ...fallback(), llmError: `trust-shield rejected llm output (weakest-claim-mismatch:${weakClaim[1]})` };
     }

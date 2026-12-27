@@ -196,6 +196,19 @@ describe('explainPool trust shield', () => {
     expect(out.source).toBe('llm');
   });
 
+  it('does not reject correct rankings phrased with the percentage first', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      // percentage precedes 'strongest'; the next sentence's weakest figure
+      // must not be misread as the strongest claim
+      content: JSON.stringify({ summary: 'Coverage of 67% for Kubernetes is the strongest in the pool of 3 candidates. Weakest was Go at 33%. Average score of 57.', mentionedSkills: ['kubernetes', 'go'] }),
+    });
+    // @ts-ignore
+    const out = await explainPool(baseAnalytics, { chat });
+    expect(out.source).toBe('llm');
+  });
+
   it('flags analytics stale when matches predate the current revision', () => {
     const db = seededDb();
     db.prepare("UPDATE requisitions SET revision = 3 WHERE id = 'req1'").run();
