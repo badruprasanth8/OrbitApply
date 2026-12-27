@@ -533,6 +533,35 @@ describe('Hiring structure and requisition API', () => {
     expect(auditCsv).toContain('"seq","at","action","entityType","entityId","detail"');
   });
 
+  it('computes a missing match before exporting a shortlisted candidate', async () => {
+    getHiringDb().prepare('DELETE FROM candidates').run();
+    const suffix = Date.now();
+    const client = (await request('/api/hiring/clients', 'POST', { name: `Unmatched CSV Client ${suffix}` })).body.client;
+    const project = (await request('/api/hiring/projects', 'POST', { clientId: client.id, name: 'Unmatched CSV Project' })).body.project;
+    const jd = (await request('/api/hiring/requisitions', 'POST', {
+      projectId: project.id, title: 'Unmatched CSV Engineer', jdText: 'React engineer.',
+    })).body.requisition;
+    await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', {
+      requirements: [{ skill: 'React', level: 'must' }],
+    });
+    const uploaded = await request('/api/hiring/documents', 'POST', {
+      fileName: 'unmatched-candidate.txt',
+      base64: Buffer.from(`Unmatched Candidate\nunmatched-${suffix}@example.test\nReact engineer`).toString('base64'),
+    });
+    const submission = await request('/api/hiring/submissions', 'POST', {
+      candidateId: uploaded.body.candidateId, requisitionId: jd.id,
+    });
+    await request(`/api/hiring/submissions/${submission.body.submission.id}`, 'PATCH', { stage: 'shortlisted' });
+    expect(getHiringDb().prepare('SELECT count(*) AS count FROM matches WHERE requisitionId = ?').get(jd.id).count).toBe(0);
+
+    const response = await fetch(`${base}/api/hiring/requisitions/${jd.id}/shortlist.csv`);
+    const csv = await response.text();
+    expect(response.status).toBe(200);
+    expect(csv).toMatch(/1,Unmatched Candidate,100,(?:pass|unknown),React,/);
+    expect(getHiringDb().prepare('SELECT score FROM matches WHERE requisitionId = ? AND candidateId = ?')
+      .get(jd.id, uploaded.body.candidateId).score).toBe(100);
+  });
+
   it('returns correct overview deltas for newly seeded Hiring records', async () => {
     const before = (await request('/api/hiring/overview')).body;
     const suffix = Date.now();

@@ -825,20 +825,52 @@ export function registerHiringRoutes(app) {
   app.get('/api/hiring/requisitions/:id/shortlist.csv', route('export shortlist', (req, res) => {
     const requisitionId = idParam(req);
     const db = getHiringDb();
-    if (!db.prepare('SELECT id FROM requisitions WHERE id = ?').get(requisitionId)) notFound();
+    const requisition = db.prepare('SELECT * FROM requisitions WHERE id = ?').get(requisitionId);
+    if (!requisition) notFound();
     const hideNames = req.query.hideNames === '1';
     const rows = db.transaction(() => {
       const matches = db.prepare(`SELECT s.id AS submissionId, s.stage, c.id AS candidateId, c.displayName, v.name AS vendorName,
-        m.score, m.result, m.gateRank
+        s.rateAmount, s.rateCurrency, s.ratePeriod, c.facts,
+        d.id AS currentDocumentId, d.text AS currentText,
+        m.documentId AS matchedDocumentId, m.requisitionRevision AS matchedRevision,
+        m.engineVersion AS matchedEngineVersion, m.score AS matchScore, m.result AS matchResult
         FROM submissions s JOIN candidates c ON c.id = s.candidateId
-        JOIN matches m ON m.candidateId = s.candidateId AND m.requisitionId = s.requisitionId
+        JOIN documents d ON d.candidateId = c.id AND d.rowid = (
+          SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+          ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
+        )
+        LEFT JOIN matches m ON m.candidateId = s.candidateId AND m.requisitionId = s.requisitionId
         LEFT JOIN vendors v ON v.id = s.vendorId
         WHERE s.requisitionId = ? AND s.isOwner = 1 AND c.archivedAt IS NULL
           AND s.stage IN ('shortlisted','interview','offer','placed')
-        ORDER BY CASE WHEN json_extract(m.result, '$.gateStatus') = 'fail' THEN 2 ELSE 0 END,
-          m.score DESC, c.id ASC`).all(requisitionId);
-      const output = matches.map((row, index) => {
-        const result = JSON.parse(row.result);
+        `).all(requisitionId);
+      const upsert = db.prepare(MATCH_UPSERT_SQL);
+      const refreshed = matches.map((row) => {
+        let result;
+        let score = row.matchScore;
+        const stale = !row.matchResult || row.matchedRevision !== requisition.revision
+          || row.matchedEngineVersion !== ENGINE_VERSION || row.matchedDocumentId !== row.currentDocumentId;
+        if (stale) {
+          const input = buildMatchInput({
+            candidateId: row.candidateId,
+            documentId: row.currentDocumentId,
+            text: row.currentText,
+            facts: row.facts,
+            rateAmount: row.rateAmount,
+            rateCurrency: row.rateCurrency,
+            ratePeriod: row.ratePeriod,
+          }, requisition);
+          result = matchResume(input);
+          score = result.score;
+          upsert.run(...matchInsertArgs(input, result));
+        } else {
+          result = JSON.parse(row.matchResult);
+        }
+        return { ...row, score, result };
+      }).sort((a, b) => matchGateRank(a.result.gateStatus) - matchGateRank(b.result.gateStatus)
+        || (b.score ?? -1) - (a.score ?? -1) || a.candidateId.localeCompare(b.candidateId));
+      const output = refreshed.map((row, index) => {
+        const result = row.result;
         const evidence = result.items.flatMap((item) => item.evidence.map((quote) =>
           `Line ${quote.line}: "${hideNames ? redactCandidateName(quote.quote, row.displayName) : quote.quote}"`)).join('\n');
         return [
