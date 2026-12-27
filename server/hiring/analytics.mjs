@@ -217,11 +217,15 @@ export async function explainPool(analytics, { chat = chatCompletion } = {}) {
   if (percents.length > 0) {
     const maxP = Math.max(...percents);
     const minP = Math.min(...percents);
-    const strongClaim = summary.match(/(?:strongest|highest|best|most coverage)[^%.!?]{0,80}?(\d+)%/i);
+    // mask intra-word dots (Node.js, ASP.NET, v1.2) so they don't read as
+    // sentence boundaries — real sentence terminators are followed by
+    // whitespace or end of text
+    const masked = summary.replace(/(\w)\.(\w)/g, '$1\u0000$2');
+    const strongClaim = masked.match(/(?:strongest|highest|best|most coverage)[^%.!?]{0,80}?(\d+)%/i);
     if (strongClaim && Number(strongClaim[1]) !== maxP) {
       return { ...fallback(), llmError: `trust-shield rejected llm output (strongest-claim-mismatch:${strongClaim[1]})` };
     }
-    const weakClaim = summary.match(/(?:weakest|lowest|least coverage)[^%.!?]{0,80}?(\d+)%/i);
+    const weakClaim = masked.match(/(?:weakest|lowest|least coverage)[^%.!?]{0,80}?(\d+)%/i);
     if (weakClaim && Number(weakClaim[1]) !== minP) {
       return { ...fallback(), llmError: `trust-shield rejected llm output (weakest-claim-mismatch:${weakClaim[1]})` };
     }

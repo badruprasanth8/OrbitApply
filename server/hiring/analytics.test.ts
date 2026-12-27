@@ -209,6 +209,37 @@ describe('explainPool trust shield', () => {
     expect(out.source).toBe('llm');
   });
 
+  it('validates ranking claims naming dotted skills like Node.js', async () => {
+    // fixture with a dotted skill as the strongest requirement
+    const dotted = {
+      ...baseAnalytics,
+      requirementCoverage: [
+        { skill: 'Node.js', level: 'must', candidates: 2, percent: 67 },
+        { skill: 'Go', level: 'nice', candidates: 1, percent: 33 },
+      ],
+    };
+    // correct claim must pass — the dot in Node.js must not act as a
+    // sentence break that silently skips validation or misreads the figure
+    const good = async () => ({
+      ok: true,
+      provider: 'test',
+      content: JSON.stringify({ summary: 'Node.js is the strongest at 67% coverage among the 3 candidates matched. Weakest was Go at 33%. Average score of 57.', mentionedSkills: ['node.js', 'go'] }),
+    });
+    // @ts-ignore
+    const outGood = await explainPool(dotted, { chat: good });
+    expect(outGood.source).toBe('llm');
+
+    // wrong claim must still be rejected
+    const bad = async () => ({
+      ok: true,
+      provider: 'test',
+      content: JSON.stringify({ summary: 'Node.js is the strongest at 33% coverage among the 3 candidates matched. Average score of 57.', mentionedSkills: ['node.js', 'go'] }),
+    });
+    // @ts-ignore
+    const outBad = await explainPool(dotted, { chat: bad });
+    expect(outBad.source).toBe('rules');
+  });
+
   it('flags analytics stale when matches predate the current revision', () => {
     const db = seededDb();
     db.prepare("UPDATE requisitions SET revision = 3 WHERE id = 'req1'").run();
