@@ -187,14 +187,41 @@ export async function explainPool(analytics, { chat = chatCompletion } = {}) {
   if (invented.length > 0) return { ...fallback(), llmError: `trust-shield rejected llm output (skill-not-in-evidence:${invented[0]})` };
 
   // numbers must attach to the right metric, not merely exist somewhere in
-  // the facts: the dangerous confusions are pool size and score claims
-  const countClaim = summary.match(/(\d+)\s+candidates?\b/i);
+  // the facts. But subgroup figures are legitimate — "2 candidates in
+  // interview" or "Vendor A averaging 70" — so only unambiguous pool-level
+  // phrasings are validated; anything else still faces the token gate.
+  const poolCountPhrasings = [
+    /(?:pool of|all|total of)\s+(\d+)\s+candidates?/i,
+    /(\d+)\s+candidates?\s+(?:were\s+|was\s+)?matched/i,
+    /(\d+)\s+candidates?\s+(?:in total|overall)/i,
+  ];
+  const countClaim = poolCountPhrasings.map((re) => summary.match(re)).find(Boolean);
   if (countClaim && Number(countClaim[1]) !== analytics.totals.candidatesMatched) {
     return { ...fallback(), llmError: `trust-shield rejected llm output (wrong-candidate-count:${countClaim[1]})` };
   }
-  const avgClaim = summary.match(/(?:average|avg|mean)[^\d]{0,20}(\d+)\b/i);
-  if (avgClaim && Number(avgClaim[1]) !== analytics.totals.avgScore) {
-    return { ...fallback(), llmError: `trust-shield rejected llm output (wrong-average:${avgClaim[1]})` };
+  const avgClaim = summary.match(/average\s+score\s+(?:of|is)?\s*(\d+)|averages?\s+(\d+)\s+out of/i);
+  if (avgClaim) {
+    const value = Number(avgClaim[1] ?? avgClaim[2]);
+    if (value !== analytics.totals.avgScore) {
+      return { ...fallback(), llmError: `trust-shield rejected llm output (wrong-average:${value})` };
+    }
+  }
+
+  // ordering claims are validated against the actual extremes: the small
+  // model was observed calling the weakest coverage "strongest" with the
+  // numbers technically present — technically-grounded but analytically wrong
+  const percents = analytics.requirementCoverage.map((r) => r.percent);
+  if (percents.length > 0) {
+    const maxP = Math.max(...percents);
+    const minP = Math.min(...percents);
+    const strongClaim = summary.match(/(?:strongest|highest|best|most coverage)[^%]{0,80}?(\d+)%/i);
+    if (strongClaim && Number(strongClaim[1]) !== maxP) {
+      return { ...fallback(), llmError: `trust-shield rejected llm output (strongest-claim-mismatch:${strongClaim[1]})` };
+    }
+    const weakClaim = summary.match(/(?:weakest|lowest|least coverage)[^%]{0,80}?(\d+)%/i);
+    if (weakClaim && Number(weakClaim[1]) !== minP) {
+      return { ...fallback(), llmError: `trust-shield rejected llm output (weakest-claim-mismatch:${weakClaim[1]})` };
+    }
   }
 
   return { source: 'llm', summary };

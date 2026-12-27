@@ -34,7 +34,7 @@ function BarChart({ data, color = '#0052CC' }: { data: Array<{ label: string; va
   return (
     <svg viewBox={`0 0 ${width} ${height + 20}`} className="w-full" role="img" aria-label="Bar chart">
       {data.map((d, i) => {
-        const barHeight = (d.value / max) * height;
+        const barHeight = (d.value / max) * (height - 14);
         return (
           <g key={d.label}>
             <rect x={i * barWidth + 6} y={height - barHeight} width={barWidth - 12} height={barHeight} rx={3} fill={color} opacity={0.85} />
@@ -93,6 +93,7 @@ function LineChart({ data }: { data: Array<{ label: string; value: number }> }) 
   const width = 320;
   const height = 100;
   if (data.length === 0) return <p className={mutedClass}>No submissions recorded yet.</p>;
+  if (data.length < 2) return <p className={mutedClass}>Only one week of submissions so far — the trend line appears once more data accumulates.</p>;
   const max = Math.max(1, ...data.map((d) => d.value));
   const stepX = data.length > 1 ? width / (data.length - 1) : 0;
   const points = data.map((d, i) => `${data.length > 1 ? i * stepX : width / 2},${height - (d.value / max) * (height - 14)}`).join(' ');
@@ -116,7 +117,7 @@ export default function CockpitPage({
   initialRequisitionId?: string;
   onNavigate: (page: HiringPage, target?: string) => void;
 }) {
-  const [requisitionId, setRequisitionId] = useState(initialRequisitionId ?? readPinnedJds()[0]?.id ?? '');
+  const [requisitionId, setRequisitionId] = useState(initialRequisitionId || readPinnedJds()[0]?.id || '');
   const [openJds, setOpenJds] = useState<Requisition[]>([]);
   const [analytics, setAnalytics] = useState<RequisitionAnalytics | null>(null);
   const [narrative, setNarrative] = useState<PoolNarrative | null>(null);

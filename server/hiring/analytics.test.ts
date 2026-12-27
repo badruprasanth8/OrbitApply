@@ -157,6 +157,45 @@ describe('explainPool trust shield', () => {
     expect(out.llmError).toContain('wrong-candidate-count');
   });
 
+  it('accepts legitimate subgroup counts and vendor averages', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      // 1 candidate in interview and vendor avg 70 are valid subgroup figures
+      content: JSON.stringify({
+        summary: 'The pool of 3 candidates averages 57 out of 100. 1 candidate is in interview, and Vendor A averaging 70 sends quality.',
+        mentionedSkills: [],
+      }),
+    });
+    // @ts-ignore
+    const out = await explainPool(baseAnalytics, { chat });
+    expect(out.source).toBe('llm');
+  });
+
+  it('rejects a strongest-coverage claim that contradicts the data', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      // Go at 33% is the weakest coverage — calling it strongest must fall back
+      content: JSON.stringify({ summary: 'The pool of 3 candidates averages 57 out of 100. Strongest coverage was Go at 33%.', mentionedSkills: ['go'] }),
+    });
+    // @ts-ignore
+    const out = await explainPool(baseAnalytics, { chat });
+    expect(out.source).toBe('rules');
+    expect(out.llmError).toContain('strongest-claim-mismatch');
+  });
+
+  it('accepts a correct strongest/weakest ordering', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      content: JSON.stringify({ summary: 'The pool of 3 candidates averages 57 out of 100. Strongest coverage was Kubernetes at 67%, weakest was Go at 33%.', mentionedSkills: ['kubernetes', 'go'] }),
+    });
+    // @ts-ignore
+    const out = await explainPool(baseAnalytics, { chat });
+    expect(out.source).toBe('llm');
+  });
+
   it('flags analytics stale when matches predate the current revision', () => {
     const db = seededDb();
     db.prepare("UPDATE requisitions SET revision = 3 WHERE id = 'req1'").run();
