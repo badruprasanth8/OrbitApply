@@ -154,6 +154,62 @@ describe('Hiring structure and requisition API', () => {
     expect(response.response.status).not.toBe(500);
   });
 
+  it('reuses vendor submissions for duplicate and revised resume intake', async () => {
+    getHiringDb().prepare('DELETE FROM candidates').run();
+    const suffix = Date.now();
+    const client = (await request('/api/hiring/clients', 'POST', { name: `Resume Client ${suffix}` })).body.client;
+    const project = (await request('/api/hiring/projects', 'POST', { clientId: client.id, name: 'Resume Project' })).body.project;
+    const jd = (await request('/api/hiring/requisitions', 'POST', {
+      projectId: project.id, title: 'React Node Engineer', jdText: 'React and Node engineer.',
+    })).body.requisition;
+    await request(`/api/hiring/requisitions/${jd.id}`, 'PATCH', {
+      requirements: [{ skill: 'React', level: 'must' }, { skill: 'Node', level: 'must' }],
+    });
+    const vendor = (await request('/api/hiring/vendors', 'POST', { name: `Resume Agency ${suffix}` })).body.vendor;
+    const email = `tara-${suffix}@example.test`;
+    const firstText = `Tara Singh\n${email}\nReact developer`;
+    const first = await request('/api/hiring/documents', 'POST', {
+      fileName: 'tara-v1.txt', base64: Buffer.from(firstText).toString('base64'),
+      vendorId: vendor.id, requisitionId: jd.id,
+    });
+    expect(first.response.status).toBe(201);
+    await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
+    const initialMatch = getHiringDb().prepare('SELECT documentId, score FROM matches WHERE requisitionId = ? AND candidateId = ?')
+      .get(jd.id, first.body.candidateId);
+    expect(initialMatch.documentId).toBe(first.body.documentId);
+    expect(initialMatch.score).toBe(50);
+
+    const explicitRepeat = await request('/api/hiring/submissions', 'POST', {
+      candidateId: first.body.candidateId, requisitionId: jd.id, vendorId: vendor.id,
+    });
+    expect(explicitRepeat.response.status).toBe(409);
+
+    const duplicate = await request('/api/hiring/documents', 'POST', {
+      fileName: 'tara-v1-copy.txt', base64: Buffer.from(firstText).toString('base64'),
+      vendorId: vendor.id, requisitionId: jd.id,
+    });
+    expect(duplicate.response.status).toBe(200);
+    expect(duplicate.body.alreadySubmitted).toBe(true);
+    expect(duplicate.body.submission.id).toBe(first.body.submission.id);
+
+    const second = await request('/api/hiring/documents', 'POST', {
+      fileName: 'tara-v2.txt',
+      base64: Buffer.from(`Tara Singh\n${email}\nReact and Node developer`).toString('base64'),
+      vendorId: vendor.id, requisitionId: jd.id,
+    });
+    expect(second.response.status).toBe(201);
+    expect(second.body.alreadySubmitted).toBe(true);
+    expect(second.body.candidateId).toBe(first.body.candidateId);
+    expect(second.body.submission.id).toBe(first.body.submission.id);
+    expect(getHiringDb().prepare('SELECT count(*) AS count FROM documents WHERE candidateId = ?').get(first.body.candidateId).count).toBe(2);
+
+    await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
+    const revisedMatch = getHiringDb().prepare('SELECT documentId, score FROM matches WHERE requisitionId = ? AND candidateId = ?')
+      .get(jd.id, first.body.candidateId);
+    expect(revisedMatch.documentId).toBe(second.body.documentId);
+    expect(revisedMatch.score).toBe(100);
+  });
+
   it('tracks submissions and requires an audited reason to change vendor ownership', async () => {
     const suffix = Date.now();
     const client = (await request('/api/hiring/clients', 'POST', { name: `Owner Client ${suffix}` })).body.client;

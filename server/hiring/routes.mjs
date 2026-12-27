@@ -200,11 +200,16 @@ function matchInsertArgs(input, result) {
   ];
 }
 
-function createSubmissionTx(db, { candidateId, requisitionId, vendorId = null, rate = null }) {
-  const exists = db.prepare(`SELECT id FROM submissions
+function findSubmission(db, { candidateId, requisitionId, vendorId = null }) {
+  return db.prepare(`SELECT * FROM submissions
     WHERE candidateId = ? AND requisitionId = ? AND IFNULL(vendorId, '') = IFNULL(?, '')`)
     .get(candidateId, requisitionId, vendorId);
-  if (exists) fail(409, 'already-submitted', 'this candidate has already been submitted to this JD by this vendor');
+}
+
+function createSubmissionTx(db, { candidateId, requisitionId, vendorId = null, rate = null }) {
+  if (findSubmission(db, { candidateId, requisitionId, vendorId })) {
+    fail(409, 'already-submitted', 'this candidate has already been submitted to this JD by this vendor');
+  }
   const owner = db.prepare('SELECT id, vendorId FROM submissions WHERE candidateId = ? AND requisitionId = ? AND isOwner = 1')
     .get(candidateId, requisitionId);
   const id = newId('sub');
@@ -378,8 +383,15 @@ export function registerHiringRoutes(app) {
     const duplicate = db.prepare('SELECT id, candidateId FROM documents WHERE sha256 = ?').get(sha256);
     if (duplicate) {
       let submission;
+      let alreadySubmitted = false;
       if (data.requisitionId) {
         const result = db.transaction(() => {
+          const existing = findSubmission(db, {
+            candidateId: duplicate.candidateId,
+            requisitionId: data.requisitionId,
+            vendorId: data.vendorId,
+          });
+          if (existing) return { submission: existing, alreadySubmitted: true };
           const created = createSubmissionTx(db, {
             candidateId: duplicate.candidateId,
             requisitionId: data.requisitionId,
@@ -387,14 +399,19 @@ export function registerHiringRoutes(app) {
             rate: data.rate,
           });
           audit(db, 'submission.create', 'submission', created.submission.id, { fields: ['candidateId', 'requisitionId', 'vendorId', ...(data.rate ? ['rate'] : [])] });
-          return created;
+          return { submission: created.submission, alreadySubmitted: false };
         })();
         submission = result.submission;
+        alreadySubmitted = result.alreadySubmitted;
       }
-      if (submission?.isOwner && data.rate) {
+      if (!alreadySubmitted && submission?.isOwner && data.rate) {
         refreshMatches(db, { candidateId: duplicate.candidateId, requisitionId: data.requisitionId });
       }
-      return res.json({ ok: true, status: 'duplicate-file', candidateId: duplicate.candidateId, documentId: duplicate.id, ...(submission ? { submission } : {}), injectionMarkers: extraction.injectionMarkers ?? [] });
+      return res.json({
+        ok: true, status: 'duplicate-file', candidateId: duplicate.candidateId, documentId: duplicate.id,
+        ...(submission ? { submission } : {}), ...(alreadySubmitted ? { alreadySubmitted: true } : {}),
+        injectionMarkers: extraction.injectionMarkers ?? [],
+      });
     }
 
     const contacts = extractContacts(extraction.text);
@@ -408,6 +425,7 @@ export function registerHiringRoutes(app) {
     const timestamp = now();
     const status = identity.action === 'review' ? 'review' : identity.action === 'attach' ? 'attached' : 'created';
     let submission;
+    let alreadySubmitted = false;
     const result = db.transaction(() => {
       if (identity.action !== 'attach') {
         db.prepare(`INSERT INTO candidates (id, displayName, nameKey, email, phoneKey, facts, createdAt, updatedAt)
@@ -421,14 +439,20 @@ export function registerHiringRoutes(app) {
           JSON.stringify(extraction.injectionMarkers ?? []), identity.action === 'review' ? identity.reason : null,
           identity.action === 'review' ? identity.candidateId : null, timestamp);
       if (data.requisitionId) {
-        const created = createSubmissionTx(db, {
-          candidateId,
-          requisitionId: data.requisitionId,
-          vendorId: data.vendorId,
-          rate: data.rate,
-        });
-        submission = created.submission;
-        audit(db, 'submission.create', 'submission', submission.id, { fields: ['candidateId', 'requisitionId', 'vendorId', ...(data.rate ? ['rate'] : [])] });
+        const existing = findSubmission(db, { candidateId, requisitionId: data.requisitionId, vendorId: data.vendorId });
+        if (existing) {
+          submission = existing;
+          alreadySubmitted = true;
+        } else {
+          const created = createSubmissionTx(db, {
+            candidateId,
+            requisitionId: data.requisitionId,
+            vendorId: data.vendorId,
+            rate: data.rate,
+          });
+          submission = created.submission;
+          audit(db, 'submission.create', 'submission', submission.id, { fields: ['candidateId', 'requisitionId', 'vendorId', ...(data.rate ? ['rate'] : [])] });
+        }
       }
       audit(db, 'document.ingest', 'document', documentId, {
         documentId, candidateId, status, fileType: extraction.type,
@@ -436,9 +460,10 @@ export function registerHiringRoutes(app) {
       return true;
     });
     result();
-    if (submission?.isOwner && data.rate) refreshMatches(db, { candidateId, requisitionId: data.requisitionId });
+    if (!alreadySubmitted && submission?.isOwner && data.rate) refreshMatches(db, { candidateId, requisitionId: data.requisitionId });
     res.status(201).json({
       ok: true, status, candidateId, documentId, ...(submission ? { submission } : {}),
+      ...(alreadySubmitted ? { alreadySubmitted: true } : {}),
       injectionMarkers: extraction.injectionMarkers ?? [],
     });
   }));
