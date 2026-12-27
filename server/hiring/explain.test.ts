@@ -192,6 +192,32 @@ describe('redactExplanation', () => {
     const out = await explainMatch(withAlias, { chat });
     expect(out.source).toBe('llm');
   });
+
+  it('does not let digits inside skill names satisfy the digit gate', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      content: JSON.stringify({
+        summary: 'Brings 8 years of Kubernetes experience.',
+        strengths: [],
+        gaps: [],
+        mentionedSkills: [],
+      }),
+    });
+    // @ts-ignore — 'k8s' as evidence term supplies a bare 8 digit; the claim must still fall back
+    const out = await explainMatch({
+      ...base,
+      items: [{ skill: 'Kubernetes', level: 'must', found: true, evidence: [{ line: 3, quote: 'Skills: React, TypeScript, Node.js, PostgreSQL', term: 'K8s' }] }],
+    }, { chat });
+    expect(out.source).toBe('rules');
+  });
+
+  it('redacts short-format phone numbers in hide-names mode', async () => {
+    const { redactExplanation } = await import('./explain.mjs');
+    // @ts-ignore
+    const out = redactExplanation({ source: 'rules', summary: 'Reachable at 5550 1324 about the role.', strengths: [], gaps: [] }, {});
+    expect(out.summary).not.toContain('5550 1324');
+  });
 });
 
 

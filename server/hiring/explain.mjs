@@ -8,11 +8,14 @@
 // states exactly what the matcher found, never an improvisation.
 import { chatCompletion } from '../ai/llmClient.mjs';
 
-const digitTokens = (s) => String(s).match(/\d+(?:[.,]\d+)*%?/g) ?? [];
+const digitTokens = (s) => String(s).match(/(?<![A-Za-z0-9])\d+(?:[.,]\d+)*%?(?![A-Za-z0-9])/g) ?? [];
 
 function digitsCloaked(output, inputJson) {
-  // every numeric token in the output must exist in the input facts
-  return digitTokens(output).every((tok) => inputJson.includes(tok));
+  // every numeric token in the output must exist as a standalone token in
+  // the input facts — a substring test would let the 8 in "K8s" satisfy a
+  // fabricated "8 years" claim
+  const input = new Set(digitTokens(inputJson));
+  return digitTokens(output).every((tok) => input.has(tok));
 }
 
 function quotesVerbatim(quotes, resumeText) {
@@ -100,6 +103,7 @@ export async function explainMatch({ score, items = [], notFound = [], gates = [
   const facts = {
     jobTitle: jdTitle ?? 'this role',
     scoreOutOf100: score,
+    maxScore: 100,
     requirementsFound: items.filter((i) => i.found).map((i) => ({
       skill: i.skill,
       level: i.level,
@@ -187,9 +191,12 @@ export function redactExplanation(explanation, { displayName } = {}) {
   const scrub = (text) => {
     if (typeof text !== 'string') return text;
     let out = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted]');
-    out = out.replace(/\+?\d[\d\s().-]{8,16}\d/g, (m) => {
+    out = out.replace(/\+?\d[\d\s().-]{6,16}\d/g, (m) => {
       const digits = m.replace(/\D/g, '');
-      return digits.length >= 10 && digits.length <= 15 ? '[redacted]' : m;
+      if (digits.length < 8 || digits.length > 15) return m;
+      // employment ranges are not phone numbers
+      if (/^\d{4}\s*[-–]\s*\d{4}$/.test(m.trim())) return m;
+      return '[redacted]';
     });
     if (displayName) {
       out = out.replace(new RegExp(displayName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), 'the candidate');
