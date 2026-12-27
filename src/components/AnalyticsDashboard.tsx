@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Clock, XCircle, Users, TrendingUp, Gauge, Filter } from 'lucide-react';
+import { CheckCircle2, Clock, XCircle, Users, TrendingUp, Gauge, Filter, BarChart3, Target, Building2 } from 'lucide-react';
 import type { ApplicationRecord, JobListing, ResumeProfile, WorkerLaneState } from '../types';
-import { computeFunnelMetrics, readStageOverrides } from '../lib/journey';
+import { computeFunnelMetrics, readStageOverrides, classifyApplication } from '../lib/journey';
 import { AppliedTracker } from './market/AppliedTracker';
 import { ProfileActivityTab } from './ProfileActivityTab';
 
@@ -35,6 +35,152 @@ function LaneCard({ lane }: { lane: WorkerLaneState }) {
         <span className="text-[10px] font-mono text-[#475569] uppercase">{lane.status.replace(/_/g, ' ')}</span>
       </div>
       <div className="mt-1 text-[11px] text-[#475569] truncate">{lane.step || 'idle — waiting for queue'}</div>
+    </div>
+  );
+}
+
+/** Applications-per-day for the trailing `days` window — measured from real
+ *  `appliedAt` timestamps, oldest first. */
+function dailySeries(applications: ApplicationRecord[], days: number): Array<{ label: string; count: number }> {
+  const out: Array<{ label: string; count: number }> = [];
+  const now = new Date();
+  for (let i = days - 1; i >= 0; i--) {
+    const d = new Date(now);
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - i);
+    const next = d.getTime() + 86_400_000;
+    const count = applications.filter((a) => {
+      const t = Date.parse(a.appliedAt);
+      return !Number.isNaN(t) && t >= d.getTime() && t < next;
+    }).length;
+    out.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, count });
+  }
+  return out;
+}
+
+function VelocityChart({ applications }: { applications: ApplicationRecord[] }) {
+  const series = useMemo(() => dailySeries(applications, 14), [applications]);
+  const max = Math.max(1, ...series.map((s) => s.count));
+  const total = series.reduce((n, s) => n + s.count, 0);
+  const bestDay = series.reduce((b, s) => (s.count > b.count ? s : b), series[0]);
+  return (
+    <div data-testid="kpi-velocity-chart">
+      <div className="flex items-baseline gap-2 mb-2">
+        <span className="text-xs font-semibold text-[#0F172A]">Application velocity</span>
+        <span className="text-[10px] font-mono text-[#475569]">{total} in 14 days · peak {bestDay.count} on {bestDay.label}</span>
+      </div>
+      <div className="flex items-end gap-1 h-16">
+        {series.map((s) => (
+          <div key={s.label} className="flex-1 flex flex-col items-center gap-0.5 min-w-0" title={`${s.label}: ${s.count} application${s.count === 1 ? '' : 's'}`}>
+            <span className="text-[8px] font-mono text-[#64748B] tabular-nums leading-none">{s.count > 0 ? s.count : ''}</span>
+            <div
+              data-testid={`velocity-bar-${s.label.replace('/', '-')}`}
+              className={`w-full rounded-sm ${s.count > 0 ? 'bg-[#0052CC]' : 'bg-[#F1F3F5]'}`}
+              style={{ height: `${Math.max(6, Math.round((s.count / max) * 44))}px` }}
+            />
+            {Number(s.label.split('/')[1]) % 2 === 0 && <span className="text-[7px] font-mono text-[#94A3B8] leading-none">{s.label}</span>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function SourceEffectiveness({ applications, overrides }: { applications: ApplicationRecord[]; overrides: Record<string, string> }) {
+  const rows = useMemo(() => {
+    const bySource = new Map<string, { total: number; interviewing: number; failed: number; scores: number[] }>();
+    for (const a of applications) {
+      const key = a.source || 'Unknown';
+      const row = bySource.get(key) ?? { total: 0, interviewing: 0, failed: 0, scores: [] };
+      row.total += 1;
+      const st = classifyApplication(a, overrides);
+      if (st === 'interviewing') row.interviewing += 1;
+      if (st === 'failed') row.failed += 1;
+      if (typeof a.matchScore === 'number') row.scores.push(a.matchScore);
+      bySource.set(key, row);
+    }
+    return [...bySource.entries()]
+      .map(([source, r]) => ({
+        source,
+        total: r.total,
+        interviewing: r.interviewing,
+        failed: r.failed,
+        interviewRate: Math.round((r.interviewing / r.total) * 100),
+        avgMatch: r.scores.length ? Math.round(r.scores.reduce((x, y) => x + y, 0) / r.scores.length) : null,
+      }))
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 6);
+  }, [applications, overrides]);
+
+  if (rows.length === 0) {
+    return <div className="text-xs text-[#475569] py-2">No applications yet — source effectiveness appears once you apply.</div>;
+  }
+  return (
+    <div data-testid="kpi-source-effectiveness">
+      <div className="flex items-baseline gap-2 mb-2">
+        <span className="text-xs font-semibold text-[#0F172A]">Source effectiveness</span>
+        <span className="text-[10px] font-mono text-[#475569]">interview rate + avg match per job source</span>
+      </div>
+      <table className="w-full text-[11px]">
+        <thead>
+          <tr className="text-left text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
+            <th className="py-1 pr-2 font-medium">Source</th>
+            <th className="py-1 pr-2 font-medium text-right">Applied</th>
+            <th className="py-1 pr-2 font-medium text-right">Interviews</th>
+            <th className="py-1 pr-2 font-medium text-right">Rate</th>
+            <th className="py-1 font-medium text-right">Avg match</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#F1F3F5]">
+          {rows.map((r) => (
+            <tr key={r.source} data-testid={`source-row-${r.source.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}>
+              <td className="py-1.5 pr-2 font-medium text-[#0F172A] truncate max-w-[140px]">{r.source}</td>
+              <td className="py-1.5 pr-2 text-right font-mono tabular-nums text-[#475569]">{r.total}</td>
+              <td className="py-1.5 pr-2 text-right font-mono tabular-nums text-[#10B981]">{r.interviewing}</td>
+              <td className="py-1.5 pr-2 text-right font-mono tabular-nums text-[#475569]">{r.interviewRate}%</td>
+              <td className="py-1.5 text-right font-mono tabular-nums text-[#0052CC]">{r.avgMatch != null ? `${r.avgMatch}%` : '—'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function MatchScoreStats({ jobs, applications }: { jobs: JobListing[]; applications: ApplicationRecord[] }) {
+  const stats = useMemo(() => {
+    const scored = jobs.filter((j) => typeof j.matchScore === 'number' && j.matchScore > 0);
+    const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
+    const scannedAvg = avg(scored.map((j) => j.matchScore as number));
+    const appliedAvg = avg(applications.map((a) => a.matchScore).filter((n) => typeof n === 'number'));
+    const high = scored.filter((j) => (j.matchScore as number) >= 75).length;
+    const mid = scored.filter((j) => (j.matchScore as number) >= 50 && (j.matchScore as number) < 75).length;
+    const low = scored.filter((j) => (j.matchScore as number) < 50).length;
+    return { scannedAvg, appliedAvg, high, mid, low, total: scored.length };
+  }, [jobs, applications]);
+
+  if (stats.total === 0) {
+    return <div className="text-xs text-[#475569] py-2">No scored jobs yet — scan the market to see match distribution.</div>;
+  }
+  const pct = (n: number) => Math.round((n / stats.total) * 100);
+  return (
+    <div data-testid="kpi-match-distribution">
+      <div className="flex items-baseline gap-2 mb-2">
+        <span className="text-xs font-semibold text-[#0F172A]">Match quality</span>
+        <span className="text-[10px] font-mono text-[#475569]">
+          avg scanned {stats.scannedAvg ?? '—'}% · avg applied {stats.appliedAvg ?? '—'}%
+        </span>
+      </div>
+      <div className="flex h-3 rounded-full overflow-hidden bg-[#F1F3F5]" data-testid="match-distribution-bar">
+        {stats.high > 0 && <div className="bg-[#10B981]" style={{ width: `${pct(stats.high)}%` }} title={`${stats.high} strong matches (75%+)`} />}
+        {stats.mid > 0 && <div className="bg-[#F59E0B]" style={{ width: `${pct(stats.mid)}%` }} title={`${stats.mid} moderate matches (50–74%)`} />}
+        {stats.low > 0 && <div className="bg-[#CBD5E1]" style={{ width: `${pct(stats.low)}%` }} title={`${stats.low} weak matches (<50%)`} />}
+      </div>
+      <div className="mt-1.5 flex items-center gap-3 text-[10px] font-mono text-[#475569]">
+        <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" />{stats.high} strong 75%+</span>
+        <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B]" />{stats.mid} moderate</span>
+        <span className="flex items-center gap-1"><span className="w-1.5 h-1.5 rounded-full bg-[#CBD5E1]" />{stats.low} weak</span>
+      </div>
     </div>
   );
 }
@@ -127,6 +273,31 @@ export function AnalyticsDashboard({
           icon={<TrendingUp size={18} strokeWidth={1.9} />}
           tone="rose"
         />
+      </div>
+
+      {/* Detailed KPI panels — measured-only analytics */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-testid="kpi-detail-grid">
+        <div className="surface-card px-4 py-4">
+          <div className="flex items-center gap-2 mb-3">
+            <BarChart3 size={14} className="text-[#0052CC]" />
+            <span className="text-sm font-semibold text-[#0F172A]">Velocity</span>
+          </div>
+          <VelocityChart applications={applications} />
+        </div>
+        <div className="surface-card px-4 py-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Target size={14} className="text-[#0052CC]" />
+            <span className="text-sm font-semibold text-[#0F172A]">Match Quality</span>
+          </div>
+          <MatchScoreStats jobs={jobs} applications={applications} />
+        </div>
+        <div className="surface-card px-4 py-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Building2 size={14} className="text-[#0052CC]" />
+            <span className="text-sm font-semibold text-[#0F172A]">Sources</span>
+          </div>
+          <SourceEffectiveness applications={applications} overrides={overrides} />
+        </div>
       </div>
 
       {/* Live worker lanes */}

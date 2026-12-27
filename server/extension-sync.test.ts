@@ -98,6 +98,24 @@ describe('extension broker sync endpoints', () => {
     expect(j.pdfBase64.length).toBeGreaterThan(1000);
   });
 
+  it('fallback cover note weaves a real evidence fragment instead of filler', async () => {
+    // thin JD forces the honesty-floor fallback path — the note must still be
+    // evidence-bound: a real highlight fragment from the seeded profile, never
+    // generic filler or invented metrics
+    const res = await fetch(`${base}/api/extension/prepare-fill`, {
+      method: 'POST',
+      headers: auth(),
+      body: JSON.stringify({ jobUrl: 'https://jobs.lever.co/acme/thin-jd-' + Date.now(), jobTitle: 'People Ops', company: 'Acme Corp', jdText: 'thin' }),
+    });
+    expect(res.status).toBe(200);
+    const j = await res.json();
+    expect(j.ok).toBe(true);
+    expect(j.coverNote.length).toBeGreaterThan(20);
+    // seeded highlight: 'Onboarded 200+ employees' → fragment woven as "I onboarded 200+ employees"
+    expect(j.coverNote.toLowerCase()).toContain('onboarded 200+ employees');
+    expect(j.coverNote).not.toContain('I am excited to apply');
+  });
+
   it('jobId is stable per job URL and differs across jobs (per-tab correlation)', async () => {
     const mk = (url: string) => fetch(`${base}/api/extension/prepare-fill`, {
       method: 'POST', headers: auth(),

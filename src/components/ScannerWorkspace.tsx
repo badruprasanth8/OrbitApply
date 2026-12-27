@@ -34,7 +34,7 @@ import { CustomizeStudio } from './CustomizeStudio';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { PreFlightGate } from './PreFlightGate';
 import { HbsMarketEngine } from './HbsMarketEngine';
-import { GlobeLocationPicker } from './GlobeLocationPicker';
+import { LocationSearchPicker } from './LocationSearchPicker';
 import { CompanyDirectoryTable } from './CompanyDirectoryTable';
 import { clusterJobsByRole, preflightChecks, preflightReady } from '../lib/journey';
 import { OnboardingWizard } from './OnboardingWizard';
@@ -1073,11 +1073,11 @@ export function ScannerWorkspace({
             </div>
           )}
 
-          {/* Target & Market Setup � always visible pre-scan (globe targeting + dual-mode discovery) */}
-                  {/* Step 4 target setup: 3D globe location workflow + dual-mode discovery */}
-                  <GlobeLocationPicker
+          {/* Target & Market Setup — search-first location workflow + dual-mode discovery */}
+                  <LocationSearchPicker
                     selectedLocations={profile.preferredLocations ?? []}
                     workModes={profile.workModes ?? (profile.workMode ? [profile.workMode] : [])}
+                    targetRole={profile.targetRoles?.[0] ?? profile.headline}
                     onChange={(patch) => onProfileChange({ ...profile, ...patch })}
                   />
 

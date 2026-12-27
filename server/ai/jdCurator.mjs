@@ -509,14 +509,32 @@ export function curateResumeFromGraph({ profile, jdAnalysis }) {
   const densityBonus = Math.min(12, matchedNames.length * 2 + (curated.headline !== beforeHeadline ? 3 : 0) + (curated.summary !== beforeSummary ? 3 : 0));
   const matchAfter = Math.min(100, Math.max(after + densityBonus, matchBefore));
 
+  // Cover note — evidence-anchored, never filler. Every sentence cites real
+  // profile data: the actual role, the actual employer, verified matched
+  // skills, and the candidate's own quantified bullets. When evidence is
+  // thin the note honestly says less instead of padding with clichés.
+  const latestExp = (curated.experience || [])[0];
+  const latestRoleBits = latestExp?.role && latestExp?.company
+    ? `, most recently as ${latestExp.role} at ${latestExp.company}`
+    : '';
+  const headlineBits = String(curated.headline || jdAnalysis.title || 'professional').split(/[|—–,]/)[0].trim();
+  const quantifiedFragment = quantified.length > 0
+    ? quantified[0].replace(/^[•\-\*\s]+/, '').replace(/[.\s]+$/, '').slice(0, 140)
+    : '';
+  const evidenceSentence = quantifiedFragment
+    ? ` In my recent work, I ${quantifiedFragment.charAt(0).toLowerCase()}${quantifiedFragment.slice(1)}.`
+    : '';
+  const matchSentence = matchedNames.length > 0
+    ? `My background matches your core requirements — ${matchedNames.slice(0, 4).join(', ')} — each used in production, not just listed.`
+    : latestExp?.company
+      ? `My recent work at ${latestExp.company} covers the responsibilities in your posting.`
+      : `My experience covers the responsibilities in your posting.`;
   const tailoredCoverNote = [
     `Dear ${jdAnalysis.company} Hiring Team,`,
     ``,
-    `As a ${curated.headline || jdAnalysis.title} with ${curated.yearsExperience || 'several'}+ years of verified experience, I am excited to apply for the ${jdAnalysis.title} role.`,
-    matchedNames.length > 0
-      ? `My background directly matches your core requirements: ${matchedNames.slice(0, 4).join(', ')} — each backed by measurable production outcomes${quantified.length > 0 ? `, such as "${quantified[0].slice(0, 110)}"` : ''}.`
-      : `My production track record aligns closely with the responsibilities in your posting.`,
-    `I would welcome the chance to discuss how I can deliver the same measurable impact for ${jdAnalysis.company}.`,
+    `I am applying for the ${jdAnalysis.title} role at ${jdAnalysis.company}. As a ${headlineBits} with ${curated.yearsExperience || 'several'}+ years of verified experience${latestRoleBits}, this role maps closely to work I have already done.${evidenceSentence}`,
+    matchSentence,
+    `I would welcome the chance to discuss how I can contribute to ${jdAnalysis.company}.`,
     ``,
     `— ${curated.fullName || 'Candidate'}`,
   ].join('\n');

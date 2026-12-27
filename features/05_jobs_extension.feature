@@ -60,9 +60,9 @@
     When I GET binary "/api/extension/download"
     Then the zip broker instructs human review before submission
 
-  Scenario: Jobs workspace renders the interactive region map with hub chips
+  Scenario: Jobs workspace renders the location search picker with job-board links
     Given the app is open in mode "market"
-    Then the region map canvas and hub chips render
+    Then the location search picker and quick-pick cities render
 
   Scenario: Side panel bundle ships in the extension download
     Given the backend is healthy
