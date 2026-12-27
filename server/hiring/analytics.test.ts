@@ -130,4 +130,39 @@ describe('explainPool trust shield', () => {
     expect(out.summary).toContain('3 candidates matched');
     expect(out.summary).toContain('Kubernetes 67%');
   });
+
+  it('rejects undeclared invented skills in the prose', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      // Rust never appears in mentionedSkills — the scan must catch it in prose
+      content: JSON.stringify({ summary: 'Candidates averaging 57 show Rust depth.', mentionedSkills: [] }),
+    });
+    // @ts-ignore
+    const out = await explainPool(baseAnalytics, { chat });
+    expect(out.source).toBe('rules');
+    expect(out.llmError).toContain('skill-not-in-evidence');
+  });
+
+  it('rejects a correct-but-misattached candidate count', async () => {
+    const chat = async () => ({
+      ok: true,
+      provider: 'test',
+      // 90 exists in the facts as the top score — but not as the pool size
+      content: JSON.stringify({ summary: 'All 90 candidates average 57.', mentionedSkills: [] }),
+    });
+    // @ts-ignore
+    const out = await explainPool(baseAnalytics, { chat });
+    expect(out.source).toBe('rules');
+    expect(out.llmError).toContain('wrong-candidate-count');
+  });
+
+  it('flags analytics stale when matches predate the current revision', () => {
+    const db = seededDb();
+    db.prepare("UPDATE requisitions SET revision = 3 WHERE id = 'req1'").run();
+    // @ts-ignore
+    const analytics = buildRequisitionAnalytics(db, 'req1');
+    expect(analytics.stale).toBe(true);
+    closeHiringDb();
+  });
 });

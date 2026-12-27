@@ -5,7 +5,7 @@
 // top is validated against these exact numbers before it is shown, so a
 // recruiter never sees a chart the data does not back.
 import { chatCompletion } from '../ai/llmClient.mjs';
-import { lenientJsonParse } from './explain.mjs';
+import { lenientJsonParse, unsupportedSkillTokens } from './explain.mjs';
 
 const STAGE_ORDER = ['received', 'shortlisted', 'interview', 'offer', 'placed', 'rejected', 'withdrawn'];
 
@@ -15,7 +15,7 @@ export function buildRequisitionAnalytics(db, requisitionId) {
   const requirements = JSON.parse(requisition.requirements || '[]');
 
   const matchRows = db.prepare(
-    'SELECT candidateId, score, result, gateRank FROM matches WHERE requisitionId = ?',
+    'SELECT candidateId, score, result, gateRank, requisitionRevision FROM matches WHERE requisitionId = ?',
   ).all(requisitionId);
 
   // score distribution in fixed quintile buckets — stable chart axes
@@ -87,9 +87,16 @@ export function buildRequisitionAnalytics(db, requisitionId) {
     else gateCounts.fail += 1;
   }
 
+  // scores computed against an older JD revision are stale — the cockpit
+  // must warn exactly like the matches table does instead of presenting
+  // them as current
+  const latestRevision = matchRows.reduce((max, row) => Math.max(max, row.requisitionRevision ?? 0), 0);
+  const stale = matchRows.length > 0 && latestRevision < requisition.revision;
+
   return {
     requisitionId,
     title: requisition.title,
+    stale,
     totals: {
       candidatesMatched: totalMatched,
       activeSubmissions: activeCount,
@@ -174,6 +181,21 @@ export async function explainPool(analytics, { chat = chatCompletion } = {}) {
   const mentionedSkills = Array.isArray(parsed.mentionedSkills) ? parsed.mentionedSkills.map((s) => String(s).toLowerCase()) : [];
   const outOfScope = mentionedSkills.find((sk) => sk && !inScope.has(sk));
   if (outOfScope) return { ...fallback(), llmError: `trust-shield rejected llm output (skill-out-of-scope:${outOfScope})` };
+  // mentionedSkills is self-declared — also scan the prose directly for
+  // technology-shaped tokens that never appear in the facts
+  const invented = unsupportedSkillTokens(summary, factsJson);
+  if (invented.length > 0) return { ...fallback(), llmError: `trust-shield rejected llm output (skill-not-in-evidence:${invented[0]})` };
+
+  // numbers must attach to the right metric, not merely exist somewhere in
+  // the facts: the dangerous confusions are pool size and score claims
+  const countClaim = summary.match(/(\d+)\s+candidates?\b/i);
+  if (countClaim && Number(countClaim[1]) !== analytics.totals.candidatesMatched) {
+    return { ...fallback(), llmError: `trust-shield rejected llm output (wrong-candidate-count:${countClaim[1]})` };
+  }
+  const avgClaim = summary.match(/(?:average|avg|mean)[^\d]{0,20}(\d+)\b/i);
+  if (avgClaim && Number(avgClaim[1]) !== analytics.totals.avgScore) {
+    return { ...fallback(), llmError: `trust-shield rejected llm output (wrong-average:${avgClaim[1]})` };
+  }
 
   return { source: 'llm', summary };
 }

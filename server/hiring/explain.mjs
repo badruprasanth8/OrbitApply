@@ -44,7 +44,7 @@ function scopeSet(items, notFound) {
 // (TypeScript, React, Kubernetes) and all-caps abbreviations (AWS, SQL, CI/CD).
 // Normal English prose is lowercase mid-sentence, so anything capitalized there
 // must be a fact the matcher provided — otherwise it is an invented claim.
-function unsupportedSkillTokens(prose, factsJson) {
+export function unsupportedSkillTokens(prose, factsJson) {
   const factsLower = factsJson.toLowerCase();
   const violations = [];
   const cleaned = String(prose).replace(/["'()[\]{}:;]/g, ' ');

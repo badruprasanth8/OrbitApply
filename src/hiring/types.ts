@@ -163,6 +163,7 @@ export interface MatchExplanation {
 export interface RequisitionAnalytics {
   requisitionId: string;
   title: string;
+  stale?: boolean;
   totals: {
     candidatesMatched: number;
     activeSubmissions: number;

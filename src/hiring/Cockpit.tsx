@@ -125,6 +125,10 @@ export default function CockpitPage({
   const [pins, setPins] = useState<PinnedJd[]>(readPinnedJds);
 
   useEffect(() => {
+    if (initialRequisitionId) setRequisitionId(initialRequisitionId);
+  }, [initialRequisitionId]);
+
+  useEffect(() => {
     const sync = () => setPins(readPinnedJds());
     window.addEventListener('hiring-pins-changed', sync);
     return () => window.removeEventListener('hiring-pins-changed', sync);
@@ -199,6 +203,11 @@ export default function CockpitPage({
         </div>
       </div>
 
+      {analytics?.stale && (
+        <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          These KPIs reflect scores computed before the JD requirements last changed — re-run matching in the Matches view for current figures.
+        </p>
+      )}
       {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-[#B91C1C]">{error}</p>}
       {!requisitionId && <p className={mutedClass}>Choose a JD above — or pin one from the Matches view — and its cockpit loads here.</p>}
 
