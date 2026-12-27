@@ -10,6 +10,16 @@
 
 The repository was formerly developed under the name OrbitApply; **resume-scan** is the product/public brand.
 
+## Screenshots
+
+| Profile editor + ATS readiness | 50-template live gallery |
+|---|---|
+| ![Profile editor with live ATS scoring and resume preview](docs/assets/screenshots/profile-editor-ats.png) | ![Measured template gallery rendering your real content](docs/assets/screenshots/template-gallery.png) |
+
+| AI Editor — 120 declarative capabilities | Job discovery with market verification |
+|---|---|
+| ![AI Editor routing natural-language edits through Trust-Shielded capabilities](docs/assets/screenshots/ai-editor.png) | ![Search-first location picker with direct job-board verification links](docs/assets/screenshots/job-discovery.png) |
+
 ## Why it is different
 
 - **120 declarative AI capabilities** — capability behavior lives in YAML manifests across 12 lanes, not hard-coded AI editing branches. Manifests are hot-reloadable and user overlays can extend them.
