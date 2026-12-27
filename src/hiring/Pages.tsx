@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
 import { downloadHiringCsv, hiringJson, hiringRequest } from './api';
+import CockpitPage from './Cockpit';
 import { HiringIcon } from './icons';
 import type {
   Candidate, Client, Gates, HiringAudit, HiringList, HiringMatch, HiringPage, HiringStatus, MatchExplanation,
@@ -789,7 +790,7 @@ function BestJds({ candidateId }: { candidateId: string }) {
   return <section className={cardClass}><h3 className="mb-3 font-semibold">Best JDs for this person</h3>{error && <ErrorLine error={error} />}{!items.length ? <p className={mutedClass}>No open or draft JDs with reviewed requirements.</p> : items.map((item) => <div key={item.requisitionId} className="border-b border-[#E2E8F0] py-2 last:border-0"><p className="font-medium">{item.title}</p><p className="text-sm text-[#475569]">{item.clientName} / {item.projectName} · {item.score}% of weighted requirements found</p><p className="text-xs text-[#475569]">Not found: {item.notFound.join(', ') || 'none'}</p></div>)}</section>;
 }
 
-function MatchesPage({ hideNames, setHideNames, initialRequisitionId }: PageProps) {
+function MatchesPage({ hideNames, setHideNames, initialRequisitionId, onNavigate }: PageProps) {
   const [requisitions, setRequisitions] = useState<Requisition[]>([]);
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [jdQuery, setJdQuery] = useState('');
@@ -905,6 +906,7 @@ function MatchesPage({ hideNames, setHideNames, initialRequisitionId }: PageProp
           <button type="button" className={primaryClass} disabled={!requisitionId || busy} onClick={() => void runMatching()}><HiringIcon name="rescore" />Run matching</button>
           <button type="button" aria-pressed={hideNames} className={buttonClass} onClick={() => setHideNames(!hideNames)}><HiringIcon name={hideNames ? 'showNames' : 'hideNames'} />{hideNames ? 'Show names' : 'Hide names'}</button>
           <button type="button" className={buttonClass} disabled={!requisitionId} onClick={() => void downloadHiringCsv(`/requisitions/${requisitionId}/shortlist.csv?hideNames=${hideNames ? '1' : '0'}`, 'hiring-shortlist.csv').catch((cause) => setError(cause.message))}><HiringIcon name="export" />Export shortlist CSV</button>
+          <button type="button" className={buttonClass} disabled={!requisitionId} onClick={() => onNavigate('cockpit', requisitionId)} data-testid="open-cockpit"><HiringIcon name="matches" />KPI cockpit</button>
         </div>
         {fresh === false && <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">Results are out of date — re-run matching.</p>}
         {fresh === true && <p className="mt-3 text-sm text-[#047857]">Results are current for the candidate documents and JD revision.</p>}
@@ -1064,6 +1066,7 @@ export default function HiringPages(props: PageProps) {
     case 'jds': return <JdsPage {...props} />;
     case 'people': return <PeoplePage initialTab={props.initialTab} />;
     case 'matches': return <MatchesPage {...props} />;
+    case 'cockpit': return <CockpitPage initialRequisitionId={props.initialRequisitionId} onNavigate={props.onNavigate} />;
     case 'vendors': return <VendorsPage />;
     case 'audit': return <AuditPage />;
     case 'settings': return <SettingsPage {...props} />;

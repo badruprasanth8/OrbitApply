@@ -1,0 +1,179 @@
+// Aggregated KPI analytics for a requisition — the recruiter cockpit.
+//
+// Everything here is a pure aggregation of what the matcher and pipeline
+// already recorded: no new inference, no speculation. The AI narrative on
+// top is validated against these exact numbers before it is shown, so a
+// recruiter never sees a chart the data does not back.
+import { chatCompletion } from '../ai/llmClient.mjs';
+import { lenientJsonParse } from './explain.mjs';
+
+const STAGE_ORDER = ['received', 'shortlisted', 'interview', 'offer', 'placed', 'rejected', 'withdrawn'];
+
+export function buildRequisitionAnalytics(db, requisitionId) {
+  const requisition = db.prepare('SELECT * FROM requisitions WHERE id = ?').get(requisitionId);
+  if (!requisition) return null;
+  const requirements = JSON.parse(requisition.requirements || '[]');
+
+  const matchRows = db.prepare(
+    'SELECT candidateId, score, result, gateRank FROM matches WHERE requisitionId = ?',
+  ).all(requisitionId);
+
+  // score distribution in fixed quintile buckets — stable chart axes
+  const buckets = [
+    { range: '0–39', min: 0, max: 39, count: 0 },
+    { range: '40–59', min: 40, max: 59, count: 0 },
+    { range: '60–79', min: 60, max: 79, count: 0 },
+    { range: '80–100', min: 80, max: 100, count: 0 },
+  ];
+  for (const row of matchRows) {
+    const bucket = buckets.find((b) => row.score >= b.min && row.score <= b.max);
+    if (bucket) bucket.count += 1;
+  }
+
+  // requirement coverage: how many matched candidates evidence each requirement
+  const coverage = new Map();
+  for (const req of requirements) {
+    coverage.set(req.skill, { skill: req.skill, level: req.level, candidates: 0 });
+  }
+  for (const row of matchRows) {
+    let items = [];
+    try { items = JSON.parse(row.result || '{}').items ?? []; } catch { /* skip corrupt row */ }
+    for (const item of items) {
+      if (item.found && coverage.has(item.skill)) coverage.get(item.skill).candidates += 1;
+    }
+  }
+  const totalMatched = matchRows.length;
+  const requirementCoverage = [...coverage.values()].map((entry) => ({
+    ...entry,
+    percent: totalMatched > 0 ? Math.round((entry.candidates / totalMatched) * 100) : 0,
+  }));
+
+  // submission funnel in canonical stage order
+  const stageRows = db.prepare(
+    'SELECT stage, COUNT(*) AS count FROM submissions WHERE requisitionId = ? GROUP BY stage',
+  ).all(requisitionId);
+  const stageCounts = Object.fromEntries(stageRows.map((r) => [r.stage, r.count]));
+  const funnel = STAGE_ORDER.map((stage) => ({ stage, count: stageCounts[stage] ?? 0 }));
+  const activeCount = funnel.filter((f) => !['rejected', 'withdrawn'].includes(f.stage)).reduce((n, f) => n + f.count, 0);
+
+  // vendor comparison: volume vs quality
+  const vendorRows = db.prepare(
+    `SELECT v.id, v.name, COUNT(*) AS submissions, AVG(m.score) AS avgScore, MAX(m.score) AS bestScore
+     FROM submissions s
+     JOIN vendors v ON v.id = s.vendorId
+     LEFT JOIN matches m ON m.requisitionId = s.requisitionId AND m.candidateId = s.candidateId
+     WHERE s.requisitionId = ?
+     GROUP BY v.id, v.name ORDER BY submissions DESC`,
+  ).all(requisitionId);
+  const vendors = vendorRows.map((row) => ({
+    vendorId: row.id,
+    name: row.name,
+    submissions: row.submissions,
+    avgScore: row.avgScore == null ? null : Math.round(row.avgScore),
+    bestScore: row.bestScore,
+  }));
+
+  // weekly submission trend from submittedAt (sparse weeks omitted — the chart connects them)
+  const trendRows = db.prepare(
+    `SELECT strftime('%Y-W%W', submittedAt) AS week, COUNT(*) AS count
+     FROM submissions WHERE requisitionId = ? GROUP BY week ORDER BY week`,
+  ).all(requisitionId);
+
+  const scores = matchRows.map((r) => r.score);
+  const gateCounts = { pass: 0, unknown: 0, fail: 0 };
+  for (const row of matchRows) {
+    if (row.gateRank === 0) gateCounts.pass += 1;
+    else if (row.gateRank === 1) gateCounts.unknown += 1;
+    else gateCounts.fail += 1;
+  }
+
+  return {
+    requisitionId,
+    title: requisition.title,
+    totals: {
+      candidatesMatched: totalMatched,
+      activeSubmissions: activeCount,
+      avgScore: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0,
+      topScore: scores.length ? Math.max(...scores) : 0,
+      gateCounts,
+    },
+    scoreDistribution: buckets,
+    requirementCoverage,
+    funnel,
+    vendors,
+    weeklySubmissions: trendRows,
+  };
+}
+
+const digitTokens = (s) => String(s).match(/(?<![A-Za-z0-9])\d+(?:[.,]\d+)*%?(?![A-Za-z0-9])/g) ?? [];
+
+// Plain-language read of the pool, written by the LLM but validated against
+// the exact analytics numbers before display — the same trust-shield rule
+// as per-candidate explanations, applied to aggregates.
+export async function explainPool(analytics, { chat = chatCompletion } = {}) {
+  const facts = {
+    jobTitle: analytics.title,
+    candidatesMatched: analytics.totals.candidatesMatched,
+    averageScoreOutOf100: analytics.totals.avgScore,
+    maxScore: 100,
+    topScore: analytics.totals.topScore,
+    scoreDistribution: analytics.scoreDistribution,
+    requirementCoveragePercent: analytics.requirementCoverage.map((r) => ({
+      skill: r.skill, level: r.level, percentOfCandidatesWithEvidence: r.percent,
+    })),
+    funnel: analytics.funnel,
+    vendors: analytics.vendors.map((v) => ({ name: v.name, submissions: v.submissions, avgScore: v.avgScore })),
+  };
+  const factsJson = JSON.stringify(facts);
+  const fallback = () => ({
+    source: 'rules',
+    summary:
+      `${analytics.totals.candidatesMatched} candidates matched, averaging ${analytics.totals.avgScore} out of 100 ` +
+      `(top score ${analytics.totals.topScore}). ` +
+      (analytics.requirementCoverage.length
+        ? `Requirement coverage: ${analytics.requirementCoverage.map((r) => `${r.skill} ${r.percent}%`).join(', ')}. `
+        : '') +
+      `Pipeline: ${analytics.funnel.filter((f) => f.count > 0).map((f) => `${f.count} ${f.stage}`).join(', ') || 'no submissions yet'}.`,
+  });
+
+  const messages = [
+    {
+      role: 'system',
+      content:
+        'You summarize hiring-pool analytics for a non-technical recruiter in 3-4 plain sentences. ' +
+        'STRICT RULES: use only numbers and skills present in the JSON the user provides; never invent figures, skills, or trends; ' +
+        'if something is not in the JSON, do not mention it. Name the strongest and weakest requirement coverage by percent. ' +
+        'Respond ONLY as JSON: {"summary": string, "mentionedSkills": [string]}. mentionedSkills must list every skill or technology you name.',
+    },
+    { role: 'user', content: factsJson },
+  ];
+
+  let llm;
+  try {
+    llm = await chat(messages, {
+      jsonMode: true,
+      maxTokens: 280,
+      timeoutMs: Number(process.env.RESUMESCAN_EXPLAIN_TIMEOUT_MS) || 120000,
+    });
+  } catch {
+    return fallback();
+  }
+  if (!llm?.ok || !llm.content) return { ...fallback(), llmError: llm?.error ?? 'no content' };
+
+  const parsed = lenientJsonParse(llm.content);
+  if (!parsed) return { ...fallback(), llmError: 'unparseable llm output' };
+  const summary = typeof parsed.summary === 'string' ? parsed.summary.slice(0, 900) : '';
+  if (!summary) return { ...fallback(), llmError: 'empty summary' };
+
+  // trust shield: every number in the narrative must exist in the analytics
+  // facts, and no skill may appear that the matcher did not evaluate
+  const inputDigits = new Set(digitTokens(factsJson));
+  const inventedDigit = digitTokens(summary).find((tok) => !inputDigits.has(tok) && !(tok.endsWith('%') && inputDigits.has(tok.slice(0, -1))));
+  if (inventedDigit) return { ...fallback(), llmError: `trust-shield rejected llm output (number-not-in-evidence:${inventedDigit})` };
+  const inScope = new Set(analytics.requirementCoverage.map((r) => r.skill.toLowerCase()));
+  const mentionedSkills = Array.isArray(parsed.mentionedSkills) ? parsed.mentionedSkills.map((s) => String(s).toLowerCase()) : [];
+  const outOfScope = mentionedSkills.find((sk) => sk && !inScope.has(sk));
+  if (outOfScope) return { ...fallback(), llmError: `trust-shield rejected llm output (skill-out-of-scope:${outOfScope})` };
+
+  return { source: 'llm', summary };
+}

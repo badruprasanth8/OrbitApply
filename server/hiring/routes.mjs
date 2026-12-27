@@ -9,6 +9,7 @@ import { decideIdentity, extractContacts, guessName, nameKey } from './identity.
 import { extractTextFromFile } from '../services/resumeFileExtractor.mjs';
 import { ENGINE_VERSION, matchResume } from './match.mjs';
 import { explainMatch, redactExplanation } from './explain.mjs';
+import { buildRequisitionAnalytics, explainPool } from './analytics.mjs';
 
 class HiringRouteError extends Error {
   constructor(status, code, error) {
@@ -1161,6 +1162,27 @@ export function registerHiringRoutes(app) {
       ? Buffer.from(JSON.stringify([last.gateRank, last.score, last.candidateId])).toString('base64url')
       : null;
     res.json({ ok: true, fresh: freshMatches === allCandidates, total, items, nextCursor });
+  }));
+
+  // Aggregated KPI analytics for one requisition — the recruiter cockpit.
+  // Pure aggregation of recorded matcher/pipeline data; the narrative is
+  // validated against these exact numbers before display.
+  app.get('/api/hiring/requisitions/:id/analytics', route('requisition analytics', (req, res) => {
+    const id = idParam(req);
+    const db = getHiringDb();
+    const analytics = buildRequisitionAnalytics(db, id);
+    if (!analytics) notFound();
+    res.json({ ok: true, analytics });
+  }));
+
+  app.post('/api/hiring/requisitions/:id/analytics/narrative', route('explain pool analytics', async (req, res) => {
+    const id = idParam(req);
+    const db = getHiringDb();
+    const analytics = buildRequisitionAnalytics(db, id);
+    if (!analytics) notFound();
+    const narrative = await explainPool(analytics);
+    audit(db, 'analytics.narrative', 'requisition', id, { source: narrative.source });
+    res.json({ ok: true, narrative });
   }));
 
   // Evidence-bound plain-language explanation of one match. The LLM may write

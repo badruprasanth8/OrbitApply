@@ -1,4 +1,4 @@
-export type HiringPage = 'home' | 'projects' | 'jds' | 'people' | 'matches' | 'vendors' | 'audit' | 'settings';
+export type HiringPage = 'home' | 'projects' | 'jds' | 'people' | 'matches' | 'cockpit' | 'vendors' | 'audit' | 'settings';
 
 export interface HiringRecord {
   id: string;
@@ -157,5 +157,28 @@ export interface MatchExplanation {
   gaps: string[];
   gateStatus: string;
   read?: string;
+  llmError?: string;
+}
+
+export interface RequisitionAnalytics {
+  requisitionId: string;
+  title: string;
+  totals: {
+    candidatesMatched: number;
+    activeSubmissions: number;
+    avgScore: number;
+    topScore: number;
+    gateCounts: { pass: number; unknown: number; fail: number };
+  };
+  scoreDistribution: Array<{ range: string; min: number; max: number; count: number }>;
+  requirementCoverage: Array<{ skill: string; level: 'must' | 'nice'; candidates: number; percent: number }>;
+  funnel: Array<{ stage: string; count: number }>;
+  vendors: Array<{ vendorId: string; name: string; submissions: number; avgScore: number | null; bestScore: number | null }>;
+  weeklySubmissions: Array<{ week: string; count: number }>;
+}
+
+export interface PoolNarrative {
+  source: 'llm' | 'rules';
+  summary: string;
   llmError?: string;
 }
