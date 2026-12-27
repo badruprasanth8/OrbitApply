@@ -108,6 +108,12 @@ describe('identity', () => {
     // referee's clean address appears deeper in the document
     const headerWins = extractContacts('Candidate Name\naram010522 @gmail.com\nExperience\nReferences: referee@corp.example');
     expect(headerWins.email).toBe('aram010522@gmail.com');
+    // headline at-signs are not addresses — even hyphenated titles, even
+    // when a real email's suffix could alias them, even when they share a
+    // line with an intact address
+    expect(extractContacts('Co-Founder @ acme.io\njane9@example.com').email).toBe('jane9@example.com');
+    expect(extractContacts('Engineer @ acme.io\njane.engineer@acme.io').email).toBe('jane.engineer@acme.io');
+    expect(extractContacts('Reach me @ jane.doe@example.com').email).toBe('jane.doe@example.com');
     expect(extractContacts('Acme 2019 - 2023').phoneKey).toBeNull();
   });
   it('guesses a name from the first six eligible lines or falls back to the filename', () => {
