@@ -613,7 +613,7 @@ describe('Hiring structure and requisition API', () => {
     const response = await fetch(`${base}/api/hiring/requisitions/${jd.id}/shortlist.csv`);
     const csv = await response.text();
     expect(response.status).toBe(200);
-    expect(csv).toMatch(/1,Unmatched Candidate,100,(?:pass|unknown),React,/);
+    expect(csv).toContain('"1","Unmatched Candidate","100","pass","React"');
     expect(getHiringDb().prepare('SELECT score FROM matches WHERE requisitionId = ? AND candidateId = ?')
       .get(jd.id, uploaded.body.candidateId).score).toBe(100);
   });
