@@ -22,8 +22,6 @@ Creating or editing a JD now scores the entire candidate pool immediately, and u
 - QA memory bank keeps punctuation-bearing skills distinct (C++, C#, F#) and unifies version spellings without mixing versions.
 - Removing the last requirement from a JD clears its now-meaningless match rows.
 
-# v1.1.4 — previous release notes
-
 # resume-scan v1.1.4 — Release Notes
 
 Date: 2026-12-27
