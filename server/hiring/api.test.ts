@@ -274,8 +274,10 @@ describe('Hiring structure and requisition API', () => {
         fileName: `${candidate.name.replaceAll(' ', '-')}.txt`,
         base64: Buffer.from(`${candidate.name}\n${candidate.email}\nSkills: ${candidate.skills}\nExperienced engineer with a long record of product delivery.`).toString('base64'),
       })));
+    // uploads auto-matched against every open JD — manual runs reuse everything
+    for (const upload of created) expect(upload.body.matchedRequisitions).toBeGreaterThan(0);
     const run = await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
-    expect(run.body).toMatchObject({ computed: 3, reused: 0, total: 3 });
+    expect(run.body).toMatchObject({ computed: 0, reused: 3, total: 3 });
     const cached = await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
     expect(cached.body).toMatchObject({ computed: 0, reused: 3, total: 3 });
 
@@ -611,7 +613,8 @@ describe('Hiring structure and requisition API', () => {
       candidateId: uploaded.body.candidateId, requisitionId: jd.id,
     });
     await request(`/api/hiring/submissions/${submission.body.submission.id}`, 'PATCH', { stage: 'shortlisted' });
-    expect(getHiringDb().prepare('SELECT count(*) AS count FROM matches WHERE requisitionId = ?').get(jd.id).count).toBe(0);
+    // auto-match on upload already produced the row — export no longer needs lazy computation
+    expect(getHiringDb().prepare('SELECT count(*) AS count FROM matches WHERE requisitionId = ?').get(jd.id).count).toBe(1);
 
     const response = await fetch(`${base}/api/hiring/requisitions/${jd.id}/shortlist.csv`);
     const csv = await response.text();

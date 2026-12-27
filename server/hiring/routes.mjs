@@ -250,6 +250,41 @@ function runRequisitionMatching(db, requisition) {
   return { computed: computed.length, reused, total: candidates.length, ms: Math.round(performance.now() - started) };
 }
 
+/**
+ * Score one candidate against every non-archived requisition that has
+ * requirements — the upload half of realtime matching: a resume entering the
+ * pool produces visible match rows for every open JD immediately, without a
+ * manual matching run. Cost is one candidate x the open JD count, trivial
+ * next to the PDF extraction that preceded it.
+ */
+function matchCandidateToOpenRequisitions(db, candidateId) {
+  const candidate = db.prepare(`SELECT c.id AS candidateId, c.facts, d.id AS documentId, d.text
+    FROM candidates c JOIN documents d ON d.candidateId = c.id AND d.rowid = (
+      SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+      ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
+    ) WHERE c.id = ?`).get(candidateId);
+  if (!candidate) return 0;
+  const requisitions = db.prepare(`SELECT * FROM requisitions
+    WHERE archivedAt IS NULL AND status IN ('draft','open','on_hold')`).all();
+  let computed = 0;
+  for (const requisition of requisitions) {
+    if (!JSON.parse(requisition.requirements).length) continue;
+    const owner = db.prepare(`SELECT rateAmount, rateCurrency, ratePeriod FROM submissions
+      WHERE candidateId = ? AND requisitionId = ? AND isOwner = 1`).get(candidateId, requisition.id);
+    const input = buildMatchInput({
+      ...candidate,
+      rateAmount: owner?.rateAmount ?? null,
+      rateCurrency: owner?.rateCurrency ?? null,
+      ratePeriod: owner?.ratePeriod ?? null,
+    }, requisition);
+    const result = matchResume(input);
+    db.prepare(MATCH_UPSERT_SQL).run(...matchInsertArgs(input, result));
+    computed += 1;
+  }
+  if (computed) audit(db, 'match.run', 'candidate', candidateId, { computed, reused: 0, total: computed });
+  return computed;
+}
+
 function findSubmission(db, { candidateId, requisitionId, vendorId = null }) {
   return db.prepare(`SELECT * FROM submissions
     WHERE candidateId = ? AND requisitionId = ? AND IFNULL(vendorId, '') = IFNULL(?, '')`)
@@ -511,9 +546,11 @@ export function registerHiringRoutes(app) {
     });
     result();
     if (!alreadySubmitted && submission?.isOwner && data.rate) refreshMatches(db, { candidateId, requisitionId: data.requisitionId });
+    const matchedRequisitions = matchCandidateToOpenRequisitions(db, candidateId);
     res.status(201).json({
       ok: true, status, candidateId, documentId, ...(submission ? { submission } : {}),
       ...(alreadySubmitted ? { alreadySubmitted: true } : {}),
+      matchedRequisitions,
       injectionMarkers: extraction.injectionMarkers ?? [],
     });
   }));
