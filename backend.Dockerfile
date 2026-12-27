@@ -7,17 +7,18 @@ ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 COPY package.json package-lock.json ./
 # Security-hardened base: pull current Debian security fixes (libgnutls30,
-# perl-base, apt CVEs) and replace the npm CLI bundled inside node:20-slim -
-# its internals (tar 6.x, cross-spawn, brace-expansion) carry flagged CVEs
-# that only exist in npm's own node_modules, never in the app runtime.
-# Pinned to npm@11: npm 12 requires node >=22, and npm 11.21.x already
-# bundles the fixed tar 7.5.22 / drops cross-spawn / brace-expansion 5.x.
+# perl-base, apt CVEs).
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
-    && rm -rf /var/lib/apt/lists/* \
-    && npm install -g npm@11 \
-    && npm cache clean --force
+    && rm -rf /var/lib/apt/lists/*
+# npm/npx exist here only to install dependencies — the runtime is pure
+# `node` and no server code spawns them. The npm CLI bundled in the base
+# image carries its own vulnerable dependency copies (tar, cross-spawn,
+# brace-expansion CVEs) that have no clean upgrade path, so they are
+# removed from the final image entirely after use.
 RUN npm ci --omit=dev && npx playwright-core install --with-deps chromium --only-shell \
-    && chown -R node:node /ms-playwright
+    && chown -R node:node /ms-playwright \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /root/.npm \
+    && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 COPY server ./server
 COPY job-runner ./job-runner
 COPY shared ./shared

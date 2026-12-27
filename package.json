@@ -74,11 +74,11 @@
     "vitest": "3.2.7",
     "wait-on": "8.0.3"
   },
-  "description": "Local-first job-search automation platform — tailored resumes, guided application workflow, zero data leaves your machine without approval.",
+  "description": "Local-first job-search automation platform \u2014 tailored resumes, guided application workflow, zero data leaves your machine without approval.",
   "author": "resume-scan",
   "overrides": {
     "onnxruntime-node": {
-      "tar": "^8.0.2"
+      "tar": "^8.2.2"
     },
     "undici": "^6.29.1",
     "body-parser": "^1.20.9",
