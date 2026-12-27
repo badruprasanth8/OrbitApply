@@ -1,8 +1,8 @@
-# Orbit AI — Subagents & Skills
+# AI Editor — Subagents & Skills
 
 ## Five specialist subagents plus Auto-Route
 
-Orbit AI is a team of specialists, not one generalist. Five workflow sub-tabs scope each turn — **Design & UI** (themes, templates, layout, photo, page-fit), **Resume Content** (bullet polish, summaries, reordering), **Profile & Data** (experience, skills, identity, education), **Job Tailor & Cover** (job-description tailoring, cover notes, recruiter outreach), **Interview & Offer** (prep briefs, offer analysis, follow-ups).
+AI Editor is a team of specialists, not one generalist. Five workflow sub-tabs scope each turn — **Design & UI** (themes, templates, layout, photo, page-fit), **Resume Content** (bullet polish, summaries, reordering), **Profile & Data** (experience, skills, identity, education), **Job Tailor & Cover** (job-description tailoring, cover notes, recruiter outreach), **Interview & Offer** (prep briefs, offer analysis, follow-ups).
 
 A sixth pill — **Auto-Route** — classifies every turn automatically and pivots mid-conversation: ask for a crimson accent in one message and tailoring in the next, and the correct specialist answers each time. Every response carries a crisp **Subagent** badge so you always know who answered.
 
@@ -28,4 +28,4 @@ The microphone button downloads a compact Whisper model once into the browser ca
 
 ## The honest model gate
 
-If no AI provider is connected, the composer disables model-backed editing with a calm banner and a **Configure AI Provider** link. Orbit AI never fakes intelligent edits — deterministic offline commands (colors, layout, page-fit) keep working regardless, because they need no model.
+If no AI provider is connected, the composer disables model-backed editing with a calm banner and a **Configure AI Provider** link. AI Editor never fakes intelligent edits — deterministic offline commands (colors, layout, page-fit) keep working regardless, because they need no model.

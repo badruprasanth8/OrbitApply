@@ -9,29 +9,29 @@ import { listSubagents, getSubagentByCategory, matchRolePack } from './declarati
 
 /**
  * Deterministic subagent classifier — keyword evidence scored per subagent.
- * Runs in microseconds; the LLM is never needed just to pick a lane. Returns
- * the winning subagent slug or null when evidence is too thin to be honest.
+ * The lexicon is declarative frontmatter in subagents/*.md (plus user overlays),
+ * not a hard-coded router table. Runs in microseconds; the LLM is never needed
+ * just to pick a lane. Returns null when evidence is too thin to be honest.
  */
-const ROUTER_LEXICON = {
-  'design-layout': /\b(accent|color|colour|font|layout|column|margin|page.?fit|photo|template|serif|theme|spacing|sidebar|one.?page|design)\b/i,
-  'resume-content': /\b(polish|bullet|summary|reword|rewrite|rephrase|verb|quantify|stronger|punchier|highlight|reorder)\b/i,
-  'profile-evidence': /\b(add|edit|update)\b[\s\S]{0,30}\b(experience|role|education|certification|skill|contact|linkedin|email|phone|profile)\b|\bcertification\b|\blinkedin\b/i,
-  'job-tailoring': /\b(tailor|job\s+description|\bjd\b|cover|recruiter|outreach|gap|align|phonepe|bloomreach|apply)\b/i,
-  'interview-offer': /\b(interview|star\b|offer|ctc|salary|compensation|negotiate|follow.?up|prep)\b/i,
-};
+function escapeRegExp(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
-/* tie-break order: most-specific intent first. resume-content is the most
-   generic lane (summary/bullet wording appears in almost any request), so it
-   must never win a tie against a domain-specific lane like job-tailoring. */
-const SPECIFICITY = ['interview-offer', 'job-tailoring', 'profile-evidence', 'design-layout', 'resume-content'];
+function keywordHits(message, keyword) {
+  const raw = String(keyword ?? '').trim();
+  if (!raw) return 0;
+  const source = escapeRegExp(raw.toLowerCase()).replace(/\s+/g, '\\s+');
+  const bounded = /^[a-z0-9+#]+$/i.test(raw) ? `\\b${source}\\b` : source;
+  return String(message ?? '').toLowerCase().match(new RegExp(bounded, 'gi'))?.length ?? 0;
+}
 
 export function routeSubagent(message) {
   const scores = [];
-  for (const [slug, rx] of Object.entries(ROUTER_LEXICON)) {
-    const hits = String(message).match(new RegExp(rx.source, 'gi'))?.length ?? 0;
-    if (hits > 0) scores.push({ slug, hits });
+  for (const agent of listSubagents().filter((a) => a.enabled)) {
+    const hits = (agent.routeKeywords ?? []).reduce((total, keyword) => total + keywordHits(message, keyword), 0);
+    if (hits > 0) scores.push({ slug: agent.slug, hits, priority: agent.routePriority ?? 0 });
   }
-  scores.sort((a, b) => b.hits - a.hits || SPECIFICITY.indexOf(a.slug) - SPECIFICITY.indexOf(b.slug));
+  scores.sort((a, b) => b.hits - a.hits || b.priority - a.priority || a.slug.localeCompare(b.slug));
   return scores[0]?.slug ?? null;
 }
 

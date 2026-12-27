@@ -1,12 +1,12 @@
 # Architecture
 
-OrbitApply is four cooperating modules; data never leaves the machine unless you configure a cloud AI provider. For the narrative deep-dive see `docs/content/02-system-architecture.md` — this page is the file-level map.
+resume-scan is four cooperating modules; data never leaves the machine unless you configure a cloud AI provider. For the narrative deep-dive see `docs/content/02-system-architecture.md` — this page is the file-level map.
 
 ## Module map
 
 | Module | Where | Job |
 |--------|-------|-----|
-| Web workspace | `src/` (vite :5173) | React UI: profiles, 24-template studio, Orbit AI, jobs, settings |
+| Web workspace | `src/` (vite :5173) | React UI: profiles, 24-template studio, AI Editor, jobs, settings |
 | Local engine | `server/index.mjs` (:4177) | State store (SQLite → JSON fallback), DBOS durable workflows, exports, scans |
 | Sheet engine | `shared/resumeSheet.mjs` | ONE parametric A4 renderer — identical HTML for preview, print, PDF |
 | Customization bridge | `shared/customizationBridge.mjs` | legacy `design` ⇄ typed `ResumeCustomization` (client+server identical) |

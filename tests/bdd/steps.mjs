@@ -445,7 +445,7 @@ export function buildRegistry() {
 
   r.register('the docs portal renders 9 pillar sections', async (ctx) => {
     const html = ctx.vars.lastHtml ?? '';
-    for (const anchor of ['onboarding', 'studio', 'orbitai', 'jobs', 'extension', 'workflows', 'interview', 'settings', 'agentforce']) {
+    for (const anchor of ['onboarding', 'studio', 'ai-editor', 'jobs', 'extension', 'workflows', 'interview', 'settings', 'agentforce']) {
       assert(html.includes(`id="${anchor}"`), `docs portal missing pillar section ${anchor}`);
     }
   });
@@ -576,13 +576,13 @@ export function buildRegistry() {
   r.register('the quick examples strip links to the docs portal', async (ctx) => {
     const hrefs = await ctx.page.evaluate(() =>
       Array.from(document.querySelectorAll('a[href*="/docs"]')).map((a) => a.getAttribute('href')));
-    assert(hrefs.length > 0, 'no links to /docs found in the orbitai workspace');
+    assert(hrefs.length > 0, 'no links to /docs found in the ai-editor workspace');
   });
 
   r.register('the provider status endpoint matches the UI provider badge', async (ctx) => {
     const status = await (await fetch(`${api(ctx)}/api/ai/provider-status`)).json();
     const connected = !!(status?.connected ?? status?.ok);
-    await ctx.page.goto(`${ctx.baseUrl}/?mode=orbitai`, { waitUntil: 'domcontentloaded' });
+    await ctx.page.goto(`${ctx.baseUrl}/?mode=ai-editor`, { waitUntil: 'domcontentloaded' });
     await ctx.page.waitForTimeout(2500);
     const bannerVisible = await ctx.page.getByText(/connect an ai provider|configure ai provider/i).first().isVisible().catch(() => false);
     assert(bannerVisible === !connected, `UI gate (banner=${bannerVisible}) contradicts provider status (connected=${connected})`);
@@ -618,13 +618,13 @@ export function buildRegistry() {
     assert(/photo|headshot|showPhoto/i.test(design + types), 'no ATS photo toggle support in design model');
   });
 
-  r.register('the copilot source implements undo redo and the mirror compare slider', async () => {
+  r.register('the AI editor source implements undo redo and the mirror compare slider', async () => {
     const src = await readSrc('src/components/OrbitAiChatTab.tsx');
     assert(/undo/.test(src) && /redo/.test(src), 'copilot lacks undo/redo');
     assert(/compare|mirror|before|after/i.test(src), 'copilot lacks mirror compare slider');
   });
 
-  r.register('the copilot source implements the processing shimmer', async () => {
+  r.register('the AI editor source implements the processing shimmer', async () => {
     const src = await readSrc('src/components/OrbitAiChatTab.tsx');
     assert(/shimmer/i.test(src), 'copilot lacks processing shimmer');
   });
@@ -633,7 +633,7 @@ export function buildRegistry() {
 
   r.register('the composer input exists', async (ctx) => {
     const n = await ctx.page.locator('textarea[placeholder*="edit"], textarea[placeholder*="skill"]').count();
-    assert(n > 0, 'composer textarea not found in orbitai workspace');
+    assert(n > 0, 'composer textarea not found in ai-editor workspace');
   });
 
   r.register('the composer ships the voice microphone control', async (ctx) => {
@@ -1033,7 +1033,7 @@ export function buildRegistry() {
 
   r.register('the docs portal renders the module-segregated manual', async (ctx) => {
     const html = ctx.vars.lastHtml ?? '';
-    for (const anchor of ['setup', 'architecture', 'studio', 'orbitai', 'jobs', 'settings', 'tray']) {
+    for (const anchor of ['setup', 'architecture', 'studio', 'ai-editor', 'jobs', 'settings', 'tray']) {
       assert(new RegExp(`<section[^>]+id="${anchor}"`).test(html), `docs module section missing: ${anchor}`);
     }
     assert(/Getting Started|First-Time Setup/i.test(html), 'module group heading missing');

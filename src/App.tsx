@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Orbit, FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus, Sparkles, Lock, AlertTriangle } from 'lucide-react';
+import { FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus, Sparkles, Lock, AlertTriangle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { AccountItem, ApplicationRecord, AutoApplyConfig, GuidedWorkflowId, NamedProfile, ResumeProfile, ScannerStage, WorkspaceMode } from './types';
 import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB_COLORS, buildPresetProfiles } from './data/defaults';
@@ -16,6 +16,7 @@ import { NotificationBellCenter } from './components/NotificationBellCenter';
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette';
 import { WORKFLOW_SUMMARIES } from './components/WorkflowCommandHub';
 import type { ScannerStageCompositionProps } from './motion/ScannerStageComposition';
+import resumeScanIcon from './assets/resume-scan-icon.png';
 
 const MotionBanner = lazy(() =>
   import('./motion/MotionBanner').then((m) => ({ default: m.MotionBanner }))
@@ -33,7 +34,7 @@ let toastId = 0;
 const RAIL_ITEMS: Array<{ id: WorkspaceMode; label: string; icon: 'home' | 'file' | 'sparkles' | 'target' | 'zap' | 'chart' | 'flask' }> = [
   { id: 'status', label: 'Overview', icon: 'home' },
   { id: 'studio', label: 'Profiles', icon: 'file' },
-  { id: 'orbitai', label: 'Orbit AI', icon: 'sparkles' },
+  { id: 'ai-editor', label: 'AI Editor', icon: 'sparkles' },
   { id: 'market', label: 'Jobs', icon: 'target' },
   { id: 'autopilot', label: 'Apply', icon: 'zap' },
   { id: 'analytics', label: 'Activity', icon: 'chart' },
@@ -71,10 +72,10 @@ export default function App() {
     return () => window.removeEventListener('orbit:otp-awaiting', handler);
   }, []);
 
-  // deep-link initial mode — the docs portal's "Try in Orbit AI →" buttons
-  // open /?mode=orbitai&cat=X&prompt=Y; captured once at module load
+  // deep-link initial mode — the docs portal's "Try in AI Editor →" buttons
+  // open /?mode=ai-editor&cat=X&prompt=Y; captured once at module load
   const [mode, setMode] = useState<WorkspaceMode>(() =>
-    deepLink.mode && ['status', 'studio', 'orbitai', 'market', 'autopilot', 'analytics', 'ailab'].includes(deepLink.mode)
+    deepLink.mode && ['status', 'studio', 'ai-editor', 'market', 'autopilot', 'analytics', 'ailab'].includes(deepLink.mode)
       ? (deepLink.mode as WorkspaceMode)
       : 'status',
 
@@ -506,10 +507,8 @@ export default function App() {
         {/* Slim 48px top bar — logo + profile switcher left, plain-English status right */}
         <header className="shrink-0 h-12 bg-white border-b border-[#E2E8F0] flex items-center gap-3 px-4 relative z-40">
           <div className="flex items-center gap-2 pl-4 shrink-0">
-            <span className="w-7 h-7 rounded-lg bg-[#0052CC] text-white flex items-center justify-center shrink-0">
-              <Orbit size={15} />
-            </span>
-            <span className="font-display text-sm font-bold tracking-tight text-[#0F172A] shrink-0">OrbitApply</span>
+            <img src={resumeScanIcon} alt="resume-scan logo" className="w-8 h-8 rounded-lg object-contain shrink-0" />
+            <span className="font-display text-sm font-bold tracking-tight text-[#0F172A] shrink-0">resume-scan</span>
           </div>
 
           <ProfileSwitcher
@@ -573,7 +572,7 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  <strong>Local AI model offline.</strong> Orbit AI, resume extraction, and tailoring are degraded; editing and locally saved workspace data remain available.{serviceHealth.detail ? ` ${serviceHealth.detail}` : ''}
+                  <strong>Local AI model offline.</strong> AI Editor, resume extraction, and tailoring are degraded; editing and locally saved workspace data remain available.{serviceHealth.detail ? ` ${serviceHealth.detail}` : ''}
                 </>
               )}
             </div>

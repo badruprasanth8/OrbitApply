@@ -26,7 +26,7 @@ describe('GET /api/extension/download', () => {
     const res = await fetch(`${base}/api/extension/download`);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/zip');
-    expect(res.headers.get('content-disposition')).toContain('orbitapply-chrome-extension.zip');
+    expect(res.headers.get('content-disposition')).toContain('resume-scan-browser-extension.zip');
   });
 
   it('serves a valid ZIP archive containing manifest.json and content.js', async () => {

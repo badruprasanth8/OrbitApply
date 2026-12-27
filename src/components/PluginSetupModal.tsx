@@ -68,7 +68,7 @@ export function PluginSetupModal({
     // Kick off the real zip download immediately — the animation plays alongside it.
     const a = document.createElement('a');
     a.href = '/api/extension/download';
-    a.download = 'orbitapply-chrome-extension.zip';
+    a.download = 'resume-scan-browser-extension.zip';
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -86,7 +86,7 @@ export function PluginSetupModal({
     {
       icon: FolderOpen,
       title: 'Unzip the download',
-      body: 'Extract orbitapply-chrome-extension.zip anywhere — your Downloads folder is fine.',
+      body: 'Extract resume-scan-browser-extension.zip anywhere — your Downloads folder is fine.',
     },
     {
       icon: MousePointerClick,
@@ -106,7 +106,7 @@ export function PluginSetupModal({
     {
       icon: KeyRound,
       title: 'Enter the pairing code',
-      body: 'Click the OrbitApply icon in the Chrome toolbar and type this code:',
+      body: 'Click the resume-scan icon in the Chrome toolbar and type this code:',
     },
   ];
 

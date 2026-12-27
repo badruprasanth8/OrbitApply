@@ -1,4 +1,4 @@
-// Browser-extension bridge — authenticated pairing between the OrbitApply
+// Browser-extension bridge — authenticated pairing between the resume-scan
 // dashboard and the copilot extension running in the user's own browser.
 //
 // Trust model: the backend runs on localhost with no other auth today, so the

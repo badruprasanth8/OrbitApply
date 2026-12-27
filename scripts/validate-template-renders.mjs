@@ -114,7 +114,7 @@ async function renderAndInspect(browser, preset, profile, label, shotPath = null
   page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text().slice(0, 160)}`); });
   try {
     const html = buildSheetDocumentHtml(profile, preset.customization);
-    await page.setContent(html, { waitUntil: 'load', timeout: 15000 });
+    await page.setContent(html, { waitUntil: 'domcontentloaded', timeout: 15000 });
     await page.waitForFunction(() => window.__resumePageCount >= 1, null, { timeout: 12000 });
     const result = await page.evaluate(() => {
       const pages = Array.from(document.querySelectorAll('.resumePage'));

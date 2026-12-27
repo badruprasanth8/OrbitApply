@@ -12,6 +12,7 @@ COPY server ./server
 COPY job-runner ./job-runner
 COPY shared ./shared
 COPY templates ./templates
+COPY capabilities ./capabilities
 COPY docs ./docs
 COPY --chown=node:node extension ./extension
 COPY --chown=node:node roles ./roles

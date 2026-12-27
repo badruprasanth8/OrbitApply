@@ -1,5 +1,5 @@
 /**
- * First-run asset downloader for the OrbitApply desktop shell.
+ * First-run asset downloader for the resume-scan desktop shell.
  *
  * Ensures two heavy runtime assets exist under <userData>/orbit-assets/:
  *   1. Playwright Chromium browser binary  (orbit-assets/browsers/...)

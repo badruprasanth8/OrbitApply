@@ -1,4 +1,4 @@
-﻿---
+---
 name: resume-content
 title: Resume Content
 description: Polishing bullets, rewriting summaries, strengthening action verbs and reordering highlights using verified profile facts only.
@@ -6,6 +6,22 @@ allowedActions:
   - polish_bullets_grounded
   - update_summary
   - reorder_highlights
+routeKeywords:
+  - polish
+  - bullet
+  - summary
+  - reword
+  - rewrite
+  - rephrase
+  - verb
+  - quantify
+  - stronger
+  - punchier
+  - highlight
+  - reorder
+  - filler
+  - tense
+routePriority: 10
 enabled: true
 ---
 

@@ -4,7 +4,7 @@ import { createHistoryStack, DEFAULT_RESUME_DESIGN, clampDesignConfig } from './
 import type { ResumeProfile } from '../types';
 import type { CopilotPatch } from '../components/OrbitAiCopilot';
 
-// Orbit AI chat tab session semantics — multi-patch commands must merge into
+// AI Editor chat tab session semantics — multi-patch commands must merge into
 // ONE history entry so a single undo restores the exact pre-command state,
 // and patches must never mutate the source profile object.
 
@@ -56,6 +56,16 @@ describe('applyCopilotPatchToProfile', () => {
     const fresh = applyCopilotPatchToProfile(p, { profile: { addSkill: 'Payroll' } });
     expect(fresh.skills).toContain('Payroll');
     expect(fresh.skills).toHaveLength(2);
+  });
+
+  it('experience edits preserve omitted optional fields', () => {
+    const p = baseProfile();
+    const partial = applyCopilotPatchToProfile(p, {
+      profile: { experienceOp: { id: 'exp-1', role: 'HR Lead', company: 'Teva' } },
+    });
+    expect(partial.experience![0]).toMatchObject({
+      id: 'exp-1', role: 'HR Lead', company: 'Teva', duration: '2021 — Present', highlights: ['Responsible for onboarding processes'],
+    });
   });
 
   it('polish rewords existing bullets only — never adds facts', () => {

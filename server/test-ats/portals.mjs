@@ -37,7 +37,7 @@ ${fieldsHtml}
   <button type="button" onclick="verifyOtp()">Verify Code</button>
 </div>
 <div id="statusMsg"></div>
-<div class="brandtag">${brand} · OrbitApply E2E Test Portal · unique cryptic schema</div>
+<div class="brandtag">${brand} · resume-scan E2E Test Portal · unique cryptic schema</div>
 </div>
 <script>
 let otpVerified = false;

@@ -1,11 +1,11 @@
 /**
- * Deep-link capture — parses `?mode=orbitai&cat=X&prompt=Y` ONCE at module
+ * Deep-link capture — parses `?mode=ai-editor&cat=X&prompt=Y` ONCE at module
  * load (before any React effect ordering can matter) and immediately scrubs
  * the URL so a refresh never re-fires a stale prompt. Both App (mode
  * navigation) and OrbitAiChatTab (category + composer prefill) read from the
  * captured snapshot.
  *
- * Source: the docs portal's "Try in Orbit AI →" buttons (GET /docs).
+ * Source: the docs portal's "Try in AI Editor →" buttons (GET /docs).
  */
 export interface OrbitDeepLink {
   mode: string | null;
@@ -16,8 +16,9 @@ export interface OrbitDeepLink {
 function capture(): OrbitDeepLink {
   if (typeof window === 'undefined') return { mode: null, cat: null, prompt: null };
   const params = new URLSearchParams(window.location.search);
+  const rawMode = params.get('mode');
   const link = {
-    mode: params.get('mode'),
+    mode: rawMode === 'orbitai' ? 'ai-editor' : rawMode,
     cat: params.get('cat'),
     prompt: params.get('prompt'),
   };

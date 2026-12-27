@@ -1,0 +1,9 @@
+baseURL: "https://resume-scan.dev/"
+title: "resume-scan"
+enableRobotsTXT: true
+summaryLength: 28
+params:
+  description: "Local-first AI resume scanning, tailoring, ATS analysis, and trusted job application workflows."
+  repository: "https://github.com/badruprasanth8/OrbitApply"
+outputs:
+  home: ["HTML", "RSS"]

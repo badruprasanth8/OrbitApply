@@ -1,7 +1,7 @@
 /**
  * Granular Design Control Panel — composable fine-grained design controls
  * surfaced inside CustomizeStudio (Profiles › Resume Templates and
- * Orbit AI › Design & UI share that surface). Every control writes the
+ * AI Editor › Design & UI share that surface). Every control writes the
  * same parametric design keys the sheet engine, print path, PDF and DOCX
  * exporters consume — nothing here is cosmetic-only.
  *

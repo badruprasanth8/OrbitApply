@@ -51,7 +51,7 @@ export function LiveA4ResumePreview({
   const [pulseKey, setPulseKey] = useState(0);
   const [editToast, setEditToast] = useState<string | null>(null);
 
-  // edit confirmation: Orbit AI dispatches orbit-edit-applied whenever the
+  // edit confirmation: AI Editor dispatches orbit-edit-applied whenever the
   // draft mutates — flash the paper and surface an unmistakable pill
   useEffect(() => {
     let timer: number | null = null;
@@ -247,7 +247,7 @@ export function LiveA4ResumePreview({
         notify?.('Editable Word document downloaded — open in Word or Google Docs');
       }
     } catch {
-      notify?.('Export failed — is the OrbitApply server running?');
+      notify?.('Export failed — is the resume-scan server running?');
     } finally {
       setExporting(null);
     }

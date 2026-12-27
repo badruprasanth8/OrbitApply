@@ -64,7 +64,7 @@ export function shieldClassify(message) {
         return {
           verdict: 'redirect',
           kind: 'off_topic',
-          message: 'That is outside my lane — I am your career copilot: resume design, content polishing, job tailoring, interview prep and offers. Want me to polish a bullet or tailor to a job description instead?',
+          message: 'That is outside the supported scope — resume-scan handles resume design, content polishing, job tailoring, interview prep and offers. Want me to polish a bullet or tailor to a job description instead?',
         };
       }
     }

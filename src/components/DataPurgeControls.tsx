@@ -121,7 +121,7 @@ export function DataPurgeControls({ notify }: { notify: (msg: string) => void })
               <Mic size={13} className="text-[#475569]" /> Delete Cached Voice Model
             </div>
             <div className="text-[11px] text-[#64748B] leading-relaxed mt-0.5">
-              Removes the offline Whisper speech model (~39 MB) downloaded for Orbit AI voice dictation. It re-downloads only if you click the microphone again.
+              Removes the offline Whisper speech model (~39 MB) downloaded for AI Editor voice dictation. It re-downloads only if you click the microphone again.
             </div>
           </div>
           <button

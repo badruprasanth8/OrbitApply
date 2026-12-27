@@ -799,7 +799,7 @@ export function ProfileStage({
               data-testid="open-orbit-ai-link"
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium text-[#0052CC] hover:bg-[#EBF4FF] transition-colors"
             >
-              <Sparkles size={11} /> Open in Orbit AI Chat →
+              <Sparkles size={11} /> Open in AI Editor →
             </button>
           </div>
         )}

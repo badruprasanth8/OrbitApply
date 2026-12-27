@@ -1,5 +1,5 @@
 /**
- * OrbitApply built-in docs portal — compiles structured Markdown content +
+ * resume-scan built-in docs portal — compiles structured Markdown content +
  * Handlebars templates into a self-contained interactive documentation hub
  * served at GET /docs. The prompt library is generated from the SAME
  * docs/examples.json registry that drives the in-app Quick Examples strip,
@@ -65,11 +65,11 @@ export function renderMarkdown(md) {
 export const DIAGRAMS = {
   curation: {
     title: 'Zero-Hallucination Resume Curation',
-    subtitle: 'How Orbit AI edits your resume without ever inventing a fact — every mutation is gated, grounded, and reversible.',
+    subtitle: 'How AI Editor edits your resume without ever inventing a fact — every mutation is gated, grounded, and reversible.',
     steps: [
-      { label: 'Profile Knowledge Graph', detail: 'Your verified facts — roles, bullets, skills, metrics — are the only raw material any edit may use. Nothing outside this graph exists as far as the copilot is concerned.' },
+      { label: 'Profile Knowledge Graph', detail: 'Your verified facts — roles, bullets, skills, metrics — are the only raw material any edit may use. Nothing outside this graph exists as far as the AI editor is concerned.' },
       { label: 'Grounded @Skill Filter', detail: 'Skills like @quantify-impact constrain the model to rewording what is already true. Server-side, a digit-token gate drops any rewrite that introduces numbers absent from the source bullets.' },
-      { label: 'Draft Isolation Sandbox', detail: 'Edits accumulate in an in-memory draft working copy. Your master profile in SQLite is provably untouched — the autosave chain never fires for copilot edits.' },
+      { label: 'Draft Isolation Sandbox', detail: 'Edits accumulate in an in-memory draft working copy. Your master profile in SQLite is provably untouched — the autosave chain never fires for AI editor edits.' },
       { label: 'Before/After Mirror & Save', detail: 'The mirror slider shows exactly what changed at pixel level. Only an explicit click on Save to Active Profile — or Save as Tailored Copy — persists anything.' },
     ],
   },
@@ -85,7 +85,7 @@ export const DIAGRAMS = {
   },
   pipeline: {
     title: 'The 5-Stage Guardrail Pipeline',
-    subtitle: 'Every Orbit AI turn passes five deterministic gates — the model is one stage of the machine, never the machine itself.',
+    subtitle: 'Every AI Editor turn passes five deterministic gates — the model is one stage of the machine, never the machine itself.',
     steps: [
       { label: 'Trust Shield', detail: 'Before any model executes, a pre-LLM classifier blocks prompt injection and career fabrication in under 10ms — and politely redirects off-topic turns back to career work. Blocked turns never touch inference at all.' },
       { label: 'Subagent Router', detail: 'The turn is classified into exactly one specialist subagent. Explicit mode choice wins; in Auto-Route mode the router decides per-turn and pivots seamlessly mid-conversation — design in one turn, job tailoring in the next.' },
@@ -124,7 +124,7 @@ const MODULES = [
     group: 'Core Modules',
     docs: [
       { file: '03-profiles-and-resume-studio', anchor: 'studio', title: 'Profiles & Resume Studio', sub: 'Master profile, evidence cards, 24 templates, exports', diagram: 'curation', deep: { href: '/?mode=studio', label: 'Open Studio →' } },
-      { file: '04-orbit-ai-subagents-and-skills', anchor: 'orbitai', title: 'Orbit AI — Subagents & Skills', sub: 'Auto-Route, insight cards, guardrails, @skills, voice', deep: { href: '/?mode=orbitai', label: 'Try in Orbit AI →' } },
+      { file: '04-ai-editor-subagents-and-skills', anchor: 'ai-editor', aliases: ['orbitai'], title: 'AI Editor — Subagents & Skills', sub: 'Auto-Route, insight cards, guardrails, @skills, voice', deep: { href: '/?mode=ai-editor', label: 'Try in AI Editor →' } },
       { file: '05-jobs-directory-and-extension-fill', anchor: 'jobs', title: 'Jobs Directory & Extension Fill', sub: '3D region map, 1,000+ companies, human-confirmed fill', diagram: 'extension', deep: { href: '/?mode=market', label: 'Open Jobs →' } },
       { file: '06-activity-vault-and-settings', anchor: 'settings', title: 'Activity, Vault & Settings', sub: 'Timeline, follow-ups, AES-256 vault, purge controls', diagram: 'opencore', deep: { href: '/?mode=ailab', label: 'Open Settings →' } },
       { file: '07-system-tray-control-center', anchor: 'tray', title: 'System Tray Control Center', sub: 'One-click service control, live logs, launch at login — zero terminal', deep: { href: '/?mode=ailab', label: 'Open Settings →' } },
@@ -158,6 +158,7 @@ export function compileDocsPage(appOrigin) {
       const md = readFileSync(join(DOCS_DIR, 'content', `${doc.file}.md`), 'utf8');
       navItems.push({ anchor: doc.anchor, title: doc.title });
       html += `<section class="doc-section" id="${doc.anchor}">`;
+      for (const alias of doc.aliases ?? []) html += `<span id="${escHtml(alias)}"></span>`;
       html += `<div class="modcrumb">${escHtml(mod.group)}</div>`;
       html += `<h2><span class="secnum">${String(secNum).padStart(2, '0')}</span>${escHtml(doc.title)}</h2>`;
       html += `<div class="secsub">${escHtml(doc.sub)}</div>`;
@@ -187,7 +188,7 @@ export function compileDocsPage(appOrigin) {
       html += `<span class="prompt-behavior">${chip.behavior === 'send' ? 'auto-send' : 'compose'}</span>`;
       html += `<span class="prompt-text" title="${escHtml(prompt)}">${escHtml(chip.label)}</span>`;
       if (chip.prompt) html += `<button class="btn-mini" data-copy="${escHtml(chip.prompt)}">Copy</button>`;
-      html += `<a class="btn-mini primary" href="${appOrigin}/?mode=orbitai&amp;cat=${catId}${chip.prompt ? `&amp;prompt=${encodeURIComponent(chip.prompt)}` : ''}" target="_blank" rel="noopener">Try in Orbit AI →</a>`;
+      html += `<a class="btn-mini primary" href="${appOrigin}/?mode=ai-editor&amp;cat=${catId}${chip.prompt ? `&amp;prompt=${encodeURIComponent(chip.prompt)}` : ''}" target="_blank" rel="noopener">Try in AI Editor →</a>`;
       html += `</div>`;
     }
     html += `</section>`;
@@ -201,13 +202,13 @@ export function compileDocsPage(appOrigin) {
     html += `<div class="modcrumb">Prompt Library</div>`;
     html += `<h2><span class="secnum">${String(secNum).padStart(2, '0')}</span>Auto-Route &amp; Guardrail Examples</h2>`;
     html += `<div class="secsub">${escHtml(examples.guardrails.focus)}</div>`;
-    html += `<div class="doc-body"><p>These prompts exercise the guardrail pipeline directly — auto-route pivoting across subagents in a single turn, multi-constraint instructions, and the Trust Shield verdicts for fabrication, injection and off-topic asks. Each opens Orbit AI in <strong>Auto-Route</strong> mode.</p></div>`;
+    html += `<div class="doc-body"><p>These prompts exercise the guardrail pipeline directly — auto-route pivoting across subagents in a single turn, multi-constraint instructions, and the Trust Shield verdicts for fabrication, injection and off-topic asks. Each opens AI Editor in <strong>Auto-Route</strong> mode.</p></div>`;
     for (const chip of examples.guardrails.chips) {
       html += `<div class="prompt-card">`;
       html += `<span class="prompt-behavior">${chip.behavior === 'send' ? 'auto-send' : 'compose'}</span>`;
       html += `<span class="prompt-text" title="${escHtml(chip.prompt)}">${escHtml(chip.label)}</span>`;
       html += `<button class="btn-mini" data-copy="${escHtml(chip.prompt)}">Copy</button>`;
-      html += `<a class="btn-mini primary" href="${appOrigin}/?mode=orbitai&amp;cat=auto&amp;prompt=${encodeURIComponent(chip.prompt)}" target="_blank" rel="noopener">Try in Orbit AI →</a>`;
+      html += `<a class="btn-mini primary" href="${appOrigin}/?mode=ai-editor&amp;cat=auto&amp;prompt=${encodeURIComponent(chip.prompt)}" target="_blank" rel="noopener">Try in AI Editor →</a>`;
       html += `</div>`;
     }
     html += `</section>`;

@@ -1,4 +1,4 @@
-// OrbitApply Copilot — background service worker (MV3).
+// resume-scan Form Fill — background service worker (MV3).
 // Owns the localhost bridge: pairing token storage, profile fetching,
 // fill-report posting. Content scripts never talk to the backend directly —
 // every call is relayed through here so the token lives in exactly one place.

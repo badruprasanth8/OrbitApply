@@ -4,7 +4,7 @@ import { Sparkles, RotateCcw, RefreshCcw, Send, Check, AlertTriangle } from 'luc
 import { FlockingDotsCanvas } from './FlockingDotsCanvas';
 
 /**
- * Orbit AI Copilot — the conversational front-end of the session-scoped MCP
+ * AI Resume Editor — the conversational front-end of the session-scoped MCP
  * tool registry. The LLM never mutates the resume directly: every edit is a
  * validated tool execution returned by POST /api/ai/resume-copilot and applied
  * here through the profile history stack, so Undo/Redo stay coherent.
@@ -13,7 +13,7 @@ import { FlockingDotsCanvas } from './FlockingDotsCanvas';
 export interface CopilotPatch {
   design?: Record<string, unknown>;
   profile?: {
-    experienceOp?: { id: string | null; role: string; company: string; duration: string; highlights: string[] };
+    experienceOp?: { id: string | null; role: string; company?: string; duration?: string; highlights?: string[] };
     addSkill?: string;
     polishBullets?: { experienceId: string | null };
     rewriteBullets?: Record<string, string[]>;
@@ -88,7 +88,7 @@ export function OrbitAiCopilot({
       if (out.status === 409) out = await fire(false); // resync: session state moved on
 
       if (!out.json?.ok) {
-        setError(out.json?.error ?? 'Copilot request failed');
+        setError(out.json?.error ?? 'AI editor request failed');
         return;
       }
 
@@ -116,7 +116,7 @@ export function OrbitAiCopilot({
         ]);
       }
     } catch {
-      setError('Copilot unreachable — is the OrbitApply server running?');
+      setError('AI editor unreachable — is the resume-scan server running?');
     } finally {
       setThinking(false);
     }
@@ -130,7 +130,7 @@ export function OrbitAiCopilot({
         <div className="absolute inset-x-0 bottom-0 flex items-center justify-between px-3 pb-1.5 pointer-events-none">
           <div className="flex items-center gap-1.5">
             <Sparkles size={12} className="text-[#0052CC]" />
-            <span className="font-mono text-[10px] tracking-widest uppercase text-[#475569]">Orbit AI Copilot</span>
+            <span className="font-mono text-[10px] tracking-widest uppercase text-[#475569]">AI Resume Editor</span>
           </div>
           <AnimatePresence>
             {thinking && (
@@ -154,7 +154,7 @@ export function OrbitAiCopilot({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') void send(input); }}
-            placeholder="Restyle, tighten, polish — ask Orbit AI"
+            placeholder="Restyle, tighten, polish — ask AI Editor"
             disabled={thinking}
             className="flex-1 min-w-0 bg-[#F1F3F5] border-0 rounded-md px-3 py-2 text-xs text-[#0F172A] outline-none transition-all focus:bg-white focus:shadow-[0_0_0_2px_#0052CC] placeholder:text-[#9AA3AF] disabled:opacity-60"
           />
@@ -162,7 +162,7 @@ export function OrbitAiCopilot({
             onClick={() => void send(input)}
             disabled={thinking || !input.trim()}
             className="p-2 rounded-md bg-[#0052CC] text-white hover:bg-[#0043A8] transition-colors disabled:opacity-40 shrink-0"
-            aria-label="Send to copilot"
+            aria-label="Send to AI editor"
           >
             <Send size={13} />
           </button>

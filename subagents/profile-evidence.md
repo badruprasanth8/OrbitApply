@@ -1,4 +1,4 @@
-﻿---
+---
 name: profile-evidence
 title: Profile & Evidence
 description: Adding and editing roles, education, certifications, contact links and verified skills in the working draft.
@@ -7,6 +7,22 @@ allowedActions:
   - add_skill_with_evidence
   - update_identity
   - update_education
+routeKeywords:
+  - add experience
+  - edit experience
+  - update experience
+  - role
+  - education
+  - certification
+  - skill
+  - contact
+  - linkedin
+  - email
+  - phone
+  - profile
+  - employer
+  - evidence
+routePriority: 30
 enabled: true
 ---
 

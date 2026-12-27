@@ -1,6 +1,6 @@
 # Security & Privacy
 
-OrbitApply's security model is **local trust**: the API is designed for a single user on a single machine, bound to loopback. Everything below describes the shipped implementation — for the policy/reporting page see `SECURITY.md`.
+resume-scan's security model is **local trust**: the API is designed for a single user on a single machine, bound to loopback. Everything below describes the shipped implementation — for the policy/reporting page see `SECURITY.md`.
 
 ## Network exposure
 

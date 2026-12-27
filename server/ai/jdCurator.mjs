@@ -59,7 +59,7 @@ export async function fetchJdTextFromUrl(jdUrl, timeoutMs = 4000) {
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     const res = await fetch(jdUrl, {
       signal: ctrl.signal,
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OrbitApply/1.0)' },
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; resume-scan/1.0)' },
     });
     clearTimeout(timer);
     if (!res.ok) return '';

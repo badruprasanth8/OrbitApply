@@ -1,5 +1,5 @@
 /**
- * OrbitApply persistence layer.
+ * resume-scan persistence layer.
  *
  * Async storage interface with two backends:
  *   - SQLite (better-sqlite3) — preferred, typed tables + blob-compatible workspace state

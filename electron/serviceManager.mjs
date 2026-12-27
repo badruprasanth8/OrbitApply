@@ -1,5 +1,5 @@
 /**
- * OrbitApply Service Manager — pure, dependency-injected service lifecycle
+ * resume-scan Service Manager — pure, dependency-injected service lifecycle
  * logic for the System Tray Control Center. No electron imports: every
  * platform interaction (spawn, exec, fetch, timers) is injected so vitest
  * can drive the full state machine with fakes.

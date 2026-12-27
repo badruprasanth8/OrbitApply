@@ -1,4 +1,4 @@
-﻿---
+---
 name: interview-offer
 title: Interview & Offer
 description: STAR interview preparation from verified metrics, honest skill-gap defense coaching, offer and CTC band analysis, and follow-up notes.
@@ -6,6 +6,20 @@ allowedActions:
   - generate_interview_prep
   - analyze_offer_ctc
   - draft_followup_note
+routeKeywords:
+  - interview
+  - star
+  - offer
+  - ctc
+  - salary
+  - compensation
+  - negotiate
+  - follow up
+  - prep
+  - mock question
+  - thank you
+  - rejection
+routePriority: 50
 enabled: true
 ---
 

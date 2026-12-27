@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ if .IsHome }}{{ .Site.Title }}{{ else }}{{ .Title }} · {{ .Site.Title }}{{ end }}</title>
+  <meta name="description" content="{{ with .Description }}{{ . }}{{ else }}{{ .Site.Params.description }}{{ end }}">
+  <link rel="icon" type="image/svg+xml" href="/assets/brand/resume-scan-logo.svg">
+  <style>
+    :root{color-scheme:light;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--blue:#0052cc;--bg:#f8fafc}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;line-height:1.62}
+    a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}header{background:white;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+    .bar{max-width:1060px;margin:auto;padding:14px 22px;display:flex;align-items:center;gap:12px}.bar img{width:34px;height:34px}.brand{font-weight:800;font-size:19px;color:var(--ink)}
+    nav{margin-left:auto;display:flex;gap:16px;font-size:14px}main{max-width:1060px;margin:auto;padding:38px 22px 80px}.content{background:white;border:1px solid var(--line);border-radius:20px;padding:34px;box-shadow:0 10px 30px #0f172a08}
+    h1{margin-top:0;line-height:1.16;font-size:clamp(30px,5vw,48px)}h2{margin-top:34px;border-bottom:1px solid var(--line);padding-bottom:8px}h3{margin-top:26px}p,li{font-size:16px}.content>ul{padding-left:24px}
+    table{width:100%;border-collapse:collapse;margin:18px 0;font-size:14px}th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}th{background:#f1f5f9}tr:nth-child(even) td{background:#fbfdff}
+    code{background:#eef2ff;border-radius:5px;padding:1px 5px;font-size:.92em}pre{background:#0f172a;color:#e2e8f0;border-radius:14px;padding:18px;overflow:auto}pre code{background:transparent;color:inherit;padding:0}
+    img{max-width:100%;height:auto;border-radius:14px}.meta{color:var(--muted);font-size:15px;margin-top:-12px}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:22px 0}.card{border:1px solid var(--line);border-radius:16px;padding:18px;background:#fbfdff}.card strong{display:block;margin-bottom:6px}
+    footer{max-width:1060px;margin:auto;padding:0 22px 38px;color:var(--muted);font-size:13px}@media(max-width:700px){.content{padding:22px}nav{display:none}table{font-size:12px;display:block;overflow-x:auto}}
+  </style>
+</head>
+<body>
+<header><div class="bar"><img src="/assets/brand/resume-scan-icon.png" alt=""><a class="brand" href="/">resume-scan</a><nav><a href="/compatibility/">Compatibility</a><a href="/setup/">Setup</a><a href="/capabilities/">Capabilities</a><a href="/security/">Security</a></nav></div></header>
+<main><article class="content">{{ block "main" . }}{{ end }}</article></main>
+<footer>Open-core local-first AI resume workspace. Repository: <a href="{{ .Site.Params.repository }}">GitHub</a>.</footer>
+</body>
+</html>

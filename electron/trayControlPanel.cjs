@@ -81,7 +81,7 @@ function initTrayControlCenter(cfg) {
 
   function trayTooltip(status) {
     const names = { green: 'all services healthy', amber: 'core running — model offline', red: 'core engine stopped' };
-    return `OrbitApply — ${names[status] ?? 'unknown'}`;
+    return `resume-scan — ${names[status] ?? 'unknown'}`;
   }
 
   function setTrayStatus(status) {
@@ -122,7 +122,7 @@ function initTrayControlCenter(cfg) {
       alwaysOnTop: true,
       show: false,
       backgroundColor: '#F8FAFC',
-      title: 'OrbitApply Control Center',
+      title: 'resume-scan Control Center',
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,
@@ -169,7 +169,7 @@ function initTrayControlCenter(cfg) {
   function buildMenu() {
     const login = app.getLoginItemSettings().openAtLogin;
     return Menu.buildFromTemplate([
-      { label: 'Open OrbitApply Dashboard', click: () => cfg.openDashboard() },
+      { label: 'Open resume-scan Dashboard', click: () => cfg.openDashboard() },
       { label: 'Control Center', click: () => togglePanel() },
       { label: 'Design Studio', click: () => cfg.openDesignStudio() },
       { type: 'separator' },
@@ -187,7 +187,7 @@ function initTrayControlCenter(cfg) {
         },
       },
       { type: 'separator' },
-      { label: 'Quit OrbitApply', click: () => cfg.onQuit() },
+      { label: 'Quit resume-scan', click: () => cfg.onQuit() },
     ]);
   }
 

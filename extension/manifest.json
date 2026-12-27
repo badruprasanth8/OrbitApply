@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "OrbitApply Copilot",
+  "name": "resume-scan Form Fill",
   "version": "0.2.0",
-  "description": "Persistent side-panel copilot for job applications — live match analysis, one-click pinning, guided form fill. You always click submit.",
+  "description": "Persistent browser extension for job applications — live match analysis, one-click pinning, guided form fill. You always click submit.",
   "permissions": [
     "storage",
     "activeTab",
@@ -30,14 +30,14 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "OrbitApply Copilot — open side panel"
+    "default_title": "resume-scan Form Fill — open side panel"
   },
   "side_panel": {
     "default_path": "sidepanel.html"
   },
   "sidebar_action": {
     "default_panel": "sidepanel.html",
-    "default_title": "OrbitApply Copilot"
+    "default_title": "resume-scan Form Fill"
   },
   "content_scripts": [
     {

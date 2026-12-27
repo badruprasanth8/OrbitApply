@@ -11,6 +11,7 @@ import { applyCopilotPatchToProfile } from '../lib/copilotPatch';
 import { COPILOT_CATEGORY_LIST, DEFAULT_CATEGORY, getCategory, type CopilotCategoryId } from '../lib/copilotCategories';
 import { deepLink } from '../lib/deepLink';
 import { SubagentManagerModal } from './SubagentManagerModal';
+import { CapabilityBrowser } from './CapabilityBrowser';
 import { InsightCard, type InsightPayload } from './InsightCard';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
 import { SwarmCanvas, type SwarmTarget } from './SwarmCanvas';
@@ -18,7 +19,7 @@ import { LocalVoiceEngine, type VoiceProgress } from '../services/localVoiceEngi
 import type { CopilotPatch } from './OrbitAiCopilot';
 
 /**
- * Orbit AI — conversational resume workspace in the
+ * AI Editor — conversational resume workspace in the
  * Executive Light slate/cobalt design system. Composer: `+` action menu,
  * `@skill` mentions backed by industry-standard SKILL.md files, mode
  * selector (edit vs ask-only), and the Firefox-style on-device voice engine.
@@ -232,8 +233,8 @@ export function OrbitAiChatTab({
   // docs portal is served by the backend; dev and production frontends proxy /docs.
   const docsBase = '/docs';
 
-  /* ---- deep-link hydration: ?mode=orbitai&cat=X&prompt=Y from the docs
-     portal's "Try in Orbit AI →" buttons. Parsed once at module load (see
+  /* ---- deep-link hydration: ?mode=ai-editor&cat=X&prompt=Y from the docs
+     portal's "Try in AI Editor →" buttons. Parsed once at module load (see
      lib/deepLink.ts) — here we only apply category + composer prefill. ---- */
   useEffect(() => {
     if (deepLink.cat && ['design', 'content', 'profile', 'tailor', 'interview'].includes(deepLink.cat)) {
@@ -263,10 +264,6 @@ export function OrbitAiChatTab({
   const send = async (rawMessage: string) => {
     let message = rawMessage.trim();
     if (!message || thinking) return;
-    if (providerBlocked) {
-      notify?.('Connect an AI provider first — Orbit AI never fakes edits without a live model');
-      return;
-    }
     setInput('');
     setPlusOpen(false);
     msgId += 1;
@@ -300,7 +297,7 @@ export function OrbitAiChatTab({
 
       if (!out.json?.ok) {
         msgId += 1;
-        setMessages((m) => [...m, { id: msgId, role: 'assistant', text: out.json?.error ?? 'Copilot request failed — is the server running?', failed: true }]);
+        setMessages((m) => [...m, { id: msgId, role: 'assistant', text: out.json?.error ?? 'AI editor request failed — is the server running?', failed: true }]);
         return;
       }
 
@@ -360,7 +357,7 @@ export function OrbitAiChatTab({
       ]);
     } catch {
       msgId += 1;
-      setMessages((m) => [...m, { id: msgId, role: 'assistant', text: 'Copilot unreachable — is the OrbitApply server running?', failed: true }]);
+      setMessages((m) => [...m, { id: msgId, role: 'assistant', text: 'AI editor unreachable — is the resume-scan server running?', failed: true }]);
     } finally {
       setThinking(false);
     }
@@ -442,6 +439,7 @@ export function OrbitAiChatTab({
   const [jdDraft, setJdDraft] = useState('');
   const [manageOpen, setManageOpen] = useState(false);
   const [subagentsOpen, setSubagentsOpen] = useState(false);
+  const [capabilitiesOpen, setCapabilitiesOpen] = useState(false);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   // trailing "@partial" token drives the autocomplete menu
@@ -513,7 +511,7 @@ export function OrbitAiChatTab({
             <Sparkles size={13} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="text-[13px] font-semibold text-[#0F172A]">Orbit AI</div>
+            <div className="text-[13px] font-semibold text-[#0F172A]">AI Editor</div>
             <div className="text-[10px] text-[#64748B]">Edits stay in an unsaved draft until you choose to save them</div>
           </div>
           <button
@@ -529,6 +527,14 @@ export function OrbitAiChatTab({
             className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
           >
             <SlidersHorizontal size={11} /> Skills
+          </button>
+          <button
+            onClick={() => setCapabilitiesOpen(true)}
+            data-testid="open-capability-browser"
+            title="Browse every declarative Trust-Shield-validated AI capability"
+            className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
+          >
+            <ShieldCheck size={11} /> Capabilities
           </button>
           <a
             href={docsBase}
@@ -621,7 +627,7 @@ export function OrbitAiChatTab({
         <div ref={threadRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-2.5">
           {messages.length === 0 && (
             <div className="pt-6 space-y-2.5">
-              <p className="text-center text-xs text-[#64748B] mb-3">Ask Orbit AI to restyle, tighten, or polish your resume — or type <span className="font-medium text-[#0052CC]">@</span> to invoke a skill.</p>
+              <p className="text-center text-xs text-[#64748B] mb-3">Ask AI Editor to restyle, tighten, or polish your resume — or type <span className="font-medium text-[#0052CC]">@</span> to invoke a skill.</p>
               {activeCategory.chips.map((chip) => (
                 <button
                   key={chip.label}
@@ -776,7 +782,7 @@ export function OrbitAiChatTab({
 
         {/* ============ COMPOSER ============ */}
         <div className="shrink-0 border-t border-[#E2E8F0] bg-white px-3 py-2.5">
-          {/* honest provider gate — never fake edits without a live model */}
+          {/* provider warning — deterministic/offline capabilities remain available */}
           <AnimatePresence>
             {providerBlocked && (
               <motion.div
@@ -791,7 +797,7 @@ export function OrbitAiChatTab({
                   <div className="flex-1 min-w-0">
                     <div className="text-[12px] font-semibold text-[#B45309]">AI Model Provider Not Connected</div>
                     <div className="text-[11px] text-[#92400E] leading-snug mt-0.5">
-                      Orbit AI cannot run intelligent edits until you connect a local model server or cloud API key.
+                      Deterministic/offline capabilities still run. Connect a local model server or cloud API key for generative edits.
                       {provider?.detail ? <span className="block mt-0.5 text-[10px] opacity-80">{provider.detail}</span> : null}
                     </div>
                   </div>
@@ -930,8 +936,8 @@ export function OrbitAiChatTab({
                 }
                 if (e.key === 'Escape') setPlusOpen(false);
               }}
-              placeholder={providerBlocked ? 'Connect an AI provider to enable Orbit AI' : "Describe what you'd like to edit or type @ to invoke a skill…"}
-              disabled={thinking || providerBlocked}
+              placeholder="Describe what you'd like to edit or type @ to invoke a skill…"
+              disabled={thinking}
               rows={1}
               data-testid="orbit-ai-input"
               className="w-full resize-none bg-transparent border-0 px-3 pt-1.5 pb-1 text-[13px] text-[#0F172A] outline-none placeholder:text-[#9AA3AF] disabled:opacity-60"
@@ -1116,8 +1122,8 @@ export function OrbitAiChatTab({
               {/* send */}
               <button
                 onClick={() => void send(input)}
-                disabled={thinking || !input.trim() || providerBlocked}
-                title={providerBlocked ? 'Connect an AI provider to enable Orbit AI' : 'Send'}
+                disabled={thinking || !input.trim()}
+                title="Send"
                 data-testid="orbit-ai-send"
                 className="w-8 h-8 rounded-full bg-[#0052CC] text-white flex items-center justify-center hover:bg-[#0043A8] transition-colors disabled:opacity-40 shrink-0"
                 aria-label="Send"
@@ -1225,6 +1231,11 @@ export function OrbitAiChatTab({
         onToggle={toggleSkill}
         onCreated={() => refreshSkills()}
         notify={notify}
+      />
+      <CapabilityBrowser
+        open={capabilitiesOpen}
+        onClose={() => setCapabilitiesOpen(false)}
+        onPrompt={(prompt) => activateChip({ label: 'capability', prompt, behavior: 'compose' })}
       />
     </div>
   );

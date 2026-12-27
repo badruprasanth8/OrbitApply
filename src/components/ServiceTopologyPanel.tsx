@@ -36,7 +36,7 @@ const SERVICE_ICONS: Record<string, typeof Server> = {
   'job-runner': Bot,
 };
 
-/** OrbitApply v2 — 4-service topology status + LLM provider config editor (AI Lab). */
+/** resume-scan v2 — 4-service topology status + LLM provider config editor (AI Lab). */
 export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void }) {
   const [services, setServices] = useState<ServiceStatus[]>([]);
   const [lowSpec, setLowSpec] = useState<LowSpec | null>(null);
@@ -172,7 +172,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
         )}
         {activeProvider === 'byo_hbs_paste' && (
           <p className="mt-3 text-[11px] text-[#64748B] leading-relaxed rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2.5">
-            Copy-paste mode needs no connection or key — OrbitApply prepares the prompt, you paste it into ChatGPT or Gemini web, and paste the answer back. Nothing leaves your machine except what you paste yourself.
+            Copy-paste mode needs no connection or key — resume-scan prepares the prompt, you paste it into ChatGPT or Gemini web, and paste the answer back. Nothing leaves your machine except what you paste yourself.
           </p>
         )}
       </div>

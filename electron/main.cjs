@@ -3,6 +3,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { ensureAssets, getAssetStatus } = require('./assetDownloader.cjs');
 const { initTrayControlCenter } = require('./trayControlPanel.cjs');
+const { migrateLegacyUserData } = require('./userDataMigration.cjs');
 const { execFile } = require('node:child_process');
 
 const DEV_SERVER_URL = 'http://localhost:5173';
@@ -53,7 +54,7 @@ function createWindow() {
     minWidth: 1100,
     minHeight: 720,
     backgroundColor: '#050811',
-    title: 'OrbitApply',
+    title: 'resume-scan',
     webPreferences: {
       webviewTag: true,
       contextIsolation: true,
@@ -110,7 +111,7 @@ function createWindow() {
 
   // Minimize-to-tray: closing the window hides it so the backend (:4177)
   // stays alive and the browser extension side panel remains paired while
-  // the user browses job boards. Only tray "Quit OrbitApply" exits cleanly.
+  // the user browses job boards. Only tray "Quit resume-scan" exits cleanly.
   mainWindow.on('close', (e) => {
     if (!isQuitting) {
       e.preventDefault();
@@ -176,7 +177,7 @@ async function bootServiceManager() {
   return serviceManager;
 }
 
-function quitOrbitApply() {
+function quitResumeScan() {
   isQuitting = true;
   const done = () => {
     if (trayCenter) trayCenter.destroy();
@@ -219,6 +220,11 @@ ipcMain.handle('orbit:asset-status', async () => {
 });
 
 app.whenReady().then(async () => {
+  try {
+    migrateLegacyUserData({ appDataDir: app.getPath('appData'), userDataDir: app.getPath('userData') });
+  } catch (err) {
+    console.error('legacy user-data migration failed', err);
+  }
   await bootServiceManager();
   // packaged mode: the tray service manager owns the core child (log capture,
   // restart control) — no separate fire-and-forget spawn. dev mode: the dev
@@ -234,7 +240,7 @@ app.whenReady().then(async () => {
     openDashboard,
     openDesignStudio,
     dataDir: path.join(app.getPath('userData'), 'orbit-data'),
-    onQuit: quitOrbitApply,
+    onQuit: quitResumeScan,
   });
   app.on('activate', () => {
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -246,7 +252,7 @@ app.whenReady().then(async () => {
 });
 
 // window-all-closed no longer quits — the app lives in the tray until the
-// user explicitly chooses Quit OrbitApply (keeps the extension paired).
+// user explicitly chooses Quit resume-scan (keeps the extension paired).
 app.on('window-all-closed', () => {
   // intentionally empty — tray-resident lifecycle
 });

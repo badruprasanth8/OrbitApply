@@ -1,4 +1,4 @@
-# OrbitApply CI gate — the full verification suite on every push/PR to master,
+# resume-scan CI gate — the full verification suite on every push/PR to master,
 # plus a Trivy filesystem scan (vulns, misconfig, secrets) whose SARIF feeds
 # GitHub code scanning.
 # Tests are hermetic by design: vitest.setup.ts isolates ORBIT_DATA_DIR per

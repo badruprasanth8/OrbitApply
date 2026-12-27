@@ -5,7 +5,7 @@ import type { CopilotPatch } from '../components/OrbitAiCopilot';
 /**
  * Shared MCP copilot patch resolver — converts a validated server tool patch
  * into a partial profile update. Used identically by the Profiles workspace
- * and the Orbit AI chat tab so both mutate state through the same semantics.
+ * and the AI Editor chat tab so both mutate state through the same semantics.
  *
  * Anti-hallucination is structural: polish only rewords existing bullets
  * (enhanceBulletWithAi invents nothing), skills/experience land only when the
@@ -40,15 +40,15 @@ export function applyCopilotPatchToProfile(profile: ResumeProfile, patch: Copilo
           experience[i] = {
             ...experience[i],
             role: op.role,
-            company: op.company,
-            duration: op.duration,
-            highlights: op.highlights.length > 0 ? op.highlights : experience[i].highlights,
+            company: op.company ?? experience[i].company,
+            duration: op.duration ?? experience[i].duration,
+            highlights: op.highlights?.length ? op.highlights : experience[i].highlights,
           };
         } else {
-          experience.push({ id: op.id, role: op.role, company: op.company, duration: op.duration, highlights: op.highlights });
+          experience.push({ id: op.id, role: op.role, company: op.company ?? '', duration: op.duration ?? '', highlights: op.highlights ?? [] });
         }
       } else {
-        experience.push({ id: crypto.randomUUID(), role: op.role, company: op.company, duration: op.duration, highlights: op.highlights });
+        experience.push({ id: crypto.randomUUID(), role: op.role, company: op.company ?? '', duration: op.duration ?? '', highlights: op.highlights ?? [] });
       }
       partial.experience = experience;
     }

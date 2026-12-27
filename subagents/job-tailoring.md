@@ -1,4 +1,4 @@
-﻿---
+---
 name: job-tailoring
 title: Job Tailoring
 description: Aligning the draft resume to a specific job description, highlighting honest skill gaps, and generating grounded cover notes and recruiter outreach.
@@ -6,6 +6,20 @@ allowedActions:
   - tailor_to_jd
   - generate_cover_note
   - draft_recruiter_outreach
+routeKeywords:
+  - tailor
+  - job description
+  - jd
+  - cover
+  - recruiter
+  - outreach
+  - gap
+  - align
+  - apply
+  - hiring manager
+  - application answer
+  - portfolio brief
+routePriority: 40
 enabled: true
 ---
 

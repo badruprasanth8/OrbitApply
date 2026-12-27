@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
-<title>OrbitApply Control Center</title>
+<title>resume-scan Control Center</title>
 <style>
   :root {
     --canvas: #F8FAFC;
@@ -106,7 +106,7 @@
   <div class="titlebar">
     <div class="brand">
       <span class="brand-dot" id="brandDot"></span>
-      <span>OrbitApply<br /><span class="brand-sub" id="brandSub">Control Center</span></span>
+      <span>resume-scan<br /><span class="brand-sub" id="brandSub">Control Center</span></span>
     </div>
     <button class="close-btn" id="closeBtn" title="Close">✕</button>
   </div>
@@ -120,7 +120,7 @@
       <button class="act" id="stopAll">■ Stop All</button>
     </div>
     <div class="toggles">
-      <label class="login-toggle"><input type="checkbox" id="loginToggle" /> Start OrbitApply when I log in</label>
+      <label class="login-toggle"><input type="checkbox" id="loginToggle" /> Start resume-scan when I log in</label>
       <span style="display:flex; gap:6px; align-items:center;">
         <button class="act" id="openData">Data Folder</button>
         <span class="version-tag" id="versionTag"></span>
@@ -144,7 +144,7 @@
       '<span class="status-dot error"></span>' +
       '<span class="svc-name">&#9888; Backend unreachable</span>' +
       '<span class="svc-state error">offline</span></div>' +
-      '<div class="svc-detail">The control panel only works inside the OrbitApply desktop app — the service bridge is not available in this context.</div></div>';
+      '<div class="svc-detail">The control panel only works inside the resume-scan desktop app — the service bridge is not available in this context.</div></div>';
     for (const id of ['startAll', 'restartAll', 'stopAll', 'openData']) {
       const btn = document.getElementById(id);
       if (btn) btn.disabled = true;
@@ -221,7 +221,7 @@
       if (key === 'model' && svc.state === 'error' && /setup guide/.test(svc.detail || '')) {
         html += `<div class="setup-note">
           No local AI runtime detected. Install <b>Docker Desktop</b> or <b>Ollama</b>, then click Start —
-          or keep going: OrbitApply falls back to <b>Cloud API mode</b> automatically.
+          or keep going: resume-scan falls back to <b>Cloud API mode</b> automatically.
           Docker: <code>docker compose --profile full up -d model-server</code>
         </div>`;
       }
