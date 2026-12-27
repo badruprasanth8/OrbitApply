@@ -1,0 +1,82 @@
+import { describe, it, expect } from 'vitest';
+import { createRequire } from 'node:module';
+import { migrateHiringDb } from './schema.mjs';
+import { matchResume, findEvidence, evaluateGates } from './match.mjs';
+import { nameKey, extractContacts, decideIdentity } from './identity.mjs';
+
+const Database = createRequire(import.meta.url)('better-sqlite3');
+const now = '2026-01-01T00:00:00.000Z';
+const open = () => { const db = new Database(':memory:'); migrateHiringDb(db); return db; };
+
+describe('hiring schema', () => {
+  it('migrates once and is safe to run again', () => {
+    const db = open(); migrateHiringDb(db);
+    expect(db.pragma('user_version', { simple: true })).toBe(1);
+  });
+  it('keeps the audit log append-only and the text index in sync', () => {
+    const db = open();
+    db.prepare("INSERT INTO audit_log(at,action,entityType,entityId) VALUES (?,'x','y','z')").run(now);
+    expect(() => db.prepare('DELETE FROM audit_log').run()).toThrow(/append-only/);
+    expect(() => db.prepare("UPDATE audit_log SET action='q'").run()).toThrow(/append-only/);
+    db.prepare("INSERT INTO candidates(id,displayName,nameKey,createdAt,updatedAt) VALUES ('c','A','a',?,?)").run(now, now);
+    db.prepare("INSERT INTO documents(id,candidateId,sha256,fileName,fileType,text,createdAt) VALUES ('d','c','h','f','pdf','kafka streams',?)").run(now);
+    const count = () => db.prepare("SELECT count(*) n FROM documents_fts WHERE documents_fts MATCH 'kafka'").get().n;
+    expect(count()).toBe(1);
+    db.prepare("DELETE FROM candidates WHERE id='c'").run();
+    expect(count()).toBe(0);
+  });
+  it('allows one owner and one submission per vendor for a candidate and JD', () => {
+    const db = open();
+    db.exec(`INSERT INTO clients VALUES('cl','C',NULL,'${now}','${now}');
+      INSERT INTO projects(id,clientId,name,createdAt,updatedAt) VALUES('p','cl','P','${now}','${now}');
+      INSERT INTO requisitions(id,projectId,title,jdText,createdAt,updatedAt) VALUES('r','p','T','J','${now}','${now}');
+      INSERT INTO vendors(id,name,createdAt,updatedAt) VALUES('v1','V1','${now}','${now}'),('v2','V2','${now}','${now}');
+      INSERT INTO candidates(id,displayName,nameKey,createdAt,updatedAt) VALUES('c','A','a','${now}','${now}');`);
+    const add = db.prepare("INSERT INTO submissions(id,candidateId,requisitionId,vendorId,isOwner,submittedAt,updatedAt) VALUES (?,'c','r',?,?,?,?)");
+    add.run('s1', 'v1', 1, now, now);
+    expect(() => add.run('s2', 'v2', 1, now, now)).toThrow(/UNIQUE/);
+    add.run('s2', 'v2', 0, now, now);
+    expect(() => add.run('s3', 'v2', 0, now, now)).toThrow(/UNIQUE/);
+  });
+});
+
+describe('matching', () => {
+  const text = 'Asha Rao\nSkills: Go, Java, React\nMoved services to K8s on AWS.\nReady to go anywhere; led ongoing governance.';
+  it('quotes the exact resume line', () => {
+    const r = matchResume({ text, requirements: [{ skill: 'Kubernetes', level: 'must' }, { skill: 'Terraform', level: 'nice' }] });
+    expect(r.score).toBe(75);
+    expect(r.items[0].evidence[0]).toMatchObject({ line: 3, term: 'k8s' });
+    expect(r.notFound).toEqual(['Terraform']);
+    for (const i of r.items) for (const e of i.evidence) expect(text.split('\n')[e.line - 1]).toContain(e.quote);
+  });
+  it('does not take ordinary words or longer names as skills', () => {
+    expect(findEvidence('Ready to go anywhere', 'Go')).toEqual([]);
+    expect(findEvidence('JavaScript developer', 'Java')).toEqual([]);
+    expect(findEvidence('C++ and C#', 'C')).toEqual([]);
+    expect(findEvidence(text, 'Go')[0].line).toBe(2);
+    expect(findEvidence('Built in C++.', 'C++')).toHaveLength(1);
+    expect(findEvidence('Uses .NET daily', '.NET')).toHaveLength(1);
+  });
+  it('has no score without requirements and never fails on missing facts', () => {
+    expect(matchResume({ text, requirements: [] }).score).toBeNull();
+    const max = { amount: 50, currency: 'USD', period: 'hour' };
+    expect(evaluateGates({ maxRate: max }, {}, null).status).toBe('unknown');
+    expect(evaluateGates({ maxRate: max }, {}, { amount: 40, currency: 'INR', period: 'hour' }).status).toBe('unknown');
+    expect(evaluateGates({ maxRate: max }, {}, { amount: 60, currency: 'USD', period: 'hour' }).status).toBe('fail');
+  });
+});
+
+describe('identity', () => {
+  it('merges only when a contact and the name both agree', () => {
+    const a = { id: '1', nameKey: nameKey('Asha Rao'), email: 'a@x.com', phoneKey: null };
+    const inc = (name: string, email: string | null) => ({ nameKey: nameKey(name), email, phoneKey: null });
+    expect(decideIdentity(inc('Rao, Asha', 'a@x.com'), [a]).action).toBe('attach');
+    expect(decideIdentity(inc('Ben Li', 'a@x.com'), [a]).reason).toBe('same-contact-different-name');
+    expect(decideIdentity(inc('Asha Rao', 'b@x.com'), [a]).action).toBe('review');
+    expect(decideIdentity(inc('Ben Li', null), []).action).toBe('create');
+  });
+  it('reads contacts and ignores year ranges', () => {
+    expect(extractContacts('A@X.com\n+91 98765 43210')).toEqual({ email: 'a@x.com', phoneKey: '9876543210' });
+    expect(extractContacts('Acme 2019 - 2023').phoneKey).toBeNull();
+  });
+});

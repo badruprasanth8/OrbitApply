@@ -1,0 +1,20 @@
+export const nameKey = (name) => String(name ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+  .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+
+export function extractContacts(text) {
+  const email = String(text).match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0]?.toLowerCase() ?? null;
+  const phone = [...String(text).matchAll(/\+?\d[\d\s().-]{8,16}\d/g)].map((m) => m[0].replace(/\D/g, ''))
+    .find((d) => d.length >= 10 && d.length <= 15);
+  return { email, phoneKey: phone ? phone.slice(-10) : null };
+}
+
+/** matches: existing candidates sharing the email, phone or name. Never merges on one signal alone. */
+export function decideIdentity(incoming, matches) {
+  const contact = (c) => (incoming.email && c.email === incoming.email) || (incoming.phoneKey && c.phoneKey === incoming.phoneKey);
+  const sameName = (c) => Boolean(incoming.nameKey) && c.nameKey === incoming.nameKey;
+  const sure = matches.filter((c) => contact(c) && sameName(c));
+  if (sure.length === 1) return { action: 'attach', candidateId: sure[0].id };
+  const maybe = sure[0] ?? matches.find((c) => contact(c) || sameName(c));
+  if (!maybe) return { action: 'create' };
+  return { action: 'review', candidateId: maybe.id, reason: contact(maybe) ? 'same-contact-different-name' : 'same-name-different-contact' };
+}
