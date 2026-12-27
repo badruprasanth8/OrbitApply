@@ -29,7 +29,7 @@ const { parse } = require('smol-toml');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CONFIG_FILE = path.join(__dirname, '..', '..', 'resume-scan.config.toml');
-const LEGACY_CONFIG_FILE = path.join(__dirname, '..', '..', 'resume-scan.config.toml');
+const LEGACY_CONFIG_FILE = path.join(__dirname, '..', '..', 'orbitapply.config.toml');
 
 // Installations upgraded from the resume-scan era may carry edited settings in
 // the legacy filename. Prefer the new name, fall back to the legacy one so an

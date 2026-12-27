@@ -7,9 +7,13 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, 'dist');
 const port = Number(process.env.PORT || 5173);
-const backendUrl = new URL(process.env.RESUMESCAN_BACKEND_URL || 'http://backend:4177');
+// Legacy ORBITAPPLY_* settings keep working on upgrade (same rule as the
+// backend compat shim): the new name wins when both are set.
+const env = (key, fallback) =>
+  process.env[`RESUMESCAN_${key}`] ?? process.env[`ORBITAPPLY_${key}`] ?? fallback;
+const backendUrl = new URL(env('BACKEND_URL', 'http://backend:4177'));
 const allowedHostnames = new Set(
-  (process.env.RESUMESCAN_ALLOWED_HOSTS ?? 'localhost,127.0.0.1,::1,0.0.0.0,frontend')
+  (env('ALLOWED_HOSTS', 'localhost,127.0.0.1,::1,0.0.0.0,frontend'))
     .split(',')
     .map((host) => host.trim().toLowerCase())
     .filter(Boolean),

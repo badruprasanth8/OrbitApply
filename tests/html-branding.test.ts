@@ -6,6 +6,6 @@ describe('application HTML branding', () => {
     const html = fs.readFileSync(file, 'utf8');
     expect(html).toContain('<title>resume-scan — Local AI Resume & Application Editor</title>');
     expect(html).toContain('href="/resume-scan-logo.svg"');
-    expect(html).not.toContain('resume-scan —');
+    expect(html).not.toContain('OrbitApply');
   });
 });

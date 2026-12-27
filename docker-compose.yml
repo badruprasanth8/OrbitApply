@@ -31,9 +31,14 @@ services:
       - RESUMESCAN_BACKEND_URL=http://backend:4177
       # one override controls both health probes and local inference routing;
       # an explicit LLM base URL (host-native or remote OpenAI-compatible inference) wins
-      - RESUMESCAN_MODEL_SERVER_URL=${RESUMESCAN_MODEL_SERVER_URL:-http://model-server:11434}
+      - RESUMESCAN_MODEL_SERVER_URL=${RESUMESCAN_MODEL_SERVER_URL:-${ORBITAPPLY_MODEL_SERVER_URL:-http://model-server:11434}}
       - RESUMESCAN_LLM_BASE_URL
       - RESUMESCAN_LLM_MODEL
+      # legacy pre-rename host settings still steer the containers: they pass
+      # through and the in-process shim maps them onto the new names
+      - ORBITAPPLY_MODEL_SERVER_URL
+      - ORBITAPPLY_LLM_BASE_URL
+      - ORBITAPPLY_LLM_MODEL
       - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       - AZURE_OPENAI_KEY=${AZURE_OPENAI_KEY:-}
       - AZURE_OPENAI_RESOURCE=${AZURE_OPENAI_RESOURCE:-}
@@ -94,9 +99,14 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      - RESUMESCAN_MODEL_SERVER_URL=${RESUMESCAN_MODEL_SERVER_URL:-http://model-server:11434}
+      - RESUMESCAN_MODEL_SERVER_URL=${RESUMESCAN_MODEL_SERVER_URL:-${ORBITAPPLY_MODEL_SERVER_URL:-http://model-server:11434}}
       - RESUMESCAN_LLM_BASE_URL
       - RESUMESCAN_LLM_MODEL
+      # legacy pre-rename host settings still steer the containers: they pass
+      # through and the in-process shim maps them onto the new names
+      - ORBITAPPLY_MODEL_SERVER_URL
+      - ORBITAPPLY_LLM_BASE_URL
+      - ORBITAPPLY_LLM_MODEL
     command: ["node", "server/ollamaPull.mjs"]
 
   job-runner:
