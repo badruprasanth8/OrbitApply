@@ -160,13 +160,13 @@ export function queryCompanyRows({ search = '', city = '', industry = '', atsPor
     params.search = `%${search}%`;
   }
   if (city) {
-    where.push('city = @city');
+    where.push('city = @city COLLATE NOCASE');
     params.city = city;
   }
   if (locations.length > 0) {
     const ph = locations.map((_, i) => `@loc${i}`).join(', ');
     locations.forEach((l, i) => { params[`loc${i}`] = l; });
-    where.push(`city IN (${ph})`);
+    where.push(`city COLLATE NOCASE IN (${ph})`);
   }
   if (industry) {
     where.push('industry = @industry');
@@ -210,13 +210,13 @@ export function queryCompanies({
     params.search = `%${search}%`;
   }
   if (city) {
-    where.push('city = @city');
+    where.push('city = @city COLLATE NOCASE');
     params.city = city;
   }
   if (locations.length > 0) {
     const ph = locations.map((_, i) => `@loc${i}`).join(', ');
     locations.forEach((l, i) => { params[`loc${i}`] = l; });
-    where.push(`city IN (${ph})`);
+    where.push(`city COLLATE NOCASE IN (${ph})`);
   }
   if (industry) {
     where.push('industry = @industry');
