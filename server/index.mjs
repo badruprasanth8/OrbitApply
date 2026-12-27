@@ -55,6 +55,7 @@ import {
   getApplicationSnapshot,
   getStoreKind,
 } from './state/store.mjs';
+import { registerHiringRoutes } from './hiring/routes.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.ORBIT_DATA_DIR ? path.resolve(process.env.ORBIT_DATA_DIR) : path.join(__dirname, '..', 'data');
@@ -451,6 +452,8 @@ export function createApp() {
     return aiLimiter(req, res, next);
   });
   app.use('/api/capabilities', rateLimit('capabilities', 60, 60_000));
+  app.use('/api/hiring', rateLimit('hiring', 600, 60_000));
+  registerHiringRoutes(app);
 
   // Workflow resume/apply lanes touch durable journal rows written by older
   // builds. A malformed row or automation bug must produce structured JSON —

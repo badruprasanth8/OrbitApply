@@ -1,6 +1,8 @@
 import { defineConfig } from '@rsbuild/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 
+const apiTarget = process.env.ORBIT_API_TARGET ?? 'http://127.0.0.1:4177';
+
 export default defineConfig({
   plugins: [pluginReact()],
   source: {
@@ -12,8 +14,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': 'http://127.0.0.1:4177',
-      '/docs': 'http://127.0.0.1:4177',
+      '/api': apiTarget,
+      '/docs': apiTarget,
     },
   },
   output: {

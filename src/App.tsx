@@ -6,6 +6,9 @@ import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB
 import type { ProfileTabOps } from './components/ProfileStage';
 import { getState, putState } from './lib/api';
 import { deepLink } from './lib/deepLink';
+import type { Persona } from './lib/persona';
+import { WorkspaceSwitch } from './hiring/WorkspaceSwitch';
+import { HiringIcon } from './hiring/icons';
 import { initWasmEngine, getWasmEngineState, analyzeResume } from './wasm/engine';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
 import { AddAccountModal } from './components/AddAccountModal';
@@ -53,7 +56,7 @@ function RailIcon({ icon, size = 27 }: { icon: string; size?: number }) {
   }
 }
 
-export default function App() {
+export default function App({ active, onSwitchWorkspace }: { active: boolean; onSwitchWorkspace: (p: Persona) => void }) {
   const [accounts, setAccounts] = useState<AccountItem[]>(DEFAULT_ACCOUNTS);
   const [profiles, setProfiles] = useState<NamedProfile[]>(() => [
     { id: 'np-starter', tabName: 'My Profile', color: PROFILE_TAB_COLORS[0], profile: { ...EMPTY_PROFILE } },
@@ -251,6 +254,7 @@ export default function App() {
 
   // Global pillar shortcuts: 1 = Status, 2 = Resume, 3 = Market, 4 = Autopilot, 5 = AI Lab
   useEffect(() => {
+    if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
@@ -265,10 +269,14 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [active]);
 
   // ⌘K / Ctrl+K command palette — fires even from inside inputs (standard palette behavior).
   useEffect(() => {
+    if (!active) {
+      setPaletteOpen(false);
+      return;
+    }
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -277,7 +285,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [active]);
 
   const activeNamedProfile = profiles.find((np) => np.id === activeProfileId) ?? profiles[0];
   const profile = activeNamedProfile.profile;
@@ -332,8 +340,12 @@ export default function App() {
         },
       };
     });
-    return [...nav, ...workflows];
-  }, [profileGateActive, guardMode, notify]);
+    const workspace: PaletteCommand = {
+      id: 'workspace-employer', group: 'Workspace', title: 'Switch to Hiring',
+      icon: <HiringIcon name="switchWorkspace" size={15} />, run: () => onSwitchWorkspace('employer'),
+    };
+    return [...nav, workspace, ...workflows];
+  }, [profileGateActive, guardMode, notify, onSwitchWorkspace]);
 
   const activeAnalysis = useMemo(() => analyzeResume(profile), [profile]);
 
@@ -522,6 +534,7 @@ export default function App() {
           <div className="flex-1" />
 
           <div className="flex items-center justify-end gap-1.5 shrink-0">
+            <WorkspaceSwitch persona="candidate" onSwitch={onSwitchWorkspace} />
             <NotificationBellCenter
               pluginConnected={extensionConnected}
               emailConnected={emailConnected}

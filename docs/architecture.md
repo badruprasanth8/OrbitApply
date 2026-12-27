@@ -8,6 +8,7 @@ resume-scan is four cooperating modules; data never leaves the machine unless yo
 |--------|-------|-----|
 | Web workspace | `src/` (vite :5173) | React UI: profiles, 24-template studio, AI Editor, jobs, settings |
 | Local engine | `server/index.mjs` (:4177) | State store (SQLite → JSON fallback), DBOS durable workflows, exports, scans |
+| Hiring workspace | `src/hiring/`, `server/hiring/` | Local-first client, requisition, candidate, match, submission, and audit workflow in `ORBIT_DATA_DIR/hiring.db` |
 | Sheet engine | `shared/resumeSheet.mjs` | ONE parametric A4 renderer — identical HTML for preview, print, PDF |
 | Customization bridge | `shared/customizationBridge.mjs` | legacy `design` ⇄ typed `ResumeCustomization` (client+server identical) |
 | Fill broker | `extension/` MV3 + `server/extension/bridge.mjs` | token-paired extension that fills fields — never submits |
@@ -23,6 +24,21 @@ Template presets are generated: `templates/*.json` ← `scripts/gen-template-pre
 ## Workflows & the honesty gate
 
 Auto-apply runs are durable (`server/workflows/dbosEngine.mjs`) and pause at real statuses — `awaiting_human_input`, `awaiting_email_otp`, `awaiting_human_captcha`, `awaiting_human_review` — resumed via `POST /api/workflows/:id/human-input` / `:id/otp`. No application row is written without positive submit evidence.
+
+Hiring uses its own lazy-opened SQLite database, separate from the candidate workspace store. Rule-based matches are cached against the JD revision and current resume document, while the append-only audit log records identifiers and changed field names rather than candidate personal data.
+
+```text
+┌───────────────────────────────┐
+│ Hiring workspace              │
+│ src/hiring/ → /api/hiring      │
+└───────────────┬───────────────┘
+                │
+                ▼
+┌───────────────────────────────┐
+│ ORBIT_DATA_DIR/hiring.db      │
+│ isolated local SQLite store   │
+└───────────────────────────────┘
+```
 
 ## Surfaces you may be looking for
 
