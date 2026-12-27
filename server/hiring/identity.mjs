@@ -22,6 +22,12 @@ export function guessName(text, fileName) {
 }
 
 /** matches: existing candidates sharing the email, phone or name. Never merges on one signal alone. */
+/**
+ * Decide whether an incoming resume is a new candidate, an update to an
+ * existing one, or ambiguous enough to need human review. Same-email-
+ * different-name and similar-name collisions route to the duplicates queue
+ * rather than merging silently — identity decisions are never undone cheaply.
+ */
 export function decideIdentity(incoming, matches) {
   const contact = (c) => (incoming.email && c.email === incoming.email) || (incoming.phoneKey && c.phoneKey === incoming.phoneKey);
   const sameName = (c) => Boolean(incoming.nameKey) && c.nameKey === incoming.nameKey;

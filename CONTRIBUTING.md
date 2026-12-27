@@ -44,6 +44,19 @@ npx vitest run       # the suite must stay green
 - No user-data dependencies in tests: pin `RESUMESCAN_LLM_PROVIDER=byo_hbs_paste` for deterministic-layer tests.
 - The resume sheet engine (`shared/resumeSheet.mjs`) is shared verbatim by client and server — keep it dependency-free plain ESM. If you change a design key, update `shared/customizationBridge.mjs`, `src/types/resumeCustomization.ts`, the `clampDesignConfig` validators in `src/lib/resumeDesign.ts`, and regenerate presets: `node scripts/gen-template-presets.mjs`.
 
+## Coding standards
+
+Conventions observed across the codebase — follow them in new code:
+
+- **Comments explain why, not what.** Name things well and skip the comment; when logic is non-obvious (validation layers, security boundaries, compat shims), say why it exists and what breaks without it. Exported functions in `server/hiring/` carry JSDoc summarizing contract and failure behavior.
+- **Honest degradation over silent failure.** If a capability cannot do its job (model offline, unverifiable output, missing evidence), return a labeled degraded result — never fabricate, never swallow. Error paths are part of the feature, not an afterthought.
+- **Fail closed on security config.** An explicitly empty allowlist means *nothing* allowed (`??`), while URLs treat empty as unset (`||`). Know which one you are writing.
+- **Validation at trust boundaries.** Anything crossing a trust boundary — LLM output, uploaded documents, extension messages, webhook payloads — is validated before use, with the validation logic itself covered by regression tests.
+- **Plain ESM, minimal dependencies.** Server and shared modules are dependency-free where possible; the cockpit charts are hand-drawn SVG rather than a chart library, matching the local-first small-footprint ethos. Before adding a dependency, check whether the standard library or an existing util covers it.
+- **Keyset paging, not offsets**, on any list that can grow; **append-only audit** with no PII in audit details.
+- **Empty string is not nullish.** Environment parsing must treat `''` deliberately — see `platformConfig.mjs` for the pattern.
+- **Tests pin behavior, not implementation.** Regression tests reproduce the exact failure string or input that motivated them — a test that cannot fail is worse than none.
+
 ## Commit conventions & DCO sign-off
 
 - Conventional commits: `type(scope): summary` — e.g. `fix(security): loopback bind + gated origins`, `feat(resume): left-gutter date position`.
