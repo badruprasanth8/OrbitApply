@@ -26,6 +26,12 @@ export function hiringDbPath() {
   return path.join(dataDir(), 'hiring.db');
 }
 
+/**
+ * Open (and migrate if needed) the hiring SQLite database. Kept separate from
+ * the job-seeker store by design: employer-side data has different privacy
+ * and audit requirements, and a corrupt or locked hiring db must never take
+ * down the personal workspace — failures surface as HiringUnavailableError.
+ */
 export function getHiringDb() {
   if (cached?.available) return cached.db;
   if (cached && !cached.available) throw new HiringUnavailableError(cached.reason);

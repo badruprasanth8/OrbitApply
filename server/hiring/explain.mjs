@@ -44,6 +44,12 @@ function scopeSet(items, notFound) {
 // (TypeScript, React, Kubernetes) and all-caps abbreviations (AWS, SQL, CI/CD).
 // Normal English prose is lowercase mid-sentence, so anything capitalized there
 // must be a fact the matcher provided — otherwise it is an invented claim.
+/**
+ * Scan prose for technology-like tokens (capitalized compounds, dotted names,
+ * versioned runtimes) that never appear in the facts JSON. Catches the small
+ * model naming a skill the matcher never evaluated — even when its declared
+ * mentionedSkills list is honest. Returns the offending tokens.
+ */
 export function unsupportedSkillTokens(prose, factsJson) {
   const factsLower = factsJson.toLowerCase();
   const violations = [];
@@ -64,6 +70,11 @@ export function unsupportedSkillTokens(prose, factsJson) {
   return violations;
 }
 
+/**
+ * Exact, deterministic fallback explanation built purely from matcher output.
+ * This is what a recruiter sees whenever the AI narrative cannot be verified —
+ * it is always correct because it invents nothing.
+ */
 export function buildRulesExplanation({ score, items = [], notFound = [], gates = [], gateStatus }) {
   const found = items.filter((i) => i.found);
   const missing = notFound.map((n) => (typeof n === 'string' ? n : n?.skill)).filter(Boolean);
@@ -101,6 +112,11 @@ export function buildRulesExplanation({ score, items = [], notFound = [], gates 
   };
 }
 
+/**
+ * Parse model output that wraps JSON in prose or markdown fences — small local
+ * models rarely emit bare JSON even in jsonMode. Strips fences first, then
+ * falls back to the outermost brace span. Returns null when unsalvageable.
+ */
 export function lenientJsonParse(text) {
   const cleaned = String(text).replace(/^```(?:json)?|```$/gm, '').trim();
   try {
@@ -120,6 +136,13 @@ export function lenientJsonParse(text) {
   }
 }
 
+/**
+ * Explain one candidate's score in plain language, trust-shielded before
+ * display: quoted evidence must appear verbatim in the resume, every digit
+ * token must trace to the inputs, skills must stay within what the matcher
+ * evaluated, and claimed gaps must be requirements actually reported missing.
+ * Degrades to the rule-based explanation on any violation or provider failure.
+ */
 export async function explainMatch({ score, items = [], notFound = [], gates = [], gateStatus, resumeText, jdTitle }, { chat = chatCompletion } = {}) {
   const fallback = () => buildRulesExplanation({ score, items, notFound, gates, gateStatus });
 
@@ -212,6 +235,13 @@ export async function explainMatch({ score, items = [], notFound = [], gates = [
 // valid explanation quotes resume text verbatim, and that text can carry the
 // candidate's name, email or phone. Recruiters sharing screens or exports
 // with hide-names on must never see them.
+/**
+ * Hide-names redaction for explanation text: strips names, emails, and phone
+ * numbers while preserving employment and certification dates. Dates survive
+ * because the phone detector requires digit-only runs (8-15 digits) and the
+ * date exemptions cover real calendar shapes — privacy without mangling the
+ * chronology a recruiter needs.
+ */
 export function redactExplanation(explanation, { displayName } = {}) {
   const scrub = (text) => {
     if (typeof text !== 'string') return text;

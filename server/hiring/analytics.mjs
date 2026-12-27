@@ -9,6 +9,12 @@ import { lenientJsonParse, unsupportedSkillTokens } from './explain.mjs';
 
 const STAGE_ORDER = ['received', 'shortlisted', 'interview', 'offer', 'placed', 'rejected', 'withdrawn'];
 
+/**
+ * Aggregate every KPI the cockpit charts from existing matcher and pipeline
+ * rows. Pure reads — no inference, no mutation. Returns null for unknown ids.
+ * The `stale` flag is set when some matches predate the current JD revision,
+ * so the UI can warn instead of silently mixing scoring generations.
+ */
 export function buildRequisitionAnalytics(db, requisitionId) {
   const requisition = db.prepare('SELECT * FROM requisitions WHERE id = ?').get(requisitionId);
   if (!requisition) return null;
@@ -117,6 +123,16 @@ const digitTokens = (s) => String(s).match(/(?<![A-Za-z0-9])\d+(?:[.,]\d+)*%?(?!
 // Plain-language read of the pool, written by the LLM but validated against
 // the exact analytics numbers before display — the same trust-shield rule
 // as per-candidate explanations, applied to aggregates.
+/**
+ * Write a plain-language pool summary with the local model, then validate it
+ * against the exact analytics before anyone sees it. Validation layers, in
+ * order: lenient JSON parsing, digit-token gate (every number must trace to
+ * the facts), skill-scope scan, pool count/average attachment checks, and
+ * sentence-set ordering validation for strongest/weakest claims. Any failure
+ * — including the model being offline — degrades to the exact rule-based
+ * summary with `source: 'rules'`; nothing unverified is ever shown. The chat
+ * dependency is injectable for tests.
+ */
 export async function explainPool(analytics, { chat = chatCompletion } = {}) {
   const facts = {
     jobTitle: analytics.title,

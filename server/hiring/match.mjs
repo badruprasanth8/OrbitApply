@@ -19,6 +19,13 @@ function lineHasTerm(line, term) {
   return new RegExp(`(^|[^a-z0-9+#.])${escapeRe(t)}(?=$|[^a-z0-9+#])`, 'i').test(line);
 }
 
+/**
+ * Locate verbatim resume lines evidencing a skill. Word-boundary aware so
+ * 'Go' does not match 'Google'; short ambiguous names (go, r, c, ai) only
+ * count inside list-shaped skill lines. Aliases merge built-in and per-
+ * requirement expansions. Every quote returned can be checked verbatim —
+ * this is the grounding the trust shield validates explanations against.
+ */
 export function findEvidence(text, skill, aliases = [], limit = 3) {
   const terms = [...new Set([skill, ...(ALIASES[skill.toLowerCase()] ?? []), ...aliases])];
   const hits = [];
@@ -31,6 +38,12 @@ export function findEvidence(text, skill, aliases = [], limit = 3) {
 }
 
 /** gates: { maxRate:{amount,currency,period}, workAuthorization:[..], locations:[..], availableBy:'YYYY-MM-DD' } */
+/**
+ * Evaluate hard gates (rate ceiling, work authorization, location, start
+ * date) against candidate facts. Returns pass/unknown/fail entries — unknown
+ * means the fact is missing, never a silent fail: gates affect sorting and
+ * labels, never automatic rejection.
+ */
 export function evaluateGates(gates = {}, facts = {}, rate = null) {
   const out = [];
   const add = (gate, known, ok, detail) => out.push({ gate, status: !known ? 'unknown' : ok ? 'pass' : 'fail', detail });
@@ -58,6 +71,12 @@ export function evaluateGates(gates = {}, facts = {}, rate = null) {
 }
 
 /** requirements: [{ skill, level:'must'|'nice', aliases?:string[] }] */
+/**
+ * Deterministic resume-to-JD scoring: count requirements with verbatim
+ * evidence, weight must-haves over nice-to-haves, attach gate evaluation.
+ * ENGINE_VERSION is stamped on every stored match row so a scoring change
+ * is visible in the data rather than silently mixing generations.
+ */
 export function matchResume({ text, requirements, gates, facts, rate }) {
   const items = requirements.map((r) => {
     const evidence = findEvidence(text, r.skill, r.aliases);
