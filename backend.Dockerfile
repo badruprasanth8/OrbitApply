@@ -1,4 +1,20 @@
 # resume-scan backend ? API gateway + Knowledge Graph + DBOS coordinator
+# Multi-stage: the SPA is built in a throwaway stage and shipped inside the
+# backend image — all-in-one/container deployments (cloud tenants, single-
+# container self-hosting) need the API to serve the frontend it pairs with;
+# server/index.mjs already serves dist/ statically when it exists.
+
+# ---- stage 1: build the SPA (wasm + typecheck + rsbuild) ----
+FROM node:20-slim AS frontend-build
+WORKDIR /build
+ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY . .
+# rsbuild output lands in dist/; wasm/tsc are part of the build chain
+RUN npm run build
+
+# ---- stage 2: runtime backend + bundled SPA ----
 FROM node:20-slim
 WORKDIR /app
 ENV ONNXRUNTIME_NODE_INSTALL_CUDA=skip
@@ -30,6 +46,7 @@ COPY --chown=node:node roles ./roles
 COPY --chown=node:node subagents ./subagents
 COPY --chown=node:node skills ./skills
 COPY resume-scan.config.toml ./
+COPY --from=frontend-build --chown=node:node /build/dist ./dist
 # non-root runtime — the API writes vault/db under /app/data, so the
 # named volume must start life owned by the node user
 RUN mkdir -p /app/data && chown node:node /app/data

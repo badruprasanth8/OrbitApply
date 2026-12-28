@@ -25,7 +25,21 @@ const TAILORED_DIR = path.join(DATA_DIR, 'tailored');
 // carry `Origin: chrome-extension://<id>`; the local dashboard carries its
 // localhost origin. Anything else is refused. Requests with no Origin header
 // at all (same-machine CLI probes/tests) are allowed through token auth anyway.
-export const ALLOWED_ORIGIN = /^chrome-extension:\/\/[a-z]{32}$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+// Managed/hosted deployments (cloud tenants behind a reverse proxy) serve the
+// SPA from a real domain, so browser Origins are no longer loopback. Operators
+// extend the allowlist with RESUMESCAN_ALLOWED_ORIGINS="app.example.com,…" —
+// hostnames only, regex-escaped here so a misconfigured value can't widen the
+// gate beyond exact host matches. Local-first default is unchanged.
+const extraOriginHosts = (process.env.RESUMESCAN_ALLOWED_ORIGINS ?? '')
+  .split(',')
+  .map((h) => h.trim().toLowerCase())
+  .filter((h) => /^[a-z0-9.-]+$/.test(h))
+  .map((h) => h.replace(/[.]/g, '\\.'));
+const originBasePattern = String.raw`^chrome-extension:\/\/[a-z]{32}$|^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$`;
+const extraOriginPattern = extraOriginHosts.length
+  ? String.raw`|^https?:\/\/(` + extraOriginHosts.join('|') + String.raw`)(:\d+)?$`
+  : '';
+export const ALLOWED_ORIGIN = new RegExp(originBasePattern + extraOriginPattern);
 
 function loadPairing() {
   try {

@@ -473,9 +473,12 @@ export function createApp() {
   // step diagrams). Deep-links target the vite dev origin in development and
   // same-origin when the SPA is served by this backend (production/electron).
   {
-    // deep-links target the vite dev server in development; in the packaged
-    // electron app the SPA is same-origin. ORBIT_APP_ORIGIN overrides both.
-    const appOrigin = process.env.ORBIT_APP_ORIGIN ?? (process.versions.electron ? '' : 'http://localhost:5173');
+    // deep-links target the vite dev server in development; when the backend
+    // itself serves the built SPA (packaged electron, all-in-one containers)
+    // the editor is same-origin. ORBIT_APP_ORIGIN overrides both.
+    const spaBundled = process.versions.electron
+      || fs.existsSync(path.join(__dirname, '..', 'dist', 'index.html'));
+    const appOrigin = process.env.ORBIT_APP_ORIGIN ?? (spaBundled ? '' : 'http://localhost:5173');
     registerDocsRoutes(app, { appOrigin });
   }
 
