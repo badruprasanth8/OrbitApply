@@ -296,6 +296,7 @@ export function AutoApplyPanel({
                       }`}
                     >{n === 1 ? 'Gentle · 1' : n === 2 ? 'Balanced · 2' : 'Fast · 4'}</button>
                   ))}
+                  {!hosted && (
                   <button
                     onClick={() => onConfigChange({ ...config, parallelJobs: rec?.recommended ?? 4 })}
                     disabled={runState.running}
@@ -308,9 +309,11 @@ export function AutoApplyPanel({
                   >
                     Auto{rec ? ` ·${rec.recommended}` : ''}
                   </button>
+                  )}
                 </div>
               </div>
               <div className="flex gap-2">
+                {!hosted && (
                 <button
                   onClick={() => onConfigChange({ ...config, parallelJobs: rec?.recommended ?? 4 })}
                   disabled={runState.running}
@@ -318,6 +321,7 @@ export function AutoApplyPanel({
                 >
                   Apply Recommended ({rec?.recommended ?? '?'} workers)
                 </button>
+                )}
                 <button
                   onClick={() => onConfigChange({ ...config, emailOtpGuard: !config.emailOtpGuard })}
                   disabled={runState.running}
