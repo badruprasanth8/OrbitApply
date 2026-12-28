@@ -27,10 +27,12 @@ export function ManagedQueueBanner({ onOpenAiSettings }: { onOpenAiSettings: () 
 
   useEffect(() => {
     let alive = true;
+    let endpointSeen = false;
     const probe = async () => {
       try {
         const res = await fetch('/api/queue/status');
         if (!res.ok) return; // self-hosted: no such route — stay hidden
+        endpointSeen = true;
         const body = await res.json();
         // validate at the trust boundary: the hosted service is upstream of
         // this UI, and an unexpected shape must degrade to hidden, never render
@@ -48,9 +50,19 @@ export function ManagedQueueBanner({ onOpenAiSettings }: { onOpenAiSettings: () 
         /* self-hosted or offline — hidden */
       }
     };
-    probe();
-    const timer = setInterval(probe, 5000);
-    return () => { alive = false; clearInterval(timer); };
+    let timer: ReturnType<typeof setInterval> | null = null;
+    // Self-hosted detection is sticky: the route never appears mid-session,
+    // so once the first probe gets a definitive non-OK response we stop
+    // polling instead of spamming a console 404 every five seconds for the
+    // life of the tab. A network-level failure (no response at all) is not
+    // definitive, but treating it as stop-polling costs at most a missing
+    // informational banner on hosted free tier.
+    const start = async () => {
+      await probe();
+      if (alive && endpointSeen) timer = setInterval(probe, 5000);
+    };
+    start();
+    return () => { alive = false; if (timer) clearInterval(timer); };
   }, []);
 
   if (!status) return null;
