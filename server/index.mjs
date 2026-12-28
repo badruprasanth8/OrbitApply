@@ -562,6 +562,29 @@ export function createApp() {
       if (!valid) {
         return res.status(400).json({ ok: false, code: 'invalid', error: `${key} has the wrong shape — write rejected, existing state untouched` });
       }
+      // Element-level validation: a correctly-typed array of junk entries
+      // (nulls, numbers, strings) passes the shape check but crashes the UI
+      // the moment it maps over them — one bad write bricks the workspace
+      // until reset. Entity collections must contain plain objects.
+      if (shape === 'array' && valid && value.some((entry) => entry === null || typeof entry !== 'object' || Array.isArray(entry))) {
+        return res.status(400).json({ ok: false, code: 'invalid', error: `${key} entries must be objects — write rejected, existing state untouched` });
+      }
+    }
+    // Range validation on numeric automation config: negative lane counts and
+    // absurd caps are accepted by the JSON shape check but corrupt the
+    // scheduler's math downstream. Clamp honestly within the product's
+    // documented envelope rather than rejecting — the write still succeeds.
+    if (body.autoApplyConfig && typeof body.autoApplyConfig === 'object' && !Array.isArray(body.autoApplyConfig)) {
+      const cfg = body.autoApplyConfig;
+      const clampInt = (v, lo, hi, fallback) => {
+        const n = Number(v);
+        if (!Number.isFinite(n)) return fallback;
+        return Math.min(hi, Math.max(lo, Math.round(n)));
+      };
+      if ('parallelJobs' in cfg) cfg.parallelJobs = clampInt(cfg.parallelJobs, 1, 8, 2);
+      if ('maxApplications' in cfg) cfg.maxApplications = clampInt(cfg.maxApplications, 1, 500, 25);
+      if ('delayMs' in cfg) cfg.delayMs = clampInt(cfg.delayMs, 0, 60000, 2000);
+      if ('minMatchScore' in cfg) cfg.minMatchScore = clampInt(cfg.minMatchScore, 0, 100, 0);
     }
     for (const key of Object.keys(shapes)) {
       if (key in body) state[key] = body[key];
