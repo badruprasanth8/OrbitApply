@@ -601,7 +601,12 @@ export function createApp() {
         if (!Number.isFinite(n)) return fallback;
         return Math.min(hi, Math.max(lo, Math.round(n)));
       };
-      if ('parallelJobs' in cfg) cfg.parallelJobs = clampInt(cfg.parallelJobs, 1, 12, 2);
+      // hosted tenants run automation inside a 768 MB container: one chromium
+      // lane costs 200–400 MB, so the desktop ceiling of 12 parallel lanes is
+      // a guaranteed OOM crash loop in hosted mode. The hosted env flag drops
+      // the ceiling to what the hardware can actually survive.
+      const laneCeiling = process.env.RESUMESCAN_HOSTED === 'true' ? 2 : 12;
+      if ('parallelJobs' in cfg) cfg.parallelJobs = clampInt(cfg.parallelJobs, 1, laneCeiling, process.env.RESUMESCAN_HOSTED === 'true' ? 1 : 2);
       if ('maxApplications' in cfg) cfg.maxApplications = clampInt(cfg.maxApplications, 1, 500, 25);
       if ('delayMs' in cfg) cfg.delayMs = clampInt(cfg.delayMs, 0, 60000, 2000);
       if ('minMatchScore' in cfg) cfg.minMatchScore = clampInt(cfg.minMatchScore, 0, 100, 0);
