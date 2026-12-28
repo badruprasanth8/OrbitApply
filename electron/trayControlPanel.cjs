@@ -243,6 +243,18 @@ function initTrayControlCenter(cfg) {
     return serviceManager.snapshot();
   });
 
+  ipcMain.handle('orbit:cp-set-port', async (_e, payload) => {
+    const result = await serviceManager.setBackendPort(payload?.port ?? null);
+    await updateProbe();
+    // reload the dashboard onto the new address — but only when the port
+    // actually changed: an unchanged or invalid Apply must not discard
+    // in-progress edits in the open window
+    if (result?.portChanged && cfg.onPortChanged) {
+      try { cfg.onPortChanged(serviceManager.backendUrl()); } catch { /* best effort */ }
+    }
+    return serviceManager.snapshot();
+  });
+
   ipcMain.handle('orbit:cp-logs', async (_e, payload) => {
     const service = payload?.service;
     if (service === 'model' && serviceManager._modelRuntime?.kind === 'docker') {
@@ -268,7 +280,7 @@ function initTrayControlCenter(cfg) {
 
   ipcMain.handle('orbit:cp-copy-pairing', async () => {
     try {
-      const res = await fetch(`${serviceManager.deps.backendBaseUrl}/api/extension/pairing-code`);
+      const res = await fetch(`${serviceManager.backendUrl()}/api/extension/pairing-code`);
       if (res.ok) {
         const body = await res.json();
         const code = body.code ?? body.pairingCode;

@@ -1,5 +1,6 @@
 const { app, BrowserWindow, ipcMain, shell, session } = require('electron');
 const path = require('node:path');
+const fs = require('node:fs');
 const { spawn } = require('node:child_process');
 const { ensureAssets, getAssetStatus } = require('./assetDownloader.cjs');
 const { initTrayControlCenter } = require('./trayControlPanel.cjs');
@@ -31,13 +32,24 @@ function startAssetDownloads() {
   ensureAssets(assetsDir, pushAssetProgress).catch(() => {});
 }
 
+function readBackendPort() {
+  // the Control Panel port override lives in userData/ports.json — read it
+  // directly so every spawn/probe in this file agrees with the service manager
+  try {
+    const parsed = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'ports.json'), 'utf8'));
+    const n = Number(parsed?.backendPort);
+    if (Number.isInteger(n) && n > 1024 && n < 65536) return n;
+  } catch { /* no override */ }
+  return 4177;
+}
+
 function startApiServer() {
   if (isDev) return; // dev: api runs via concurrently
   const serverPath = path.join(__dirname, '..', 'server', 'index.mjs');
   apiProcess = spawn(process.execPath, [serverPath], {
     env: {
       ...process.env,
-      PORT: '4177',
+      PORT: String(readBackendPort()),
       ELECTRON_RUN_AS_NODE: '1',
       // user-writable data dir — the install tree is read-only under Program Files
       ORBIT_DATA_DIR: path.join(app.getPath('userData'), 'orbit-data'),
@@ -104,7 +116,7 @@ function createWindow() {
     // Load the UI over HTTP from the embedded backend (which statically serves
     // dist/) — every relative /api fetch in the frontend then just works.
     // file:// would strand those calls, so wait for the backend to come up.
-    const target = 'http://127.0.0.1:4177';
+    const target = `http://127.0.0.1:${readBackendPort()}`;
     const tryLoad = (attempt) => {
       fetch(`${target}/api/health`)
         .then((r) => (r.ok ? mainWindow.loadURL(target) : Promise.reject(new Error('not ready'))))
@@ -173,14 +185,15 @@ async function bootServiceManager() {
     spawnFn: spawnPipe,
     exec: execAsync,
     fetchFn: globalThis.fetch?.bind(globalThis),
-    backendBaseUrl: 'http://127.0.0.1:4177',
-    workspaceUrl: isDev ? DEV_SERVER_URL : 'http://127.0.0.1:4177',
+    backendBaseUrl: `http://127.0.0.1:${readBackendPort()}`,
+    workspaceUrl: isDev ? DEV_SERVER_URL : `http://127.0.0.1:${readBackendPort()}`,
     modelBaseUrl: 'http://127.0.0.1:8000',
     composeDir: path.join(__dirname, '..'),
     serverEntry: path.join(__dirname, '..', 'server', 'index.mjs'),
     dataDir: path.join(app.getPath('userData'), 'orbit-data'),
     nodeBin: process.execPath,
     settingsFile: path.join(app.getPath('userData'), 'model-runtime.json'),
+    portsFile: path.join(app.getPath('userData'), 'ports.json'),
     // in packaged mode the tray manager owns the core lifecycle itself,
     // replacing the legacy fire-and-forget spawn in startApiServer()
     ownsCore: !isDev,
@@ -267,6 +280,11 @@ app.whenReady().then(async () => {
     getMainWindow: () => mainWindow,
     openDashboard,
     openDesignStudio,
+    onPortChanged: (baseUrl) => {
+      if (mainWindow && !mainWindow.isDestroyed() && !isDev) {
+        mainWindow.loadURL(baseUrl).catch(() => {});
+      }
+    },
     dataDir: path.join(app.getPath('userData'), 'orbit-data'),
     onQuit: quitResumeScan,
   });

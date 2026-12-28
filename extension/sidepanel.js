@@ -60,12 +60,34 @@ async function refreshConnection() {
   return false;
 }
 
+// prefill the backend address from storage so a custom-port user edits, not types
+(async () => {
+  const input = $('backendInput');
+  if (input) input.value = await getBackend();
+})();
+
 $('pairBtn').addEventListener('click', async () => {
   const code = $('codeInput').value.trim().toUpperCase();
   if (code.length !== 6) { $('pairError').textContent = 'Enter the 6-character code from Settings'; return; }
-  const res = await api('/api/extension/pair', { method: 'POST', auth: false, body: { code, deviceName: 'chrome-sidepanel' } });
+  // pair against the typed address — but persist NOTHING until the pair
+  // succeeds. Saving first would aim the existing bearer token at whatever
+  // address was typed (attacker-controlled or mistyped) via the heartbeat.
+  const typed = ($('backendInput')?.value ?? '').trim().replace(/\/+$/, '');
+  const base = (typed && /^https?:\/\//.test(typed)) ? typed : await getBackend();
+  let res;
+  try {
+    const r = await fetch(base + '/api/extension/pair', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code, deviceName: 'chrome-sidepanel' }),
+    });
+    res = { ok: r.ok, ...(await r.json().catch(() => ({}))) };
+  } catch {
+    res = { ok: false, error: 'backend-offline' };
+  }
   if (res.ok && res.token) {
-    await chrome.storage.local.set({ orbitToken: res.token });
+    // remember the address that actually worked — every later request follows it
+    await chrome.storage.local.set({ orbitToken: res.token, orbitBackendUrl: base });
     $('pairError').textContent = '';
     refreshConnection();
     bootstrap();

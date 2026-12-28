@@ -581,3 +581,76 @@ describe('review round 2 fixes', () => {
     expect(mgr._llmEnvForCore().RESUMESCAN_LLM_MODEL).toBe('model-b');
   });
 });
+
+describe('configurable backend port', () => {
+  it('validates, persists, and round-trips the port override', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rs-port-test-'));
+    const mgr = new ServiceManager({ exec: fakeExecTable({}), fetchFn: okFetch({}), portsFile: join(dir, 'ports.json') });
+    await mgr.setBackendPort(80); // too low — rejected
+    expect(mgr.backendUrl()).toBe('http://127.0.0.1:4177');
+    await mgr.setBackendPort(4277);
+    expect(mgr.backendUrl()).toBe('http://127.0.0.1:4277');
+    const mgr2 = new ServiceManager({ exec: fakeExecTable({}), fetchFn: okFetch({}), portsFile: join(dir, 'ports.json') });
+    expect(mgr2.backendUrl()).toBe('http://127.0.0.1:4277');
+    await mgr2.setBackendPort(null); // reset
+    expect(mgr2.backendUrl()).toBe('http://127.0.0.1:4177');
+  });
+  it('health probes follow the overridden port', async () => {
+    const probed: string[] = [];
+    const base = okFetch({ '127.0.0.1:4299/api/health': { ok: true }, 'localhost:5173': { ok: true } });
+    const dir = mkdtempSync(join(tmpdir(), 'rs-port-test-'));
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: async (url: string) => { probed.push(url); return base(url); },
+      portsFile: join(dir, 'ports.json'),
+    });
+    await mgr.setBackendPort(4299);
+    await mgr.refresh();
+    expect(probed.some((u) => u.includes('4299/api/health'))).toBe(true);
+    expect(mgr.snapshot().services.core.state).toBe('running');
+    expect(mgr.snapshot().backendPort).toBe(4299);
+    expect(mgr.snapshot().backendPortCustom).toBe(true);
+  });
+  it('changing the port restarts a running core', async () => {
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: okFetch({ '127.0.0.1:4177/api/health': { ok: true } }),
+      spawnFn: () => fakeChild(),
+      serverEntry: '/fake/server.mjs',
+    });
+    await mgr.startCore();
+    let restarts = 0;
+    const orig = mgr.restartCore.bind(mgr);
+    mgr.restartCore = async () => { restarts += 1; return orig(); };
+    await mgr.setBackendPort(4277);
+    expect(restarts).toBe(1);
+  });
+});
+
+describe('port override edge cases (review round 1)', () => {
+  it('clearing the override returns to 4177 even when booted with an override baked into deps', async () => {
+    // reproduces the launch-with-saved-override path: main.cjs constructs
+    // backendBaseUrl from the persisted port, so the dep string itself
+    // carries a non-default port
+    const dir = mkdtempSync(join(tmpdir(), 'rs-port-test-'));
+    const portsFile = join(dir, 'ports.json');
+    writeFileSync(portsFile, JSON.stringify({ backendPort: 4299 }));
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: okFetch({}),
+      backendBaseUrl: 'http://127.0.0.1:4299', // baked at boot
+      portsFile,
+    });
+    expect(mgr.backendUrl()).toBe('http://127.0.0.1:4299'); // persisted override wins
+    await mgr.setBackendPort(null); // user clears the override
+    expect(mgr.backendUrl()).toBe('http://127.0.0.1:4177'); // default, not the boot-time dep port
+  });
+  it('without a portsFile the dep base URL is respected as-is', async () => {
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: okFetch({}),
+      backendBaseUrl: 'http://127.0.0.1:9090',
+    });
+    expect(mgr.backendUrl()).toBe('http://127.0.0.1:9090');
+  });
+});

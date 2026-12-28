@@ -192,6 +192,7 @@ export class ServiceManager {
       ownsCore: deps.ownsCore !== false,
       env: deps.env ?? process.env,
       settingsFile: deps.settingsFile ?? null,
+      portsFile: deps.portsFile ?? null,
     };
     this.services = {
       core: { key: 'core', label: 'Core Engine & Database', state: 'stopped', pid: null, startedAt: null, detail: '', log: createRingLog() },
@@ -205,6 +206,61 @@ export class ServiceManager {
     this._selectedRuntime = this._loadRuntimeSelection();
     this._startedKind = null; // runtime the tray actually brought up — stopModel keys off this
     this._pullInFlight = false;
+    this._backendPort = this._loadBackendPort();
+  }
+
+  /** Persisted backend port override — null means the default 4177. */
+  _loadBackendPort() {
+    if (!this.deps.portsFile) return null;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(this.deps.portsFile, 'utf8'));
+      const port = Number(parsed?.backendPort);
+      return Number.isInteger(port) && port > 1024 && port < 65536 ? port : null;
+    } catch {
+      return null;
+    }
+  }
+
+  _persistBackendPort() {
+    if (!this.deps.portsFile) return;
+    try {
+      fs.mkdirSync(path.dirname(this.deps.portsFile), { recursive: true });
+      fs.writeFileSync(this.deps.portsFile, JSON.stringify({ backendPort: this._backendPort }));
+    } catch { /* best effort */ }
+  }
+
+  /**
+   * Effective backend base URL. When a portsFile is in play the file is the
+   * single source of truth and null means the app default 4177 — the dep
+   * string may carry a boot-time override baked in, so it is never trusted
+   * for the port in that mode.
+   */
+  backendUrl() {
+    if (!this.deps.portsFile && !this._backendPort) return this.deps.backendBaseUrl;
+    const port = this._backendPort ?? 4177;
+    return this.deps.backendBaseUrl.replace(/:\d+$/, `:${port}`);
+  }
+
+  /**
+   * Change the backend port (e.g. 4177 is taken by another app). Persists,
+   * restarts a running core onto the new port, and all health probes follow.
+   */
+  async setBackendPort(port) {
+    const core = this.services.core;
+    const n = port === null || port === undefined || port === '' ? null : Number(port);
+    if (n !== null && (!Number.isInteger(n) || n <= 1024 || n >= 65536)) {
+      core.log.push(`invalid port: ${port} — pick 1025–65535`);
+      return this.snapshot();
+    }
+    if (n === this._backendPort) return { ...this.snapshot(), portChanged: false };
+    this._backendPort = n;
+    this._persistBackendPort();
+    core.log.push(n ? `backend port set to ${n}` : 'backend port reset to default 4177');
+    if (core.state === 'running' || this._coreChild) {
+      core.log.push('restarting core onto the new port…');
+      await this.restartCore();
+    }
+    return { ...this.snapshot(), portChanged: true };
   }
 
   /** Persisted runtime choice (userData json) — null means auto-detect. */
@@ -281,6 +337,8 @@ export class ServiceManager {
     return {
       services: out,
       tray: aggregateTrayStatus({ core: out.core.state, model: out.model.state }),
+      backendPort: this._backendPort ?? 4177,
+      backendPortCustom: this._backendPort !== null,
       modelRuntimes: {
         selected: this._selectedRuntime,
         active: this.activeRuntimeKind(),
@@ -298,7 +356,7 @@ export class ServiceManager {
   async refresh() {
     const { fetchFn, backendBaseUrl, workspaceUrl, modelBaseUrl } = this.deps;
     // core
-    const coreOk = await probeHttp(fetchFn, `${backendBaseUrl}/api/health`);
+    const coreOk = await probeHttp(fetchFn, `${this.backendUrl()}/api/health`);
     const core = this.services.core;
     if (coreOk) {
       if (core.state !== 'running') {
@@ -365,7 +423,7 @@ export class ServiceManager {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 2500);
-      const res = await fetchFn(`${backendBaseUrl}/api/extension/status`, { signal: ctrl.signal });
+      const res = await fetchFn(`${this.backendUrl()}/api/extension/status`, { signal: ctrl.signal });
       clearTimeout(t);
       if (res.ok) {
         const body = await res.json();
@@ -443,7 +501,7 @@ export class ServiceManager {
     const child = this.deps.spawnFn(this.deps.nodeBin, [this.deps.serverEntry], {
       env: {
         ...this.deps.env,
-        PORT: '4177',
+        PORT: String(this._backendPort ?? 4177),
         ELECTRON_RUN_AS_NODE: '1',
         ...(this.deps.dataDir ? { ORBIT_DATA_DIR: this.deps.dataDir } : {}),
         ...this._llmEnvForCore(),
