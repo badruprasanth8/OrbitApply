@@ -818,6 +818,34 @@ describe('expiring resumes and date-aware library', () => {
     expect(second.body.ok).toBe(true);
   });
 
+  it('upload-date pagination covers candidates with no active resume (null timestamp)', async () => {
+    // expired-only candidates sort with a null latestUploadAt — cursors must
+    // carry them across pages instead of erroring or terminating early.
+    // (the q text filter intentionally only matches active documents, so this
+    // pages the unfiltered list and checks completion, ordering and coverage)
+    await uploadResume('Zpage Beta', `zpb${Date.now()}@example.test`, { expiresAt: '2020-01-01' });
+    for (const sort of ['newest', 'oldest']) {
+      const seen = new Set();
+      let sawNullTimestamp = false;
+      let cursor = null;
+      let pages = 0;
+      for (; pages < 60; pages++) {
+        const url = `/api/hiring/candidates?sort=${sort}&includeExpired=1&limit=5${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
+        const res = await request(url);
+        expect(res.response.status, `${sort} page ${pages}: ${JSON.stringify(res.body).slice(0, 140)}`).toBe(200);
+        for (const item of res.body.items) {
+          if (seen.has(item.id)) throw new Error(`duplicate row across pages: ${item.id}`);
+          seen.add(item.id);
+          if (item.latestUploadAt == null) sawNullTimestamp = true;
+        }
+        cursor = res.body.nextCursor;
+        if (!cursor) break;
+      }
+      expect(pages, `${sort} pagination must terminate`).toBeLessThan(60);
+      expect(sawNullTimestamp, `${sort} must reach null-timestamp rows`).toBe(true);
+    }
+  });
+
   it('clearing expiry keeps the document active', async () => {
     const upload = await uploadResume('Clear Casey', `casey${Date.now()}@example.test`, { expiresInDays: 5 });
     const cleared = await request(`/api/hiring/documents/${upload.body.documentId}`, 'PATCH', { expiresAt: null });

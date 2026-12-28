@@ -49,7 +49,11 @@ function parseCursor(cursor) {
   if (!cursor) return null;
   try {
     const value = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
-    if (!Array.isArray(value) || value.length !== 2 || value.some((item) => typeof item !== 'string')) throw new Error();
+    // the first element is null for rows whose sort key is a null timestamp
+    // (no active resume in upload-date orderings) — only the tie-break id is
+    // always a string
+    if (!Array.isArray(value) || value.length !== 2 || typeof value[1] !== 'string'
+      || (value[0] !== null && typeof value[0] !== 'string')) throw new Error();
     return value;
   } catch {
     fail(400, 'invalid', 'invalid cursor');
@@ -886,12 +890,23 @@ export function registerHiringRoutes(app) {
         values.push(cursor[0], cursor[0], cursor[1]);
       }
     } else {
+      // NULLS LAST in both directions: candidates with no active resume have
+      // no upload date, and a missing value must sort deterministically at
+      // the end rather than interleaving by sqlite's default null ordering.
+      // Cursor continuation then has exactly two cases: after a real
+      // timestamp, everything smaller/larger plus the whole null group; after
+      // a null, only the remaining null rows (by id).
       const direction = sort === 'newest' ? 'DESC' : 'ASC';
       const cmp = sort === 'newest' ? '<' : '>';
-      orderBy = `ORDER BY latestUploadAt ${direction}, c.id`;
+      orderBy = `ORDER BY latestUploadAt ${direction} NULLS LAST, c.id`;
       if (cursor) {
-        filters.push(`(latestUploadAt ${cmp} ? OR (latestUploadAt IS ? AND latestUploadAt IS NULL AND c.id > ?) OR (latestUploadAt = ? AND c.id > ?))`);
-        values.push(cursor[0], cursor[0], cursor[1], cursor[0], cursor[1]);
+        if (cursor[0] === null) {
+          filters.push('(latestUploadAt IS NULL AND c.id > ?)');
+          values.push(cursor[1]);
+        } else {
+          filters.push(`(latestUploadAt ${cmp} ? OR (latestUploadAt = ? AND c.id > ?) OR latestUploadAt IS NULL)`);
+          values.push(cursor[0], cursor[0], cursor[1]);
+        }
       }
     }
     const sql = `SELECT c.*, ${latestUpload} AS latestUploadAt,
