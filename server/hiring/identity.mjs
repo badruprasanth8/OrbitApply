@@ -11,7 +11,7 @@ export function extractContacts(text) {
   // (a large resume text) the engine consumed the whole run at every scan
   // position — a 500KB upload blocked the event loop for minutes, hanging
   // the server for every user. Bounded quantifiers make scanning linear.
-  const EMAIL_RE = /[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]{1,255}\.[A-Z]{2,}/i;
+  const EMAIL_RE = /(?<![A-Z0-9._%+-])[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]{1,255}\.[A-Z]{2,}(?![A-Z0-9.-])/i;
   const PROVIDERS = /^(gmail|yahoo|hotmail|outlook|icloud|proton|protonmail|aol|live|msn|rediffmail)\./i;
   // pdf extraction inserts whitespace around the @ of real addresses — but a
   // global regex repair destroys token boundaries and invents addresses from
@@ -33,8 +33,11 @@ export function extractContacts(text) {
     const before = source.slice(Math.max(0, m.index - 400), m.index);
     const after = source.slice(m.index + 1, m.index + 401);
     if (!/\s$/.test(before) && !/^\s/.test(after)) continue; // intact — already collected
-    const local = before.replace(/\s+$/, '').match(/([A-Z0-9._%+-]{1,64})$/i)?.[1];
-    const domain = after.replace(/^\s+/, '').match(/^([A-Z0-9][A-Z0-9.-]{0,254}\.[A-Z]{2,})/i)?.[1];
+    // if the character just outside the window is also an email character the
+    // token continues past what we can see — a clipped suffix is never an address
+    const windowIntact = m.index - 400 <= 0 || !/[A-Z0-9._%+-]/i.test(source[m.index - 401] ?? '');
+    const local = windowIntact ? before.replace(/\s+$/, '').match(/([A-Z0-9._%+-]{1,64})$/i)?.[1] : null;
+    const domain = after.replace(/^\s+/, '').match(/^([A-Z0-9][A-Z0-9.-]{0,254}\.[A-Z]{2,})(?![A-Z0-9.-])/i)?.[1];
     if (!local || !domain) continue;
     const value = `${local}@${domain}`.toLowerCase();
     candidates.push({ at: m.index - local.length, value, clean: false });

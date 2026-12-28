@@ -145,3 +145,24 @@ describe('extractContacts adversarial scaling', () => {
     expect(result.email).toBe('priya.sharma@example.com');
   });
 });
+
+describe('email token boundary correctness', () => {
+  it('rejects over-long local parts instead of accepting a clipped suffix', () => {
+    // 65-char local part: not an email, and extracting its 64-char suffix
+    // would attach the document to a wrong candidate
+    const overlong = 'a'.repeat(65) + '@example.com';
+    expect(extractContacts(`contact ${overlong} here`).email).toBeNull();
+  });
+
+  it('accepts a local part at exactly the RFC 64-char boundary', () => {
+    const exact = 'a'.repeat(64) + '@example.com';
+    expect(extractContacts(`contact ${exact} here`).email).toBe(exact);
+  });
+
+  it('does not clip a domain that continues past the repair window', () => {
+    // padding pushes the domain start beyond 400 chars after the @ — a
+    // clipped suffix-domain is never a real address
+    const padded = 'user@ ' + 'x'.repeat(410) + 'example.com';
+    expect(extractContacts(padded).email).toBeNull();
+  });
+});

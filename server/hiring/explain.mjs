@@ -245,7 +245,7 @@ export async function explainMatch({ score, items = [], notFound = [], gates = [
 export function redactExplanation(explanation, { displayName } = {}) {
   const scrub = (text) => {
     if (typeof text !== 'string') return text;
-    let out = text.replace(/[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]{1,255}\.[A-Z]{2,}/gi, '[redacted]');
+    let out = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted]');
     out = out.replace(/\+?\d[\d\s().-]{6,16}\d/g, (m) => {
       const digits = m.replace(/\D/g, '');
       if (digits.length < 8 || digits.length > 15) return m;

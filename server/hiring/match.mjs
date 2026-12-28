@@ -36,7 +36,9 @@ export function findEvidence(text, skill, aliases = [], limit = 3) {
   const lines = String(text).split('\n');
   for (let i = 0; i < lines.length && hits.length < limit; i += 1) {
     const term = terms.find((t) => lineHasTerm(lines[i], t));
-    if (term) hits.push({ line: i + 1, quote: lines[i].trim(), term });
+    // quotes are evidence for a human reader — capped, so a pathological
+    // single-line resume can't push megabytes into redaction/rendering paths
+    if (term) hits.push({ line: i + 1, quote: lines[i].trim().slice(0, 300), term });
   }
   return hits;
 }
