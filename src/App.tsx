@@ -593,7 +593,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
           </div>
         )}
 
-        <ManagedQueueBanner onOpenAiSettings={() => setMode('ailab')} />
+        <ManagedQueueBanner onOpenAiSettings={() => { setSettingsDeepLink('ai'); setMode('ailab'); }} />
 
         <div className="flex-1 min-h-0 flex">
           {/* Fixed left vertical icon rail — 88px, flush */}

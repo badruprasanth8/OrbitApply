@@ -32,8 +32,18 @@ export function ManagedQueueBanner({ onOpenAiSettings }: { onOpenAiSettings: () 
         const res = await fetch('/api/queue/status');
         if (!res.ok) return; // self-hosted: no such route — stay hidden
         const body = await res.json();
-        if (alive && body && body.managed === true) setStatus(body);
-        else if (alive) setStatus(null);
+        // validate at the trust boundary: the hosted service is upstream of
+        // this UI, and an unexpected shape must degrade to hidden, never render
+        if (
+          alive
+          && body
+          && body.managed === true
+          && Number.isFinite(body.running)
+          && Number.isFinite(body.waiting)
+          && (body.myPosition === null || Number.isFinite(body.myPosition))
+        ) {
+          setStatus({ running: body.running, waiting: body.waiting, myPosition: body.myPosition, managed: true });
+        } else if (alive) setStatus(null);
       } catch {
         /* self-hosted or offline — hidden */
       }
