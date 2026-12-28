@@ -632,6 +632,12 @@ export function ProfileStage({
               e.target.value = '';
             }}
           />
+          {importing && (
+            <span data-testid="import-progress" className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#EBF4FF] border border-[#BFDBFE] text-[11px] font-medium text-[#0052CC]">
+              <RefreshCcw size={11} className="animate-spin" />
+              Importing… {importSeconds}s{importSeconds > 15 ? ' — AI structuring can take a minute on the free tier' : ''}
+            </span>
+          )}
           <div className="relative">
             <button
               onClick={() => setActionsOpen((v) => !v)}
