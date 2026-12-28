@@ -31,7 +31,10 @@ jobs:
         with:
           node-version: 20
       - name: Validate release artifacts
-        run: node scripts/release-smoke.mjs ${{ inputs.tag }}
-        if: github.event.workflow_run.conclusion != 'failure'
+        # no conclusion filter: a release run that failed after create-release
+        # published is precisely the case validation must catch and go red on.
+        # head_branch carries the tag name for tag-push runs, so reruns of an
+        # older release validate THAT release, not whatever is latest.
+        run: node scripts/release-smoke.mjs "${{ inputs.tag || github.event.workflow_run.head_branch }}" 
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
