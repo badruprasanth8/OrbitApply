@@ -233,7 +233,7 @@ export function OverviewCommandCenter({
                 onClick={() => setTipsOpen((v) => !v)}
                 className="text-xs font-medium text-[#0052CC] hover:underline"
               >
-                {tips.length} tips to reach 95+
+                {tips.length === 1 ? '1 tip' : `${tips.length} tips`} to reach 95+
               </button>
               {tipsOpen && (
                 <div className="absolute left-0 top-full mt-2 w-[340px] rounded-lg border border-[#E2E8F0] bg-white shadow-lg z-40 p-3.5" data-testid="readiness-tips-popover">

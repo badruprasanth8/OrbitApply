@@ -7,7 +7,7 @@ import {
 import type { JobListing, MarketInsights, ResumeProfile } from '../types';
 import { generateTailoredCoverNote } from '../wasm/engine';
 import { formatRelativeDate, formatSalaryRange } from '../lib/format';
-import { analyzeJobSignals } from '../lib/jobSignals';
+import { analyzeJobSignals, LOW_FIT_THRESHOLD } from '../lib/jobSignals';
 import { RotatingChevron } from './ProcessIcon';
 import { JobInspectorDrawer } from './market/JobInspectorDrawer';
 import {
@@ -284,12 +284,18 @@ export function ResultsStage({
 
   const actionButtons = (job: JobListing, compact = false) => {
     const applied = job.status === 'applied';
+    // low-fit jobs keep apply available (user autonomy) but demote the CTA —
+    // a prominent blue Apply Now directly beside "Low Fit — Skip Recommended"
+    // is the product contradicting itself
+    const lowFit = typeof job.matchScore === 'number' && job.matchScore < LOW_FIT_THRESHOLD;
     return (
       <div className={`flex ${compact ? 'flex-row' : 'flex-col'} gap-1.5 shrink-0`}>
         {!applied && (
           <button
             onClick={(e) => { e.stopPropagation(); onApplyNow(job); }}
-            className="px-3 py-1.5 rounded-lg bg-[#0052CC] hover:bg-[#0052CC]/90 text-white text-xs font-semibold transition-colors"
+            className={lowFit
+              ? "px-3 py-1.5 rounded-lg bg-[#F1F3F5] hover:bg-[#E2E8F0] text-[#475569] text-xs font-semibold transition-colors"
+              : "px-3 py-1.5 rounded-lg bg-[#0052CC] hover:bg-[#0052CC]/90 text-white text-xs font-semibold transition-colors"}
           >
             Apply Now
           </button>
