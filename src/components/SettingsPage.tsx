@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useHostedMode } from './HostedAccountMenu';
 import { Mail, Sparkles, Gauge, FileCheck, ShieldCheck, Activity, ChevronLeft, Check, Puzzle, RefreshCw, Trash2 } from 'lucide-react';
 import type { AccountItem, ResumeProfile } from '../types';
 import { AccountsWorkspace } from './AccountsWorkspace';
@@ -27,7 +28,7 @@ const SECTIONS: SectionMeta[] = [
   { id: 'pace', icon: Gauge, title: 'Submission Pace & Safety', summary: 'How fast applications go out, and the encrypted credential vault.', testid: 'settings-card-pace' },
   { id: 'answers', icon: FileCheck, title: 'Saved Screening Answers', summary: 'Answers reused across application forms — never guessed.', testid: 'settings-card-answers' },
   { id: 'copilot', icon: Puzzle, title: 'Browser Extension', summary: 'Pair the Chrome extension — fill applications inside your own browser.', testid: 'settings-card-copilot' },
-  { id: 'privacy', icon: ShieldCheck, title: 'Privacy & Data Guarantee', summary: 'What leaves your machine, and what never does.', testid: 'settings-card-privacy' },
+  { id: 'privacy', icon: ShieldCheck, title: 'Privacy & Data Guarantee', summary: 'Where your data lives, and what never leaves it.', testid: 'settings-card-privacy' },
   { id: 'diagnostics', icon: Activity, title: 'System Diagnostics', summary: 'Hardware, services, and technical details for power users.', testid: 'settings-card-diagnostics' },
 ];
 
@@ -63,6 +64,7 @@ export function SettingsPage({
   onConsumeRequestedSection?: () => void;
   notify: (msg: string) => void;
 }) {
+  const hosted = useHostedMode();
   const [section, setSection] = useState<SectionId | null>(null);
   const active = accounts.find((a) => a.id === activeAccountId) ?? accounts[0];
 
@@ -195,14 +197,24 @@ export function SettingsPage({
 
         {section === 'privacy' && (
           <div className="surface-card p-6 max-w-[720px]" data-testid="settings-privacy-detail">
-            <h3 className="text-sm font-bold text-[#0F172A] mb-3">What leaves your machine</h3>
-            <ul className="space-y-2.5 text-[13px] text-[#334155] leading-relaxed">
-              <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Your resume and profile stay on this device — in a local database you can delete any time.</li>
-              <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Applications go only to the employers you approve, containing only what you reviewed.</li>
-              <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> AI enhancement never invents facts — missing numbers become placeholders you fill in.</li>
-              <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Portal passwords are encrypted on-device (AES-256) and never leave it in readable form.</li>
-              <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> No analytics, tracking, or telemetry is sent to resume-scan or anyone else.</li>
-            </ul>
+            <h3 className="text-sm font-bold text-[#0F172A] mb-3">{hosted ? 'Where your data lives' : 'What leaves your machine'}</h3>
+            {hosted ? (
+              <ul className="space-y-2.5 text-[13px] text-[#334155] leading-relaxed">
+                <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Your resume and profile live in your own isolated workspace container on resume-scan servers — never shared with other users, deletable any time from the purge controls below or by deleting your account.</li>
+                <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Applications go only to the employers you approve, containing only what you reviewed.</li>
+                <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> AI enhancement never invents facts — missing numbers become placeholders you fill in.</li>
+                <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Portal passwords are stored encrypted (AES-256) in your workspace database.</li>
+                <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Free-tier AI runs on a small shared model on our servers; connect your own provider key and inference never touches our hardware.</li>
+              </ul>
+            ) : (
+              <ul className="space-y-2.5 text-[13px] text-[#334155] leading-relaxed">
+                <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Your resume and profile stay on this device — in a local database you can delete any time.</li>
+                <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Applications go only to the employers you approve, containing only what you reviewed.</li>
+                <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> AI enhancement never invents facts — missing numbers become placeholders you fill in.</li>
+                <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Portal passwords are encrypted on-device (AES-256) and never leave it in readable form.</li>
+                <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> No analytics, tracking, or telemetry is sent to resume-scan or anyone else.</li>
+              </ul>
+            )}
             <ProfilePortabilityCard notify={notify} />
           </div>
         )}
