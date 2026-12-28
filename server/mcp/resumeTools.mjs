@@ -551,18 +551,24 @@ export function routeLocalCommand(message) {
   // page fit — explicit page intent always fires, even when the summary is
   // mentioned ('fit to 1 page without touching my summary'). Only bare
   // 'tighten' yields to the summary pass: it belongs to content, not layout.
+  // protection clauses invert meaning: in 'shorten my work history, not my
+  // summary' or 'leave my summary alone', the summary is EXCLUDED — routing
+  // on the bare keyword edits exactly what the user protected. Every
+  // summary-targeting decision below derives from the unprotected remainder.
+  const mUnprotected = m.replace(/(?:not|without\s+touching|leave|except|excluding|don'?t\s+touch)\s+(?:my\s+|the\s+)?summary\w*[^.,;]*/gi, '');
+  const summaryTargeted = /summary/.test(mUnprotected);
   const explicitPageIntent = /fit.*(one|1).*page|single[- ]page|too long|overflow|page fit|one page/.test(m);
   // 'my summary is too long' is a content complaint, not a layout one —
   // when the summary is the subject and no layout words appear, resizing
   // the page would answer a question nobody asked
-  const summaryIsTheSubject = /summary/.test(m) && !/page|fit|column|layout|margin/.test(m);
-  if (!summaryIsTheSubject && (explicitPageIntent || (!/summary/.test(m) && /tighten/.test(m)))) {
+  const summaryIsTheSubject = summaryTargeted && !/page|fit|column|layout|margin/.test(m);
+  if (!summaryIsTheSubject && (explicitPageIntent || (!summaryTargeted && /tighten/.test(m)))) {
     calls.push({ tool: 'autofit_single_page', args: {} });
   }
   // bullets — suppressed for generative summary rewrites: 'improve my summary
   // to emphasize X' otherwise polishes experience bullets (which the user did
   // not ask for) while the fallback that could do the real work never runs
-  const generativeSummaryRewrite = /summary/.test(m) && /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(m.replace(/(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)[^.,;]*/gi, ''));
+  const generativeSummaryRewrite = summaryTargeted && /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(m.replace(/(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)[^.,;]*?(?=\s+and\s+(?:emphasi[sz]e|oriented|centered|highlight)|[.,;]|$)/gi, ''));
   if (!generativeSummaryRewrite && /polish|improve|tighten.*bullet|bullet/.test(m) && !/tighten.*page/.test(m)) {
     if (/polish|improve|bullet/.test(m)) calls.push({ tool: 'polish_bullets_grounded', args: {} });
   }
@@ -583,7 +589,7 @@ export function routeLocalCommand(message) {
   // clauses first keeps the offline edit available for them
   const changeIntentText = m.replace(/(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)[^.,;]*?(?=\s+and\s+(?:emphasi[sz]e|oriented|centered|highlight)|[.,;]|$)/gi, '');
   const generativeIntent = /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(changeIntentText);
-  if (!generativeIntent && /summary/.test(m) && /punchier|tighten|improve|rewrite|shorten|shorter|concise/.test(m)) {
+  if (!generativeIntent && summaryTargeted && /punchier|tighten|improve|rewrite|shorten|shorter|concise/.test(m)) {
     calls.push({ tool: 'update_summary', args: { tighten: true } });
   }
   // generation + analysis workflows — grounded deterministically in verified

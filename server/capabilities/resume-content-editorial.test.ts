@@ -450,3 +450,16 @@ describe('round-3 routing precision', () => {
     expect(calls.some((c) => c.tool === 'update_summary' && c.args?.tighten)).toBe(true);
   });
 });
+
+describe('round-4 protection clauses', () => {
+  it('negated summaries are not edited', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('shorten my work history, not my summary') ?? [];
+    expect(calls.some((c) => c.tool === 'update_summary')).toBe(false);
+  });
+  it('protected summaries do not block layout fitting', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('my resume is too long; leave my summary alone') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(true);
+  });
+});
