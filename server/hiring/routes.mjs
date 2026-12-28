@@ -515,6 +515,8 @@ export function registerHiringRoutes(app) {
         ok: true, status: 'duplicate-file', candidateId: duplicate.candidateId, documentId: duplicate.id,
         ...(submission ? { submission } : {}), ...(alreadySubmitted ? { alreadySubmitted: true } : {}),
         injectionMarkers: extraction.injectionMarkers ?? [],
+        ...(extraction.warnings?.length ? { warnings: extraction.warnings } : {}),
+        ...(extraction.ocrConfidence != null ? { ocrConfidence: extraction.ocrConfidence } : {}),
       });
     }
 
@@ -598,6 +600,8 @@ export function registerHiringRoutes(app) {
       ...(alreadySubmitted ? { alreadySubmitted: true } : {}),
       matchedRequisitions,
       injectionMarkers: extraction.injectionMarkers ?? [],
+      ...(extraction.warnings?.length ? { warnings: extraction.warnings } : {}),
+      ...(extraction.ocrConfidence != null ? { ocrConfidence: extraction.ocrConfidence } : {}),
     });
   }));
 

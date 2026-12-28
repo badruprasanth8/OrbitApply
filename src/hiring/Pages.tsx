@@ -548,7 +548,7 @@ function JdsPage({ onNavigate, initialRequisitionId, initialProjectId }: PagePro
   );
 }
 
-type UploadProgress = { name: string; status: string; injectionMarkers: string[]; error?: string };
+type UploadProgress = { name: string; status: string; injectionMarkers: string[]; warnings?: { code: string; message: string }[]; error?: string };
 
 async function fileBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -621,7 +621,7 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
     const uploads = Array.from(selected);
     if (!uploads.length) return;
     setBusy(true); setError('');
-    setFiles(uploads.map((file) => ({ name: file.name, status: 'queued', injectionMarkers: [] })));
+    setFiles(uploads.map((file) => ({ name: file.name, status: 'queued', injectionMarkers: [], warnings: [] })));
     let index = 0;
     const worker = async () => {
       while (index < uploads.length) {
@@ -630,13 +630,13 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
         setFiles((items) => items.map((item, i) => i === current ? { ...item, status: 'uploading' } : item));
         try {
           const base64 = await fileBase64(file);
-          const result = await hiringRequest<{ status: string; injectionMarkers: string[] }>('/documents', json('POST', {
+          const result = await hiringRequest<{ status: string; injectionMarkers: string[]; warnings?: { code: string; message: string }[] }>('/documents', json('POST', {
             fileName: file.name, base64, ...(vendorId ? { vendorId } : {}),
             ...(requisitionId ? { requisitionId } : {}),
             ...(expiryChoice ? { expiresInDays: Number(expiryChoice) } : {}),
           }));
           const status = result.status === 'review' ? 'possible duplicate' : result.status === 'duplicate-file' ? 'same file' : result.status;
-          setFiles((items) => items.map((item, i) => i === current ? { ...item, status, injectionMarkers: result.injectionMarkers ?? [] } : item));
+          setFiles((items) => items.map((item, i) => i === current ? { ...item, status, injectionMarkers: result.injectionMarkers ?? [], warnings: result.warnings ?? [] } : item));
         } catch (cause) {
           setFiles((items) => items.map((item, i) => i === current ? { ...item, status: 'failed', error: (cause as Error).message } : item));
         }
@@ -684,6 +684,7 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
             <span className="font-medium">{file.name}</span>
             <span className={file.status === 'failed' ? 'text-[#B91C1C]' : 'text-[#475569]'}>{file.status}{file.error ? `: ${file.error}` : ''}</span>
             {file.injectionMarkers.length > 0 && <span className="flex w-full items-center gap-1 text-amber-700"><HiringIcon name="injection" />Review {file.injectionMarkers.length} instruction-like line(s) in the resume.</span>}
+            {(file.warnings ?? []).map((warning) => <span key={warning.code} className="flex w-full items-center gap-1 text-amber-700"><HiringIcon name="injection" />{warning.message}</span>)}
           </li>)}
         </ul>}
       </section>
