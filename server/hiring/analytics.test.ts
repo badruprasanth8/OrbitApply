@@ -63,6 +63,19 @@ describe('buildRequisitionAnalytics', () => {
     closeHiringDb();
   });
 
+  it('counts gate statuses from the stored result, not the collapsed rank', () => {
+    // gateRank merges unknown into the pass rank ON PURPOSE for sort order —
+    // counting from it inflated pass and left unknown permanently zero
+    const db = seededDb();
+    db.prepare("UPDATE matches SET result = ?, gateRank = 0 WHERE candidateId = 'c1'").run(JSON.stringify({ gateStatus: 'pass', items: [] }));
+    db.prepare("UPDATE matches SET result = ?, gateRank = 0 WHERE candidateId = 'c2'").run(JSON.stringify({ gateStatus: 'unknown', items: [] }));
+    db.prepare("UPDATE matches SET result = ?, gateRank = 2 WHERE candidateId = 'c3'").run(JSON.stringify({ gateStatus: 'fail', items: [] }));
+    // @ts-ignore
+    const analytics = buildRequisitionAnalytics(db, 'req1');
+    expect(analytics.totals.gateCounts).toEqual({ pass: 1, unknown: 1, fail: 1 });
+    closeHiringDb();
+  });
+
   it('returns null for an unknown requisition', () => {
     const db = seededDb();
     // @ts-ignore

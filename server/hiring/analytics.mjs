@@ -88,9 +88,21 @@ export function buildRequisitionAnalytics(db, requisitionId) {
   const scores = matchRows.map((r) => r.score);
   const gateCounts = { pass: 0, unknown: 0, fail: 0 };
   for (const row of matchRows) {
-    if (row.gateRank === 0) gateCounts.pass += 1;
-    else if (row.gateRank === 1) gateCounts.unknown += 1;
-    else gateCounts.fail += 1;
+    // gateRank collapses unknown into the pass rank BY DESIGN — unknowns sort
+    // with passes so an unentered-facts candidate is not buried. Counting
+    // from the rank therefore reports unknowns as passes and leaves the
+    // unknown bucket permanently zero. The authoritative per-candidate status
+    // lives in the stored match result; only legacy rows written before the
+    // status existed need the rank fallback.
+    let status = null;
+    try { status = JSON.parse(row.result || '{}').gateStatus ?? null; } catch { /* corrupt row — fall back */ }
+    if (status === 'pass' || status === 'unknown' || status === 'fail') {
+      gateCounts[status] += 1;
+    } else if (row.gateRank === 2) {
+      gateCounts.fail += 1;
+    } else {
+      gateCounts.pass += 1;
+    }
   }
 
   // scores computed against an older JD revision are stale — the cockpit
