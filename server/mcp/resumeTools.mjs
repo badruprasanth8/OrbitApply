@@ -552,7 +552,11 @@ export function routeLocalCommand(message) {
   // mentioned ('fit to 1 page without touching my summary'). Only bare
   // 'tighten' yields to the summary pass: it belongs to content, not layout.
   const explicitPageIntent = /fit.*(one|1).*page|single[- ]page|too long|overflow|page fit|one page/.test(m);
-  if (explicitPageIntent || (!/summary/.test(m) && /tighten/.test(m))) {
+  // 'my summary is too long' is a content complaint, not a layout one —
+  // when the summary is the subject and no layout words appear, resizing
+  // the page would answer a question nobody asked
+  const summaryIsTheSubject = /summary/.test(m) && !/page|fit|column|layout|margin/.test(m);
+  if (!summaryIsTheSubject && (explicitPageIntent || (!/summary/.test(m) && /tighten/.test(m)))) {
     calls.push({ tool: 'autofit_single_page', args: {} });
   }
   // bullets — suppressed for generative summary rewrites: 'improve my summary
@@ -577,9 +581,9 @@ export function routeLocalCommand(message) {
   // preservation clauses are not change requests: 'make it shorter, keeping
   // its focus on backend scale' asks ONLY for shortening — stripping those
   // clauses first keeps the offline edit available for them
-  const changeIntentText = m.replace(/(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)[^.,;]*?(?=\s+and\s+(?:emphasi[sz]e|focus(?:ing)?\s+on|oriented|centered|highlight)|[.,;]|$)/gi, '');
+  const changeIntentText = m.replace(/(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)[^.,;]*?(?=\s+and\s+(?:emphasi[sz]e|oriented|centered|highlight)|[.,;]|$)/gi, '');
   const generativeIntent = /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(changeIntentText);
-  if (!generativeIntent && /summary/.test(m) && /punchier|tighten|improve|rewrite|shorter|concise/.test(m)) {
+  if (!generativeIntent && /summary/.test(m) && /punchier|tighten|improve|rewrite|shorten|shorter|concise/.test(m)) {
     calls.push({ tool: 'update_summary', args: { tighten: true } });
   }
   // generation + analysis workflows — grounded deterministically in verified

@@ -432,3 +432,21 @@ describe('round-2 routing precision', () => {
     expect(calls.some((c) => c.tool === 'update_summary' && c.args?.tighten)).toBe(false);
   });
 });
+
+describe('round-3 routing precision', () => {
+  it('summary-length complaints do not trigger layout autofit', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('my summary is too long') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(false);
+  });
+  it('resume-length complaints still reach autofit', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('my resume is too long') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(true);
+  });
+  it('multi-theme preservation lists keep offline shortening available', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('shorten my summary, keeping its focus on backend and focusing on the customer') ?? [];
+    expect(calls.some((c) => c.tool === 'update_summary' && c.args?.tighten)).toBe(true);
+  });
+});
