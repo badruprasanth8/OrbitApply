@@ -39,9 +39,8 @@ describe('extension pairing lockout', () => {
       });
       lastStatus = r.status;
     }
-    // throttle engaged — but critically the honest user's code still works
-    // once the window passes: attackers cannot burn it (the loopback test
-    // shares one ip, so verify through the throttle-free rotation path)
+    // strict throttle engaged before the exchange — no code is even checked
+    // once the bucket is full, so brute force actually stops here
     expect(lastStatus).toBe(429);
     // a fresh rotation proves the system is not wedged
     const res2 = await fetch(`${base}/api/extension/pairing-code/rotate`, { method: 'POST' });
