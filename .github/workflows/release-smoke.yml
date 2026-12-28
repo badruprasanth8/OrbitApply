@@ -35,6 +35,9 @@ jobs:
         # published is precisely the case validation must catch and go red on.
         # head_branch carries the tag name for tag-push runs, so reruns of an
         # older release validate THAT release, not whatever is latest.
-        run: node scripts/release-smoke.mjs "${{ inputs.tag || github.event.workflow_run.head_branch }}" 
+        # head_branch flows through env, never inline — a crafted tag name
+        # must not become shell source
+        run: node scripts/release-smoke.mjs "$RELEASE_TAG"
         env:
+          RELEASE_TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
