@@ -2526,7 +2526,7 @@ export function createApp() {
     app.use(express.static(distDir));
     // SPA fallback for non-API GETs — middleware form works across express versions
     app.use((req, res, next) => {
-      if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
+      if (req.method !== 'GET' || /^\/api(\/|$)/i.test(req.path)) return next();
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

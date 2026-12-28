@@ -60,7 +60,6 @@ export function rotatePairingCode() {
   const code = Array.from(crypto.randomBytes(6)).map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
   state.pairingCode = code;
   state.pairingExpiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
-  state.failedAttempts = 0;
   savePairing(state);
   return { code, expiresAt: state.pairingExpiresAt };
 }
@@ -77,19 +76,6 @@ function exchangeCode(code, deviceName) {
     return { error: 'pairing code expired — generate a fresh one in Settings' };
   }
   if (String(code ?? '').trim().toUpperCase() !== state.pairingCode) {
-    // brute-force lockout: the code space is 31^6, but unlimited guesses at
-    // the hosted proxy's 300 req/min still grind it down. Five consecutive
-    // misses burn the code — the user rotates a fresh one in Settings, and
-    // the attacker is back to zero.
-    state.failedAttempts = (state.failedAttempts ?? 0) + 1;
-    if (state.failedAttempts >= 5) {
-      state.pairingCode = null;
-      state.pairingExpiresAt = 0;
-      state.failedAttempts = 0;
-      savePairing(state);
-      return { error: 'pairing code locked after repeated failures — generate a fresh one in Settings' };
-    }
-    savePairing(state);
     return { error: 'incorrect pairing code' };
   }
   const token = 'orbxt_' + crypto.randomBytes(24).toString('hex');
@@ -158,7 +144,22 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
   };
 
   // Pairing exchange — no auth, the code IS the auth (single-use, 10-min expiry).
+  // Brute-force protection is per-IP throttling, NOT lockout: burning the code
+  // after failures would hand any untrusted caller a pairing DoS (spam five
+  // wrong codes, destroy the user's code). 5 guesses/minute/ip leaves at most
+  // ~50 tries inside the 10-minute window against the 31^6 space.
+  const pairAttempts = new Map(); // ip -> { count, resetAt }
+  const PAIR_ATTEMPT_LIMIT = 5;
+  const PAIR_ATTEMPT_WINDOW_MS = 60_000;
   app.post('/api/extension/pair', (req, res) => {
+    const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+    const now = Date.now();
+    const bucket = pairAttempts.get(ip);
+    if (bucket && now < bucket.resetAt && bucket.count >= PAIR_ATTEMPT_LIMIT) {
+      return res.status(429).json({ ok: false, error: 'too many pairing attempts — wait a minute and try again' });
+    }
+    if (!bucket || now >= bucket.resetAt) pairAttempts.set(ip, { count: 1, resetAt: now + PAIR_ATTEMPT_WINDOW_MS });
+    else bucket.count += 1;
     const { code, deviceName } = req.body ?? {};
     const result = exchangeCode(code, deviceName);
     if (result.error) return res.status(403).json({ ok: false, error: result.error });
