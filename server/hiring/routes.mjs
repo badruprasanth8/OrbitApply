@@ -60,6 +60,20 @@ function encodeCursor(row) {
   return Buffer.from(JSON.stringify([row.name, row.id])).toString('base64url');
 }
 
+// Expiry is stored in SQLite datetime('now') format ('YYYY-MM-DD HH:MM:SS', UTC) so SQL
+// can compare it parameter-free in every read path; the API accepts/returns ISO strings.
+function toSqliteUtc(input) {
+  const date = new Date(input);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function fromSqliteUtc(value) {
+  return value ? `${value.replace(' ', 'T')}Z` : null;
+}
+
+const ACTIVE_DOC_SQL = "(expiresAt IS NULL OR expiresAt > datetime('now'))";
+
 function route(label, handler) {
   return async (req, res) => {
     try {
@@ -218,6 +232,7 @@ function runRequisitionMatching(db, requisition) {
     , s.rateAmount AS rateAmount, s.rateCurrency AS rateCurrency, s.ratePeriod AS ratePeriod
     FROM candidates c JOIN documents d ON d.candidateId = c.id AND d.rowid = (
       SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+        AND (current.expiresAt IS NULL OR current.expiresAt > datetime('now'))
       ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
     ) LEFT JOIN submissions s ON s.candidateId = c.id AND s.requisitionId = ? AND s.isOwner = 1
     WHERE c.archivedAt IS NULL`).all(id);
@@ -261,6 +276,7 @@ function matchCandidateToOpenRequisitions(db, candidateId) {
   const candidate = db.prepare(`SELECT c.id AS candidateId, c.facts, d.id AS documentId, d.text
     FROM candidates c JOIN documents d ON d.candidateId = c.id AND d.rowid = (
       SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+        AND (current.expiresAt IS NULL OR current.expiresAt > datetime('now'))
       ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
     ) WHERE c.id = ?`).get(candidateId);
   if (!candidate) return 0;
@@ -320,6 +336,7 @@ function refreshMatches(db, { candidateId, requisitionId }) {
     JOIN candidates c ON c.id = m.candidateId
     JOIN documents d ON d.candidateId = c.id AND d.rowid = (
       SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+        AND (current.expiresAt IS NULL OR current.expiresAt > datetime('now'))
       ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
     )
     LEFT JOIN submissions s ON s.candidateId = c.id AND s.requisitionId = r.id AND s.isOwner = 1
@@ -457,6 +474,8 @@ export function registerHiringRoutes(app) {
       vendorId: z.string().min(1).optional(),
       requisitionId: z.string().min(1).optional(),
       rate: rateSchema.optional(),
+      expiresAt: z.string().max(40).optional(),
+      expiresInDays: z.number().int().min(1).max(3650).optional(),
     }), req);
     const db = getHiringDb();
     if (data.vendorId) requireParent(db, 'vendors', data.vendorId);
@@ -508,6 +527,13 @@ export function registerHiringRoutes(app) {
     const candidateId = identity.action === 'attach' ? identity.candidateId : newId('cand');
     const documentId = newId('doc');
     const timestamp = now();
+    let expiresAt = null;
+    if (data.expiresAt) {
+      expiresAt = toSqliteUtc(data.expiresAt);
+      if (!expiresAt) fail(400, 'invalid', 'expiresAt must be a valid date');
+    } else if (data.expiresInDays) {
+      expiresAt = toSqliteUtc(Date.now() + data.expiresInDays * 86_400_000);
+    }
     const status = identity.action === 'review' ? 'review' : identity.action === 'attach' ? 'attached' : 'created';
     let submission;
     let alreadySubmitted = false;
@@ -518,11 +544,11 @@ export function registerHiringRoutes(app) {
           .run(candidateId, displayName, candidateNameKey, contacts.email, contacts.phoneKey, timestamp, timestamp);
       }
       db.prepare(`INSERT INTO documents
-        (id, candidateId, sha256, fileName, fileType, text, injectionMarkers, reviewReason, reviewCandidateId, createdAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+        (id, candidateId, sha256, fileName, fileType, text, injectionMarkers, reviewReason, reviewCandidateId, createdAt, expiresAt)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .run(documentId, candidateId, sha256, path.basename(data.fileName), extraction.type, extraction.text,
           JSON.stringify(extraction.injectionMarkers ?? []), identity.action === 'review' ? identity.reason : null,
-          identity.action === 'review' ? identity.candidateId : null, timestamp);
+          identity.action === 'review' ? identity.candidateId : null, timestamp, expiresAt);
       if (data.requisitionId) {
         const existing = findSubmission(db, { candidateId, requisitionId: data.requisitionId, vendorId: data.vendorId });
         if (existing) {
@@ -548,7 +574,7 @@ export function registerHiringRoutes(app) {
     if (!alreadySubmitted && submission?.isOwner && data.rate) refreshMatches(db, { candidateId, requisitionId: data.requisitionId });
     const matchedRequisitions = matchCandidateToOpenRequisitions(db, candidateId);
     res.status(201).json({
-      ok: true, status, candidateId, documentId, ...(submission ? { submission } : {}),
+      ok: true, status, candidateId, documentId, expiresAt: fromSqliteUtc(expiresAt), ...(submission ? { submission } : {}),
       ...(alreadySubmitted ? { alreadySubmitted: true } : {}),
       matchedRequisitions,
       injectionMarkers: extraction.injectionMarkers ?? [],
@@ -733,6 +759,7 @@ export function registerHiringRoutes(app) {
     const candidate = db.prepare('SELECT * FROM candidates WHERE id = ?').get(candidateId);
     if (!candidate) notFound();
     const document = db.prepare(`SELECT id, text FROM documents WHERE candidateId = ?
+      AND (expiresAt IS NULL OR expiresAt > datetime('now'))
       ORDER BY createdAt DESC, rowid DESC LIMIT 1`).get(candidateId);
     if (!document) return res.json({ ok: true, items: [] });
     const requisitions = db.prepare(`SELECT r.*, p.name AS projectName, c.name AS clientName
@@ -808,22 +835,52 @@ export function registerHiringRoutes(app) {
       values.push(`%${q}%`, `%${q}%`);
       if (ftsQuery) {
         matching.push(`EXISTS (SELECT 1 FROM documents_fts JOIN documents fd ON fd.rowid = documents_fts.rowid
-          WHERE fd.candidateId = c.id AND documents_fts MATCH ?)`);
+          WHERE fd.candidateId = c.id AND (fd.expiresAt IS NULL OR fd.expiresAt > datetime('now'))
+          AND documents_fts MATCH ?)`);
         values.push(ftsQuery);
       }
       filters.push(`(${matching.join(' OR ')})`);
     }
-    const cursor = parseCursor(String(req.query.cursor ?? ''));
-    if (cursor) {
-      filters.push('(c.displayName COLLATE NOCASE > ? OR (c.displayName COLLATE NOCASE = ? AND c.id > ?))');
-      values.push(cursor[0], cursor[0], cursor[1]);
+    const activeCond = "(ad.expiresAt IS NULL OR ad.expiresAt > datetime('now'))";
+    const latestUpload = `(SELECT max(ld.createdAt) FROM documents ld WHERE ld.candidateId = c.id AND (ld.expiresAt IS NULL OR ld.expiresAt > datetime('now')))`;
+    const hasActive = `EXISTS (SELECT 1 FROM documents ad WHERE ad.candidateId = c.id AND ${activeCond})`;
+    if (req.query.expired === '1') {
+      filters.push(`NOT ${hasActive}`);
+    } else if (req.query.includeArchived !== '1' && req.query.includeExpired !== '1') {
+      filters.push(hasActive);
     }
-    const sql = `SELECT c.*,
+    for (const [param, op] of [['uploadedAfter', '>='], ['uploadedBefore', '<=']]) {
+      if (req.query[param]) {
+        const date = String(req.query[param]);
+        filters.push(`${latestUpload} ${op} ?`);
+        values.push(date.length === 10 ? `${date}T00:00:00.000Z` : date);
+      }
+    }
+    const sort = String(req.query.sort ?? 'name');
+    if (!['name', 'newest', 'oldest'].includes(sort)) fail(400, 'invalid', 'sort must be name, newest or oldest');
+    const cursor = parseCursor(String(req.query.cursor ?? ''));
+    let orderBy = 'ORDER BY c.displayName COLLATE NOCASE, c.id';
+    if (sort === 'name') {
+      if (cursor) {
+        filters.push('(c.displayName COLLATE NOCASE > ? OR (c.displayName COLLATE NOCASE = ? AND c.id > ?))');
+        values.push(cursor[0], cursor[0], cursor[1]);
+      }
+    } else {
+      const direction = sort === 'newest' ? 'DESC' : 'ASC';
+      const cmp = sort === 'newest' ? '<' : '>';
+      orderBy = `ORDER BY latestUploadAt ${direction}, c.id`;
+      if (cursor) {
+        filters.push(`(latestUploadAt ${cmp} ? OR (latestUploadAt IS ? AND latestUploadAt IS NULL AND c.id > ?) OR (latestUploadAt = ? AND c.id > ?))`);
+        values.push(cursor[0], cursor[0], cursor[1], cursor[0], cursor[1]);
+      }
+    }
+    const sql = `SELECT c.*, ${latestUpload} AS latestUploadAt,
       (SELECT count(*) FROM documents d WHERE d.candidateId = c.id) AS documentCount,
+      ${hasActive} AS hasActiveDocuments,
       EXISTS (SELECT 1 FROM documents di WHERE di.candidateId = c.id AND di.injectionMarkers != '[]') AS hasInjectionMarkers,
       EXISTS (SELECT 1 FROM documents dd WHERE dd.candidateId = c.id AND dd.reviewReason IS NOT NULL) AS pendingDuplicate
       FROM candidates c WHERE ${filters.join(' AND ')}
-      ORDER BY c.displayName COLLATE NOCASE, c.id LIMIT ?`;
+      ${orderBy} LIMIT ?`;
     const rows = db.prepare(sql).all(...values, limit + 1);
     const hasMore = rows.length > limit;
     const items = rows.slice(0, limit).map((row) => ({
@@ -831,12 +888,47 @@ export function registerHiringRoutes(app) {
       facts: JSON.parse(row.facts),
       hasInjectionMarkers: Boolean(row.hasInjectionMarkers),
       pendingDuplicate: Boolean(row.pendingDuplicate),
+      hasActiveDocuments: Boolean(row.hasActiveDocuments),
     }));
     const last = items.at(-1);
+    const cursorValue = sort === 'name'
+      ? (last ? [last.displayName, last.id] : null)
+      : (last ? [last.latestUploadAt, last.id] : null);
     res.json({
       ok: true, items,
-      nextCursor: hasMore && last ? Buffer.from(JSON.stringify([last.displayName, last.id])).toString('base64url') : null,
+      nextCursor: hasMore && cursorValue ? Buffer.from(JSON.stringify(cursorValue)).toString('base64url') : null,
     });
+  }));
+
+  app.patch('/api/hiring/documents/:id', route('update document expiry', (req, res) => {
+    const id = idParam(req);
+    const data = body(z.object({
+      expiresAt: z.string().max(40).nullable().optional(),
+      extendDays: z.number().int().min(1).max(3650).optional(),
+    }), req);
+    const db = getHiringDb();
+    const doc = db.prepare('SELECT id, candidateId, expiresAt FROM documents WHERE id = ?').get(id);
+    if (!doc) notFound();
+    let next;
+    if (data.extendDays) {
+      const base = doc.expiresAt && doc.expiresAt > toSqliteUtc(Date.now())
+        ? new Date(`${doc.expiresAt.replace(' ', 'T')}Z`).getTime()
+        : Date.now();
+      next = toSqliteUtc(base + data.extendDays * 86_400_000);
+    } else if (data.expiresAt === null) {
+      next = null;
+    } else if (data.expiresAt) {
+      next = toSqliteUtc(data.expiresAt);
+      if (!next) fail(400, 'invalid', 'expiresAt must be a valid date');
+    } else {
+      fail(400, 'invalid', 'provide expiresAt or extendDays');
+    }
+    db.transaction(() => {
+      db.prepare('UPDATE documents SET expiresAt = ? WHERE id = ?').run(next, id);
+      audit(db, 'document.expiry', 'document', id, { fields: ['expiresAt'] });
+    })();
+    refreshMatches(db, { candidateId: doc.candidateId });
+    res.json({ ok: true, document: { id, expiresAt: fromSqliteUtc(next) } });
   }));
 
   app.get('/api/hiring/candidates/:id', route('get candidate', (req, res) => {
@@ -844,9 +936,9 @@ export function registerHiringRoutes(app) {
     const db = getHiringDb();
     const row = db.prepare('SELECT * FROM candidates WHERE id = ?').get(id);
     if (!row) notFound();
-    const documents = db.prepare(`SELECT id, fileName, fileType, text, injectionMarkers, reviewReason, reviewCandidateId, createdAt
+    const documents = db.prepare(`SELECT id, fileName, fileType, text, injectionMarkers, reviewReason, reviewCandidateId, createdAt, expiresAt
       FROM documents WHERE candidateId = ? ORDER BY createdAt DESC, rowid DESC`).all(id)
-      .map((doc) => ({ ...doc, injectionMarkers: JSON.parse(doc.injectionMarkers) }));
+      .map((doc) => ({ ...doc, injectionMarkers: JSON.parse(doc.injectionMarkers), expiresAt: doc.expiresAt ? `${doc.expiresAt.replace(' ', 'T')}Z` : null }));
     const submissions = db.prepare(`SELECT s.*, r.title AS requisitionTitle, p.name AS projectName, v.name AS vendorName
       FROM submissions s JOIN requisitions r ON r.id = s.requisitionId
       JOIN projects p ON p.id = r.projectId LEFT JOIN vendors v ON v.id = s.vendorId
@@ -949,6 +1041,7 @@ export function registerHiringRoutes(app) {
         FROM submissions s JOIN candidates c ON c.id = s.candidateId
         JOIN documents d ON d.candidateId = c.id AND d.rowid = (
           SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+        AND (current.expiresAt IS NULL OR current.expiresAt > datetime('now'))
           ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
         )
         LEFT JOIN matches m ON m.candidateId = s.candidateId AND m.requisitionId = s.requisitionId
@@ -1063,6 +1156,7 @@ export function registerHiringRoutes(app) {
         WHERE r.archivedAt IS NULL AND r.requirements != '[]' AND EXISTS (
           SELECT 1 FROM candidates c JOIN documents d ON d.candidateId = c.id AND d.rowid = (
             SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+        AND (current.expiresAt IS NULL OR current.expiresAt > datetime('now'))
             ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
           ) LEFT JOIN matches m ON m.requisitionId = r.id AND m.candidateId = c.id
           WHERE c.archivedAt IS NULL AND (m.candidateId IS NULL OR m.requisitionRevision != r.revision
@@ -1091,7 +1185,7 @@ export function registerHiringRoutes(app) {
       NOT EXISTS (
         SELECT 1 FROM candidates ca
         JOIN documents d ON d.candidateId = ca.id AND d.rowid = (
-          SELECT d2.rowid FROM documents d2 WHERE d2.candidateId = ca.id ORDER BY d2.createdAt DESC, d2.rowid DESC LIMIT 1
+          SELECT d2.rowid FROM documents d2 WHERE d2.candidateId = ca.id AND (d2.expiresAt IS NULL OR d2.expiresAt > datetime('now')) ORDER BY d2.createdAt DESC, d2.rowid DESC LIMIT 1
         )
         LEFT JOIN matches m ON m.requisitionId = r.id AND m.candidateId = ca.id
         WHERE ca.archivedAt IS NULL AND (m.candidateId IS NULL OR m.requisitionRevision != r.revision OR m.documentId != d.id)
@@ -1159,11 +1253,13 @@ export function registerHiringRoutes(app) {
     const allCandidates = db.prepare(`SELECT count(*) AS count FROM candidates c
       JOIN documents d ON d.candidateId = c.id AND d.rowid = (
         SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+        AND (current.expiresAt IS NULL OR current.expiresAt > datetime('now'))
         ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
       ) WHERE c.archivedAt IS NULL`).get().count;
     const freshMatches = db.prepare(`SELECT count(*) AS count FROM matches m JOIN candidates c ON c.id = m.candidateId
       JOIN documents d ON d.candidateId = c.id AND d.rowid = (
         SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+        AND (current.expiresAt IS NULL OR current.expiresAt > datetime('now'))
         ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
       ) WHERE m.requisitionId = ? AND c.archivedAt IS NULL AND m.requisitionRevision = ?
       AND m.engineVersion = ? AND m.documentId = d.id`).get(id, requisition.revision, ENGINE_VERSION).count;
@@ -1177,6 +1273,7 @@ export function registerHiringRoutes(app) {
       FROM matches m JOIN candidates c ON c.id = m.candidateId AND c.archivedAt IS NULL
       JOIN documents d ON d.candidateId = c.id AND d.rowid = (
         SELECT current.rowid FROM documents current WHERE current.candidateId = c.id
+        AND (current.expiresAt IS NULL OR current.expiresAt > datetime('now'))
         ORDER BY current.createdAt DESC, current.rowid DESC LIMIT 1
       )
       LEFT JOIN submissions s ON s.candidateId = m.candidateId AND s.requisitionId = m.requisitionId AND s.isOwner = 1

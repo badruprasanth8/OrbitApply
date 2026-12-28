@@ -20,7 +20,7 @@ describe('Hiring database store', () => {
     process.env.ORBIT_DATA_DIR = tempDir;
     const db = getHiringDb();
     expect(fs.existsSync(path.join(tempDir, 'hiring.db'))).toBe(true);
-    expect(db.pragma('user_version', { simple: true })).toBe(2);
+    expect(db.pragma('user_version', { simple: true })).toBe(3);
   });
 
   it('opens the current schema idempotently', () => {
@@ -30,7 +30,7 @@ describe('Hiring database store', () => {
     first.prepare("INSERT INTO clients (id, name, createdAt, updatedAt) VALUES ('c1', 'Client', 'now', 'now')").run();
     _resetHiringDbForTests();
     const second = getHiringDb();
-    expect(second.pragma('user_version', { simple: true })).toBe(2);
+    expect(second.pragma('user_version', { simple: true })).toBe(3);
     expect(second.prepare('SELECT name FROM clients WHERE id = ?').get('c1')).toEqual({ name: 'Client' });
   });
 });

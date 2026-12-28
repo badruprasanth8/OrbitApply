@@ -1,3 +1,18 @@
+# Unreleased
+
+## Date-aware resume library with expiring resumes
+
+- **Expirable resumes** — uploads can expire in 7/30/90 days or on a custom date. Expired resumes drop out of matching, FTS search, the people list and both CSV exports, but are never hard-deleted: extend +30 days or mark never-expire from the candidate drawer and they re-enter the pool. Reverting the clock back works too — expiry is a filter, not a deletion.
+- **Date-aware people library** — sort by newest/oldest upload, filter by upload date range, include-expired toggle, per-row last-upload date, expired badges.
+- **My-JDs table upgrades** — created date column, sort controls (drafts-first, newest, title, status), zero-submissions indicator on open roles, one-click reopen of closed/filled JDs.
+- **Profile-save hardening** — pending edits flush when the tab hides or the window closes, so the 1.2 s autosave debounce can never drop the last keystroke; deleting a profile tab offers a 6-second undo.
+- **Backup & move machines** — export/import every profile, application and setting as one JSON file (Settings → Privacy & Data Guarantee).
+- **Shareable hiring pages** — the hiring page is reflected in the URL (`?persona=employer&page=matches`), so reloads and copied links land on the same page.
+
+## Schema
+
+Hiring database migrates to schema v3 (`documents.expiresAt`). Existing v2 databases migrate in place; the sweep is lazy — no cron, no data loss.
+
 # resume-scan v1.1.6 — Release Notes
 
 ## Windows hotfix — instance cascade (P0)

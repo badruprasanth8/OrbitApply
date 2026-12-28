@@ -16,6 +16,10 @@ export interface WorkspaceState {
   activeProfileId?: string;
   applications: ApplicationRecord[];
   autoApplyConfig: AutoApplyConfig;
+  // Client-side save clock (ms epoch). Stamped by putState so a reload can tell
+  // whether the server copy or the localStorage copy is newer — a pagehide flush
+  // can have its fetch cancelled by the browser after the synchronous local write.
+  savedAt?: number;
 }
 
 export interface ScanResponse {
@@ -65,8 +69,16 @@ export async function getHealth(): Promise<{ ok: boolean; service: string; uptim
 }
 
 export async function getState(): Promise<{ state: WorkspaceState | null; source: 'api' | 'local' | 'none' }> {
+  clearImportLock();
   try {
     const state = await req<WorkspaceState>('/api/state');
+    const local = lsLoad() as WorkspaceState | null;
+    // A pagehide flush writes localStorage synchronously but its fetch can be
+    // cancelled, leaving the server copy older. Trust the newer savedAt clock.
+    if (local && typeof local.savedAt === 'number' && typeof state.savedAt === 'number' && local.savedAt > state.savedAt) {
+      void req('/api/state', { method: 'PUT', body: JSON.stringify(local) }).catch(() => undefined);
+      return { state: local, source: 'local' };
+    }
     lsSave(state);
     return { state, source: 'api' };
   } catch {
@@ -79,13 +91,31 @@ export async function getState(): Promise<{ state: WorkspaceState | null; source
 }
 
 export async function putState(state: WorkspaceState): Promise<'api' | 'local'> {
-  lsSave(state);
+  const stamped: WorkspaceState = { ...state, savedAt: Date.now() };
+  lsSave(stamped);
   try {
-    await req('/api/state', { method: 'PUT', body: JSON.stringify(state) });
+    await req('/api/state', { method: 'PUT', body: JSON.stringify(stamped) });
     return 'api';
   } catch {
     return 'local';
   }
+}
+
+// Set while a backup import is being written: in-memory React state is stale in
+// that window, so both the debounced autosave and the tab-hide flush must skip
+// or they would overwrite the freshly imported backup before the reload.
+const IMPORT_LOCK_KEY = 'resume-scan-import-lock';
+
+export function beginImportLock(): void {
+  try { sessionStorage.setItem(IMPORT_LOCK_KEY, '1'); } catch { /* non-fatal */ }
+}
+
+export function savesSuppressed(): boolean {
+  try { return sessionStorage.getItem(IMPORT_LOCK_KEY) === '1'; } catch { return false; }
+}
+
+export function clearImportLock(): void {
+  try { sessionStorage.removeItem(IMPORT_LOCK_KEY); } catch { /* non-fatal */ }
 }
 
 export interface ScanRequest {

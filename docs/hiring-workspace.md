@@ -73,7 +73,8 @@ The local API is under `/api/hiring`. List endpoints use keyset cursors where ap
 | `GET /api/hiring/requisitions/:id` | Full requisition with parsed requirements and gates |
 | `POST /api/hiring/requisitions` | `{ projectId, teamId?, title, jdText, openings? }`; returns suggested requirements |
 | `PATCH /api/hiring/requisitions/:id` | Update title, JD text, openings, status, requirements, gates, or team |
-| `POST /api/hiring/documents` | One file per request: `{ fileName, base64, vendorId?, requisitionId?, rate? }` |
+| `POST /api/hiring/documents` | One file per request: `{ fileName, base64, vendorId?, requisitionId?, rate?, expiresInDays?, expiresAt? }` — expiry makes the resume temporary: once past, it drops out of matching, search and exports until extended |
+| `PATCH /api/hiring/documents/:id` | Extend or clear a resume's expiry: `{ extendDays }` or `{ expiresAt }` (ISO date, or `null` for never) |
 | `GET /api/hiring/duplicates` | List possible-duplicate review items |
 | `POST /api/hiring/duplicates/:documentId/merge` | No body; merges the new candidate into the suggested match |
 | `POST /api/hiring/duplicates/:documentId/keep` | Keep candidates separate and clear the review item |
@@ -84,7 +85,7 @@ The local API is under `/api/hiring`. List endpoints use keyset cursors where ap
 | `GET /api/hiring/candidates/:id/best-jds` | Top 20 open or draft JDs for the candidate |
 | `POST /api/hiring/requisitions/:id/match` | Recompute stale or missing match rows for a JD |
 | `GET /api/hiring/requisitions/:id/matches` | Filter by `gate`, `minScore`, `submittedOnly`, `vendorId`, `stage`; keyset `cursor` and `limit` |
-| `GET /api/hiring/candidates` | Search with `q` (resume text, name, email), filter by `vendorId`, and page with `cursor` |
+| `GET /api/hiring/candidates` | Search with `q` (resume text, name, email), filter by `vendorId`, and page with `cursor` Supports `sort=name\|newest\|oldest`, `uploadedAfter`/`uploadedBefore` (dates), `expired=1` and `includeExpired=1` |
 | `GET /api/hiring/candidates/:id` | Candidate facts, extracted documents, and submissions |
 | `PATCH /api/hiring/candidates/:id` | Update `displayName`, `email`, `facts`, or `archived` |
 | `DELETE /api/hiring/candidates/:id` | `{ confirm: "PURGE" }` |

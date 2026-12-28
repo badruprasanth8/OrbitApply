@@ -25,7 +25,11 @@ function capture(): OrbitDeepLink {
     prompt: params.get('prompt'),
   };
   if (link.persona || link.mode || link.cat || link.prompt) {
-    window.history.replaceState({}, '', window.location.pathname);
+    // Scrub only the consumed keys — unrelated params (e.g. the hiring workspace's
+    // ?page= deep link) must survive or they can never reach their reader.
+    for (const key of ['persona', 'mode', 'cat', 'prompt']) params.delete(key);
+    const rest = params.toString();
+    window.history.replaceState({}, '', rest ? `${window.location.pathname}?${rest}` : window.location.pathname);
   }
   return link;
 }
