@@ -91,6 +91,15 @@
     background: #fff; color: #1E293B; outline: none;
   }
 
+  .settings-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+  .settings-row label { font-size: 10px; color: #64748B; font-weight: 600; white-space: nowrap; }
+  .settings-row input {
+    width: 64px; font-size: 11px; padding: 3px 6px; border: 1px solid #CBD5E1; border-radius: 5px;
+    background: #fff; color: #1E293B; outline: none;
+  }
+  .settings-row .hint { font-size: 9px; color: #94A3B8; flex: 1; }
+  .settings-row button { font-size: 10px; padding: 3px 8px; }
+
   .log-drawer {
     margin-top: 8px; margin-left: 16px; background: #0F172A; border-radius: 6px; padding: 8px;
     max-height: 140px; overflow-y: auto; -webkit-user-select: text; user-select: text;
@@ -127,6 +136,12 @@
       <button class="act primary" id="startAll">▶ Start All</button>
       <button class="act" id="restartAll">↻ Restart All</button>
       <button class="act" id="stopAll">■ Stop All</button>
+    </div>
+    <div class="settings-row">
+      <label for="backendPort">Backend port</label>
+      <input id="backendPort" type="number" min="1025" max="65535" placeholder="4177" />
+      <span class="hint">change if 4177 is taken — restarts core</span>
+      <button class="act" id="applyPort">Apply</button>
     </div>
     <div class="toggles">
       <label class="login-toggle"><input type="checkbox" id="loginToggle" /> Start resume-scan when I log in</label>
@@ -189,6 +204,11 @@
       state.tray === 'green' ? 'All services healthy' : state.tray === 'amber' ? 'Core running — model offline' : 'Core engine stopped';
     document.getElementById('versionTag').textContent = state.version ? 'v' + state.version : '';
     document.getElementById('loginToggle').checked = !!state.launchAtLogin;
+    const portInput = document.getElementById('backendPort');
+    if (portInput && document.activeElement !== portInput) {
+      portInput.value = state.backendPortCustom ? String(state.backendPort) : '';
+      portInput.placeholder = String(state.backendPort ?? 4177);
+    }
 
     servicesEl.innerHTML = '';
     for (const key of ['core', 'workspace', 'model', 'bridge']) {
@@ -322,6 +342,13 @@
   document.getElementById('restartAll').addEventListener('click', async function () { this.disabled = true; await api.globalAction('restart-all'); this.disabled = false; render(await api.getState()); });
   document.getElementById('stopAll').addEventListener('click', async function () { this.disabled = true; await api.globalAction('stop-all'); this.disabled = false; render(await api.getState()); });
   document.getElementById('openData').addEventListener('click', () => api.openDataFolder());
+  document.getElementById('applyPort').addEventListener('click', async function () {
+    const input = document.getElementById('backendPort');
+    this.disabled = true;
+    await api.setBackendPort(input.value === '' ? null : Number(input.value));
+    this.disabled = false;
+    render(await api.getState());
+  });
   document.getElementById('loginToggle').addEventListener('change', async function () { await api.setLaunchAtLogin(this.checked); });
   document.getElementById('closeBtn').addEventListener('click', () => api.closePanel());
 

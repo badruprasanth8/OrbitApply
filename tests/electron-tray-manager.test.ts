@@ -581,3 +581,48 @@ describe('review round 2 fixes', () => {
     expect(mgr._llmEnvForCore().RESUMESCAN_LLM_MODEL).toBe('model-b');
   });
 });
+
+describe('configurable backend port', () => {
+  it('validates, persists, and round-trips the port override', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rs-port-test-'));
+    const mgr = new ServiceManager({ exec: fakeExecTable({}), fetchFn: okFetch({}), portsFile: join(dir, 'ports.json') });
+    await mgr.setBackendPort(80); // too low — rejected
+    expect(mgr.backendUrl()).toBe('http://127.0.0.1:4177');
+    await mgr.setBackendPort(4277);
+    expect(mgr.backendUrl()).toBe('http://127.0.0.1:4277');
+    const mgr2 = new ServiceManager({ exec: fakeExecTable({}), fetchFn: okFetch({}), portsFile: join(dir, 'ports.json') });
+    expect(mgr2.backendUrl()).toBe('http://127.0.0.1:4277');
+    await mgr2.setBackendPort(null); // reset
+    expect(mgr2.backendUrl()).toBe('http://127.0.0.1:4177');
+  });
+  it('health probes follow the overridden port', async () => {
+    const probed: string[] = [];
+    const base = okFetch({ '127.0.0.1:4299/api/health': { ok: true }, 'localhost:5173': { ok: true } });
+    const dir = mkdtempSync(join(tmpdir(), 'rs-port-test-'));
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: async (url: string) => { probed.push(url); return base(url); },
+      portsFile: join(dir, 'ports.json'),
+    });
+    await mgr.setBackendPort(4299);
+    await mgr.refresh();
+    expect(probed.some((u) => u.includes('4299/api/health'))).toBe(true);
+    expect(mgr.snapshot().services.core.state).toBe('running');
+    expect(mgr.snapshot().backendPort).toBe(4299);
+    expect(mgr.snapshot().backendPortCustom).toBe(true);
+  });
+  it('changing the port restarts a running core', async () => {
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: okFetch({ '127.0.0.1:4177/api/health': { ok: true } }),
+      spawnFn: () => fakeChild(),
+      serverEntry: '/fake/server.mjs',
+    });
+    await mgr.startCore();
+    let restarts = 0;
+    const orig = mgr.restartCore.bind(mgr);
+    mgr.restartCore = async () => { restarts += 1; return orig(); };
+    await mgr.setBackendPort(4277);
+    expect(restarts).toBe(1);
+  });
+});
