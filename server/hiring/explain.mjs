@@ -21,7 +21,14 @@ function digitsCloaked(output, inputJson) {
 
 function quotesVerbatim(quotes, resumeText) {
   const hay = resumeText.replace(/\s+/g, ' ').toLowerCase();
-  return quotes.every((q) => typeof q === 'string' && q.length >= 8 && hay.includes(q.replace(/\s+/g, ' ').toLowerCase()));
+  return quotes.every((q) => {
+    if (typeof q !== 'string' || q.length < 8) return false;
+    // evidence windows mark truncation with '…' at their edges — decoration
+    // the model faithfully copies but which never exists in the resume.
+    // Verbatim means the CONTENT matches; the truncation marks are stripped.
+    const inner = q.replace(/^[…\s]+|[…\s]+$/g, '').replace(/\s+/g, ' ').toLowerCase();
+    return inner.length >= 8 && hay.includes(inner);
+  });
 }
 
 function scopeSet(items, notFound) {

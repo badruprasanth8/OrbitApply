@@ -34,11 +34,19 @@ export function extractContacts(text) {
     const after = source.slice(m.index + 1, m.index + 401);
     if (!/\s$/.test(before) && !/^\s/.test(after)) continue; // intact — already collected
     // the lookbehind anchors the local part at a real token boundary: a match
-    // starting mid-token (clipped or not) is rejected, because the preceding
-    // character is always an email character in that case. For a genuine
-    // ≤64-char local part the preceding non-email character is always inside
-    // the 400-char window, so no legitimate address is lost
-    const local = before.replace(/\s+$/, '').match(/(?<![A-Z0-9._%+-])([A-Z0-9._%+-]{1,64})$/i)?.[1];
+    // starting mid-token is rejected because the preceding character is an
+    // email character. One gap remains at the window edge itself: if the
+    // candidate starts exactly where the clipped window starts, nothing
+    // precedes it inside the window — but the token may continue beyond what
+    // we can see, and accepting the visible suffix would FABRICATE an address
+    // that exists nowhere in the resume. Reject unless the window genuinely
+    // reaches the start of the document.
+    const windowStart = Math.max(0, m.index - 400);
+    const trimmed = before.replace(/\s+$/, '');
+    const localMatch = trimmed.match(/(?<![A-Z0-9._%+-])([A-Z0-9._%+-]{1,64})$/i);
+    const touchesClippedEdge = localMatch != null && windowStart > 0
+      && trimmed.length - (localMatch[1]?.length ?? 0) === 0;
+    const local = touchesClippedEdge ? null : localMatch?.[1];
     const domain = after.replace(/^\s+/, '').match(/^([A-Z0-9][A-Z0-9.-]{0,254}\.[A-Z]{2,})(?![A-Z0-9-])/i)?.[1];
     if (!local || !domain) continue;
     const value = `${local}@${domain}`.toLowerCase();
