@@ -548,9 +548,11 @@ export function routeLocalCommand(message) {
   } else if (/single[- ]column|one[- ]column|1[- ]column/.test(m)) {
     calls.push({ tool: 'update_layout', args: { columns: 'one' } });
   }
-  // page fit — bare 'tighten' belongs to the summary pass; the layout edit
-  // needs actual page/fit context or it fires on unrelated tighten requests
-  if (!/summary/.test(m) && /tighten|fit.*(one|1).*page|single page|too long|overflow/.test(m)) {
+  // page fit — explicit page intent always fires, even when the summary is
+  // mentioned ('fit to 1 page without touching my summary'). Only bare
+  // 'tighten' yields to the summary pass: it belongs to content, not layout.
+  const explicitPageIntent = /fit.*(one|1).*page|single[- ]page|too long|overflow|page fit|one page/.test(m);
+  if (explicitPageIntent || (!/summary/.test(m) && /tighten/.test(m))) {
     calls.push({ tool: 'autofit_single_page', args: {} });
   }
   // bullets — suppressed for generative summary rewrites: 'improve my summary
@@ -575,7 +577,7 @@ export function routeLocalCommand(message) {
   // preservation clauses are not change requests: 'make it shorter, keeping
   // its focus on backend scale' asks ONLY for shortening — stripping those
   // clauses first keeps the offline edit available for them
-  const changeIntentText = m.replace(/(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)[^.,;]*/gi, '');
+  const changeIntentText = m.replace(/(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)[^.,;]*?(?=\s+and\s+(?:emphasi[sz]e|focus(?:ing)?\s+on|oriented|centered|highlight)|[.,;]|$)/gi, '');
   const generativeIntent = /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(changeIntentText);
   if (!generativeIntent && /summary/.test(m) && /punchier|tighten|improve|rewrite|shorter|concise/.test(m)) {
     calls.push({ tool: 'update_summary', args: { tighten: true } });

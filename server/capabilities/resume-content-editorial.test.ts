@@ -419,3 +419,16 @@ describe('review-round routing precision', () => {
     expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(true);
   });
 });
+
+describe('round-2 routing precision', () => {
+  it('explicit page intent wins over a summary mention', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('fit this to 1 page without touching my summary') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(true);
+  });
+  it('preservation clauses do not swallow joined emphasis instructions', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('keep its focus on backend and emphasize leadership in my summary') ?? [];
+    expect(calls.some((c) => c.tool === 'update_summary' && c.args?.tighten)).toBe(false);
+  });
+});
