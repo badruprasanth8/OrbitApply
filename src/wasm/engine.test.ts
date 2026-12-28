@@ -138,4 +138,25 @@ describe('wasm engine', () => {
     expect(note).toContain('Acme');
     expect(note.toLowerCase()).toContain('typescript');
   });
+
+  it('wasm and js-fallback agree on identical inputs', async () => {
+    // users whose browsers reject the wasm binary (CSP, stale cache, old
+    // engines) silently fall back to the JS implementation — the two must
+    // produce identical scores or the product lies differently to different
+    // users. Analyze in wasm mode, force fallback with invalid bytes,
+    // re-analyze, compare.
+    const wasmStrong = analyzeResume(strongProfile);
+    const wasmWeak = analyzeResume(weakProfile);
+    const fallbackMode = await initWasmEngine(new Uint8Array([1, 2, 3]));
+    expect(fallbackMode).toBe('js-fallback');
+    const jsStrong = analyzeResume(strongProfile);
+    const jsWeak = analyzeResume(weakProfile);
+    for (const key of ['overallScore', 'atsScore', 'impactScore', 'structureScore'] as const) {
+      expect(jsStrong[key], `strong.${key}`).toBe(wasmStrong[key]);
+      expect(jsWeak[key], `weak.${key}`).toBe(wasmWeak[key]);
+    }
+    // restore wasm for any later tests
+    await initWasmEngine(wasmBytes);
+  });
+
 });
