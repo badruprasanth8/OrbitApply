@@ -279,7 +279,7 @@ export function OverviewCommandCenter({
                   </ul>
                 ) : (
                   <ul className="space-y-1.5 text-xs text-[#334155] leading-relaxed">
-                    <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Your resume, answers, and credentials stay in a local database on this computer — encrypted at rest.</li>
+                    <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Your resume, answers, and credentials stay in a local database on this computer; portal passwords are AES-256-encrypted inside it.</li>
                     <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Nothing is uploaded to any cloud you have not chosen yourself.</li>
                     <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> The only outbound traffic is the job application forms you review and approve, plus the AI provider you configure.</li>
                     <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Every resume bullet is strictly grounded in your verified career evidence — nothing is ever invented.</li>
