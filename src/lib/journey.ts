@@ -82,10 +82,12 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
     // 'Marketing Software Engineer' is an engineer embedded in the marketing
     // department — the head noun (the part before any dash) decides the role
     const headPart = title.split(/[-–—|]/)[0].trim();
-    // 'for engineers/developers' is the object being recruited or sold to,
-    // not the role — strip object-position mentions before the head check
-    const objectPosition = /\bfor\s+[\w\s]*?(engineer|developer|programmer)s?\s*$/i.test(headPart);
-    const hasEngineeringHead = !objectPosition && /(?:engineer|developer|programmer)s?$/i.test(headPart);
+    // strip the trailing audience qualifier first, THEN read the head noun:
+    // 'Technical Recruiter for Software Engineers' reduces to 'Technical
+    // Recruiter' (domain role) while 'Marketing Software Engineer for Game
+    // Developers' reduces to 'Marketing Software Engineer' (engineering)
+    const roleCore = headPart.replace(/\s+for\s+[\w\s,]*$/i, '').trim();
+    const hasEngineeringHead = /(?:engineer|developer|programmer)s?$/i.test(roleCore);
     const leadsWithDomainRole = !hasEngineeringHead && /^\s*(?:technical\s+)?(?:recruiter|talent\s+acquisition|sales|business\s+development|account\s+manager|marketing|hr\b)/i.test(title);
     const isEngineeringTitle = !leadsWithDomainRole && (
       GENERIC_ENGINEERING_PATTERN.re.test(title)
