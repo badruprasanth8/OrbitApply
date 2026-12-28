@@ -10,6 +10,7 @@ const ROLE_PATTERNS: Array<{ re: RegExp; cluster: string }> = [
   { re: /\bback[\s-]?end\b/i, cluster: 'Backend Engineer' },
   { re: /\b(staff|principal|lead).*(cloud|platform|infra)|(cloud|platform|infra).*(architect)/i, cluster: 'Staff Cloud Architect' },
   { re: /\bdevops\b|\bsre\b|site reliability/i, cluster: 'DevOps / SRE Engineer' },
+
   { re: /\bdata\b.*\bengineer/i, cluster: 'Data Engineer' },
   { re: /\b(machine learning|ml|ai)\b.*\bengineer|\bengineer\b.*\b(machine learning|ml|ai)/i, cluster: 'Machine Learning Engineer' },
   { re: /\bmobile\b|\bios\b|\bandroid\b/i, cluster: 'Mobile Engineer' },
@@ -45,6 +46,12 @@ const ROLE_PATTERNS: Array<{ re: RegExp; cluster: string }> = [
   { re: /\bconsultant\b|\bconsulting\b/i, cluster: 'Consultant' },
 ];
 
+// generic engineering catch-all, consulted only after specialty patterns had
+// their chance on title AND description: 'Software Engineer, Growth' is an
+// engineering job that mentions growth (not marketing), but a plain 'Software
+// Engineer' posting describing backend infrastructure belongs in Backend.
+const GENERIC_ENGINEERING_PATTERN = { re: /\bsoftware\b.*\b(?:engineer|developer)|\bswe\b|\bsdet\b/i, cluster: 'Software Engineer' };
+
 export interface RoleCluster {
   title: string;
   jobs: JobListing[];
@@ -58,8 +65,57 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
   const owned = new Set(profileSkills.map((s) => s.toLowerCase()));
   const groups = new Map<string, JobListing[]>();
   for (const job of jobs) {
-    const hay = `${job.title} ${job.description ?? ''}`.slice(0, 400);
-    const matched = ROLE_PATTERNS.find((p) => p.re.test(hay))?.cluster;
+    // title-first matching: descriptions are full of cross-domain noise —
+    // "growth opportunities" in a backend-engineer posting is not a marketing
+    // role, yet description-inclusive matching filled the Marketing cluster
+    // with exactly those false positives. Title carries the role's identity;
+    // description only breaks a title miss.
+    const title = job.title ?? '';
+    // engineering titles are never domain roles: 'Software Engineer, Growth'
+    // matches the marketing pattern's /growth/ but is an engineering job —
+    // domain matches lose to the generic engineering cluster in that case
+    // leading domain-role words win over later engineering mentions:
+    // 'Technical Recruiter - Web Developer Hiring' is a recruiting job ABOUT
+    // engineers, and 'BD Manager - Software Engineering Services' sells to
+    // them — the engineering words are the object, not the subject
+    // ...but a trailing engineering head-noun overrides the leading word:
+    // 'Marketing Software Engineer' is an engineer embedded in the marketing
+    // department — the head noun (the part before any dash) decides the role
+    // parenthesized segments are qualifiers wherever they appear — strip them
+    // wholesale: 'Technical Recruiter (for Software Engineers – Remote)'
+    // reduces to the recruiting role, while 'Marketing (MarTech) Software
+    // Engineer' keeps its engineering head
+    const deparenthesized = title.replace(/\([^)]*\)/g, ' ');
+    const headPart = deparenthesized.split(/[-–—|]/)[0].trim();
+    // strip the trailing audience qualifier first, THEN read the head noun:
+    // 'Technical Recruiter for Software Engineers' reduces to 'Technical
+    // Recruiter' (domain role) while 'Marketing Software Engineer for Game
+    // Developers' reduces to 'Marketing Software Engineer' (engineering)
+    // the audience phrase can contain anything (C++, .NET, Node.js) — strip
+    // greedily to end rather than enumerating characters
+    const roleCore = headPart.replace(/\s+for\s+.+$/i, '').trim();
+    // 'sales engineer' is a compound sales role, not an engineering one —
+    // the head-noun heuristic alone can't tell it from a real engineer
+    const isCompoundDomainRole = /\bsales\s+engineers?(?:\s+(?:[ivx0-9]+|senior|sr|junior|jr|staff|principal|lead)\.?)*$/i.test(roleCore);
+    // level suffixes (II, L5, Senior, Principal…) trail the head noun without
+    // changing the role
+    const hasEngineeringHead = !isCompoundDomainRole && /(?:engineer|developer|programmer)s?(?:\s+(?:[ivx0-9]+|senior|sr|junior|jr|staff|principal|lead)\.?)*$/i.test(roleCore);
+    const leadsWithDomainRole = !hasEngineeringHead && /^\s*(?:technical\s+)?(?:recruiter|talent\s+acquisition|sales|business\s+development|account\s+manager|marketing|hr\b)/i.test(title);
+    const isEngineeringTitle = !leadsWithDomainRole && (
+      GENERIC_ENGINEERING_PATTERN.re.test(title)
+      || /\bprogrammer\b/i.test(title)
+      || /\b(?:web|front[\s-]?end|back[\s-]?end|full[\s-]?stack|mobile|software)\b.{0,20}\bdeveloper\b/i.test(title));
+    const titleMatch = ROLE_PATTERNS.find((p) => p.re.test(title))?.cluster;
+    // structural rule, not a hand-maintained list: engineering clusters are
+    // the ones whose names say so (Mobile Engineer, ML Engineer, Staff Cloud
+    // Architect…); domain clusters (Marketing, HR, Finance…) never do — so
+    // specialties survive and only domain mismatches yield to the guard
+    const matchIsEngineering = /engineer|architect/i.test(titleMatch ?? '');
+    const matched = (isEngineeringTitle && titleMatch && !matchIsEngineering)
+      ? GENERIC_ENGINEERING_PATTERN.cluster
+      : titleMatch
+        ?? ROLE_PATTERNS.find((p) => p.re.test(`${title} ${(job.description ?? '').slice(0, 400)}`))?.cluster
+        ?? (GENERIC_ENGINEERING_PATTERN.re.test(title) ? GENERIC_ENGINEERING_PATTERN.cluster : undefined);
     // honest fallback — bucket by the job's own title rather than a hardcoded
     // tech label, so non-tech profiles never see phantom 'Software Engineer' clusters
     const cluster = matched ?? (job.title?.trim().replace(/\s+/g, ' ').slice(0, 60) || 'Other Roles');
@@ -88,10 +144,17 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
       jobs: groupJobs.sort((a, b) => b.matchScore - a.matchScore),
       verifiedOverlap,
       honestGaps,
-      avgMatchScore: Math.round(groupJobs.reduce((sum, j) => sum + j.matchScore, 0) / groupJobs.length),
+      avgMatchScore: groupJobs.reduce((sum, j) => sum + j.matchScore, 0) / groupJobs.length,
     });
   }
-  return clusters.sort((a, b) => b.jobs.length - a.jobs.length || b.avgMatchScore - a.avgMatchScore);
+  // relevance-first ordering: count-led sorting surfaced the biggest noise
+  // bucket (13 marketing junk matches at 18% avg) above small high-fit
+  // clusters for a senior engineer — the opposite of the product's promise.
+  // Fit leads; count breaks ties. Sorting uses the unrounded average —
+  // rounding collisions otherwise let a larger, weaker cluster steal slots.
+  return clusters
+    .sort((a, b) => b.avgMatchScore - a.avgMatchScore || b.jobs.length - a.jobs.length)
+    .map((c) => ({ ...c, avgMatchScore: Math.round(c.avgMatchScore) }));
 }
 
 /* ---------- .hbs BYO-AI market import validator ---------- */

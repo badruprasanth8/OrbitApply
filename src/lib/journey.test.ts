@@ -156,3 +156,132 @@ describe('computeFunnelMetrics', () => {
     expect(classifyApplication(app({}), { x: 'interviewing' })).toBe('interviewing');
   });
 });
+
+describe('cluster quality', () => {
+  it('backend jobs mentioning growth opportunities do not cluster as marketing', () => {
+    const jobs = [
+      { id: '1', title: 'Backend Engineer', description: 'Join us for huge growth opportunities and career growth', matchScore: 70, requiredSkills: ['go'] },
+      { id: '2', title: 'Marketing Manager', description: 'seo and brand', matchScore: 20, requiredSkills: ['seo'] },
+    ] as never[];
+    const clusters = clusterJobsByRole(jobs, ['go']);
+    const backend = clusters.find((c) => c.jobs.some((j) => j.id === '1'));
+    expect(backend?.title).not.toBe('Marketing / Growth');
+  });
+
+  it('high-fit small clusters rank above large low-fit noise buckets', () => {
+    const noise = Array.from({ length: 8 }, (_, i) => ({ id: `n${i}`, title: 'Marketing Role', matchScore: 18, requiredSkills: [] }));
+    const fit = [{ id: 'f1', title: 'Senior Backend Engineer', matchScore: 72, requiredSkills: ['go'] }];
+    const clusters = clusterJobsByRole([...noise, ...fit] as never[], ['go']);
+    expect(clusters[0].jobs[0].id).toBe('f1');
+  });
+});
+
+describe('cluster quality — review round 2', () => {
+  it('software engineer growth titles cluster as engineering, not marketing', () => {
+    const jobs = [{ id: 'g1', title: 'Software Engineer, Growth', description: 'backend systems for the growth team', matchScore: 65, requiredSkills: ['go'] }] as never[];
+    const clusters = clusterJobsByRole(jobs, ['go']);
+    expect(clusters.find((c) => c.jobs[0]?.id === 'g1')?.title).not.toBe('Marketing / Growth');
+  });
+
+  it('specialties appearing deep in the description still inform clustering', () => {
+    const pad = 'x'.repeat(250);
+    const jobs = [{ id: 'd1', title: 'Software Engineer', description: `${pad} this is a backend infrastructure role`, matchScore: 60, requiredSkills: [] }] as never[];
+    const clusters = clusterJobsByRole(jobs, []);
+    expect(clusters.find((c) => c.jobs[0]?.id === 'd1')?.title).toBe('Backend Engineer');
+  });
+});
+
+describe('cluster quality — review round 3', () => {
+  it('engineering specialties survive the engineering-title guard', () => {
+    const jobs = [{ id: 'm1', title: 'Mobile Software Engineer', description: '', matchScore: 70, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'm1')?.title).toBe('Mobile Engineer');
+  });
+  it('curriculum developers are not engineers', () => {
+    const jobs = [{ id: 'c1', title: 'Learning and Development Curriculum Developer', description: 'designs training programs', matchScore: 50, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'c1')?.title).toBe('Learning & Development Specialist');
+  });
+});
+
+describe('cluster quality — review round 4', () => {
+  it('web developers resist marketing clusters', () => {
+    const jobs = [{ id: 'w1', title: 'Web Developer, Marketing', description: 'builds web experiences', matchScore: 60, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'w1')?.title).not.toBe('Marketing / Growth');
+  });
+  it('business development is not engineering even for software titles', () => {
+    const jobs = [{ id: 'b1', title: 'Software Engineer - Business Development', description: '', matchScore: 60, requiredSkills: [] }] as never[];
+    const cluster = clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'b1')?.title;
+    expect(cluster).not.toBe('Sales / Business Development');
+  });
+});
+
+describe('cluster quality — review round 5', () => {
+  it('recruiting jobs about engineers are not engineering jobs', () => {
+    const jobs = [{ id: 'r1', title: 'Technical Recruiter - Web Developer Hiring', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'r1')?.title).toBe('Talent Acquisition Specialist');
+  });
+  it('selling to engineers is not engineering', () => {
+    const jobs = [{ id: 's1', title: 'Business Development Manager - Software Engineering Services', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 's1')?.title).not.toBe('Software Engineer');
+  });
+});
+
+describe('cluster quality — review round 6', () => {
+  it('engineers embedded in marketing departments are engineers', () => {
+    const jobs = [{ id: 'e1', title: 'Marketing Software Engineer', description: '', matchScore: 65, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'e1')?.title).toBe('Software Engineer');
+  });
+});
+
+describe('cluster quality — review round 7', () => {
+  it('recruiting for engineers is object-position, not the role', () => {
+    const jobs = [{ id: 'o1', title: 'Technical Recruiter for Software Engineers', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'o1')?.title).toBe('Talent Acquisition Specialist');
+  });
+  it('selling to developers is object-position', () => {
+    const jobs = [{ id: 'o2', title: 'Sales Manager for Software Developers', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'o2')?.title).not.toBe('Software Engineer');
+  });
+});
+
+describe('cluster quality — review round 8', () => {
+  it('engineers building for developer audiences are engineers', () => {
+    const jobs = [{ id: 'a1', title: 'Marketing Software Engineer for Game Developers', description: '', matchScore: 65, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'a1')?.title).toBe('Software Engineer');
+  });
+});
+
+describe('cluster quality — review round 9', () => {
+  it('sales engineer is a compound sales role', () => {
+    const jobs = [{ id: 'se1', title: 'Sales Engineer for Software Developers', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'se1')?.title).not.toBe('Software Engineer');
+  });
+  it('parenthesized audiences do not become the head noun', () => {
+    const jobs = [{ id: 'p1', title: 'Technical Recruiter (for Software Engineers – Remote)', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'p1')?.title).toBe('Talent Acquisition Specialist');
+  });
+});
+
+describe('cluster quality — review round 10', () => {
+  it('mid-title parentheses do not eat the role', () => {
+    const jobs = [{ id: 'mt1', title: 'Marketing (MarTech) Software Engineer', description: '', matchScore: 65, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'mt1')?.title).toBe('Software Engineer');
+  });
+});
+
+describe('cluster quality — review round 11', () => {
+  it('level suffixes do not hide the engineering head', () => {
+    const jobs = [{ id: 'l1', title: 'Marketing Software Engineer (MarTech) II', description: '', matchScore: 65, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'l1')?.title).toBe('Software Engineer');
+  });
+  it('audiences with symbols still strip', () => {
+    const jobs = [{ id: 's1', title: 'Technical Recruiter (Contract) for C++ Software Engineers', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 's1')?.title).toBe('Talent Acquisition Specialist');
+  });
+});
+
+describe('cluster quality — review round 12', () => {
+  it('sales engineer leads stay sales', () => {
+    const jobs = [{ id: 'sl1', title: 'Sales Engineer Lead – Software Engineering Services', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'sl1')?.title).not.toBe('Software Engineer');
+  });
+});
