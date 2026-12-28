@@ -224,6 +224,22 @@ describe('ServiceManager state machine', () => {
     }
   });
 
+  it('stale exit of a replaced core does not clobber the replacement', async () => {
+    const children: ReturnType<typeof fakeChild>[] = [];
+    const spawnFn = vi.fn(() => { const c = fakeChild(); children.push(c); return c; });
+    const { mgr } = makeManager({ spawnFn });
+    await mgr.startCore();
+    // simulate the operator-visible state that triggers replacement: the child
+    // is still alive but the core has been marked error (hung/unresponsive)
+    (mgr as unknown as { services: { core: { state: string } } }).services.core.state = 'error';
+    await mgr.startCore();
+    expect(spawnFn).toHaveBeenCalledTimes(2);
+    // the old process exits late — must not clear the replacement's reference or state
+    children[0].emit('exit', 1);
+    await mgr.restartCore(); // kill target must be the replacement, not a null ref
+    expect(children[1].killed).toBe(true);
+  });
+
   it('dev mode never spawns core and reports honestly', async () => {
     const { mgr, spawnFn } = makeManager({ ownsCore: false });
     await mgr.startCore();
