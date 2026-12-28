@@ -5,6 +5,7 @@ import type { AccountItem, ApplicationRecord, AutoApplyConfig, GuidedWorkflowId,
 import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB_COLORS, buildPresetProfiles } from './data/defaults';
 import type { ProfileTabOps } from './components/ProfileStage';
 import { getState, putState, savesSuppressed } from './lib/api';
+import { BottomTabBar } from './components/BottomTabBar';
 import { deepLink } from './lib/deepLink';
 import type { Persona } from './lib/persona';
 import { WorkspaceSwitch } from './hiring/WorkspaceSwitch';
@@ -632,7 +633,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
 
         <div className="flex-1 min-h-0 flex">
           {/* Fixed left vertical icon rail — 88px, flush */}
-          <nav className="w-14 sm:w-[104px] shrink-0 bg-[#F1F5F9] flex flex-col items-stretch pt-1" aria-label="Workspace pillars">
+          <nav className="hidden sm:flex w-14 sm:w-[104px] shrink-0 bg-[#F1F5F9] flex-col items-stretch pt-1" aria-label="Workspace pillars">
             {RAIL_ITEMS.map((item, idx) => {
                             const locked = profileGateActive && (item.id === 'market' || item.id === 'autopilot');
               const active = mode === item.id;
@@ -732,6 +733,28 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
             />
           </main>
         </div>
+        <BottomTabBar
+          ariaLabel="Workspace pillars"
+          active={mode}
+          onSelect={(id) => {
+            const locked = profileGateActive && (id === 'market' || id === 'autopilot');
+            if (locked) { guardMode(id); return; }
+            setMode(id);
+          }}
+          items={(['status', 'studio', 'market', 'autopilot'] as const).map((id) => {
+            const item = RAIL_ITEMS.find((r) => r.id === id)!;
+            const locked = profileGateActive && (id === 'market' || id === 'autopilot');
+            return {
+              id, label: item.label, icon: <RailIcon icon={item.icon} size={22} />, locked,
+              lockedHint: `${item.label} — locked · add your name + email in Profiles to unlock`,
+              badge: id === 'autopilot' && !locked && otpAwaitingCount > 0 ? otpAwaitingCount : undefined,
+            };
+          })}
+          moreItems={(['ai-editor', 'analytics', 'ailab'] as const).map((id) => {
+            const item = RAIL_ITEMS.find((r) => r.id === id)!;
+            return { id, label: item.label, icon: <RailIcon icon={item.icon} size={20} /> };
+          })}
+        />
       </div>
 
       {/* ⌘K command palette — navigates pillars + launches guided workflows */}

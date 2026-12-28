@@ -3,6 +3,7 @@ import type { Persona } from '../lib/persona';
 import { HiringIcon, type HiringIconName } from './icons';
 import { WorkspaceSwitch } from './WorkspaceSwitch';
 import { getHiringStatus } from './api';
+import { BottomTabBar } from '../components/BottomTabBar';
 import { readPinnedJds, type PinnedJd } from './Cockpit';
 import type { HiringPage, HiringStatus } from './types';
 
@@ -86,7 +87,7 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
       </header>
       {status?.available ? (
         <div className="flex-1 min-h-0 flex">
-          <nav aria-label="Hiring sections" className="w-14 sm:w-[104px] shrink-0 overflow-y-auto bg-[#F1F5F9] flex flex-col pt-1">
+          <nav aria-label="Hiring sections" className="hidden sm:flex w-14 sm:w-[104px] shrink-0 overflow-y-auto bg-[#F1F5F9] flex-col pt-1">
             {RAIL.map((r) => (
               <button
                 key={r.id}
@@ -135,6 +136,21 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
             <p role="status" className="text-sm text-[#475569]"><HiringIcon name="busy" className="mr-2 inline animate-spin" />Checking Hiring workspace…</p>
           )}
         </main>
+      )}
+      {status?.available && (
+        <BottomTabBar
+          ariaLabel="Hiring sections"
+          active={page}
+          onSelect={(next) => { setPage(next); setTarget(''); }}
+          items={(['home', 'jds', 'people', 'matches'] as const).map((id) => {
+            const r = RAIL.find((item) => item.id === id)!;
+            return { id, label: r.label, icon: <HiringIcon name={r.icon} size={22} /> };
+          })}
+          moreItems={(['projects', 'cockpit', 'vendors', 'audit', 'settings'] as const).map((id) => {
+            const r = RAIL.find((item) => item.id === id)!;
+            return { id, label: r.label, icon: <HiringIcon name={r.icon} size={20} /> };
+          })}
+        />
       )}
     </div>
   );
