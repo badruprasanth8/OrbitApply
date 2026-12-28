@@ -709,7 +709,8 @@ export function createApp() {
       );
       res.json({ ok: true, snapshot: meta });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'snapshot failed' });
+      const status = err?.code === 'quota-exceeded' ? 413 : /invalid application id|escapes the snapshot/.test(String(err?.message)) ? 400 : 500;
+      res.status(status).json({ ok: false, error: err instanceof Error ? err.message : 'snapshot failed' });
     }
   });
 

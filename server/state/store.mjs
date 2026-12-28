@@ -353,18 +353,40 @@ export async function getApplication(id) {
  * @param {object} artifacts   { pdfBase64?, pdfBuffer?, coverLetter?, confirmationCode? }
  * @returns snapshot metadata row
  */
+// Snapshot hardening: the id arrives from a URL path segment and is written
+// into a filename — unvalidated, `../../` ids escape the snapshot directory
+// into an arbitrary file write inside the container. And pdfBase64 is decoded
+// to disk with no size ceiling: snapshots are per-application and unbounded in
+// count, so one tenant could fill the shared host disk and corrupt every
+// co-located tenant. Both bounds are far past legitimate use (apply pdfs are
+// tens of KB; ids are app-generated slugs).
+const SNAPSHOT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const SNAPSHOT_PDF_CEILING = 15 * 1024 * 1024;
+
 export async function persistApplicationSnapshot(appRecord, artifacts = {}) {
   ensureDirs();
   const applicationId = String(appRecord?.id ?? '');
   if (!applicationId) throw new Error('persistApplicationSnapshot: appRecord.id required');
+  if (!SNAPSHOT_ID_PATTERN.test(applicationId)) {
+    throw new Error('invalid application id — letters, digits, dot, dash, underscore only');
+  }
   let pdfPath = null;
   const bytes = artifacts.pdfBuffer
     ? Buffer.from(artifacts.pdfBuffer)
     : artifacts.pdfBase64
       ? Buffer.from(String(artifacts.pdfBase64), 'base64')
       : null;
+  if (bytes && bytes.length > SNAPSHOT_PDF_CEILING) {
+    const err = new Error('snapshot pdf exceeds the 15 MB ceiling');
+    err.code = 'quota-exceeded';
+    throw err;
+  }
   if (bytes && bytes.length > 0) {
-    pdfPath = path.join(SNAPSHOT_DIR, `${applicationId}.pdf`);
+    const candidate = path.resolve(SNAPSHOT_DIR, `${applicationId}.pdf`);
+    if (!candidate.startsWith(path.resolve(SNAPSHOT_DIR) + path.sep)) {
+      throw new Error('snapshot path escapes the snapshot directory');
+    }
+    pdfPath = candidate;
     fs.writeFileSync(pdfPath, bytes);
   }
   const meta = {
