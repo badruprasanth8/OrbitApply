@@ -244,11 +244,12 @@ function initTrayControlCenter(cfg) {
   });
 
   ipcMain.handle('orbit:cp-set-port', async (_e, payload) => {
-    await serviceManager.setBackendPort(payload?.port ?? null);
+    const result = await serviceManager.setBackendPort(payload?.port ?? null);
     await updateProbe();
-    // the dashboard window still points at the old port — reload it onto the
-    // new one or every API call in it stays broken
-    if (cfg.onPortChanged) {
+    // reload the dashboard onto the new address — but only when the port
+    // actually changed: an unchanged or invalid Apply must not discard
+    // in-progress edits in the open window
+    if (result?.portChanged && cfg.onPortChanged) {
       try { cfg.onPortChanged(serviceManager.backendUrl()); } catch { /* best effort */ }
     }
     return serviceManager.snapshot();

@@ -252,7 +252,7 @@ export class ServiceManager {
       core.log.push(`invalid port: ${port} — pick 1025–65535`);
       return this.snapshot();
     }
-    if (n === this._backendPort) return this.snapshot();
+    if (n === this._backendPort) return { ...this.snapshot(), portChanged: false };
     this._backendPort = n;
     this._persistBackendPort();
     core.log.push(n ? `backend port set to ${n}` : 'backend port reset to default 4177');
@@ -260,7 +260,7 @@ export class ServiceManager {
       core.log.push('restarting core onto the new port…');
       await this.restartCore();
     }
-    return this.snapshot();
+    return { ...this.snapshot(), portChanged: true };
   }
 
   /** Persisted runtime choice (userData json) — null means auto-detect. */
