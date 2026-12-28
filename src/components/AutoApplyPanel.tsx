@@ -232,12 +232,14 @@ export function AutoApplyPanel({
           </div>
         </div>
 
-        {hosted ? (
+        {hosted && (
           <p className="text-[11px] text-[#64748B] leading-relaxed mb-3">
             Your workspace runs on resume-scan cloud — parallelism is managed within your tenant's share of the hosted hardware, so machine telemetry and desktop capacity math don't apply here.
           </p>
-        ) : systemResources ? (
+        )}
+        {systemResources ? (
           <>
+            {!hosted && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
               <div className="rounded-md bg-[#F1F3F5] p-3">
                 <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-1">CPU</div>
@@ -273,8 +275,9 @@ export function AutoApplyPanel({
                 <div className="font-mono text-[11px] text-[#475569] mt-1">{ramPct}% in use</div>
               </div>
             </div>
+            )}
 
-            <p className="font-mono text-[11px] leading-relaxed text-[#475569] mb-4">{rec?.rationale}</p>
+            {!hosted && <p className="font-mono text-[11px] leading-relaxed text-[#475569] mb-4">{rec?.rationale}</p>}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
               <div>
