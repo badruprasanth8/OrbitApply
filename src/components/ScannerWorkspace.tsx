@@ -29,6 +29,7 @@ import type { MarketSubTab } from './market/marketTypes';
 import { RESUME_TEMPLATES, DEFAULT_RESUME_DESIGN, clampDesignConfig, estimateA4PageFillPct } from '../lib/resumeDesign';
 import { isProfileEmpty } from '../lib/onboarding';
 import { AnalyticsDashboard } from './AnalyticsDashboard';
+import { VolumeSearchPanel } from './VolumeSearchPanel';
 import { TemplateGallery } from './TemplateGallery';
 import { CustomizeStudio } from './CustomizeStudio';
 import { LiveA4ResumePreview } from './LiveA4ResumePreview';
@@ -1016,6 +1017,7 @@ export function ScannerWorkspace({
               notify={notify}
               profile={profile}
             />
+            <VolumeSearchPanel applications={applications} notify={notify} />
             {chrome.backButton}
           </div>
         );

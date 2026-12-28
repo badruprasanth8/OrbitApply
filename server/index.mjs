@@ -543,7 +543,7 @@ export function createApp() {
       return res.status(400).json({ ok: false, error: 'Body must be an object' });
     }
     const state = loadState();
-    for (const key of ['accounts', 'profile', 'applications', 'autoApplyConfig', 'profiles', 'activeProfileId']) {
+    for (const key of ['accounts', 'profile', 'applications', 'autoApplyConfig', 'profiles', 'activeProfileId', 'outreach', 'interviewFeedback']) {
       if (key in body) state[key] = body[key];
     }
     saveState(state);
