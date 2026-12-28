@@ -538,6 +538,19 @@ export function registerHiringRoutes(app) {
     let submission;
     let alreadySubmitted = false;
     const result = db.transaction(() => {
+      // Per-tenant document ceiling: uploads are stored bytes in sqlite, so an
+      // unbounded count lets a single account fill the host disk and take down
+      // every co-located tenant. The check lives INSIDE the insert transaction
+      // — better-sqlite3 transactions are serialized within the process, so a
+      // bulk upload racing the last free slot cannot overshoot the cap. It also
+      // sits after the duplicate-file branch above: re-submitting an already
+      // stored resume adds no document and must never hit the ceiling.
+      const documentCount = db.prepare('SELECT COUNT(*) AS c FROM documents').get().c;
+      if (documentCount >= 500) {
+        const err = new Error('document storage is full (500 documents) — delete old uploads before adding more');
+        err.code = 'quota-exceeded';
+        throw err;
+      }
       if (identity.action !== 'attach') {
         db.prepare(`INSERT INTO candidates (id, displayName, nameKey, email, phoneKey, facts, createdAt, updatedAt)
           VALUES (?, ?, ?, ?, ?, '{}', ?, ?)`)
@@ -570,7 +583,14 @@ export function registerHiringRoutes(app) {
       });
       return true;
     });
-    result();
+    try {
+      result();
+    } catch (err) {
+      if (err?.code === 'quota-exceeded') {
+        return res.status(413).json({ ok: false, code: 'quota-exceeded', error: err.message });
+      }
+      throw err;
+    }
     if (!alreadySubmitted && submission?.isOwner && data.rate) refreshMatches(db, { candidateId, requisitionId: data.requisitionId });
     const matchedRequisitions = matchCandidateToOpenRequisitions(db, candidateId);
     res.status(201).json({

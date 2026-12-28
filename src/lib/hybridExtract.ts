@@ -19,11 +19,19 @@ export async function hybridExtractResume(
 ): Promise<{ parsed: ResumeProfile; engine: 'llm' | 'deterministic' }> {
   const parsed = deterministicParse(text, base);
   try {
+    // hosted free-tier extraction shares one small FIFO-served model — a busy
+    // queue can hold this call for minutes. deterministic parsing is always
+    // available and decent, so past a generous wait we fall back rather than
+    // hang the onboarding spinner indefinitely.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 150_000);
     const res = await fetch('/api/resume/extract', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
+      signal: controller.signal,
     });
+    clearTimeout(timeout);
     const out = await res.json().catch(() => null);
     if (!res.ok || !out?.ok || !out.profile) return { parsed, engine: 'deterministic' };
     const lp = out.profile;
@@ -32,6 +40,7 @@ export async function hybridExtractResume(
     if (lp.email && !parsed.email) parsed.email = lp.email;
     if (lp.phone && !parsed.phone) parsed.phone = lp.phone;
     if (lp.location && !parsed.location) parsed.location = lp.location;
+    if (lp.education && !parsed.education) parsed.education = lp.education;
     if (Array.isArray(lp.skills) && lp.skills.length > (parsed.skills?.length ?? 0)) parsed.skills = lp.skills;
     if (Array.isArray(lp.experience) && lp.experience.length > 0) {
       const detBullets = (parsed.experience ?? []).reduce((n, e) => n + (e.highlights?.length ?? 0), 0);

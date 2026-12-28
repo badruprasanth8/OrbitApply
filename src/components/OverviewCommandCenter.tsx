@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ShieldCheck, Target, Send, CalendarClock, Clock, ChevronRight, Check, Sparkles, X, AlertTriangle } from 'lucide-react';
 import type { ApplicationRecord, ResumeProfile } from '../types';
 import { computeFollowUpNudges, draftFollowUpNote, type FollowUpNudge } from '../lib/followUpNudges';
+import { useHostedMode } from './HostedAccountMenu';
 
 type WorkflowRow = {
   id: string;
@@ -67,6 +68,7 @@ export function OverviewCommandCenter({
   onGetPlugin,
   notify,
 }: Props) {
+  const hosted = useHostedMode();
   const [tipsOpen, setTipsOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [workflows, setWorkflows] = useState<WorkflowRow[]>([]);
@@ -260,7 +262,7 @@ export function OverviewCommandCenter({
               onClick={() => setPrivacyOpen((v) => !v)}
               className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#ECFDF5] text-[#065F46] text-xs font-medium border border-emerald-200/60 hover:bg-emerald-50 transition-colors"
             >
-              <ShieldCheck size={12} /> Local-First · 100% Fact-Verified
+              <ShieldCheck size={12} /> {hosted ? 'Private Workspace · 100% Fact-Verified' : 'Local-First · 100% Fact-Verified'}
             </button>
             {privacyOpen && (
               <div className="absolute right-0 top-full mt-2 w-[360px] rounded-lg border border-[#E2E8F0] bg-white shadow-lg z-40 p-4" data-testid="privacy-popover">

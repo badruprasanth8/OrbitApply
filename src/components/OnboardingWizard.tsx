@@ -95,6 +95,8 @@ export function OnboardingWizard({
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedTemplate, setSelectedTemplate] = useState<ResumeTemplateId | null>(null);
   const [extracting, setExtracting] = useState(false);
+  const [extractStage, setExtractStage] = useState<'reading' | 'text' | 'ai'>('reading');
+  const [extractSeconds, setExtractSeconds] = useState(0);
   const [extracted, setExtracted] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [openSection, setOpenSection] = useState('personal');
@@ -113,9 +115,13 @@ export function OnboardingWizard({
       return;
     }
     setExtracting(true);
+    setExtractStage('reading');
+    setExtractSeconds(0);
+    const timer = setInterval(() => setExtractSeconds((n) => n + 1), 1000);
     try {
       const smart = await extractResumeTextSmart(file);
       const text = smart.text;
+      setExtractStage('ai');
       // Hybrid extraction: when a live AI provider is connected, the local model
       // structures the resume text (server-side, anti-fabrication constrained to
       // facts present in the text). Deterministic parsing runs regardless as the
@@ -138,7 +144,9 @@ export function OnboardingWizard({
     } catch (err) {
       notify(err instanceof Error && err.message.length > 8 ? err.message : 'Could not parse that file — try a plain-text export');
     } finally {
+      clearInterval(timer);
       setExtracting(false);
+      setExtractStage('reading');
     }
   };
 
@@ -224,7 +232,11 @@ export function OnboardingWizard({
                 <Upload size={20} strokeWidth={1.8} />
               </span>
               <div className="text-sm font-semibold text-[#0F172A]">
-                {extracting ? 'Extracting career graph…' : 'Drop your resume here, or click to browse'}
+                {extracting
+                  ? extractStage === 'ai'
+                    ? `AI is structuring your career graph… ${extractSeconds}s — the free shared model can take a minute or two`
+                    : 'Reading and extracting text…'
+                  : 'Drop your resume here, or click to browse'}
               </div>
               <div className="text-xs text-[#475569]">Accepts .pdf, .docx, .txt or image scans (.png/.jpg) — OCR + extraction fill the form and knowledge graph automatically</div>
               <input

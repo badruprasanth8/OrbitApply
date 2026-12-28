@@ -187,7 +187,7 @@ function seedGraph(profile: ResumeProfile, fallbackName = 'Candidate'): GraphBui
   }
 
   // Target roles
-  for (const [ti, target] of profile.targetRoles.entries()) {
+  for (const [ti, target] of (profile.targetRoles ?? []).entries()) {
     if (!target.trim()) continue;
     const targetId = `node-target-${ti}`;
     addNode({

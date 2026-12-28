@@ -48,7 +48,7 @@ Return ONLY a JSON array (no markdown fences, no commentary), each object:
 
 /** Render a .hbs market prompt with Knowledge-Graph-derived variables. */
 export function renderHbsPrompt(template: string, profile: ResumeProfile): string {
-  const roles = profile.targetRoles.length > 0 ? profile.targetRoles.join(', ') : profile.headline || 'Software Engineer';
+  const roles = (profile.targetRoles ?? []).length > 0 ? profile.targetRoles.join(', ') : profile.headline || 'Software Engineer';
   const skills = profile.skills.slice(0, 14).join(', ') || 'general software development';
   const locations = profile.preferredLocations.length > 0 ? profile.preferredLocations.join(', ') : profile.location || 'Any';
   const vars: Record<string, string> = {
