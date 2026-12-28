@@ -19,11 +19,19 @@ export async function hybridExtractResume(
 ): Promise<{ parsed: ResumeProfile; engine: 'llm' | 'deterministic' }> {
   const parsed = deterministicParse(text, base);
   try {
+    // hosted free-tier extraction shares one small FIFO-served model — a busy
+    // queue can hold this call for minutes. deterministic parsing is always
+    // available and decent, so past a generous wait we fall back rather than
+    // hang the onboarding spinner indefinitely.
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 150_000);
     const res = await fetch('/api/resume/extract', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ text }),
+      signal: controller.signal,
     });
+    clearTimeout(timeout);
     const out = await res.json().catch(() => null);
     if (!res.ok || !out?.ok || !out.profile) return { parsed, engine: 'deterministic' };
     const lp = out.profile;
