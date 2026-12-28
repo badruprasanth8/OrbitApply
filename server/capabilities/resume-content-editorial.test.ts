@@ -395,3 +395,27 @@ describe('generative intent honesty', () => {
     expect(calls.some((c) => c.tool === 'update_summary' && c.args?.tighten)).toBe(true);
   });
 });
+
+describe('review-round routing precision', () => {
+  it('emphasis rewrites do not polish bullets either', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('improve my summary to emphasize backend scale') ?? [];
+    expect(calls.some((c) => c.tool === 'polish_bullets_grounded')).toBe(false);
+    expect(calls.some((c) => c.tool === 'update_summary')).toBe(false);
+  });
+  it('preservation clauses keep the deterministic shorten available', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('make my summary shorter, keeping its focus on backend scale') ?? [];
+    expect(calls.some((c) => c.tool === 'update_summary' && c.args?.tighten)).toBe(true);
+  });
+  it('bare tighten no longer triggers page autofit', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('tighten my summary') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(false);
+  });
+  it('page-fit intent still reaches autofit', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('fit my resume on one page') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(true);
+  });
+});

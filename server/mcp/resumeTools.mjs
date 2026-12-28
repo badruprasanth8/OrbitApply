@@ -548,12 +548,16 @@ export function routeLocalCommand(message) {
   } else if (/single[- ]column|one[- ]column|1[- ]column/.test(m)) {
     calls.push({ tool: 'update_layout', args: { columns: 'one' } });
   }
-  // page fit
-  if (/tighten|fit.*(one|1).*page|single page|too long|overflow/.test(m)) {
+  // page fit — bare 'tighten' belongs to the summary pass; the layout edit
+  // needs actual page/fit context or it fires on unrelated tighten requests
+  if (!/summary/.test(m) && /tighten|fit.*(one|1).*page|single page|too long|overflow/.test(m)) {
     calls.push({ tool: 'autofit_single_page', args: {} });
   }
-  // bullets
-  if (/polish|improve|tighten.*bullet|bullet/.test(m) && !/tighten.*page/.test(m)) {
+  // bullets — suppressed for generative summary rewrites: 'improve my summary
+  // to emphasize X' otherwise polishes experience bullets (which the user did
+  // not ask for) while the fallback that could do the real work never runs
+  const generativeSummaryRewrite = /summary/.test(m) && /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(m.replace(/(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)[^.,;]*/gi, ''));
+  if (!generativeSummaryRewrite && /polish|improve|tighten.*bullet|bullet/.test(m) && !/tighten.*page/.test(m)) {
     if (/polish|improve|bullet/.test(m)) calls.push({ tool: 'polish_bullets_grounded', args: {} });
   }
   // photo
@@ -568,7 +572,11 @@ export function routeLocalCommand(message) {
   // ask for content CREATION the deterministic pass structurally cannot do —
   // routing them here and reporting success is a lie. They fall through to
   // the model path, which either does the work honestly or fails honestly.
-  const generativeIntent = /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(m);
+  // preservation clauses are not change requests: 'make it shorter, keeping
+  // its focus on backend scale' asks ONLY for shortening — stripping those
+  // clauses first keeps the offline edit available for them
+  const changeIntentText = m.replace(/(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)[^.,;]*/gi, '');
+  const generativeIntent = /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(changeIntentText);
   if (!generativeIntent && /summary/.test(m) && /punchier|tighten|improve|rewrite|shorter|concise/.test(m)) {
     calls.push({ tool: 'update_summary', args: { tighten: true } });
   }
