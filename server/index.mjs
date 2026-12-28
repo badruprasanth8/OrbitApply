@@ -124,7 +124,27 @@ function loadState() {
   try {
     const persisted = loadWorkspaceStateSync();
     if (persisted && typeof persisted === 'object') {
-      return { ...defaultState(), ...persisted };
+      const state = { ...defaultState(), ...persisted };
+      // Sanitize-on-read: entity arrays written before element validation
+      // existed can hold junk entries (nulls, numbers) that crash the UI the
+      // moment it maps them. Filter honestly at the trust boundary — the
+      // alternative is workspaces bricked by their own history.
+      // Keys absent from the workspace stay absent: `profiles` in particular is
+      // a legacy-switch — its mere presence (even empty) moves contact lookups
+      // off the legacy single-profile path, so inventing it here would break
+      // OTP resend flows on pre-profiles workspaces.
+      for (const key of ['accounts', 'applications', 'profiles', 'outreach', 'interviewFeedback']) {
+        if (!(key in state)) continue;
+        if (Array.isArray(state[key])) {
+          state[key] = state[key].filter((entry) => entry !== null && typeof entry === 'object' && !Array.isArray(entry));
+        } else {
+          // corrupted non-array: keys with defaults fall back to empty, keys
+          // that are legacy-switches are dropped as if never written.
+          if (Array.isArray(defaultState()[key])) state[key] = [];
+          else delete state[key];
+        }
+      }
+      return state;
     }
   } catch {
     // corrupted store — fall through to defaults

@@ -96,3 +96,31 @@ describe('state value validation', () => {
     const body = await res.json();
     expect(body.state.autoApplyConfig.parallelJobs).toBe(11);
   });
+
+describe('sanitize-on-load', () => {
+  it('filters junk entries and wrong-shaped collections from legacy state', async () => {
+    // write corruption directly through the store, bypassing API validation —
+    // preserving whatever workspace exists first: a dev running the suite with
+    // ORBIT_DATA_DIR pointed at real data must not lose it to a test fixture.
+    const { saveWorkspaceState, loadWorkspaceState } = await import('./state/store.mjs');
+    const prior = await loadWorkspaceState();
+    try {
+      await saveWorkspaceState({
+        accounts: 'not-an-array',
+        applications: [null, 42, { id: 'good', jobTitle: 'kept' }],
+        profile: null,
+        autoApplyConfig: {},
+      });
+      const res = await fetch(`${base}/api/state`);
+      const state = await res.json();
+      expect(Array.isArray(state.accounts)).toBe(true);
+      expect(state.applications).toHaveLength(1);
+      expect(state.applications[0].id).toBe('good');
+      // legacy-switch keys absent from the fixture stay absent — inventing an
+      // empty profiles list would move contact lookups off the legacy path
+      expect('profiles' in state).toBe(false);
+    } finally {
+      if (prior) await saveWorkspaceState(prior);
+    }
+  });
+});
