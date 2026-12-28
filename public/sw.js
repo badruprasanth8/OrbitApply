@@ -12,7 +12,12 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      // Only evict OUR older static caches — other caches on this origin are not
+      // ours to delete (e.g. the transformers.js cache holding the downloaded
+      // dictation model, which would otherwise need a fresh multi-MB download).
+      .then((keys) => Promise.all(
+        keys.filter((key) => key.startsWith('resume-scan-static-') && key !== CACHE).map((key) => caches.delete(key)),
+      ))
       .then(() => self.clients.claim()),
   );
 });
@@ -36,10 +41,29 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: cache-first, then network (and cache the copy).
+  // Fingerprinted assets (bundler output under static/ carries content hashes in
+  // the file name) are immutable — cache-first is safe and makes repeat loads fast.
+  // Everything else (wasm binaries, icons, manifest) is NOT fingerprinted: a cached
+  // copy would go stale forever after an upgrade, so go network-first with the
+  // cache only as an offline fallback.
+  const fingerprinted = url.pathname.includes('/static/');
+  if (!fingerprinted) {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request).then((hit) => hit || Response.error())),
+    );
+    return;
+  }
   event.respondWith(
     caches.match(event.request).then((hit) => hit || fetch(event.request).then((response) => {
-      if (response.ok && /\.(js|css|png|svg|woff2?|wasm)$/.test(url.pathname)) {
+      if (response.ok) {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(event.request, copy));
       }

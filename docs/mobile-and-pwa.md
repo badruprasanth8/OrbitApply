@@ -29,13 +29,18 @@ Browsers only enable installable PWAs (service workers) on **HTTPS** or
 | Plain `http://<lan-ip>:4177` on your home network | **No** — the UI works in the browser, but there is no install prompt |
 
 If you run the server on a desktop/NAS and want the installable app on your
-phone, put it behind HTTPS. Any of these work:
+phone, put it behind HTTPS. **Important:** the resume-scan API has no
+authentication — anyone who can reach it can read and change every workspace.
+Only expose it inside a private network boundary, never as a public endpoint:
 
-- a reverse proxy (Caddy, nginx, Traefik) with a certificate — Caddy is the
-  simplest (`caddy reverse-proxy --from app.example.com --to :4177`)
 - [Tailscale serve](https://tailscale.com/kb/1312/serve): `tailscale serve --bg 4177`
-  gives you a valid HTTPS URL on your tailnet with zero certificate setup
-- a tunnel like cloudflared for occasional access
+  gives you a valid HTTPS URL reachable **only by your own tailnet devices** —
+  this is the recommended option because the access control comes free
+- a reverse proxy (Caddy, nginx, Traefik) with a certificate on a **private
+  hostname** — e.g. a LAN-only or VPN-only DNS name, not a public one
+- a tunnel like cloudflared **only with an access gate in front** (e.g.
+  Cloudflare Access); a bare public tunnel URL leaves every resume and
+  application readable and writable by anyone who finds it
 
 Without HTTPS the app is still fully usable in the phone browser — you just
 won't get the home-screen icon or offline asset caching.
