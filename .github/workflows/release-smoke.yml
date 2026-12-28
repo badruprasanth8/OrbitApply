@@ -5,8 +5,12 @@
 name: Release validation
 
 on:
-  release:
-    types: [published]
+  # releases are published by the release workflow's GITHUB_TOKEN, which
+  # suppresses release/tag triggers — workflow_run on its completion is the
+  # reliable signal instead
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -28,5 +32,6 @@ jobs:
           node-version: 20
       - name: Validate release artifacts
         run: node scripts/release-smoke.mjs ${{ inputs.tag }}
+        if: github.event.workflow_run.conclusion != 'failure'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

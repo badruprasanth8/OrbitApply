@@ -60,25 +60,26 @@ if (windows.length > 0) {
   }
 }
 
-// docker images multi-arch — the hosted service depends on arm64 existing
-const pkg = await ghJson(`https://api.github.com/orgs/badruprasanth8/packages?package_type=container`);
-// org-level listing 404s for user accounts; fall back to the public ghcr token probe
+// docker images multi-arch — the hosted service depends on arm64 existing.
+// the pipeline publishes both backend and frontend images; a missing or
+// single-arch manifest for either is a broken release.
 const tokenRes = await fetch('https://ghcr.io/token?scope=repository:badruprasanth8/resume-scan-backend:pull');
 const { token } = await tokenRes.json().catch(() => ({}));
 if (token) {
-  const manifest = await fetch(`https://ghcr.io/v2/badruprasanth8/resume-scan-backend/manifests/${release.tag_name.replace(/^v/, '')}`, {
-    headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' },
-  });
-  if (manifest.status === 200) {
-    const idx = await manifest.json();
-    const archs = (idx.manifests ?? []).map((m) => `${m.platform?.os}/${m.platform?.architecture}`);
-    check('backend image multi-arch (amd64+arm64)', archs.includes('linux/amd64') && archs.includes('linux/arm64'), archs.join(', ') || 'single-arch');
-  } else {
-    // tag may use the v-prefixed form — either way a missing manifest is a finding
-    const alt = await fetch(`https://ghcr.io/v2/badruprasanth8/resume-scan-backend/manifests/${release.tag_name}`, {
-      headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json' },
-    });
-    check('backend image manifest published', alt.status === 200, `got ${manifest.status}/${alt.status}`);
+  const accept = 'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json';
+  for (const image of ['backend', 'frontend']) {
+    const repo = `badruprasanth8/resume-scan-${image}`;
+    // the pipeline tags images with the full tag (vX.Y.Z); try bare semver too for tolerance
+    let idx = null;
+    for (const ref of [release.tag_name, release.tag_name.replace(/^v/, '')]) {
+      const r = await fetch(`https://ghcr.io/v2/${repo}/manifests/${ref}`, { headers: { authorization: `Bearer ${token}`, accept } });
+      if (r.status === 200) { idx = await r.json(); break; }
+    }
+    check(`${image} image manifest published`, idx !== null, idx ? 'found' : 'no manifest for any tag form');
+    if (idx) {
+      const archs = (idx.manifests ?? []).map((m) => `${m.platform?.os}/${m.platform?.architecture}`);
+      check(`${image} image multi-arch (amd64+arm64)`, archs.includes('linux/amd64') && archs.includes('linux/arm64'), archs.join(', ') || 'single-arch');
+    }
   }
 } else {
   check('ghcr token obtainable', false, 'anonymous pull token failed');
