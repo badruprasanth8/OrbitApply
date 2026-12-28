@@ -1,0 +1,43 @@
+# Post-release validation — verifies the artifacts users actually download:
+# installers exist per platform with sane sizes, downloads serve real binaries,
+# ghcr images are multi-arch. Runs after every release publish and daily so a
+# silently-broken pipeline (or a yanked asset) surfaces within hours.
+name: Release validation
+
+on:
+  # releases are published by the release workflow's GITHUB_TOKEN, which
+  # suppresses release/tag triggers — workflow_run on its completion is the
+  # reliable signal instead
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to validate (default: latest)'
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate release artifacts
+        # no conclusion filter: a release run that failed after create-release
+        # published is precisely the case validation must catch and go red on.
+        # head_branch carries the tag name for tag-push runs, so reruns of an
+        # older release validate THAT release, not whatever is latest.
+        # head_branch flows through env, never inline — a crafted tag name
+        # must not become shell source
+        run: node scripts/release-smoke.mjs "$RELEASE_TAG"
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

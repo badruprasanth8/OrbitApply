@@ -53,6 +53,14 @@ jobs:
       - name: Production build (wasm + tsc + rsbuild)
         run: npm run build
 
+      - name: Black-box e2e against the production build
+        # the unit suite above runs before the build exists, so its SPA-serving
+        # scenarios self-skip; this pass reruns the e2e suite now that dist/ is
+        # real — the exact artifact the desktop app and hosted tenants ship
+        run: npx vitest run tests/e2e
+        env:
+          CI: 'true'
+
       - name: Dependency audit (informational)
         continue-on-error: true
         run: npm audit --audit-level=high

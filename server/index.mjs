@@ -2418,7 +2418,9 @@ if (invokedDirectly) {
   // that front it with real auth.
   const host = process.env.ORBIT_BIND_HOST || '127.0.0.1';
   const server = createApp().listen(port, host, () => {
-    console.log(`[resume-scan-api] listening on http://${host}:${port}`);
+    // address().port, not the env value: PORT=0 means ephemeral and the
+    // assigned port is what test harnesses and operators need to know
+    console.log(`[resume-scan-api] listening on http://${host}:${server.address().port}`);
   });
   let shuttingDown = false;
   const shutdown = (signal) => {
