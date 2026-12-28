@@ -54,3 +54,45 @@ describe('input validation (crash containment)', () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe('state value validation', () => {
+  it('rejects junk elements inside valid-shape arrays', async () => {
+    const res = await fetch(`${base}/api/state`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ applications: [null, 42, 'string'] }),
+    });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toMatch(/entries must be objects/);
+  });
+
+  it('clamps out-of-range automation numerics instead of storing them', async () => {
+    const res = await fetch(`${base}/api/state`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoApplyConfig: { parallelJobs: -5, maxApplications: 1e15, minMatchScore: 300 } }),
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.state.autoApplyConfig.parallelJobs).toBe(1);
+    expect(body.state.autoApplyConfig.maxApplications).toBe(500);
+    expect(body.state.autoApplyConfig.minMatchScore).toBe(100);
+  });
+
+  it('accepts valid entity arrays unchanged', async () => {
+    const res = await fetch(`${base}/api/state`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ applications: [{ id: 'valid-1', jobTitle: 'Engineer' }] }),
+    });
+    expect(res.status).toBe(200);
+  });
+});
+
+  it('preserves legitimate high lane counts (desktop supports up to 12)', async () => {
+    const res = await fetch(`${base}/api/state`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoApplyConfig: { parallelJobs: 11 } }),
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.state.autoApplyConfig.parallelJobs).toBe(11);
+  });
