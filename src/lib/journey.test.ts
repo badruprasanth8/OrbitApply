@@ -231,3 +231,14 @@ describe('cluster quality — review round 6', () => {
     expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'e1')?.title).toBe('Software Engineer');
   });
 });
+
+describe('cluster quality — review round 7', () => {
+  it('recruiting for engineers is object-position, not the role', () => {
+    const jobs = [{ id: 'o1', title: 'Technical Recruiter for Software Engineers', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'o1')?.title).toBe('Talent Acquisition Specialist');
+  });
+  it('selling to developers is object-position', () => {
+    const jobs = [{ id: 'o2', title: 'Sales Manager for Software Developers', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'o2')?.title).not.toBe('Software Engineer');
+  });
+});
