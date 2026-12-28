@@ -67,7 +67,7 @@ function VelocityChart({ applications }: { applications: ApplicationRecord[] }) 
     <div data-testid="kpi-velocity-chart">
       <div className="flex items-baseline gap-2 mb-2">
         <span className="text-xs font-semibold text-[#0F172A]">Application velocity</span>
-        <span className="text-[10px] font-mono text-[#475569]">{total} in 14 days · peak {bestDay.count} on {bestDay.label}</span>
+        <span className="text-[10px] font-mono text-[#475569]">{total === 0 ? 'no applications in the last 14 days yet' : `${total} in 14 days · peak ${bestDay.count} on ${bestDay.label}`}</span>
       </div>
       <div className="flex items-end gap-1 h-16">
         {series.map((s) => (

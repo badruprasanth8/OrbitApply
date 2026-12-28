@@ -1,6 +1,7 @@
 ﻿import { Play, Pause, Square, RefreshCcw, Cpu, MailCheck } from 'lucide-react';
 import { useState } from 'react';
 import { ProcessIcon } from './ProcessIcon';
+import { useHostedMode } from './HostedAccountMenu';
 import { OtpActionCard } from './OtpActionCard';
 import type {
   AccountItem,
@@ -84,7 +85,7 @@ export function AutoApplyPanel({
     action: { type: 'SUBMIT_CODE'; code: string } | { type: 'RESEND_OTP' } | { type: 'RESTART_STEP' }
   ) => Promise<{ ok: boolean; rejected?: boolean; reason?: string; error?: string }>;
 }) {
-
+  const hosted = useHostedMode();
   const [runFilter, setRunFilter] = useState<'active' | 'queued' | 'completed' | 'archived'>('active');
   const [showSandbox, setShowSandbox] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -231,8 +232,14 @@ export function AutoApplyPanel({
           </div>
         </div>
 
+        {hosted && (
+          <p className="text-[11px] text-[#64748B] leading-relaxed mb-3">
+            Your workspace runs on resume-scan cloud — parallelism is managed within your tenant's share of the hosted hardware, so machine telemetry and desktop capacity math don't apply here.
+          </p>
+        )}
         {systemResources ? (
           <>
+            {!hosted && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
               <div className="rounded-md bg-[#F1F3F5] p-3">
                 <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-1">CPU</div>
@@ -268,26 +275,35 @@ export function AutoApplyPanel({
                 <div className="font-mono text-[11px] text-[#475569] mt-1">{ramPct}% in use</div>
               </div>
             </div>
+            )}
 
-            <p className="font-mono text-[11px] leading-relaxed text-[#475569] mb-4">{rec?.rationale}</p>
+            {!hosted && <p className="font-mono text-[11px] leading-relaxed text-[#475569] mb-4">{rec?.rationale}</p>}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
               <div>
                 <div className="flex justify-between mb-1.5">
                   <label className="font-mono text-[11px] tracking-widest text-[#475569]">Applications at once</label>
-                  <span className="font-mono text-[11px] text-[#0052CC] tabular-nums">{config.parallelJobs} / max safe {maxSafe}</span>
+                  <span className="font-mono text-[11px] text-[#0052CC] tabular-nums">{effectiveLanes} / max safe {maxSafe}</span>
                 </div>
                 <div className="flex rounded-full bg-[#F1F3F5] p-1 w-fit">
-                  {[1, 2, 4].map((n) => (
-                    <button
-                      key={n}
-                      onClick={() => onConfigChange({ ...config, parallelJobs: Math.min(n, maxSafe) })}
-                      disabled={runState.running}
-                      className={`px-4 py-1.5 rounded-full font-mono text-xs tabular-nums transition-all disabled:opacity-40 ${
-                        config.parallelJobs === n ? 'bg-white text-[#0052CC] font-bold shadow-[0_1px_3px_rgba(16,24,40,0.10)]' : 'text-[#475569] hover:text-[#0F172A]'
-                      }`}
-                    >{n === 1 ? 'Gentle · 1' : n === 2 ? 'Balanced · 2' : 'Fast · 4'}</button>
-                  ))}
+                  {(() => {
+                    // presets capped by what the hardware safely supports — a 3-lane
+                    // machine offers Gentle/Balanced/Fast·3, never a dead or
+                    // dishonest choice.
+                    const lanes = [...new Set([1, 2, Math.min(4, maxSafe)].filter((n) => n <= maxSafe))];
+                    const labels = ['Gentle', 'Balanced', 'Fast'];
+                    return lanes.map((n, i) => (
+                      <button
+                        key={n}
+                        onClick={() => onConfigChange({ ...config, parallelJobs: n })}
+                        disabled={runState.running}
+                        className={`px-4 py-1.5 rounded-full font-mono text-xs tabular-nums transition-all disabled:opacity-40 ${
+                          effectiveLanes === n ? 'bg-white text-[#0052CC] font-bold shadow-[0_1px_3px_rgba(16,24,40,0.10)]' : 'text-[#475569] hover:text-[#0F172A]'
+                        }`}
+                      >{labels[i] ?? 'Fast'} · {n}</button>
+                    ));
+                  })()}
+                  {!hosted && (
                   <button
                     onClick={() => onConfigChange({ ...config, parallelJobs: rec?.recommended ?? 4 })}
                     disabled={runState.running}
@@ -300,9 +316,11 @@ export function AutoApplyPanel({
                   >
                     Auto{rec ? ` ·${rec.recommended}` : ''}
                   </button>
+                  )}
                 </div>
               </div>
               <div className="flex gap-2">
+                {!hosted && (
                 <button
                   onClick={() => onConfigChange({ ...config, parallelJobs: rec?.recommended ?? 4 })}
                   disabled={runState.running}
@@ -310,6 +328,7 @@ export function AutoApplyPanel({
                 >
                   Apply Recommended ({rec?.recommended ?? '?'} workers)
                 </button>
+                )}
                 <button
                   onClick={() => onConfigChange({ ...config, emailOtpGuard: !config.emailOtpGuard })}
                   disabled={runState.running}

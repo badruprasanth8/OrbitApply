@@ -614,7 +614,7 @@ export function WorkflowCommandHub({
               {selected === 'market-scan' && stepIdx === 0 && !scanSummary && (
                 <div className="space-y-2">
                   <p className="text-xs text-[#475569]">
-                    Targets: <span className="text-[#0F172A]">{profile.targetRoles.slice(0, 3).join(' · ') || 'Software Engineer'}</span> — scanning Workday, Greenhouse, Lever, LinkedIn Index, Direct ATS + live APIs.
+                    Targets: <span className="text-[#0F172A]">{(profile.targetRoles ?? []).slice(0, 3).join(' · ') || 'Software Engineer'}</span> — scanning Workday, Greenhouse, Lever, LinkedIn Index, Direct ATS + live APIs.
                   </p>
                   <button
                     onClick={() => { setStepIdx(1); void runMarketScan().then((r) => { if (r) { setStepIdx(3); setDoneSteps(4); } }); }}

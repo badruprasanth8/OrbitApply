@@ -18,6 +18,7 @@ import { SettingsPage } from './components/SettingsPage';
 import { PluginSetupModal } from './components/PluginSetupModal';
 import { NotificationBellCenter } from './components/NotificationBellCenter';
 import { ManagedQueueBanner } from './components/ManagedQueueBanner';
+import { ByokOnboarding } from './components/ByokOnboarding';
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette';
 import { WORKFLOW_SUMMARIES } from './components/WorkflowCommandHub';
 import type { ScannerStageCompositionProps } from './motion/ScannerStageComposition';
@@ -82,7 +83,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
   // deep-link initial mode — the docs portal's "Try in AI Editor →" buttons
   // open /?mode=ai-editor&cat=X&prompt=Y; captured once at module load
   const [mode, setMode] = useState<WorkspaceMode>(() =>
-    deepLink.mode && ['status', 'studio', 'ai-editor', 'market', 'autopilot', 'analytics', 'ailab'].includes(deepLink.mode)
+    deepLink.mode && ['status', 'studio', 'ai-editor', 'workflows', 'market', 'autopilot', 'analytics', 'ailab'].includes(deepLink.mode)
       ? (deepLink.mode as WorkspaceMode)
       : 'status',
 
@@ -107,6 +108,26 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
   const gateRef = useRef(false);
 
   const isDesktop = Boolean(window.orbitDesktop?.isDesktop);
+
+  // Reflect the workspace mode into the URL so a reload lands back on the same
+  // screen. The module-load capture in lib/deepLink reads it back before
+  // scrubbing; one-shot params (prompt/cat) are never rewritten, so their
+  // fire-once semantics are untouched. The param only exists while the
+  // candidate workspace is ACTIVE: resolvePersona treats any mode link as
+  // candidate, so a stale param written before switching to Hiring would
+  // override the remembered employer choice on the next reload.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!active) {
+      if (!params.has('mode')) return;
+      params.delete('mode');
+    } else {
+      if (params.get('mode') === mode) return;
+      params.set('mode', mode);
+    }
+    const rest = params.toString();
+    window.history.replaceState({}, '', rest ? `${window.location.pathname}?${rest}` : window.location.pathname);
+  }, [mode, active]);
 
   const notify = useCallback((message: string, action?: { label: string; run: () => void }) => {
     const id = ++toastId;
@@ -629,6 +650,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
         )}
 
         <ManagedQueueBanner onOpenAiSettings={() => { setSettingsDeepLink('ai'); setMode('ailab'); }} />
+        <ByokOnboarding onOpenAiSettings={() => { setSettingsDeepLink('ai'); setMode('ailab'); }} />
 
         <div className="flex-1 min-h-0 flex">
           {/* Fixed left vertical icon rail — 88px, flush */}

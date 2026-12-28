@@ -18,6 +18,7 @@ import type {
 import { analyzeResume, generateTailoredCoverNote, getWasmEngineState, scoreJobsWithWasm } from '../wasm/engine';
 import { scanJobs, fetchSystemResources, startDurableWorkflow, sendOtpAction, fetchDurableWorkflows } from '../lib/api';
 import { importResumeFile } from '../lib/resumeImport';
+import { useHostedMode } from './HostedAccountMenu';
 import { ProfileStage, type ProfileTabOps } from './ProfileStage';
 import { OrbitAiChatTab } from './OrbitAiChatTab';
 import { WorkflowCommandHub } from './WorkflowCommandHub';
@@ -97,6 +98,7 @@ export function ScannerWorkspace({
   onGetPlugin?: () => void;
   onConfigureAi?: () => void;
 }) {
+  const hosted = useHostedMode();
   const [jobs, setJobs] = useState<JobListing[]>(() => {
     // Jobs survive backend/browser restarts — scans and .hbs imports are real user work.
     try {
@@ -752,7 +754,7 @@ export function ScannerWorkspace({
             </p>
             <ol className="mt-5 w-full max-w-[400px] space-y-2.5 text-left">
               {[
-                ['1', 'Upload your resume', 'PDF, DOCX, or TXT — extraction runs locally, nothing leaves your machine'],
+                ['1', 'Upload your resume', hosted ? 'PDF, DOCX, or TXT — extraction runs inside your private cloud workspace, never shared with other tenants' : 'PDF, DOCX, or TXT — extraction runs locally, nothing leaves your machine'],
                 ['2', 'Review your ATS readiness', 'See exactly what automated screening will miss and how to fix it'],
                 ['3', 'Tailor to each job', 'Evidence-bound rewrites — the AI can never invent experience you don\'t have'],
                 ['4', 'Track every application', 'Stages, follow-ups and interview prep in one place'],

@@ -543,15 +543,78 @@ export function createApp() {
       return res.status(400).json({ ok: false, error: 'Body must be an object' });
     }
     const state = loadState();
-    for (const key of ['accounts', 'profile', 'applications', 'autoApplyConfig', 'profiles', 'activeProfileId', 'outreach', 'interviewFeedback']) {
+    // Shape-check the whitelisted keys: the UI relies on these types (accounts
+    // is mapped over, applications iterated), so a client bug or crafted write
+    // storing a string where an array is expected corrupts the workspace until
+    // reset. Reject the write honestly instead of persisting corruption.
+    const shapes = {
+      accounts: 'array', applications: 'array', profiles: 'array', outreach: 'array', interviewFeedback: 'array',
+      profile: 'object-or-null', autoApplyConfig: 'object-or-null', activeProfileId: 'string-or-null',
+    };
+    for (const key of Object.keys(shapes)) {
+      if (!(key in body)) continue;
+      const value = body[key];
+      const shape = shapes[key];
+      const valid =
+        (shape === 'array' && Array.isArray(value)) ||
+        (shape === 'object-or-null' && (value === null || (typeof value === 'object' && !Array.isArray(value)))) ||
+        (shape === 'string-or-null' && (value === null || typeof value === 'string'));
+      if (!valid) {
+        return res.status(400).json({ ok: false, code: 'invalid', error: `${key} has the wrong shape — write rejected, existing state untouched` });
+      }
+      // Element-level validation: a correctly-typed array of junk entries
+      // (nulls, numbers, strings) passes the shape check but crashes the UI
+      // the moment it maps over them — one bad write bricks the workspace
+      // until reset. Entity collections must contain plain objects.
+      if (shape === 'array' && valid && value.some((entry) => entry === null || typeof entry !== 'object' || Array.isArray(entry))) {
+        return res.status(400).json({ ok: false, code: 'invalid', error: `${key} entries must be objects — write rejected, existing state untouched` });
+      }
+    }
+    // Range validation on numeric automation config: negative lane counts and
+    // absurd caps are accepted by the JSON shape check but corrupt the
+    // scheduler's math downstream. Clamp honestly within the product's
+    // documented envelope rather than rejecting — the write still succeeds.
+    if (body.autoApplyConfig && typeof body.autoApplyConfig === 'object' && !Array.isArray(body.autoApplyConfig)) {
+      const cfg = body.autoApplyConfig;
+      const clampInt = (v, lo, hi, fallback) => {
+        const n = Number(v);
+        if (!Number.isFinite(n)) return fallback;
+        return Math.min(hi, Math.max(lo, Math.round(n)));
+      };
+      if ('parallelJobs' in cfg) cfg.parallelJobs = clampInt(cfg.parallelJobs, 1, 12, 2);
+      if ('maxApplications' in cfg) cfg.maxApplications = clampInt(cfg.maxApplications, 1, 500, 25);
+      if ('delayMs' in cfg) cfg.delayMs = clampInt(cfg.delayMs, 0, 60000, 2000);
+      if ('minMatchScore' in cfg) cfg.minMatchScore = clampInt(cfg.minMatchScore, 0, 100, 0);
+    }
+    for (const key of Object.keys(shapes)) {
       if (key in body) state[key] = body[key];
+    }
+    // Storage ceiling: state is persisted as one JSON document per tenant, and
+    // in hosted mode every tenant shares the host disk — unbounded growth by a
+    // single account (base64 blobs in profile fields, runaway application
+    // lists) can fill the disk and corrupt every co-located tenant. 8 MB of
+    // serialized state is far past any real job-search workflow.
+    const serialized = JSON.stringify(state);
+    if (serialized.length > 8 * 1024 * 1024) {
+      return res.status(413).json({ ok: false, code: 'quota-exceeded', error: 'workspace storage is full (8 MB) — remove old applications or large attachments before saving more' });
     }
     saveState(state);
     res.json({ ok: true, state });
   });
 
   app.post('/api/jobs/scan', async (req, res) => {
-    const body = req.body || {};
+    // Express does not catch async handler errors — an unhandled rejection here
+    // kills the whole process, and in hosted mode one malformed request is a
+    // remote kill switch for the tenant. Validate the input shape honestly and
+    // contain any downstream failure to the request that caused it.
+    try {
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    if (body.targetRoles != null && (!Array.isArray(body.targetRoles) || body.targetRoles.some((r) => typeof r !== 'string'))) {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'targetRoles must be an array of strings' });
+    }
+    if (body.skills != null && (!Array.isArray(body.skills) || body.skills.some((s) => typeof s !== 'string'))) {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'skills must be an array of strings' });
+    }
     const sourcesScanned = [];
     const allJobs = [];
     let liveApiCount = 0;
@@ -585,6 +648,12 @@ export function createApp() {
       sourcesScanned,
       scannedAt: new Date().toISOString(),
     });
+    } catch (err) {
+      console.error('[api] jobs/scan failed:', err instanceof Error ? err.stack ?? err.message : err);
+      if (!res.headersSent) {
+        res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'scan failed' });
+      }
+    }
   });
 
   function withHumanInputMemory(profile) {
@@ -1633,8 +1702,10 @@ export function createApp() {
   });
 
   app.get('/api/services/status', async (req, res) => {
+    try {
     const { config } = loadPlatformConfig();
     const probe = async (url, timeoutMs = 2500) => {
+      if (typeof url !== 'string' || !url) return { ok: false, status: 0, error: 'service url is not configured' };
       const controller = new AbortController();
       const t = setTimeout(() => controller.abort(), timeoutMs);
       try {
@@ -1650,6 +1721,7 @@ export function createApp() {
     const backendUrl = process.env.RESUMESCAN_BACKEND_URL || config.services.backend_url;
     const modelServerUrl = process.env.RESUMESCAN_MODEL_SERVER_URL || config.services.model_server_url;
     const probeModelServer = async () => {
+      if (typeof modelServerUrl !== 'string' || !modelServerUrl) return { ok: false, status: 0, error: 'model server url is not configured' };
       // Ollama has no /health route; /api/version is its lightweight health surface.
       const version = await probe(modelServerUrl.replace(/\/$/, '') + '/api/version');
       return version.ok ? version : probe(modelServerUrl.replace(/\/$/, '') + '/health');
@@ -1674,11 +1746,18 @@ export function createApp() {
       automation: config.automation,
       edition: config.platform.edition,
     });
+    } catch (err) {
+      if (!res.headersSent) res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'services probe failed' });
+    }
   });
 
   app.post('/api/ai/form-mapper/warmup', async (req, res) => {
-    const status = await warmupHfModel();
-    res.json({ ok: status === 'ready', formAi: getFormAiStatus() });
+    try {
+      const status = await warmupHfModel();
+      res.json({ ok: status === 'ready', formAi: getFormAiStatus() });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'warmup failed' });
+    }
   });
 
   app.post('/api/ai/form-mapper/analyze', async (req, res) => {
@@ -1698,8 +1777,12 @@ export function createApp() {
   });
 
   app.post('/api/temp-email/create', async (req, res) => {
-    const inbox = await createTempEmail({ sandbox: req.body?.sandbox === true });
-    res.json({ ok: true, ...inbox });
+    try {
+      const inbox = await createTempEmail({ sandbox: req.body?.sandbox === true });
+      res.json({ ok: true, ...inbox });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'temp email provider unreachable' });
+    }
   });
 
   app.get('/api/temp-email', (req, res) => {
@@ -1707,16 +1790,20 @@ export function createApp() {
   });
 
   app.get('/api/temp-email/:id/messages', async (req, res) => {
-    const scope = {
-      senderDomain: req.query.senderDomain,
-      portalKeyword: req.query.portalKeyword,
-      companyKeyword: req.query.companyKeyword,
-      notBefore: req.query.notBefore,
-    };
-    Object.keys(scope).forEach((key) => scope[key] == null && delete scope[key]);
-    const result = await listTempEmailMessages(req.params.id, scope);
-    if (result.error) return res.status(404).json({ ok: false, error: result.error });
-    res.json({ ok: true, ...result });
+    try {
+      const scope = {
+        senderDomain: req.query.senderDomain,
+        portalKeyword: req.query.portalKeyword,
+        companyKeyword: req.query.companyKeyword,
+        notBefore: req.query.notBefore,
+      };
+      Object.keys(scope).forEach((key) => scope[key] == null && delete scope[key]);
+      const result = await listTempEmailMessages(req.params.id, scope);
+      if (result.error) return res.status(404).json({ ok: false, error: result.error });
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'temp email provider unreachable' });
+    }
   });
 
   app.get('/api/test-ats/catalog', (req, res) => {
@@ -1866,14 +1953,18 @@ export function createApp() {
   }));
 
   app.post('/api/graph/evidence', async (req, res) => {
-    const result = await storeHumanInputAnswers(req.body ?? {}, { source: 'graph-evidence-endpoint' });
-    if (!result.ok) return res.status(400).json(result);
-    res.json({
-      ok: true,
-      memoryKeys: result.memoryKeys,
-      evidenceNotes: result.evidenceNotes,
-      humanInputMemory: result.humanInputMemory,
-    });
+    try {
+      const result = await storeHumanInputAnswers(req.body ?? {}, { source: 'graph-evidence-endpoint' });
+      if (!result.ok) return res.status(400).json(result);
+      res.json({
+        ok: true,
+        memoryKeys: result.memoryKeys,
+        evidenceNotes: result.evidenceNotes,
+        humanInputMemory: result.humanInputMemory,
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'evidence store failed' });
+    }
   });
 
   // ---- ATS credential vault (Gap-Closer 1) ----
@@ -2436,4 +2527,15 @@ if (invokedDirectly) {
   };
   process.once('SIGTERM', () => shutdown('SIGTERM'));
   process.once('SIGINT', () => shutdown('SIGINT'));
+
+  // Last-line containment: Express does not catch errors thrown inside async
+  // route handlers — they surface as unhandled rejections, and node's default
+  // is to kill the process. In hosted mode that turns any one crafted or
+  // unlucky request into a full tenant outage (proven in production with a
+  // malformed scan body). Route-level validation is the real fix and exists on
+  // the hot paths; this net keeps the process alive for the paths that don't
+  // have it yet, loudly, so the failure is one failed request — not downtime.
+  process.on('unhandledRejection', (err) => {
+    console.error('[api] CONTAINED unhandled rejection — a route threw outside its error handling:', err instanceof Error ? err.stack ?? err.message : err);
+  });
 }
