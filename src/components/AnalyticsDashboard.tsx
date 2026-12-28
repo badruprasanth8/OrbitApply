@@ -205,7 +205,14 @@ export function AnalyticsDashboard({
   profile: ResumeProfile;
 }) {
   const overrides = useMemo(() => readStageOverrides(), []);
-  const matchedCount = jobs.filter((j) => j.status !== 'applied' && j.status !== 'skipped').length + applications.length;
+  // funnel semantics: a job that produced an application is counted once via
+  // the application — counting it in the in-flight set too double-counted it,
+  // which is how matched could exceed scanned (61 > 60 in the validation
+  // sweep). applications whose job entry is gone (or never existed — manual
+  // entries) still count once via the application itself.
+  const appliedJobIds = new Set(applications.map((a) => a.jobId));
+  const inFlight = jobs.filter((j) => j.status !== 'applied' && j.status !== 'skipped' && !appliedJobIds.has(j.id)).length;
+  const matchedCount = inFlight + applications.length;
   const metrics = useMemo(
     () => computeFunnelMetrics(scannedCount || jobs.length, matchedCount, applications, overrides, atsBefore, atsAfter),
     [scannedCount, jobs.length, matchedCount, applications, overrides, atsBefore, atsAfter]
