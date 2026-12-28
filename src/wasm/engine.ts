@@ -250,10 +250,14 @@ export function analyzeResume(profile: ResumeProfile): ResumeAnalysis {
   if ((contactMask & 1) === 0) improvements.push('Add a contact email');
   if ((contactMask & 4) === 0) improvements.push('Add a LinkedIn or portfolio URL');
 
+  // Scanning without a target role queries every job source with an empty
+  // focus — the result set is noise the match scorer then ranks as if it were
+  // signal. Block readiness until at least one role is named.
   const readyToScan = Boolean(
     profile.fullName.trim() &&
     profile.headline.trim() &&
     profile.skills.length >= 3 &&
+    profile.targetRoles.length >= 1 &&
     (profile.summary.trim() || profile.experience.length > 0)
   );
 

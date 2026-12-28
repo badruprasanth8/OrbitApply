@@ -283,14 +283,15 @@ export function AutoApplyPanel({
               <div>
                 <div className="flex justify-between mb-1.5">
                   <label className="font-mono text-[11px] tracking-widest text-[#475569]">Applications at once</label>
-                  <span className="font-mono text-[11px] text-[#0052CC] tabular-nums">{config.parallelJobs} / max safe {maxSafe}</span>
+                  <span className="font-mono text-[11px] text-[#0052CC] tabular-nums">{effectiveLanes} / max safe {maxSafe}</span>
                 </div>
                 <div className="flex rounded-full bg-[#F1F3F5] p-1 w-fit">
                   {[1, 2, 4].map((n) => (
                     <button
                       key={n}
                       onClick={() => onConfigChange({ ...config, parallelJobs: Math.min(n, maxSafe) })}
-                      disabled={runState.running}
+                      disabled={runState.running || n > maxSafe}
+                      title={n > maxSafe ? `this hardware safely supports ${maxSafe} lane${maxSafe === 1 ? '' : 's'} at once` : undefined}
                       className={`px-4 py-1.5 rounded-full font-mono text-xs tabular-nums transition-all disabled:opacity-40 ${
                         config.parallelJobs === n ? 'bg-white text-[#0052CC] font-bold shadow-[0_1px_3px_rgba(16,24,40,0.10)]' : 'text-[#475569] hover:text-[#0F172A]'
                       }`}
