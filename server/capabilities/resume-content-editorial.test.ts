@@ -463,3 +463,27 @@ describe('round-4 protection clauses', () => {
     expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(true);
   });
 });
+
+describe('round-5 routing precision', () => {
+  it('bullet tighten requests do not trigger page autofit', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('tighten my experience bullets, not my summary') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(false);
+    expect(calls.some((c) => c.tool === 'polish_bullets_grounded')).toBe(true);
+  });
+  it('protection of one aspect does not cancel the edit instruction', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('leave my summary heading alone and make my summary shorter') ?? [];
+    expect(calls.some((c) => c.tool === 'update_summary' && c.args?.tighten)).toBe(true);
+  });
+  it('generative experience emphasis escapes deterministic polish', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('improve my experience to emphasize leadership, not my summary') ?? [];
+    expect(calls.some((c) => c.tool === 'polish_bullets_grounded')).toBe(false);
+  });
+  it('plain polish requests still route deterministically', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('polish my bullets') ?? [];
+    expect(calls.some((c) => c.tool === 'polish_bullets_grounded')).toBe(true);
+  });
+});

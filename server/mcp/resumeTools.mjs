@@ -555,21 +555,26 @@ export function routeLocalCommand(message) {
   // summary' or 'leave my summary alone', the summary is EXCLUDED — routing
   // on the bare keyword edits exactly what the user protected. Every
   // summary-targeting decision below derives from the unprotected remainder.
-  const mUnprotected = m.replace(/(?:not|without\s+touching|leave|except|excluding|don'?t\s+touch)\s+(?:my\s+|the\s+)?summary\w*[^.,;]*/gi, '');
+  const mUnprotected = m.replace(/(?:not|without\s+touching|leave|except|excluding|don'?t\s+touch)\s+(?:my\s+|the\s+)?summary\w*[^.,;]*?(?=\s+and\s+(?:make|tighten|shorten|rewrite|improve|polish|fit|emphasi[sz]e)|[.,;]|$)/gi, '');
   const summaryTargeted = /summary/.test(mUnprotected);
   const explicitPageIntent = /fit.*(one|1).*page|single[- ]page|too long|overflow|page fit|one page/.test(m);
   // 'my summary is too long' is a content complaint, not a layout one —
   // when the summary is the subject and no layout words appear, resizing
   // the page would answer a question nobody asked
   const summaryIsTheSubject = summaryTargeted && !/page|fit|column|layout|margin/.test(m);
-  if (!summaryIsTheSubject && (explicitPageIntent || (!summaryTargeted && /tighten/.test(m)))) {
+  // bare 'tighten' binds to content when content targets are present —
+  // 'tighten my experience bullets' is an editorial request, not a layout one
+  const contentTargeted = summaryTargeted || /bullet|experience|highlight/.test(mUnprotected);
+  if (!summaryIsTheSubject && (explicitPageIntent || (!contentTargeted && /tighten/.test(m)))) {
     calls.push({ tool: 'autofit_single_page', args: {} });
   }
   // bullets — suppressed for generative summary rewrites: 'improve my summary
   // to emphasize X' otherwise polishes experience bullets (which the user did
   // not ask for) while the fallback that could do the real work never runs
+  const changeIntentTextEarly = m.replace(/(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)[^.,;]*?(?=\s+and\s+(?:emphasi[sz]e|oriented|centered|highlight)|[.,;]|$)/gi, '');
+  const generativeIntentForBullets = /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(changeIntentTextEarly);
   const generativeSummaryRewrite = summaryTargeted && /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(m.replace(/(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)[^.,;]*?(?=\s+and\s+(?:emphasi[sz]e|oriented|centered|highlight)|[.,;]|$)/gi, ''));
-  if (!generativeSummaryRewrite && /polish|improve|tighten.*bullet|bullet/.test(m) && !/tighten.*page/.test(m)) {
+  if (!generativeSummaryRewrite && !generativeIntentForBullets && /polish|improve|tighten.*bullet|bullet/.test(m) && !/tighten.*page/.test(m)) {
     if (/polish|improve|bullet/.test(m)) calls.push({ tool: 'polish_bullets_grounded', args: {} });
   }
   // photo
