@@ -1,6 +1,7 @@
 ﻿import { Play, Pause, Square, RefreshCcw, Cpu, MailCheck } from 'lucide-react';
 import { useState } from 'react';
 import { ProcessIcon } from './ProcessIcon';
+import { useHostedMode } from './HostedAccountMenu';
 import { OtpActionCard } from './OtpActionCard';
 import type {
   AccountItem,
@@ -84,7 +85,7 @@ export function AutoApplyPanel({
     action: { type: 'SUBMIT_CODE'; code: string } | { type: 'RESEND_OTP' } | { type: 'RESTART_STEP' }
   ) => Promise<{ ok: boolean; rejected?: boolean; reason?: string; error?: string }>;
 }) {
-
+  const hosted = useHostedMode();
   const [runFilter, setRunFilter] = useState<'active' | 'queued' | 'completed' | 'archived'>('active');
   const [showSandbox, setShowSandbox] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -231,8 +232,14 @@ export function AutoApplyPanel({
           </div>
         </div>
 
+        {hosted && (
+          <p className="text-[11px] text-[#64748B] leading-relaxed mb-3">
+            Your workspace runs on resume-scan cloud — parallelism is managed within your tenant's share of the hosted hardware, so machine telemetry and desktop capacity math don't apply here.
+          </p>
+        )}
         {systemResources ? (
           <>
+            {!hosted && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
               <div className="rounded-md bg-[#F1F3F5] p-3">
                 <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-1">CPU</div>
@@ -268,8 +275,9 @@ export function AutoApplyPanel({
                 <div className="font-mono text-[11px] text-[#475569] mt-1">{ramPct}% in use</div>
               </div>
             </div>
+            )}
 
-            <p className="font-mono text-[11px] leading-relaxed text-[#475569] mb-4">{rec?.rationale}</p>
+            {!hosted && <p className="font-mono text-[11px] leading-relaxed text-[#475569] mb-4">{rec?.rationale}</p>}
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
               <div>
@@ -288,6 +296,7 @@ export function AutoApplyPanel({
                       }`}
                     >{n === 1 ? 'Gentle · 1' : n === 2 ? 'Balanced · 2' : 'Fast · 4'}</button>
                   ))}
+                  {!hosted && (
                   <button
                     onClick={() => onConfigChange({ ...config, parallelJobs: rec?.recommended ?? 4 })}
                     disabled={runState.running}
@@ -300,9 +309,11 @@ export function AutoApplyPanel({
                   >
                     Auto{rec ? ` ·${rec.recommended}` : ''}
                   </button>
+                  )}
                 </div>
               </div>
               <div className="flex gap-2">
+                {!hosted && (
                 <button
                   onClick={() => onConfigChange({ ...config, parallelJobs: rec?.recommended ?? 4 })}
                   disabled={runState.running}
@@ -310,6 +321,7 @@ export function AutoApplyPanel({
                 >
                   Apply Recommended ({rec?.recommended ?? '?'} workers)
                 </button>
+                )}
                 <button
                   onClick={() => onConfigChange({ ...config, emailOtpGuard: !config.emailOtpGuard })}
                   disabled={runState.running}

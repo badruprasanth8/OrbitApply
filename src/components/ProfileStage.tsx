@@ -263,9 +263,17 @@ export function ProfileStage({
   const profileGraph = useMemo(() => buildProfileKnowledgeGraph(profile, activeProfileId, 'Active Profile'), [profile, activeProfileId]);
   const setDesign = (d: ResumeDesignConfig) => set({ design: d });
 
+  const [importing, setImporting] = useState(false);
+  const [importSeconds, setImportSeconds] = useState(0);
+
   const importFile = async (file: File) => {
     // pdfjs extraction for binary PDFs (file.text() on a PDF yields garbage),
-    // then hybrid extraction: local model when connected, deterministic always
+    // then hybrid extraction: local model when connected, deterministic always.
+    // the hosted shared-model queue can hold this for a minute-plus — without
+    // visible progress the import looks dead and users retry or leave.
+    setImporting(true);
+    setImportSeconds(0);
+    const timer = setInterval(() => setImportSeconds((n) => n + 1), 1000);
     try {
       const { parsed, engine, warnings } = await importResumeFile(file, profile);
       setHistory((h) => h.push(parsed));
@@ -274,6 +282,9 @@ export function ProfileStage({
       notify(`Imported resume from ${file.name}${engine === 'llm' ? ' — AI-assisted extraction' : ''}${warningNote}`);
     } catch (err) {
       notify(err instanceof Error && err.message.length > 8 ? err.message : 'Could not import that resume — try a plain-text export');
+    } finally {
+      clearInterval(timer);
+      setImporting(false);
     }
   };
 
@@ -633,7 +644,7 @@ export function ProfileStage({
                 <button aria-label="Close profile actions" className="fixed inset-0 z-[30] cursor-default" onClick={() => setActionsOpen(false)} />
                 <div className="absolute right-0 top-full mt-1 z-[31] w-48 surface-card p-1.5 space-y-0.5">
                   {([
-                    { icon: <Upload size={12} />, label: 'Import resume', run: () => fileRef.current?.click() },
+                    { icon: <Upload size={12} />, label: importing ? `Importing… ${importSeconds}s (AI structuring can take a minute on the free tier)` : 'Import resume', run: () => fileRef.current?.click() },
                     { icon: <Sparkles size={12} />, label: 'Load demo profile', run: () => { onChangeProfile({ ...DEMO_PROFILE }); notify('Demo profile loaded'); } },
                     { icon: <RefreshCcw size={12} />, label: 'Pull from accounts', run: pullFromAccounts },
                     { icon: <RotateCcw size={12} />, label: 'Reset profile', run: () => { onChangeProfile({ ...EMPTY_PROFILE }); notify('Profile reset'); } },
