@@ -51,12 +51,33 @@ function lsSave(state: WorkspaceState): void {
   }
 }
 
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string | undefined,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
     headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
   });
-  if (!res.ok) throw new Error(`API ${res.status}`);
+  if (!res.ok) {
+    // Error bodies carry { code, error } — surface them so callers can tell a
+    // definitive server rejection (quota, validation) from a network failure.
+    let code: string | undefined;
+    let message = `API ${res.status}`;
+    try {
+      const body = await res.json();
+      if (body?.code) code = String(body.code);
+      if (body?.error) message = String(body.error);
+    } catch { /* non-json error body */ }
+    throw new ApiError(res.status, code, message);
+  }
   return (await res.json()) as T;
 }
 
@@ -96,7 +117,12 @@ export async function putState(state: WorkspaceState): Promise<'api' | 'local'> 
   try {
     await req('/api/state', { method: 'PUT', body: JSON.stringify(stamped) });
     return 'api';
-  } catch {
+  } catch (err) {
+    // A definitive server rejection is NOT a connectivity failure: the server
+    // will never accept this payload, so pretending the local fallback is a
+    // successful save is a lie — backup imports then report success and reload
+    // into the old workspace. Surface it and let the caller be honest.
+    if (err instanceof ApiError && err.status === 413) throw err;
     return 'local';
   }
 }

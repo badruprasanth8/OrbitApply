@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
-import { beginImportLock, clearImportLock, getState, putState } from '../lib/api';
+import { ApiError, beginImportLock, clearImportLock, getState, putState } from '../lib/api';
 
 /**
  * Export/import all locally saved profiles, applications and settings as one JSON file.
@@ -68,9 +68,16 @@ export function ProfilePortabilityCard({ notify }: { notify: (message: string) =
       });
       notify('Backup imported — reloading');
       window.setTimeout(() => window.location.reload(), 900);
-    } catch {
+    } catch (err) {
       clearImportLock();
-      notify('Import failed — invalid JSON file');
+      // A quota rejection means the server refused the backup outright — say so
+      // honestly instead of the generic invalid-file message (or worse, the
+      // false success the silent local fallback used to produce).
+      if (err instanceof ApiError && err.status === 413) {
+        notify(`Import rejected — ${err.message}`);
+      } else {
+        notify('Import failed — invalid JSON file');
+      }
     } finally {
       setBusy(false);
     }
