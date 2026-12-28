@@ -229,10 +229,16 @@ export class ServiceManager {
     } catch { /* best effort */ }
   }
 
-  /** Effective backend base URL — default or user override. */
+  /**
+   * Effective backend base URL. When a portsFile is in play the file is the
+   * single source of truth and null means the app default 4177 — the dep
+   * string may carry a boot-time override baked in, so it is never trusted
+   * for the port in that mode.
+   */
   backendUrl() {
-    if (!this._backendPort) return this.deps.backendBaseUrl;
-    return this.deps.backendBaseUrl.replace(/:\d+$/, `:${this._backendPort}`);
+    if (!this.deps.portsFile && !this._backendPort) return this.deps.backendBaseUrl;
+    const port = this._backendPort ?? 4177;
+    return this.deps.backendBaseUrl.replace(/:\d+$/, `:${port}`);
   }
 
   /**

@@ -280,6 +280,11 @@ app.whenReady().then(async () => {
     getMainWindow: () => mainWindow,
     openDashboard,
     openDesignStudio,
+    onPortChanged: (baseUrl) => {
+      if (mainWindow && !mainWindow.isDestroyed() && !isDev) {
+        mainWindow.loadURL(baseUrl).catch(() => {});
+      }
+    },
     dataDir: path.join(app.getPath('userData'), 'orbit-data'),
     onQuit: quitResumeScan,
   });

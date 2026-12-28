@@ -60,12 +60,25 @@ async function refreshConnection() {
   return false;
 }
 
+// prefill the backend address from storage so a custom-port user edits, not types
+(async () => {
+  const input = $('backendInput');
+  if (input) input.value = await getBackend();
+})();
+
 $('pairBtn').addEventListener('click', async () => {
   const code = $('codeInput').value.trim().toUpperCase();
   if (code.length !== 6) { $('pairError').textContent = 'Enter the 6-character code from Settings'; return; }
+  // honor a user-edited backend address before attempting the pair — with a
+  // customized desktop port the default 4177 can never answer
+  const typed = ($('backendInput')?.value ?? '').trim().replace(/\/+$/, '');
+  if (typed && /^https?:\/\//.test(typed)) {
+    await chrome.storage.local.set({ orbitBackendUrl: typed });
+  }
   const res = await api('/api/extension/pair', { method: 'POST', auth: false, body: { code, deviceName: 'chrome-sidepanel' } });
   if (res.ok && res.token) {
-    await chrome.storage.local.set({ orbitToken: res.token });
+    // remember the address that actually worked — every later request follows it
+    await chrome.storage.local.set({ orbitToken: res.token, orbitBackendUrl: await getBackend() });
     $('pairError').textContent = '';
     refreshConnection();
     bootstrap();

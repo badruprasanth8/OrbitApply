@@ -626,3 +626,31 @@ describe('configurable backend port', () => {
     expect(restarts).toBe(1);
   });
 });
+
+describe('port override edge cases (review round 1)', () => {
+  it('clearing the override returns to 4177 even when booted with an override baked into deps', async () => {
+    // reproduces the launch-with-saved-override path: main.cjs constructs
+    // backendBaseUrl from the persisted port, so the dep string itself
+    // carries a non-default port
+    const dir = mkdtempSync(join(tmpdir(), 'rs-port-test-'));
+    const portsFile = join(dir, 'ports.json');
+    writeFileSync(portsFile, JSON.stringify({ backendPort: 4299 }));
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: okFetch({}),
+      backendBaseUrl: 'http://127.0.0.1:4299', // baked at boot
+      portsFile,
+    });
+    expect(mgr.backendUrl()).toBe('http://127.0.0.1:4299'); // persisted override wins
+    await mgr.setBackendPort(null); // user clears the override
+    expect(mgr.backendUrl()).toBe('http://127.0.0.1:4177'); // default, not the boot-time dep port
+  });
+  it('without a portsFile the dep base URL is respected as-is', async () => {
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: okFetch({}),
+      backendBaseUrl: 'http://127.0.0.1:9090',
+    });
+    expect(mgr.backendUrl()).toBe('http://127.0.0.1:9090');
+  });
+});
