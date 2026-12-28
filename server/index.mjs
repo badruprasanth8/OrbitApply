@@ -1633,8 +1633,10 @@ export function createApp() {
   });
 
   app.get('/api/services/status', async (req, res) => {
+    try {
     const { config } = loadPlatformConfig();
     const probe = async (url, timeoutMs = 2500) => {
+      if (typeof url !== 'string' || !url) return { ok: false, status: 0, error: 'service url is not configured' };
       const controller = new AbortController();
       const t = setTimeout(() => controller.abort(), timeoutMs);
       try {
@@ -1650,6 +1652,7 @@ export function createApp() {
     const backendUrl = process.env.RESUMESCAN_BACKEND_URL || config.services.backend_url;
     const modelServerUrl = process.env.RESUMESCAN_MODEL_SERVER_URL || config.services.model_server_url;
     const probeModelServer = async () => {
+      if (typeof modelServerUrl !== 'string' || !modelServerUrl) return { ok: false, status: 0, error: 'model server url is not configured' };
       // Ollama has no /health route; /api/version is its lightweight health surface.
       const version = await probe(modelServerUrl.replace(/\/$/, '') + '/api/version');
       return version.ok ? version : probe(modelServerUrl.replace(/\/$/, '') + '/health');
@@ -1674,11 +1677,18 @@ export function createApp() {
       automation: config.automation,
       edition: config.platform.edition,
     });
+    } catch (err) {
+      if (!res.headersSent) res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'services probe failed' });
+    }
   });
 
   app.post('/api/ai/form-mapper/warmup', async (req, res) => {
-    const status = await warmupHfModel();
-    res.json({ ok: status === 'ready', formAi: getFormAiStatus() });
+    try {
+      const status = await warmupHfModel();
+      res.json({ ok: status === 'ready', formAi: getFormAiStatus() });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'warmup failed' });
+    }
   });
 
   app.post('/api/ai/form-mapper/analyze', async (req, res) => {
