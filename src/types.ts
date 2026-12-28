@@ -228,6 +228,41 @@ export interface ApplicationRecord {
 
 export type ScannerStage = 'profile' | 'scanning' | 'results' | 'auto-applying';
 
+// ——— volume-search entities (inspired by real 10k-application journeys) ———
+// the highest-conversion channel in high-volume searches is warm/cold outreach,
+// and it lives or dies on follow-up discipline — which no tracker on the market
+// handles. These entities persist through the generic /api/state sync.
+
+export type OutreachChannel = 'cold-email' | 'linkedin-dm' | 'loom' | 'referral' | 'other';
+export type OutreachStatus = 'sent' | 'followed-up' | 'replied' | 'converted' | 'dead';
+
+export interface OutreachContact {
+  id: string;
+  name: string;
+  role: string;
+  company: string;
+  channel: OutreachChannel;
+  contactInfo: string;
+  sentAt: string;
+  followUpAt: string;
+  status: OutreachStatus;
+  notes: string;
+  applicationId?: string;
+}
+
+export type InterviewRoundType = 'phone-screen' | 'dsa' | 'system-design' | 'hiring-manager' | 'culture' | 'take-home' | 'other';
+
+export interface InterviewFeedback {
+  id: string;
+  applicationId: string;
+  company: string;
+  round: number;
+  roundType: InterviewRoundType;
+  outcome: 'passed' | 'failed' | 'pending';
+  notes: string;
+  createdAt: string;
+}
+
 export interface NamedProfile {
   id: string;
   tabName: string;
