@@ -264,6 +264,9 @@ function createJsonBackend() {
       if (idx >= 0) rows[idx] = row; else rows.push(row);
       writeJson(SNAPSHOTS_FILE, rows);
     },
+    purgeSnapshots() {
+      writeJson(SNAPSHOTS_FILE, []);
+    },
     getSnapshot(applicationId) {
       return readJson(SNAPSHOTS_FILE, []).find((r) => r.applicationId === applicationId) ?? null;
     },

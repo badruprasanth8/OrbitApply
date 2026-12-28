@@ -36,7 +36,13 @@ describe('snapshot quota edge cases', () => {
     expect(statSync(second.pdfPath).size).toBe(sizeAfterFirst);
   });
 
-  it('purge removes snapshot files and rows', async () => {
+  it('purge removes snapshot files and rows', async (ctx) => {
+    // destructive by design — only run inside vitest's per-worker isolated
+    // data dirs; against a dev-set ORBIT_DATA_DIR it would delete real snapshots
+    if (!/^orbit-suite-w/.test(path.basename(process.env.ORBIT_DATA_DIR ?? ''))) {
+      ctx.skip();
+      return;
+    }
     const { purgeApplicationSnapshots, getApplicationSnapshot } = await import('./store.mjs');
     await persistApplicationSnapshot({ id: 'app-purge-1' }, { pdfBase64: Buffer.from('x').toString('base64') });
     const purged = await purgeApplicationSnapshots();
