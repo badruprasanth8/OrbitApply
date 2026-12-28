@@ -143,7 +143,9 @@ export function ApplicationsDrawer({
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
-                        <span className="font-mono text-xs text-[#10B981] font-bold tabular-nums">{Math.round(app.matchScore)}%</span>
+                        {typeof app.matchScore === 'number' && !Number.isNaN(app.matchScore) && app.matchScore > 0 ? (
+                          <span className="font-mono text-xs text-[#10B981] font-bold tabular-nums">{Math.round(app.matchScore)}%</span>
+                        ) : null}
                         <button onClick={() => setExpandedId(expanded ? null : app.id)} className="text-[#475569] hover:text-[#0F172A]">
                           <RotatingChevron open={expanded} />
                         </button>

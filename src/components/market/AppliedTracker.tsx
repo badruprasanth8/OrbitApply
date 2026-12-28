@@ -158,12 +158,14 @@ export function AppliedTracker({
                     </div>
                     <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
                       <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[11px] font-mono text-[#475569]">{card.source}</span>
-                      <span className="font-mono text-[11px] font-bold tabular-nums text-[#0052CC]">{Math.round(card.matchScore)}%</span>
+                      {typeof card.matchScore === 'number' && !Number.isNaN(card.matchScore) && card.matchScore > 0 ? (
+                        <span className="font-mono text-[11px] font-bold tabular-nums text-[#0052CC]">{Math.round(card.matchScore)}%</span>
+                      ) : null}
                     </div>
                     <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[#475569]">
                       <Clock size={10} className="shrink-0" />
                       <span className="font-mono tabular-nums truncate">
-                        {new Date(card.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        {Number.isNaN(Date.parse(card.timestamp)) ? 'date unknown' : new Date(card.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                       </span>
                       <span className="truncate">· {card.profileVersion}</span>
                     </div>
