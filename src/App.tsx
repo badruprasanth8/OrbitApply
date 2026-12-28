@@ -18,6 +18,7 @@ import { SettingsPage } from './components/SettingsPage';
 import { PluginSetupModal } from './components/PluginSetupModal';
 import { NotificationBellCenter } from './components/NotificationBellCenter';
 import { ManagedQueueBanner } from './components/ManagedQueueBanner';
+import { ByokOnboarding } from './components/ByokOnboarding';
 import { CommandPalette, type PaletteCommand } from './components/CommandPalette';
 import { WORKFLOW_SUMMARIES } from './components/WorkflowCommandHub';
 import type { ScannerStageCompositionProps } from './motion/ScannerStageComposition';
@@ -629,6 +630,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
         )}
 
         <ManagedQueueBanner onOpenAiSettings={() => { setSettingsDeepLink('ai'); setMode('ailab'); }} />
+        <ByokOnboarding onOpenAiSettings={() => { setSettingsDeepLink('ai'); setMode('ailab'); }} />
 
         <div className="flex-1 min-h-0 flex">
           {/* Fixed left vertical icon rail — 88px, flush */}
