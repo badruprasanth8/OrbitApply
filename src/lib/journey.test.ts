@@ -213,3 +213,14 @@ describe('cluster quality — review round 4', () => {
     expect(cluster).not.toBe('Sales / Business Development');
   });
 });
+
+describe('cluster quality — review round 5', () => {
+  it('recruiting jobs about engineers are not engineering jobs', () => {
+    const jobs = [{ id: 'r1', title: 'Technical Recruiter - Web Developer Hiring', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'r1')?.title).toBe('Talent Acquisition Specialist');
+  });
+  it('selling to engineers is not engineering', () => {
+    const jobs = [{ id: 's1', title: 'Business Development Manager - Software Engineering Services', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 's1')?.title).not.toBe('Software Engineer');
+  });
+});
