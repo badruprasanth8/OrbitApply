@@ -176,7 +176,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
         )}
         {activeProvider === 'byo_hbs_paste' && (
           <p className="mt-3 text-[11px] text-[#64748B] leading-relaxed rounded-lg bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2.5">
-            Copy-paste mode needs no connection or key — resume-scan prepares the prompt, you paste it into ChatGPT or Gemini web, and paste the answer back. Nothing leaves your machine except what you paste yourself.
+            Copy-paste mode needs no connection or key — resume-scan prepares the prompt, you paste it into ChatGPT or Gemini web, and paste the answer back. {hosted ? 'No inference runs on resume-scan servers except what you paste yourself.' : 'Nothing leaves your machine except what you paste yourself.'}
           </p>
         )}
       </div>
