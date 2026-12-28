@@ -505,3 +505,17 @@ describe('round-6 routing precision', () => {
     expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(false);
   });
 });
+
+describe('round-7 routing precision', () => {
+  it('read-only spacing questions never mutate layout', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('check whether I need to tighten spacing in my experience section') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(false);
+  });
+  it('spacing protection clauses are constraints not requests', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('tighten my experience bullets without changing spacing') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(false);
+    expect(calls.some((c) => c.tool === 'polish_bullets_grounded')).toBe(true);
+  });
+});

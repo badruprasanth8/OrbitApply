@@ -564,11 +564,17 @@ export function routeLocalCommand(message) {
   const summaryIsTheSubject = summaryTargeted && !/page|fit|column|layout|margin/.test(m);
   // bare 'tighten' binds to content when content targets are present —
   // 'tighten my experience bullets' is an editorial request, not a layout one
+  // layout words in protection clauses ('without changing spacing') are
+  // constraints, not requests — strip them before testing layout intent
+  const mLayoutUnprotected = m.replace(/(?:not|without\s+(?:changing|altering|touching)|leave|except)\s+(?:the\s+|my\s+|its\s+)?(?:spacing|margin|padding|gap|layout)[^.,;]*/gi, '');
   // layout vocabulary overrides the binding: 'tighten spacing in my
   // experience section' mentions a section but asks about layout
-  const layoutVocabulary = /spacing|margin|padding|gap|whitespace|white space/.test(m);
+  const layoutVocabulary = /spacing|margin|padding|gap|whitespace|white space/.test(mLayoutUnprotected);
   const contentTargeted = !layoutVocabulary && (summaryTargeted || /bullet|experience|highlight/.test(mUnprotected));
-  if (!summaryIsTheSubject && (explicitPageIntent || (!contentTargeted && /tighten/.test(m)))) {
+  // read-only verbs gate the whole mutation: 'check whether I need to tighten
+  // spacing' is a question — answering it with a layout edit is a violation
+  const readOnlyIntent = /analysis|analy[sz]e|audit|check|review|whether|should I/.test(m);
+  if (!readOnlyIntent && !summaryIsTheSubject && (explicitPageIntent || (!contentTargeted && /tighten/.test(m)))) {
     calls.push({ tool: 'autofit_single_page', args: {} });
   }
   // bullets — suppressed for generative summary rewrites: 'improve my summary
