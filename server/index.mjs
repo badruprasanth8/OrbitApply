@@ -577,10 +577,10 @@ export function createApp() {
     // contain any downstream failure to the request that caused it.
     try {
     const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
-    if (body.targetRoles != null && !Array.isArray(body.targetRoles)) {
+    if (body.targetRoles != null && (!Array.isArray(body.targetRoles) || body.targetRoles.some((r) => typeof r !== 'string'))) {
       return res.status(400).json({ ok: false, code: 'invalid', error: 'targetRoles must be an array of strings' });
     }
-    if (body.skills != null && !Array.isArray(body.skills)) {
+    if (body.skills != null && (!Array.isArray(body.skills) || body.skills.some((s) => typeof s !== 'string'))) {
       return res.status(400).json({ ok: false, code: 'invalid', error: 'skills must be an array of strings' });
     }
     const sourcesScanned = [];

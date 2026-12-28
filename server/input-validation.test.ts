@@ -44,4 +44,13 @@ describe('input validation (crash containment)', () => {
     const state = await (await fetch(`${base}/api/state`)).json();
     expect(Array.isArray(state.accounts)).toBe(true);
   });
+
+  it('POST /api/jobs/scan with non-string entries returns 400, not 500', async () => {
+    const res = await fetch(`${base}/api/jobs/scan`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ targetRoles: ['engineer', 42] }),
+    });
+    expect(res.status).toBe(400);
+  });
 });
