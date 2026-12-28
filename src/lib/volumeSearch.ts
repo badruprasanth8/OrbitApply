@@ -75,10 +75,18 @@ export function wallOfFailure(applications: ApplicationRecord[], overrides: Reco
     if ((overrides[app.id] ?? '').toLowerCase().includes('reject')) rejectedIds.add(app.id);
   }
   const liveAppIds = new Set(applications.map((a) => a.id));
+  // only the LATEST round decides: failing round 1 then passing round 2 means
+  // the interview process is alive — the earlier failure must not bench it.
+  // feedback for purged applications must not count either, or the wall can
+  // show more rejections than applications after history is cleared
+  const latestRound = new Map<string, InterviewFeedback>();
   for (const f of feedback) {
-    // feedback for purged applications must not count — otherwise the wall can
-    // show more rejections than applications after history is cleared
-    if (f.outcome === 'failed' && liveAppIds.has(f.applicationId)) rejectedIds.add(f.applicationId);
+    if (!liveAppIds.has(f.applicationId)) continue;
+    const prev = latestRound.get(f.applicationId);
+    if (!prev || f.createdAt >= prev.createdAt) latestRound.set(f.applicationId, f);
+  }
+  for (const f of latestRound.values()) {
+    if (f.outcome === 'failed') rejectedIds.add(f.applicationId);
   }
   const failed = rejectedIds.size;
   // a rejected application is not "in play" even if its stage still says

@@ -90,3 +90,14 @@ describe('wallOfFailure edge cases (review regressions)', () => {
     expect(wall.totalApplications).toBe(0);
   });
 });
+
+it('a passed round after a failed round keeps the application in play', () => {
+  const apps = [app({ id: 'y' })];
+  const fb = [
+    { applicationId: 'y', outcome: 'failed', roundType: 'dsa', createdAt: '2026-01-01T00:00:00Z' },
+    { applicationId: 'y', outcome: 'passed', roundType: 'system_design', createdAt: '2026-01-05T00:00:00Z' },
+  ] as InterviewFeedback[];
+  const wall = wallOfFailure(apps, { y: 'interviewing' }, fb);
+  expect(wall.rejections).toBe(0);
+  expect(wall.interviews).toBe(1);
+});
