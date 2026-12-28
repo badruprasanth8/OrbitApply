@@ -579,6 +579,8 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   useEffect(() => { if (initialTab) setTab(initialTab); }, [initialTab]);
   const peopleQuery = () => {
     const query = new URLSearchParams({ q, limit: '100', sort });
@@ -590,6 +592,21 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
   const refresh = async () => {
     const result = await hiringRequest<HiringList<Candidate>>(`/candidates?${peopleQuery()}`);
     setCandidates(result.items);
+    setNextCursor(result.nextCursor ?? null);
+  };
+  // The API pages at ≤100 rows — without following the cursor every candidate
+  // past the first page is invisible in the list. Append pages explicitly.
+  const loadMore = async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const query = peopleQuery();
+      query.set('cursor', nextCursor);
+      const result = await hiringRequest<HiringList<Candidate>>(`/candidates?${query}`);
+      setCandidates((items) => [...items, ...result.items]);
+      setNextCursor(result.nextCursor ?? null);
+    } catch (cause) { setError((cause as Error).message); }
+    finally { setLoadingMore(false); }
   };
   const refreshDuplicates = async () => {
     const result = await hiringRequest<{ items: Array<Record<string, unknown>> }>('/duplicates');
@@ -605,7 +622,7 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
       hiringRequest<{ items: Array<Record<string, unknown>> }>('/duplicates'),
     ]).then(([people, vendorResult, jdResult, dupResult]) => {
       if (active) {
-        setCandidates(people.items); setVendors(vendorResult.items); setRequisitions(jdResult.items); setDuplicates(dupResult.items);
+        setCandidates(people.items); setNextCursor(people.nextCursor ?? null); setVendors(vendorResult.items); setRequisitions(jdResult.items); setDuplicates(dupResult.items);
       }
     }).catch((cause: Error) => { if (active) setError(cause.message); })
       .finally(() => { if (active) setLoading(false); });
@@ -613,7 +630,7 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
   }, []);
   useEffect(() => {
     let active = true;
-    void hiringRequest<HiringList<Candidate>>(`/candidates?${peopleQuery()}`).then((result) => { if (active) setCandidates(result.items); })
+    void hiringRequest<HiringList<Candidate>>(`/candidates?${peopleQuery()}`).then((result) => { if (active) { setCandidates(result.items); setNextCursor(result.nextCursor ?? null); } })
       .catch((cause: Error) => { if (active) setError(cause.message); });
     return () => { active = false; };
   }, [q, sort, dateFrom, dateTo, showExpired]);
@@ -709,6 +726,7 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
               </button>)}
             </div>
           )}
+          {nextCursor && <div className="mt-3 text-center"><button type="button" className={buttonClass} disabled={loadingMore} onClick={() => void loadMore()}>{loadingMore ? 'Loading…' : 'Load more people'}</button></div>}
         </section>
       ) : (
         <section className={cardClass}>
