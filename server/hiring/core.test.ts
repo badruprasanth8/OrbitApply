@@ -129,3 +129,15 @@ describe('identity', () => {
     expect(() => findEvidence('text', 'toString')).not.toThrow();
   });
 });
+
+describe('nameKey joiner normalization', () => {
+  it('keys a name identically with and without orthographic joiners', () => {
+    // Persian/Arabic-script names appear both with and without ZWNJ depending
+    // on the authoring tool — they must resolve to one candidate, not two
+    const withJoiner = nameKey('نام\u200cهای علی');
+    const without = nameKey('نامهای علی');
+    expect(withJoiner).toBe(without);
+    // and the joiner must not split the word into false tokens
+    expect(withJoiner.split(' ')).toHaveLength(2);
+  });
+});
