@@ -1679,8 +1679,10 @@ export function createApp() {
   });
 
   app.get('/api/services/status', async (req, res) => {
+    try {
     const { config } = loadPlatformConfig();
     const probe = async (url, timeoutMs = 2500) => {
+      if (typeof url !== 'string' || !url) return { ok: false, status: 0, error: 'service url is not configured' };
       const controller = new AbortController();
       const t = setTimeout(() => controller.abort(), timeoutMs);
       try {
@@ -1696,6 +1698,7 @@ export function createApp() {
     const backendUrl = process.env.RESUMESCAN_BACKEND_URL || config.services.backend_url;
     const modelServerUrl = process.env.RESUMESCAN_MODEL_SERVER_URL || config.services.model_server_url;
     const probeModelServer = async () => {
+      if (typeof modelServerUrl !== 'string' || !modelServerUrl) return { ok: false, status: 0, error: 'model server url is not configured' };
       // Ollama has no /health route; /api/version is its lightweight health surface.
       const version = await probe(modelServerUrl.replace(/\/$/, '') + '/api/version');
       return version.ok ? version : probe(modelServerUrl.replace(/\/$/, '') + '/health');
@@ -1720,11 +1723,18 @@ export function createApp() {
       automation: config.automation,
       edition: config.platform.edition,
     });
+    } catch (err) {
+      if (!res.headersSent) res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'services probe failed' });
+    }
   });
 
   app.post('/api/ai/form-mapper/warmup', async (req, res) => {
-    const status = await warmupHfModel();
-    res.json({ ok: status === 'ready', formAi: getFormAiStatus() });
+    try {
+      const status = await warmupHfModel();
+      res.json({ ok: status === 'ready', formAi: getFormAiStatus() });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'warmup failed' });
+    }
   });
 
   app.post('/api/ai/form-mapper/analyze', async (req, res) => {
@@ -1744,8 +1754,12 @@ export function createApp() {
   });
 
   app.post('/api/temp-email/create', async (req, res) => {
-    const inbox = await createTempEmail({ sandbox: req.body?.sandbox === true });
-    res.json({ ok: true, ...inbox });
+    try {
+      const inbox = await createTempEmail({ sandbox: req.body?.sandbox === true });
+      res.json({ ok: true, ...inbox });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'temp email provider unreachable' });
+    }
   });
 
   app.get('/api/temp-email', (req, res) => {
@@ -1753,16 +1767,20 @@ export function createApp() {
   });
 
   app.get('/api/temp-email/:id/messages', async (req, res) => {
-    const scope = {
-      senderDomain: req.query.senderDomain,
-      portalKeyword: req.query.portalKeyword,
-      companyKeyword: req.query.companyKeyword,
-      notBefore: req.query.notBefore,
-    };
-    Object.keys(scope).forEach((key) => scope[key] == null && delete scope[key]);
-    const result = await listTempEmailMessages(req.params.id, scope);
-    if (result.error) return res.status(404).json({ ok: false, error: result.error });
-    res.json({ ok: true, ...result });
+    try {
+      const scope = {
+        senderDomain: req.query.senderDomain,
+        portalKeyword: req.query.portalKeyword,
+        companyKeyword: req.query.companyKeyword,
+        notBefore: req.query.notBefore,
+      };
+      Object.keys(scope).forEach((key) => scope[key] == null && delete scope[key]);
+      const result = await listTempEmailMessages(req.params.id, scope);
+      if (result.error) return res.status(404).json({ ok: false, error: result.error });
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'temp email provider unreachable' });
+    }
   });
 
   app.get('/api/test-ats/catalog', (req, res) => {
@@ -1912,14 +1930,18 @@ export function createApp() {
   }));
 
   app.post('/api/graph/evidence', async (req, res) => {
-    const result = await storeHumanInputAnswers(req.body ?? {}, { source: 'graph-evidence-endpoint' });
-    if (!result.ok) return res.status(400).json(result);
-    res.json({
-      ok: true,
-      memoryKeys: result.memoryKeys,
-      evidenceNotes: result.evidenceNotes,
-      humanInputMemory: result.humanInputMemory,
-    });
+    try {
+      const result = await storeHumanInputAnswers(req.body ?? {}, { source: 'graph-evidence-endpoint' });
+      if (!result.ok) return res.status(400).json(result);
+      res.json({
+        ok: true,
+        memoryKeys: result.memoryKeys,
+        evidenceNotes: result.evidenceNotes,
+        humanInputMemory: result.humanInputMemory,
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'evidence store failed' });
+    }
   });
 
   // ---- ATS credential vault (Gap-Closer 1) ----
@@ -2482,4 +2504,15 @@ if (invokedDirectly) {
   };
   process.once('SIGTERM', () => shutdown('SIGTERM'));
   process.once('SIGINT', () => shutdown('SIGINT'));
+
+  // Last-line containment: Express does not catch errors thrown inside async
+  // route handlers — they surface as unhandled rejections, and node's default
+  // is to kill the process. In hosted mode that turns any one crafted or
+  // unlucky request into a full tenant outage (proven in production with a
+  // malformed scan body). Route-level validation is the real fix and exists on
+  // the hot paths; this net keeps the process alive for the paths that don't
+  // have it yet, loudly, so the failure is one failed request — not downtime.
+  process.on('unhandledRejection', (err) => {
+    console.error('[api] CONTAINED unhandled rejection — a route threw outside its error handling:', err instanceof Error ? err.stack ?? err.message : err);
+  });
 }
