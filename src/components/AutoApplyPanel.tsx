@@ -124,7 +124,12 @@ export function AutoApplyPanel({
     .slice(0, config.maxApplications);
 
   const rec = systemResources?.recommendation;
-  const maxSafe = rec?.maxSafe ?? 8;
+  // consumption-side enforcement: the server clamps the STORED config at 2
+  // lanes in hosted mode, but the launch path reads the in-memory client
+  // config — so the lane ceiling must live here too, or a hosted tenant whose
+  // capacity probe over-reports still OOMs its container with chromium lanes
+  const HOSTED_LANE_CEILING = 2;
+  const maxSafe = hosted ? Math.min(rec?.maxSafe ?? HOSTED_LANE_CEILING, HOSTED_LANE_CEILING) : (rec?.maxSafe ?? 8);
   // persisted config can exceed the hardware-safe lane count (e.g. saved on a
   // stronger machine) — always clamp the displayed/enforced lanes to maxSafe
   const effectiveLanes = Math.max(1, Math.min(config.parallelJobs, maxSafe));
