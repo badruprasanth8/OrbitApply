@@ -31,7 +31,18 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
 # image carries its own vulnerable dependency copies (tar, cross-spawn,
 # brace-expansion CVEs) that have no clean upgrade path, so they are
 # removed from the final image entirely after use.
-RUN npm ci --omit=dev && npx playwright-core install --with-deps chromium --only-shell \
+# better-sqlite3 is an optionalDependency (CI tolerance), so npm ci silently
+# ships images WITHOUT it when the prebuilt download or source build fails —
+# fatal on arm64 where prebuilds often miss. It is NOT optional at runtime:
+# the hiring store hard-requires it. Build toolchain first (source fallback
+# needs python3/make/g++), then npm ci, then VERIFY it loads — a broken
+# native module must fail the image build loudly, never ship broken.
+RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm ci --omit=dev \
+    && (node -e "require('better-sqlite3')" 2>/dev/null || npm install better-sqlite3 --no-save --build-from-source) \
+    && node -e "require('better-sqlite3'); console.log('better-sqlite3 native binding OK')" \
+    && npx playwright-core install --with-deps chromium --only-shell \
     && chown -R node:node /ms-playwright \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /root/.npm \
     && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
