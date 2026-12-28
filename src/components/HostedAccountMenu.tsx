@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LogOut, User } from 'lucide-react';
+import { LogOut, Settings2, User } from 'lucide-react';
 
 // In hosted (multi-tenant cloud) mode the workspace runs behind the resume-scan
 // cloud service, which owns authentication with a session cookie. The tenant
@@ -64,6 +64,13 @@ export function HostedAccountMenu() {
       </button>
       {open && (
         <div className="absolute right-0 top-9 w-44 rounded-lg border border-[#E2E8F0] bg-white shadow-lg py-1 z-50">
+          <a
+            href="/account"
+            data-testid="account-settings-link"
+            className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
+          >
+            <Settings2 size={13} /> Account settings
+          </a>
           <button
             onClick={() => void signOut()}
             disabled={busy}
