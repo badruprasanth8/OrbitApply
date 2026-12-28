@@ -124,3 +124,28 @@ describe('sanitize-on-load', () => {
     }
   });
 });
+
+describe('export profile validation', () => {
+  it('rejects wrong-typed nested profile fields with 400, not 500', async () => {
+    for (const path of ['/api/export/pdf', '/api/export/docx', '/api/export/preview-html']) {
+      const res = await fetch(`${base}${path}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile: { fullName: 'x', skills: 'not-an-array' } }),
+      });
+      expect(res.status).toBe(400);
+      const body = await res.json();
+      expect(body.error).toMatch(/must be an array/);
+    }
+  });
+});
+
+
+describe('export validation accepts legitimate shapes', () => {
+  it('accepts valid profiles with free-text education', async () => {
+    const res = await fetch(`${base}/api/export/preview-html`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile: { fullName: 'Test User', headline: 'Eng', skills: [], experience: [], education: 'B.S. Computer Science' } }),
+    });
+    expect(res.status).toBe(200);
+  });
+});
