@@ -480,6 +480,15 @@ export function registerHiringRoutes(app) {
     const db = getHiringDb();
     if (data.vendorId) requireParent(db, 'vendors', data.vendorId);
     if (data.requisitionId) requireParent(db, 'requisitions', data.requisitionId);
+    // Per-tenant document ceiling: uploads are stored bytes in sqlite, so an
+    // unbounded count lets a single account fill the host disk and take down
+    // every co-located tenant. 500 documents is far past any real recruiting
+    // workflow — the cap exists for abuse and accidents, honest rejection
+    // rather than silent disk failure.
+    const documentCount = db.prepare('SELECT COUNT(*) AS c FROM documents').get().c;
+    if (documentCount >= 500) {
+      return res.status(413).json({ ok: false, code: 'quota-exceeded', error: 'document storage is full (500 documents) — delete old uploads before adding more' });
+    }
     const bytes = Buffer.from(data.base64, 'base64');
     const extraction = await extractTextFromFile({ fileName: data.fileName, bytes });
     if (!extraction.ok) return res.status(422).json({ ok: false, code: extraction.code, error: extraction.error });

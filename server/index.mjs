@@ -546,6 +546,15 @@ export function createApp() {
     for (const key of ['accounts', 'profile', 'applications', 'autoApplyConfig', 'profiles', 'activeProfileId', 'outreach', 'interviewFeedback']) {
       if (key in body) state[key] = body[key];
     }
+    // Storage ceiling: state is persisted as one JSON document per tenant, and
+    // in hosted mode every tenant shares the host disk — unbounded growth by a
+    // single account (base64 blobs in profile fields, runaway application
+    // lists) can fill the disk and corrupt every co-located tenant. 8 MB of
+    // serialized state is far past any real job-search workflow.
+    const serialized = JSON.stringify(state);
+    if (serialized.length > 8 * 1024 * 1024) {
+      return res.status(413).json({ ok: false, code: 'quota-exceeded', error: 'workspace storage is full (8 MB) — remove old applications or large attachments before saving more' });
+    }
     saveState(state);
     res.json({ ok: true, state });
   });
