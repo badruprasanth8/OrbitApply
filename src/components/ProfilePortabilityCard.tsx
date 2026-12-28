@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
-import { getState, putState } from '../lib/api';
+import { beginImportLock, clearImportLock, getState, putState } from '../lib/api';
 
 /**
  * Export/import all locally saved profiles, applications and settings as one JSON file.
@@ -41,6 +41,22 @@ export function ProfilePortabilityCard({ notify }: { notify: (message: string) =
         return;
       }
       const { state } = parsed;
+      // Shape-check the backup before it replaces working data: a malformed entry
+      // (e.g. a profile with a null name) crashes the workspace on next load.
+      const validObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+      const idOk = (value: unknown) => validObject(value) && typeof value.id === 'string' && value.id.length > 0;
+      const profileOk = (value: unknown) => idOk(value) && typeof (value as Record<string, unknown>).name === 'string';
+      const listsOk =
+        (state.accounts === undefined || (Array.isArray(state.accounts) && state.accounts.every(idOk))) &&
+        (state.profiles === undefined || (Array.isArray(state.profiles) && state.profiles.every(profileOk))) &&
+        (state.applications === undefined || (Array.isArray(state.applications) && state.applications.every(idOk)));
+      if (!listsOk) {
+        notify('Backup file is corrupted or incompatible — nothing was imported');
+        return;
+      }
+      // Lock out the debounced autosave and tab-hide flush: they still hold the
+      // pre-import in-memory state and would overwrite the backup before reload.
+      beginImportLock();
       await putState({
         accounts: state.accounts ?? [],
         profile: null,
@@ -52,6 +68,7 @@ export function ProfilePortabilityCard({ notify }: { notify: (message: string) =
       notify('Backup imported — reloading');
       window.setTimeout(() => window.location.reload(), 900);
     } catch {
+      clearImportLock();
       notify('Import failed — invalid JSON file');
     } finally {
       setBusy(false);

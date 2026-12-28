@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { AccountItem, ApplicationRecord, AutoApplyConfig, GuidedWorkflowId, NamedProfile, ResumeProfile, ScannerStage, WorkspaceMode } from './types';
 import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB_COLORS, buildPresetProfiles } from './data/defaults';
 import type { ProfileTabOps } from './components/ProfileStage';
-import { getState, putState } from './lib/api';
+import { getState, putState, savesSuppressed } from './lib/api';
 import { deepLink } from './lib/deepLink';
 import type { Persona } from './lib/persona';
 import { WorkspaceSwitch } from './hiring/WorkspaceSwitch';
@@ -239,6 +239,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
     if (!loaded) return;
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
+      if (savesSuppressed()) return;
       void putState({ accounts, profile: null, profiles, activeProfileId, applications, autoApplyConfig });
     }, 1200);
     return () => {
@@ -257,6 +258,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
   }, [accounts, profiles, activeProfileId, applications, autoApplyConfig, loaded]);
   useEffect(() => {
     const flush = () => {
+      if (savesSuppressed()) return;
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
       pendingSave.current?.();
     };
