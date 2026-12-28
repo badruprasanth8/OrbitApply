@@ -60,6 +60,7 @@ export function rotatePairingCode() {
   const code = Array.from(crypto.randomBytes(6)).map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
   state.pairingCode = code;
   state.pairingExpiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
+  state.failedAttempts = 0;
   savePairing(state);
   return { code, expiresAt: state.pairingExpiresAt };
 }
@@ -76,6 +77,19 @@ function exchangeCode(code, deviceName) {
     return { error: 'pairing code expired — generate a fresh one in Settings' };
   }
   if (String(code ?? '').trim().toUpperCase() !== state.pairingCode) {
+    // brute-force lockout: the code space is 31^6, but unlimited guesses at
+    // the hosted proxy's 300 req/min still grind it down. Five consecutive
+    // misses burn the code — the user rotates a fresh one in Settings, and
+    // the attacker is back to zero.
+    state.failedAttempts = (state.failedAttempts ?? 0) + 1;
+    if (state.failedAttempts >= 5) {
+      state.pairingCode = null;
+      state.pairingExpiresAt = 0;
+      state.failedAttempts = 0;
+      savePairing(state);
+      return { error: 'pairing code locked after repeated failures — generate a fresh one in Settings' };
+    }
+    savePairing(state);
     return { error: 'incorrect pairing code' };
   }
   const token = 'orbxt_' + crypto.randomBytes(24).toString('hex');
