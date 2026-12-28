@@ -752,7 +752,8 @@ export function createApp() {
       );
       res.json({ ok: true, snapshot: meta });
     } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'snapshot failed' });
+      const status = err?.code === 'quota-exceeded' ? 413 : /invalid application id|escapes the snapshot/.test(String(err?.message)) ? 400 : 500;
+      res.status(status).json({ ok: false, error: err instanceof Error ? err.message : 'snapshot failed' });
     }
   });
 
@@ -2107,8 +2108,16 @@ export function createApp() {
           }
         }
       } catch { /* best-effort */ }
+      // Snapshot artifacts are part of application history too — without this
+      // the per-workspace snapshot storage ceiling stays consumed forever and
+      // users can't save new snapshots even after clearing everything.
+      let snapshotsPurged = 0;
+      try {
+        const { purgeApplicationSnapshots } = await import('./state/store.mjs');
+        snapshotsPurged = await purgeApplicationSnapshots();
+      } catch { /* best-effort — rows/files may not exist */ }
       emitEvent('APPLICATIONS_PURGED', { count });
-      res.json({ ok: true, applicationsPurged: count, pdfsPurged });
+      res.json({ ok: true, applicationsPurged: count, pdfsPurged, snapshotsPurged });
     } catch (err) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'purge failed' });
     }

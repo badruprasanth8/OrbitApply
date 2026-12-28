@@ -194,6 +194,9 @@ function createSqliteBackend(Database) {
         createdAt: new Date().toISOString(),
       });
     },
+    purgeSnapshots() {
+      db.prepare('DELETE FROM snapshots').run();
+    },
     getSnapshot(applicationId) {
       return stmts.getSnapshot.get(applicationId) ?? null;
     },
@@ -260,6 +263,9 @@ function createJsonBackend() {
       const row = { ...meta, createdAt: new Date().toISOString() };
       if (idx >= 0) rows[idx] = row; else rows.push(row);
       writeJson(SNAPSHOTS_FILE, rows);
+    },
+    purgeSnapshots() {
+      writeJson(SNAPSHOTS_FILE, []);
     },
     getSnapshot(applicationId) {
       return readJson(SNAPSHOTS_FILE, []).find((r) => r.applicationId === applicationId) ?? null;
@@ -353,18 +359,63 @@ export async function getApplication(id) {
  * @param {object} artifacts   { pdfBase64?, pdfBuffer?, coverLetter?, confirmationCode? }
  * @returns snapshot metadata row
  */
+// Snapshot hardening: the id arrives from a URL path segment and is written
+// into a filename — unvalidated, `../../` ids escape the snapshot directory
+// into an arbitrary file write inside the container. And pdfBase64 is decoded
+// to disk with no size ceiling: snapshots are per-application and unbounded in
+// count, so one tenant could fill the shared host disk and corrupt every
+// co-located tenant. Both bounds are far past legitimate use (apply pdfs are
+// tens of KB; ids are app-generated slugs).
+const SNAPSHOT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const SNAPSHOT_PDF_CEILING = 15 * 1024 * 1024;
+// Aggregate ceiling: the per-file cap alone still allows 25k x 15MB of
+// snapshots per tenant — on a shared host that IS the disk. 512MB of
+// snapshots is far past any real volume-search workload (a 100KB apply
+// pdf per application = 5,000 applications documented).
+const SNAPSHOT_TOTAL_CEILING = 512 * 1024 * 1024;
+function snapshotDirBytes() {
+  try {
+    return fs.readdirSync(SNAPSHOT_DIR).reduce((total, name) => {
+      try { return total + fs.statSync(path.join(SNAPSHOT_DIR, name)).size; } catch { return total; }
+    }, 0);
+  } catch { return 0; }
+}
+
 export async function persistApplicationSnapshot(appRecord, artifacts = {}) {
   ensureDirs();
   const applicationId = String(appRecord?.id ?? '');
   if (!applicationId) throw new Error('persistApplicationSnapshot: appRecord.id required');
+  if (!SNAPSHOT_ID_PATTERN.test(applicationId)) {
+    throw new Error('invalid application id — letters, digits, dot, dash, underscore only');
+  }
   let pdfPath = null;
   const bytes = artifacts.pdfBuffer
     ? Buffer.from(artifacts.pdfBuffer)
     : artifacts.pdfBase64
       ? Buffer.from(String(artifacts.pdfBase64), 'base64')
       : null;
+  if (bytes && bytes.length > SNAPSHOT_PDF_CEILING) {
+    const err = new Error('snapshot pdf exceeds the 15 MB ceiling');
+    err.code = 'quota-exceeded';
+    throw err;
+  }
   if (bytes && bytes.length > 0) {
-    pdfPath = path.join(SNAPSHOT_DIR, `${applicationId}.pdf`);
+    // Replacements don't consume additional quota for the bytes they
+    // overwrite — subtract any existing file for this id before the check.
+    let replacingBytes = 0;
+    try { replacingBytes = fs.statSync(path.join(SNAPSHOT_DIR, `${applicationId}.pdf`)).size; } catch { /* no prior file */ }
+    if (snapshotDirBytes() - replacingBytes + bytes.length > SNAPSHOT_TOTAL_CEILING) {
+      const err = new Error('snapshot storage is full (512 MB per workspace) — remove old application snapshots before saving more');
+      err.code = 'quota-exceeded';
+      throw err;
+    }
+  }
+  if (bytes && bytes.length > 0) {
+    const candidate = path.resolve(SNAPSHOT_DIR, `${applicationId}.pdf`);
+    if (!candidate.startsWith(path.resolve(SNAPSHOT_DIR) + path.sep)) {
+      throw new Error('snapshot path escapes the snapshot directory');
+    }
+    pdfPath = candidate;
     fs.writeFileSync(pdfPath, bytes);
   }
   const meta = {
@@ -379,6 +430,24 @@ export async function persistApplicationSnapshot(appRecord, artifacts = {}) {
 
 export async function getApplicationSnapshot(applicationId) {
   return selectBackend().getSnapshot(applicationId);
+}
+
+/** Purge every snapshot — files and rows. Used by the application-history
+ * purge: without it the storage ceiling stays consumed forever and users
+ * cannot save new snapshots even after clearing their entire history. */
+export async function purgeApplicationSnapshots() {
+  ensureDirs();
+  let filesPurged = 0;
+  try {
+    for (const name of fs.readdirSync(SNAPSHOT_DIR)) {
+      if (!name.endsWith('.pdf')) continue;
+      try { fs.unlinkSync(path.join(SNAPSHOT_DIR, name)); filesPurged++; } catch { /* best-effort */ }
+    }
+  } catch { /* dir missing is fine */ }
+  try {
+    selectBackend().purgeSnapshots?.();
+  } catch { /* backend without snapshot support */ }
+  return filesPurged;
 }
 
 export function getSnapshotDir() {
