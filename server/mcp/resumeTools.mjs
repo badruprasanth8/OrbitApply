@@ -573,7 +573,7 @@ export function routeLocalCommand(message) {
   const contentTargeted = !layoutVocabulary && (summaryTargeted || /bullet|experience|highlight/.test(mUnprotected));
   // read-only verbs gate the whole mutation: 'check whether I need to tighten
   // spacing' is a question — answering it with a layout edit is a violation
-  const readOnlyIntent = /analysis|analy[sz]e|audit|whether|should i|do i need|^\s*(check|review)\s/.test(m);
+  const readOnlyIntent = /analysis|analy[sz]e|audit|whether|should i|do i need|^\s*(check|review)\s|\b(?:check|review|inspect)\b[^.,;]*\b(?:if|whether|need|should)\b/.test(m);
   if (!readOnlyIntent && !summaryIsTheSubject && (explicitPageIntent || (!contentTargeted && /tighten/.test(m)))) {
     calls.push({ tool: 'autofit_single_page', args: {} });
   }
