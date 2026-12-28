@@ -240,6 +240,33 @@ describe('ServiceManager state machine', () => {
     expect(children[1].killed).toBe(true);
   });
 
+  it('late exit of a superseded long-lived core does not erase newer fast crashes', async () => {
+    const children: ReturnType<typeof fakeChild>[] = [];
+    const spawnFn = vi.fn(() => { const c = fakeChild(); children.push(c); return c; });
+    const { mgr } = makeManager({ spawnFn });
+    vi.useFakeTimers();
+    try {
+      // child A spawns and lives; gets replaced while still alive
+      await mgr.startCore();
+      vi.advanceTimersByTime(30_000);
+      (mgr as unknown as { services: { core: { state: string } } }).services.core.state = 'error';
+      await mgr.startCore(); // replacement B — A still lingering
+      // B crashes fast twice; THEN A's long-delayed exit event finally arrives
+      children[1].emit('exit', 1);
+      vi.advanceTimersByTime(100);
+      const mgr2state = (mgr as unknown as { services: { core: { state: string } } }).services.core;
+      mgr2state.state = 'error';
+      await mgr.startCore(); // child C
+      children[2].emit('exit', 1);
+      // now A's stale slow exit lands — chronological log must not wipe the two fast crashes
+      children[0].emit('exit', 0);
+      const count = (mgr as unknown as { _fastExitCount: number })._fastExitCount;
+      expect(count).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('dev mode never spawns core and reports honestly', async () => {
     const { mgr, spawnFn } = makeManager({ ownsCore: false });
     await mgr.startCore();

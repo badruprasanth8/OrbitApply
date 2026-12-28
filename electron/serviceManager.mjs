@@ -292,22 +292,29 @@ export class ServiceManager {
     child.stdout?.on?.('data', (d) => String(d).split(/\r?\n/).forEach((l) => core.log.push(l)));
     child.stderr?.on?.('data', (d) => String(d).split(/\r?\n/).forEach((l) => core.log.push(l)));
     const spawnedAt = Date.now();
+    // Crash-streak model: the streak increments when the CURRENT child dies
+    // within 10s of spawn, and resets at the moment a child crosses 10s of
+    // life — survival time, not exit timing. Exit-order-based resets are
+    // unsound in both directions (a superseded long-lived child exiting late
+    // would erase newer crashes; bailing on stale exits would preserve stale
+    // ones). Survival-as-reset is unambiguous: a child alive at 10s is proof
+    // the launch was healthy, regardless of how or when it eventually ends.
+    const survivalTimer = setTimeout(() => {
+      if (this._coreChild === child) this._fastExitCount = 0;
+    }, 10_000);
+    survivalTimer.unref?.();
     child.on?.('exit', (code) => {
-      // a long-lived child always clears the crash streak — evaluated before the
-      // stale-exit bail because a deliberately stopped core has its reference
-      // cleared in stopCore BEFORE the exit event arrives, and its long life
-      // must still reset earlier fast crashes
-      if (Date.now() - spawnedAt >= 10_000) this._fastExitCount = 0;
+      clearTimeout(survivalTimer);
       // stale-exit guard: when startCore replaces an unresponsive core, the old
       // process exits AFTER the replacement spawned. Without this check the old
       // handler would clear the replacement's reference (leaking it from Stop
-      // All / tray Quit) and clobber the replacement's state and crash counter.
+      // All / tray Quit) and clobber the replacement's state. Deliberate stops
+      // land here too — a killed child is not a crash and never counts.
       if (this._coreChild !== child) {
         core.log.push('previous core instance exited (superseded or stopped)');
         return;
       }
       core.log.push(`core engine exited (code ${code})`);
-      // count fast crashes toward the loop guard
       if (Date.now() - spawnedAt < 10_000) this._fastExitCount = (this._fastExitCount ?? 0) + 1;
       if (core.state !== 'stopped') core.state = 'error';
       core.detail = `exited code ${code}`;
@@ -339,7 +346,7 @@ export class ServiceManager {
 
   async restartCore() {
     // manual restart = the operator has seen the crash-loop error and chosen
-    // to retry — clear the guard counter
+    // to retry — clear the guard streak
     this._fastExitCount = 0;
     await this.stopCore();
     return this.startCore();
