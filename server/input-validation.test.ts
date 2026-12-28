@@ -138,3 +138,14 @@ describe('export profile validation', () => {
     }
   });
 });
+
+
+describe('export validation accepts legitimate shapes', () => {
+  it('accepts valid profiles with free-text education', async () => {
+    const res = await fetch(`${base}/api/export/preview-html`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile: { fullName: 'Test User', headline: 'Eng', skills: [], experience: [], education: 'B.S. Computer Science' } }),
+    });
+    expect(res.status).toBe(200);
+  });
+});

@@ -1104,9 +1104,11 @@ export function createApp() {
   // fields sailed through the object check and 500'd deep in the renderer
   // with "skills.map is not a function". Reject honestly at the boundary.
   const validateExportProfile = (profile) => {
-    for (const key of ['skills', 'experience', 'education', 'projects', 'certifications', 'languages']) {
+    for (const key of ['skills', 'experience', 'projects', 'certifications', 'languages']) {
       if (profile[key] != null && !Array.isArray(profile[key])) return `${key} must be an array`;
     }
+    // education is free text in this product's shape, not an entry list
+    if (profile.education != null && typeof profile.education !== 'string') return 'education must be a string';
     return null;
   };
 
