@@ -209,7 +209,7 @@ export function VolumeSearchPanel({ applications, notify }: { applications: Appl
               <div className="flex flex-wrap gap-1.5">
                 {patterns.map((p) => (
                   <span key={p.roundType} className="px-2 py-1 rounded-md bg-[#FEF2F2] text-[#B91C1C] text-[10px] font-medium">
-                    {ROUND_LABEL[p.roundType]}: {p.failed}/{p.total} failed
+                    {ROUND_LABEL[p.roundType] ?? 'Other'}: {p.failed}/{p.total} failed
                   </span>
                 ))}
               </div>
