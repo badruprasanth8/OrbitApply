@@ -200,7 +200,7 @@ export function SettingsPage({
             <h3 className="text-sm font-bold text-[#0F172A] mb-3">{hosted ? 'Where your data lives' : 'What leaves your machine'}</h3>
             {hosted ? (
               <ul className="space-y-2.5 text-[13px] text-[#334155] leading-relaxed">
-                <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Your resume and profile live in your own isolated workspace container on resume-scan servers — never shared with other users, deletable any time from the purge controls below or by deleting your account.</li>
+                <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Your resume and profile live in your own isolated workspace container on resume-scan servers — never shared with other users. Application history can be purged from the data controls, and deleting your account erases everything including the workspace itself.</li>
                 <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Applications go only to the employers you approve, containing only what you reviewed.</li>
                 <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> AI enhancement never invents facts — missing numbers become placeholders you fill in.</li>
                 <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Portal passwords are stored encrypted (AES-256) in your workspace database.</li>
