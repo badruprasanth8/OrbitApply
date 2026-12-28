@@ -29,6 +29,8 @@ const MotionBanner = lazy(() =>
 interface Toast {
   id: number;
   message: string;
+  actionLabel?: string;
+  onAction?: () => void;
 }
 
 type ServiceProbeState = 'unknown' | 'online' | 'offline';
@@ -105,10 +107,10 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
 
   const isDesktop = Boolean(window.orbitDesktop?.isDesktop);
 
-  const notify = useCallback((message: string) => {
+  const notify = useCallback((message: string, action?: { label: string; run: () => void }) => {
     const id = ++toastId;
-    setToasts((t) => [...t, { id, message }]);
-    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3200);
+    setToasts((t) => [...t, { id, message, actionLabel: action?.label, onAction: action?.run }]);
+    window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 6000 : 3200);
   }, []);
 
   // ---- real-time extension sync: SSE stream + pairing-device freshness ----
@@ -243,6 +245,29 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
     };
   }, [accounts, profiles, activeProfileId, applications, autoApplyConfig, loaded]);
+
+  // Flush the pending debounced save when the tab hides or the window closes,
+  // so the 1.2 s debounce window can never silently drop the last edit.
+  const pendingSave = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!loaded) { pendingSave.current = null; return; }
+    pendingSave.current = () => {
+      void putState({ accounts, profile: null, profiles, activeProfileId, applications, autoApplyConfig });
+    };
+  }, [accounts, profiles, activeProfileId, applications, autoApplyConfig, loaded]);
+  useEffect(() => {
+    const flush = () => {
+      if (saveTimer.current) window.clearTimeout(saveTimer.current);
+      pendingSave.current?.();
+    };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') flush(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, []);
 
   useEffect(() => {
     if (!reelOpen) return;
@@ -387,13 +412,19 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
         });
       },
       onDeleteTab: (id) => {
+        const deleted = profiles.find((np) => np.id === id);
         setProfiles((ps) => {
           if (ps.length <= 1) return ps;
           const remaining = ps.filter((np) => np.id !== id);
           if (activeProfileId === id) setActiveProfileId(remaining[0].id);
           return remaining;
         });
-        notify('Profile tab deleted');
+        notify('Profile tab deleted', deleted ? {
+          label: 'Undo',
+          run: () => {
+            setProfiles((ps) => (ps.some((np) => np.id === id) || !deleted ? ps : [...ps, deleted]));
+          },
+        } : undefined);
       },
       onAddCustomTab: (tabName, p) => {
         const idNew = newTabId();
@@ -742,6 +773,11 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
             >
               <Zap size={13} className="text-[#0052CC] mt-0.5 shrink-0" />
               <span className="flex-1 text-xs text-[#0F172A] leading-snug">{t.message}</span>
+              {t.actionLabel && <button
+                type="button"
+                className="shrink-0 rounded px-1.5 py-0.5 text-xs font-semibold text-[#0052CC] hover:bg-blue-50"
+                onClick={() => { t.onAction?.(); setToasts((all) => all.filter((x) => x.id !== t.id)); }}
+              >{t.actionLabel}</button>}
               <button
                 onClick={() => setToasts((ts) => ts.filter((x) => x.id !== t.id))}
                 className="text-[#475569] hover:text-[#0F172A] shrink-0 -mt-0.5"

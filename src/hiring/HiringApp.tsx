@@ -24,6 +24,8 @@ const RAIL: Array<{ id: HiringPage; label: string; icon: HiringIconName }> = [
 ];
 
 function storedPage(): HiringPage {
+  const fromUrl = new URLSearchParams(window.location.search).get('page');
+  if (fromUrl && RAIL.some((item) => item.id === fromUrl)) return fromUrl as HiringPage;
   const value = window.localStorage.getItem(PAGE_KEY);
   return RAIL.some((item) => item.id === value) ? (value as HiringPage) : 'home';
 }
@@ -50,6 +52,11 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
 
   useEffect(() => {
     window.localStorage.setItem(PAGE_KEY, page);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('page') !== page) {
+      url.searchParams.set('page', page);
+      window.history.replaceState(null, '', url);
+    }
   }, [page]);
 
   useEffect(() => {

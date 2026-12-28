@@ -11,7 +11,7 @@ const open = () => { const db = new Database(':memory:'); migrateHiringDb(db); r
 describe('hiring schema', () => {
   it('migrates once and is safe to run again', () => {
     const db = open(); migrateHiringDb(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(2);
+    expect(db.pragma('user_version', { simple: true })).toBe(3);
   });
   it('upgrades v1 submissions without losing existing rows', () => {
     const db = new Database(':memory:');
@@ -24,7 +24,7 @@ describe('hiring schema', () => {
       INSERT INTO submissions(id,candidateId,requisitionId,stage,isOwner,submittedAt,updatedAt)
         VALUES('s','c','r','received',1,'${now}','${now}');`);
     migrateHiringDb(db);
-    expect(db.pragma('user_version', { simple: true })).toBe(2);
+    expect(db.pragma('user_version', { simple: true })).toBe(3);
     expect(db.prepare("SELECT id, ownerReason FROM submissions WHERE id = 's'").get()).toEqual({ id: 's', ownerReason: null });
   });
   it('keeps the audit log append-only and the text index in sync', () => {

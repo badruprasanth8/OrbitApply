@@ -7,6 +7,7 @@ import { CredentialVaultCard } from './CredentialVaultCard';
 import { ServiceTopologyPanel } from './ServiceTopologyPanel';
 import { QaMemoryBankPanel } from './QaMemoryBankPanel';
 import { DataPurgeControls } from './DataPurgeControls';
+import { ProfilePortabilityCard } from './ProfilePortabilityCard';
 import { PluginSetupModal } from './PluginSetupModal';
 import { ProviderIcon } from './ProviderIcon';
 
@@ -202,6 +203,7 @@ export function SettingsPage({
               <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> Portal passwords are encrypted on-device (AES-256) and never leave it in readable form.</li>
               <li className="flex gap-2"><Check size={14} className="text-emerald-600 mt-0.5 shrink-0" /> No analytics, tracking, or telemetry is sent to resume-scan or anyone else.</li>
             </ul>
+            <ProfilePortabilityCard notify={notify} />
           </div>
         )}
 

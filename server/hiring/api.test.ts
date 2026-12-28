@@ -736,3 +736,92 @@ describe('review-round 2 regression tests', () => {
     expect(csv).toContain('"1","Pat Lane","","pass"');
   });
 });
+
+describe('expiring resumes and date-aware library', () => {
+  const setup = async () => {
+    const client = await request('/api/hiring/clients', 'POST', { name: `Expiry Client ${Date.now()}${Math.random()}` });
+    const project = await request('/api/hiring/projects', 'POST', { clientId: client.body.client.id, name: 'Expiry Project' });
+    const jd = await request('/api/hiring/requisitions', 'POST', {
+      projectId: project.body.project.id, title: 'Expiry Engineer', jdText: 'Needs React and Kubernetes.',
+    });
+    return { jd: jd.body.requisition };
+  };
+  const uploadResume = (name: string, email: string, extra: Record<string, unknown>, jdId?: string) =>
+    request('/api/hiring/documents', 'POST', {
+      fileName: `${name.replace(/\s/g, '')}.txt`,
+      base64: Buffer.from(`${name}\n${email}\nSkills: React, Kubernetes`).toString('base64'),
+      ...(jdId ? { requisitionId: jdId } : {}),
+      ...extra,
+    });
+
+  it('uploads with expiresInDays and reports the expiry date', async () => {
+    const { jd } = await setup();
+    const upload = await uploadResume('Temp Tim', `tim${Date.now()}@example.test`, { expiresInDays: 7 }, jd.id);
+    expect(upload.response.status).toBe(201);
+    expect(upload.body.expiresAt).toBeTruthy();
+    const days = (new Date(upload.body.expiresAt).getTime() - Date.now()) / 86_400_000;
+    expect(days).toBeGreaterThan(6.5);
+    expect(days).toBeLessThan(7.5);
+  });
+
+  it('rejects an invalid expiresAt', async () => {
+    const upload = await uploadResume('Bad Date', `bad${Date.now()}@example.test`, { expiresAt: 'not-a-date' });
+    expect(upload.response.status).toBe(400);
+  });
+
+  it('expired resumes drop out of the candidate list, matches and search; extend brings them back', async () => {
+    const { jd } = await setup();
+    const email = `eva${Date.now()}@example.test`;
+    const upload = await uploadResume('Expired Eva', email, { expiresAt: '2020-01-01' }, jd.id);
+    expect(upload.response.status).toBe(201);
+    const candidateId = upload.body.candidateId;
+
+    const list = await request('/api/hiring/candidates?q=Eva');
+    expect(list.body.items.find((c: { id: string }) => c.id === candidateId)).toBeUndefined();
+
+    const expiredOnly = await request('/api/hiring/candidates?expired=1&q=Eva');
+    expect(expiredOnly.body.items.find((c: { id: string }) => c.id === candidateId)).toBeTruthy();
+
+    const matchList = await request(`/api/hiring/requisitions/${jd.id}/matches`);
+    expect(matchList.body.items.find((m: { candidateId: string }) => m.candidateId === candidateId)).toBeUndefined();
+
+    const fts = await request('/api/hiring/candidates?q=Kubernetes&includeExpired=1');
+    expect(fts.body.items.find((c: { id: string }) => c.id === candidateId)).toBeUndefined();
+
+    const patch = await request(`/api/hiring/documents/${upload.body.documentId}`, 'PATCH', { extendDays: 30 });
+    expect(patch.response.status).toBe(200);
+    const listAfter = await request('/api/hiring/candidates?q=Eva');
+    expect(listAfter.body.items.find((c: { id: string }) => c.id === candidateId)).toBeTruthy();
+    const matchesAfter = await request(`/api/hiring/requisitions/${jd.id}/match`, 'POST');
+    const listed = await request(`/api/hiring/requisitions/${jd.id}/matches`);
+    expect(listed.body.items.find((m: { candidateId: string }) => m.candidateId === candidateId)).toBeTruthy();
+  });
+
+  it('sorts by newest and oldest upload and filters by upload date range', async () => {
+    const stamp = Date.now();
+    const first = await uploadResume('Zsort Alpha', `za${stamp}@example.test`, {});
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const second = await uploadResume('Zsort Beta', `zb${stamp}@example.test`, {});
+    const newest = await request('/api/hiring/candidates?q=Zsort&sort=newest');
+    const names = newest.body.items.map((c: { displayName: string }) => c.displayName);
+    expect(names.indexOf('Zsort Beta')).toBeLessThan(names.indexOf('Zsort Alpha'));
+    const oldest = await request('/api/hiring/candidates?q=Zsort&sort=oldest');
+    const reverse = oldest.body.items.map((c: { displayName: string }) => c.displayName);
+    expect(reverse.indexOf('Zsort Alpha')).toBeLessThan(reverse.indexOf('Zsort Beta'));
+    expect(newest.body.items[0].latestUploadAt).toBeTruthy();
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+    const ranged = await request(`/api/hiring/candidates?q=Zsort&uploadedBefore=${tomorrow}`);
+    expect(ranged.body.items.length).toBeGreaterThanOrEqual(2);
+    const future = await request(`/api/hiring/candidates?q=Zsort&uploadedAfter=${tomorrow}`);
+    expect(future.body.items.length).toBe(0);
+    expect(first.body.ok).toBe(true);
+    expect(second.body.ok).toBe(true);
+  });
+
+  it('clearing expiry keeps the document active', async () => {
+    const upload = await uploadResume('Clear Casey', `casey${Date.now()}@example.test`, { expiresInDays: 5 });
+    const cleared = await request(`/api/hiring/documents/${upload.body.documentId}`, 'PATCH', { expiresAt: null });
+    expect(cleared.response.status).toBe(200);
+    expect(cleared.body.document.expiresAt).toBeNull();
+  });
+});

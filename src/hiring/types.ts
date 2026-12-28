@@ -57,6 +57,8 @@ export interface Requisition {
   teamName?: string | null;
   submissionCount?: number;
   matchesFresh?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface Submission {
@@ -84,6 +86,7 @@ export interface ResumeDocument {
   reviewReason: string | null;
   reviewCandidateId: string | null;
   createdAt: string;
+  expiresAt?: string | null;
 }
 
 export interface Candidate {
@@ -98,6 +101,8 @@ export interface Candidate {
   documentCount?: number;
   hasInjectionMarkers?: boolean;
   pendingDuplicate?: boolean;
+  latestUploadAt?: string | null;
+  hasActiveDocuments?: boolean;
 }
 
 export interface Evidence {

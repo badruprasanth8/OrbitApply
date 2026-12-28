@@ -323,6 +323,7 @@ function JdsPage({ onNavigate, initialRequisitionId, initialProjectId }: PagePro
   const [q, setQ] = useState('');
   const [projectFilter, setProjectFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [jdSort, setJdSort] = useState<'default' | 'title' | 'created' | 'status'>('default');
   const [selected, setSelected] = useState<Requisition | null>(null);
   const [suggested, setSuggested] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -383,6 +384,12 @@ function JdsPage({ onNavigate, initialRequisitionId, initialProjectId }: PagePro
       void selectJd(match);
     }
   }, [initialRequisitionId, items]);
+  const reopenJd = async (item: Requisition) => {
+    try {
+      await hiringRequest(`/requisitions/${item.id}`, json('PATCH', { status: 'open' }));
+      await refresh();
+    } catch (cause) { setError((cause as Error).message); }
+  };
   const selectJd = async (item: Requisition) => {
     try {
       const result = await hiringRequest<{ requisition: Requisition }>(`/requisitions/${item.id}`);
@@ -461,14 +468,28 @@ function JdsPage({ onNavigate, initialRequisitionId, initialProjectId }: PagePro
             </label>
           </div>
           <button className={`${primaryClass} mb-4`} type="button" onClick={startNewJd}><HiringIcon name="add" />New JD</button>
+          <div className="mb-3 flex items-center gap-2 text-sm">
+            <span className="text-[#475569]">Sort:</span>
+            {([['default', 'Drafts first'], ['created', 'Newest created'], ['title', 'Title'], ['status', 'Status']] as const).map(([key, label]) => (
+              <button key={key} type="button" className={jdSort === key ? primaryClass : buttonClass} onClick={() => setJdSort(key)}>{label}</button>
+            ))}
+          </div>
           {!items.length ? <EmptyState title="No JDs match this view." action="Create a JD" onAction={startNewJd} /> : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-left text-sm">
-                <thead className="border-b border-[#E2E8F0] text-xs uppercase text-[#475569]"><tr><th className="p-2">Title</th><th className="p-2">Client / project / team</th><th className="p-2">Status</th><th className="p-2">Openings</th><th className="p-2">Submissions</th><th className="p-2">Matches</th><th /></tr></thead>
-                <tbody>{items.map((item) => <tr key={item.id} className="border-b border-[#E2E8F0] last:border-0">
+                <thead className="border-b border-[#E2E8F0] text-xs uppercase text-[#475569]"><tr><th className="p-2">Title</th><th className="p-2">Client / project / team</th><th className="p-2">Status</th><th className="p-2">Openings</th><th className="p-2">Submissions</th><th className="p-2">Matches</th><th className="p-2">Created</th><th /></tr></thead>
+                <tbody>{[...items].sort((x, y) => {
+                  if (jdSort === 'title') return x.title.localeCompare(y.title);
+                  if (jdSort === 'created') return String(y.createdAt ?? '').localeCompare(String(x.createdAt ?? ''));
+                  if (jdSort === 'status') return x.status.localeCompare(y.status);
+                  const draftX = x.status === 'draft' ? 0 : 1;
+                  const draftY = y.status === 'draft' ? 0 : 1;
+                  return draftX - draftY || String(y.updatedAt ?? '').localeCompare(String(x.updatedAt ?? ''));
+                }).map((item) => <tr key={item.id} className="border-b border-[#E2E8F0] last:border-0">
                   <td className="p-2 font-medium">{item.title}</td><td className="p-2 text-[#475569]">{item.clientName} / {item.projectName}{item.teamName ? ` / ${item.teamName}` : ''}</td>
-                  <td className="p-2 capitalize">{item.status.replace('_', ' ')}</td><td className="p-2">{item.openings}</td><td className="p-2">{item.submissionCount ?? 0}</td>
-                  <td className="p-2">{item.matchesFresh ? 'Fresh' : 'Needs run'}</td><td className="p-2"><button type="button" className={buttonClass} onClick={() => void selectJd(item)}>Edit</button></td>
+                  <td className="p-2 capitalize">{item.status.replace('_', ' ')}</td><td className="p-2">{item.openings}</td><td className="p-2">{item.submissionCount ?? 0}{(item.submissionCount ?? 0) === 0 && item.status === 'open' && <span className="ml-1 rounded bg-amber-100 px-1 py-0.5 text-xs text-[#B45309]">none yet</span>}</td>
+                  <td className="p-2">{item.matchesFresh ? 'Fresh' : 'Needs run'}</td><td className="p-2 whitespace-nowrap">{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—'}</td>
+                  <td className="p-2 whitespace-nowrap"><button type="button" className={buttonClass} onClick={() => void selectJd(item)}>Edit</button>{(item.status === 'closed' || item.status === 'filled') && <button type="button" className={`${buttonClass} ml-1`} onClick={() => void reopenJd(item)}>Reopen</button>}</td>
                 </tr>)}</tbody>
               </table>
             </div>
@@ -542,13 +563,24 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
   const [requisitionId, setRequisitionId] = useState('');
   const [files, setFiles] = useState<UploadProgress[]>([]);
   const [selectedCandidate, setSelectedCandidate] = useState('');
+  const [sort, setSort] = useState<'name' | 'newest' | 'oldest'>('name');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [showExpired, setShowExpired] = useState(false);
+  const [expiryChoice, setExpiryChoice] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => { if (initialTab) setTab(initialTab); }, [initialTab]);
+  const peopleQuery = () => {
+    const query = new URLSearchParams({ q, limit: '100', sort });
+    if (dateFrom) query.set('uploadedAfter', dateFrom);
+    if (dateTo) query.set('uploadedBefore', dateTo);
+    if (showExpired) query.set('includeExpired', '1');
+    return query;
+  };
   const refresh = async () => {
-    const query = new URLSearchParams({ q, limit: '100' });
-    const result = await hiringRequest<HiringList<Candidate>>(`/candidates?${query}`);
+    const result = await hiringRequest<HiringList<Candidate>>(`/candidates?${peopleQuery()}`);
     setCandidates(result.items);
   };
   const refreshDuplicates = async () => {
@@ -573,11 +605,10 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
   }, []);
   useEffect(() => {
     let active = true;
-    const query = new URLSearchParams({ q, limit: '100' });
-    void hiringRequest<HiringList<Candidate>>(`/candidates?${query}`).then((result) => { if (active) setCandidates(result.items); })
+    void hiringRequest<HiringList<Candidate>>(`/candidates?${peopleQuery()}`).then((result) => { if (active) setCandidates(result.items); })
       .catch((cause: Error) => { if (active) setError(cause.message); });
     return () => { active = false; };
-  }, [q]);
+  }, [q, sort, dateFrom, dateTo, showExpired]);
   const uploadFiles = async (selected: FileList | File[]) => {
     const uploads = Array.from(selected);
     if (!uploads.length) return;
@@ -594,6 +625,7 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
           const result = await hiringRequest<{ status: string; injectionMarkers: string[] }>('/documents', json('POST', {
             fileName: file.name, base64, ...(vendorId ? { vendorId } : {}),
             ...(requisitionId ? { requisitionId } : {}),
+            ...(expiryChoice ? { expiresInDays: Number(expiryChoice) } : {}),
           }));
           const status = result.status === 'review' ? 'possible duplicate' : result.status === 'duplicate-file' ? 'same file' : result.status;
           setFiles((items) => items.map((item, i) => i === current ? { ...item, status, injectionMarkers: result.injectionMarkers ?? [] } : item));
@@ -624,9 +656,10 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
       {error && <ErrorLine error={error} />}
       <section className={cardClass}>
         <div className="mb-3 flex items-center gap-2"><HiringIcon name="upload" /><h3 className="font-semibold">Upload resumes</h3></div>
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-3 md:grid-cols-3">
           <label className="text-sm font-medium">Vendor (optional)<select className={`${inputClass} mt-1`} value={vendorId} onChange={(event) => setVendorId(event.target.value)}><option value="">No vendor</option>{vendors.map((vendor) => <option key={vendor.id} value={vendor.id}>{vendor.name}</option>)}</select></label>
           <label className="text-sm font-medium">JD (optional)<select className={`${inputClass} mt-1`} value={requisitionId} onChange={(event) => setRequisitionId(event.target.value)}><option value="">No JD</option>{requisitions.map((jd) => <option key={jd.id} value={jd.id}>{jd.title}</option>)}</select></label>
+          <label className="text-sm font-medium">Resume expiry<select className={`${inputClass} mt-1`} value={expiryChoice} onChange={(event) => setExpiryChoice(event.target.value)}><option value="">Never expires</option><option value="7">7 days (temp)</option><option value="30">30 days</option><option value="90">90 days</option></select></label>
         </div>
         <div
           className="mt-3 rounded-md border-2 border-dashed border-[#CBD5E1] bg-[#F8FAFC] p-5 text-center"
@@ -654,10 +687,16 @@ function PeoplePage({ initialTab }: Pick<PageProps, 'initialTab'>) {
         <section className={cardClass}>
           <label className="mb-3 block text-sm font-medium" htmlFor="people-search">Search people or resume text</label>
           <input id="people-search" className={inputClass} placeholder="Name, email, or resume skill" value={q} onChange={(event) => setQ(event.target.value)} />
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <label className="text-sm font-medium">Sort<select className={`${inputClass} mt-1`} value={sort} onChange={(event) => setSort(event.target.value as 'name' | 'newest' | 'oldest')}><option value="name">Name</option><option value="newest">Newest upload</option><option value="oldest">Oldest upload</option></select></label>
+            <label className="text-sm font-medium">Uploaded after<input type="date" className={`${inputClass} mt-1`} value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} /></label>
+            <label className="text-sm font-medium">Uploaded before<input type="date" className={`${inputClass} mt-1`} value={dateTo} onChange={(event) => setDateTo(event.target.value)} /></label>
+            <label className="flex items-center gap-2 pb-2 text-sm font-medium"><input type="checkbox" checked={showExpired} onChange={(event) => setShowExpired(event.target.checked)} />Include expired</label>
+          </div>
           {!candidates.length ? <div className="mt-3"><EmptyState title="No people match this search. Upload a resume to start." action="Choose resumes" /></div> : (
             <div className="mt-3 divide-y divide-[#E2E8F0]">
               {candidates.map((candidate) => <button type="button" key={candidate.id} onClick={() => setSelectedCandidate(candidate.id)} className="flex w-full items-center justify-between gap-3 py-3 text-left hover:bg-[#F8FAFC]">
-                <span><span className="block font-medium">{candidate.displayName}</span><span className="text-xs text-[#475569]">{candidate.email ?? 'No email'} · {candidate.documentCount} resume(s)</span></span>
+                <span><span className="block font-medium">{candidate.displayName}{candidate.hasActiveDocuments === false && <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs text-[#B45309]">Expired</span>}</span><span className="text-xs text-[#475569]">{candidate.email ?? 'No email'} · {candidate.documentCount} resume(s){candidate.latestUploadAt ? ` · uploaded ${new Date(candidate.latestUploadAt).toLocaleDateString()}` : ''}</span></span>
                 <span className="flex items-center gap-2">{candidate.hasInjectionMarkers && <HiringIcon name="injection" className="text-amber-700" />}{candidate.pendingDuplicate && <HiringIcon name="duplicate" className="text-amber-700" />}<HiringIcon name="open" /></span>
               </button>)}
             </div>
@@ -732,6 +771,14 @@ function CandidateDrawer({ candidateId, onClose, onChanged }: { candidateId: str
     try { await hiringRequest(`/submissions/${submission.id}`, json('PATCH', { stage })); await load(); }
     catch (cause) { setError((cause as Error).message); }
   };
+  const extendDocument = async (documentId: string) => {
+    try { await hiringRequest(`/documents/${documentId}`, json('PATCH', { extendDays: 30 })); await load(); onChanged(); }
+    catch (cause) { setError((cause as Error).message); }
+  };
+  const clearExpiry = async (documentId: string) => {
+    try { await hiringRequest(`/documents/${documentId}`, json('PATCH', { expiresAt: null })); await load(); onChanged(); }
+    catch (cause) { setError((cause as Error).message); }
+  };
   const makeOwner = async (submission: Submission) => {
     try {
       await hiringRequest(`/submissions/${submission.id}/make-owner`, json('POST', { reason: reasonBySubmission[submission.id] }));
@@ -760,7 +807,11 @@ function CandidateDrawer({ candidateId, onClose, onChanged }: { candidateId: str
           </section>
           <section className={cardClass}><h3 className="mb-3 font-semibold">Resume documents</h3>
             {candidate.documents?.map((doc) => <article key={doc.id} className="mb-4 border-b border-[#E2E8F0] pb-4 last:border-0">
-              <p className="mb-2 text-sm font-medium">{doc.fileName} · {doc.fileType}</p>
+              <p className="mb-2 text-sm font-medium">{doc.fileName} · {doc.fileType}{doc.expiresAt ? <span className={`ml-2 rounded px-1.5 py-0.5 text-xs ${new Date(`${String(doc.expiresAt).replace(' ', 'T')}Z`) < new Date() ? 'bg-amber-100 text-[#B45309]' : 'bg-slate-100 text-[#475569]'}`}>{new Date(`${String(doc.expiresAt).replace(' ', 'T')}Z`) < new Date() ? 'Expired' : 'Expires'} {new Date(`${String(doc.expiresAt).replace(' ', 'T')}Z`).toLocaleDateString()}</span> : null}</p>
+              <div className="mb-2 flex gap-2">
+                <button type="button" className={buttonClass} onClick={() => void extendDocument(doc.id)}>Extend +30 days</button>
+                {doc.expiresAt && <button type="button" className={buttonClass} onClick={() => void clearExpiry(doc.id)}>Never expire</button>}
+              </div>
               {doc.injectionMarkers.length > 0 && <p className="mb-2 flex items-center gap-1 text-sm text-amber-700"><HiringIcon name="injection" />Instruction-like text flagged for review.</p>}
               <pre className="max-h-64 overflow-auto rounded-md bg-[#F8FAFC] p-3 text-xs leading-5">{doc.text.split('\n').map((line, index) => `${index + 1}: ${line}`).join('\n')}</pre>
             </article>)}
