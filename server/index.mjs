@@ -733,7 +733,7 @@ export function createApp() {
         redacted.llm[key].api_key = redacted.llm[key].api_key.startsWith('${') ? redacted.llm[key].api_key : '***configured***';
       }
     }
-    res.json({ ok: true, config: redacted, missingEnv: loaded.missingEnv, source: loaded.source, providers: describeProviders() });
+    res.json({ ok: true, config: redacted, missingEnv: loaded.missingEnv, source: loaded.source, providers: describeProviders(), hosted: process.env.RESUMESCAN_HOSTED === 'true' });
   });
 
   app.put('/api/config/platform', express.json(), (req, res) => {

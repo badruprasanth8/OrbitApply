@@ -8,6 +8,7 @@ import { getState, putState, savesSuppressed } from './lib/api';
 import { deepLink } from './lib/deepLink';
 import type { Persona } from './lib/persona';
 import { WorkspaceSwitch } from './hiring/WorkspaceSwitch';
+import { HostedAccountMenu } from './components/HostedAccountMenu';
 import { HiringIcon } from './hiring/icons';
 import { initWasmEngine, getWasmEngineState, analyzeResume } from './wasm/engine';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
@@ -590,6 +591,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
             >
               <FileCheck size={13} /> Applications ({realApplicationCount})
             </button>
+            <HostedAccountMenu />
             <button
               onClick={() => setMode('ailab')}
               data-testid="settings-gear"
