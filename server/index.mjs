@@ -1698,8 +1698,12 @@ export function createApp() {
   });
 
   app.post('/api/temp-email/create', async (req, res) => {
-    const inbox = await createTempEmail({ sandbox: req.body?.sandbox === true });
-    res.json({ ok: true, ...inbox });
+    try {
+      const inbox = await createTempEmail({ sandbox: req.body?.sandbox === true });
+      res.json({ ok: true, ...inbox });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'temp email provider unreachable' });
+    }
   });
 
   app.get('/api/temp-email', (req, res) => {
@@ -1707,16 +1711,20 @@ export function createApp() {
   });
 
   app.get('/api/temp-email/:id/messages', async (req, res) => {
-    const scope = {
-      senderDomain: req.query.senderDomain,
-      portalKeyword: req.query.portalKeyword,
-      companyKeyword: req.query.companyKeyword,
-      notBefore: req.query.notBefore,
-    };
-    Object.keys(scope).forEach((key) => scope[key] == null && delete scope[key]);
-    const result = await listTempEmailMessages(req.params.id, scope);
-    if (result.error) return res.status(404).json({ ok: false, error: result.error });
-    res.json({ ok: true, ...result });
+    try {
+      const scope = {
+        senderDomain: req.query.senderDomain,
+        portalKeyword: req.query.portalKeyword,
+        companyKeyword: req.query.companyKeyword,
+        notBefore: req.query.notBefore,
+      };
+      Object.keys(scope).forEach((key) => scope[key] == null && delete scope[key]);
+      const result = await listTempEmailMessages(req.params.id, scope);
+      if (result.error) return res.status(404).json({ ok: false, error: result.error });
+      res.json({ ok: true, ...result });
+    } catch (err) {
+      res.status(502).json({ ok: false, error: err instanceof Error ? err.message : 'temp email provider unreachable' });
+    }
   });
 
   app.get('/api/test-ats/catalog', (req, res) => {
@@ -1866,14 +1874,18 @@ export function createApp() {
   }));
 
   app.post('/api/graph/evidence', async (req, res) => {
-    const result = await storeHumanInputAnswers(req.body ?? {}, { source: 'graph-evidence-endpoint' });
-    if (!result.ok) return res.status(400).json(result);
-    res.json({
-      ok: true,
-      memoryKeys: result.memoryKeys,
-      evidenceNotes: result.evidenceNotes,
-      humanInputMemory: result.humanInputMemory,
-    });
+    try {
+      const result = await storeHumanInputAnswers(req.body ?? {}, { source: 'graph-evidence-endpoint' });
+      if (!result.ok) return res.status(400).json(result);
+      res.json({
+        ok: true,
+        memoryKeys: result.memoryKeys,
+        evidenceNotes: result.evidenceNotes,
+        humanInputMemory: result.humanInputMemory,
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'evidence store failed' });
+    }
   });
 
   // ---- ATS credential vault (Gap-Closer 1) ----
@@ -2436,4 +2448,15 @@ if (invokedDirectly) {
   };
   process.once('SIGTERM', () => shutdown('SIGTERM'));
   process.once('SIGINT', () => shutdown('SIGINT'));
+
+  // Last-line containment: Express does not catch errors thrown inside async
+  // route handlers — they surface as unhandled rejections, and node's default
+  // is to kill the process. In hosted mode that turns any one crafted or
+  // unlucky request into a full tenant outage (proven in production with a
+  // malformed scan body). Route-level validation is the real fix and exists on
+  // the hot paths; this net keeps the process alive for the paths that don't
+  // have it yet, loudly, so the failure is one failed request — not downtime.
+  process.on('unhandledRejection', (err) => {
+    console.error('[api] CONTAINED unhandled rejection — a route threw outside its error handling:', err instanceof Error ? err.stack ?? err.message : err);
+  });
 }
