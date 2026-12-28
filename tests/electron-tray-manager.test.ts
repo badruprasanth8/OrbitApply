@@ -189,6 +189,84 @@ describe('ServiceManager state machine', () => {
     expect(spawnFn).toHaveBeenCalledTimes(2);
   });
 
+  it('crash-loop guard: 3 fast crashes refuse further relaunches until manual restart', async () => {
+    // fresh child per spawn — production spawns a distinct process each time,
+    // and reusing one emitter would stack exit listeners across iterations
+    const children: ReturnType<typeof fakeChild>[] = [];
+    const spawnFn = vi.fn(() => { const c = fakeChild(); children.push(c); return c; });
+    const { mgr } = makeManager({ spawnFn });
+    for (let i = 0; i < 3; i++) {
+      await mgr.startCore();
+      children[i].emit('exit', 1); // dies instantly — inside the 10s fast-crash window
+    }
+    expect(spawnFn).toHaveBeenCalledTimes(3);
+    await mgr.startCore(); // 4th attempt must be refused
+    expect(spawnFn).toHaveBeenCalledTimes(3);
+    expect(mgr.snapshot().services.core.detail).toContain('crash loop');
+    // manual restart clears the guard
+    await mgr.restartCore();
+    expect(spawnFn).toHaveBeenCalledTimes(4);
+  });
+
+  it('a long-lived core child resets the fast-crash counter', async () => {
+    const { mgr, spawnFn, child } = makeManager();
+    vi.useFakeTimers();
+    try {
+      await mgr.startCore();
+      vi.advanceTimersByTime(30_000); // survives 30s — not a fast crash
+      child.emit('exit', 1);
+      await mgr.startCore();
+      child.emit('exit', 1); // fast crash #1 only
+      await mgr.startCore(); // must still be allowed
+      expect(spawnFn).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stale exit of a replaced core does not clobber the replacement', async () => {
+    const children: ReturnType<typeof fakeChild>[] = [];
+    const spawnFn = vi.fn(() => { const c = fakeChild(); children.push(c); return c; });
+    const { mgr } = makeManager({ spawnFn });
+    await mgr.startCore();
+    // simulate the operator-visible state that triggers replacement: the child
+    // is still alive but the core has been marked error (hung/unresponsive)
+    (mgr as unknown as { services: { core: { state: string } } }).services.core.state = 'error';
+    await mgr.startCore();
+    expect(spawnFn).toHaveBeenCalledTimes(2);
+    // the old process exits late — must not clear the replacement's reference or state
+    children[0].emit('exit', 1);
+    await mgr.restartCore(); // kill target must be the replacement, not a null ref
+    expect(children[1].killed).toBe(true);
+  });
+
+  it('late exit of a superseded long-lived core does not erase newer fast crashes', async () => {
+    const children: ReturnType<typeof fakeChild>[] = [];
+    const spawnFn = vi.fn(() => { const c = fakeChild(); children.push(c); return c; });
+    const { mgr } = makeManager({ spawnFn });
+    vi.useFakeTimers();
+    try {
+      // child A spawns and lives; gets replaced while still alive
+      await mgr.startCore();
+      vi.advanceTimersByTime(30_000);
+      (mgr as unknown as { services: { core: { state: string } } }).services.core.state = 'error';
+      await mgr.startCore(); // replacement B — A still lingering
+      // B crashes fast twice; THEN A's long-delayed exit event finally arrives
+      children[1].emit('exit', 1);
+      vi.advanceTimersByTime(100);
+      const mgr2state = (mgr as unknown as { services: { core: { state: string } } }).services.core;
+      mgr2state.state = 'error';
+      await mgr.startCore(); // child C
+      children[2].emit('exit', 1);
+      // now A's stale slow exit lands — chronological log must not wipe the two fast crashes
+      children[0].emit('exit', 0);
+      const count = (mgr as unknown as { _fastExitCount: number })._fastExitCount;
+      expect(count).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('dev mode never spawns core and reports honestly', async () => {
     const { mgr, spawnFn } = makeManager({ ownsCore: false });
     await mgr.startCore();
