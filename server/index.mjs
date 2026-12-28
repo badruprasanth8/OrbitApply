@@ -133,7 +133,7 @@ function loadState() {
       // a legacy-switch — its mere presence (even empty) moves contact lookups
       // off the legacy single-profile path, so inventing it here would break
       // OTP resend flows on pre-profiles workspaces.
-      for (const key of ['accounts', 'applications', 'profiles', 'outreach', 'interviewFeedback']) {
+      for (const key of ['accounts', 'applications', 'profiles', 'outreach', 'interviewFeedback', 'scanJobs']) {
         if (!(key in state)) continue;
         if (Array.isArray(state[key])) {
           state[key] = state[key].filter((entry) => entry !== null && typeof entry === 'object' && !Array.isArray(entry));
@@ -568,7 +568,7 @@ export function createApp() {
     // storing a string where an array is expected corrupts the workspace until
     // reset. Reject the write honestly instead of persisting corruption.
     const shapes = {
-      accounts: 'array', applications: 'array', profiles: 'array', outreach: 'array', interviewFeedback: 'array',
+      accounts: 'array', applications: 'array', profiles: 'array', outreach: 'array', interviewFeedback: 'array', scanJobs: 'array',
       profile: 'object-or-null', autoApplyConfig: 'object-or-null', activeProfileId: 'string-or-null',
     };
     for (const key of Object.keys(shapes)) {
@@ -588,6 +588,19 @@ export function createApp() {
       // until reset. Entity collections must contain plain objects.
       if (shape === 'array' && valid && value.some((entry) => entry === null || typeof entry !== 'object' || Array.isArray(entry))) {
         return res.status(400).json({ ok: false, code: 'invalid', error: `${key} entries must be objects — write rejected, existing state untouched` });
+      }
+      // Scan jobs carry a contract the restore path trusts blindly on fresh
+      // devices: every entry needs the identity fields the Market ui keys and
+      // renders. Junk entries get dropped rather than bricking the restore.
+      if (key === 'scanJobs' && shape === 'array' && valid) {
+        const before = value.length;
+        const cleaned = value.filter((entry) => typeof entry.id === 'string' && entry.id.length > 0 && typeof entry.title === 'string' && entry.title.length > 0);
+        if (cleaned.length !== before) {
+          if (cleaned.length === 0) {
+            return res.status(400).json({ ok: false, code: 'invalid', error: 'scanJobs entries must carry string id and title — write rejected, existing state untouched' });
+          }
+          body[key] = cleaned;
+        }
       }
     }
     // Range validation on numeric automation config: negative lane counts and
