@@ -260,6 +260,21 @@ export class ServiceManager {
       core.detail = 'no spawn configured';
       return this.snapshot();
     }
+    // Crash-loop guard: if the core keeps dying within seconds of spawn,
+    // stop relaunching — each attempt costs RAM and a wedged config would
+    // otherwise churn processes until the machine falls over. Manual
+    // restart from the tray clears the counter.
+    if ((this._fastExitCount ?? 0) >= 3) {
+      core.state = 'error';
+      core.detail = 'crash loop — core exited within seconds 3 times; check logs before retrying';
+      core.log.push('refusing to relaunch: 3 fast crashes in a row');
+      return this.snapshot();
+    }
+    // never overlap two core children — kill a lingering predecessor first
+    if (this._coreChild) {
+      try { this._coreChild.kill(); } catch { /* already dead */ }
+      this._coreChild = null;
+    }
     core.state = 'starting';
     core.detail = 'booting…';
     core.log.push('starting core engine…');
@@ -276,8 +291,12 @@ export class ServiceManager {
     core.pid = child.pid ?? null;
     child.stdout?.on?.('data', (d) => String(d).split(/\r?\n/).forEach((l) => core.log.push(l)));
     child.stderr?.on?.('data', (d) => String(d).split(/\r?\n/).forEach((l) => core.log.push(l)));
+    const spawnedAt = Date.now();
     child.on?.('exit', (code) => {
       core.log.push(`core engine exited (code ${code})`);
+      // count fast crashes toward the loop guard; a long-lived child resets it
+      if (Date.now() - spawnedAt < 10_000) this._fastExitCount = (this._fastExitCount ?? 0) + 1;
+      else this._fastExitCount = 0;
       if (core.state !== 'stopped') core.state = 'error';
       core.detail = `exited code ${code}`;
       core.pid = null;
@@ -307,6 +326,9 @@ export class ServiceManager {
   }
 
   async restartCore() {
+    // manual restart = the operator has seen the crash-loop error and chosen
+    // to retry — clear the guard counter
+    this._fastExitCount = 0;
     await this.stopCore();
     return this.startCore();
   }

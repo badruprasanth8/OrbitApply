@@ -55,6 +55,9 @@ function createWindow() {
     minHeight: 720,
     backgroundColor: '#050811',
     title: 'resume-scan',
+    // brand icon for the window/taskbar — without it Windows and Linux show
+    // the default Electron icon in the taskbar and alt-tab switcher
+    icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
       webviewTag: true,
       contextIsolation: true,
@@ -219,7 +222,24 @@ ipcMain.handle('orbit:asset-status', async () => {
   return { ...getAssetStatus(assetsDir), recentProgress: assetProgress.slice(-10) };
 });
 
+// Single-instance lock — without it every extra launch (impatient double-clicks,
+// the NSIS post-install auto-launch plus a manual start, a shortcut pinned twice)
+// boots a FULL second app with its own backend child, renderer and GPU processes.
+// A handful of those exhaust RAM on a typical Windows machine — observed in the
+// wild as "it keeps launching new instances until the PC crashes". The lock must
+// be taken before any boot work so a duplicate instance quits before spawning.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    // a second launch attempt just focuses the running instance
+    openDashboard();
+  });
+}
+
 app.whenReady().then(async () => {
+  if (!gotSingleInstanceLock) return;
   try {
     migrateLegacyUserData({ appDataDir: app.getPath('appData'), userDataDir: app.getPath('userData') });
   } catch (err) {

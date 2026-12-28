@@ -189,6 +189,41 @@ describe('ServiceManager state machine', () => {
     expect(spawnFn).toHaveBeenCalledTimes(2);
   });
 
+  it('crash-loop guard: 3 fast crashes refuse further relaunches until manual restart', async () => {
+    // fresh child per spawn — production spawns a distinct process each time,
+    // and reusing one emitter would stack exit listeners across iterations
+    const children: ReturnType<typeof fakeChild>[] = [];
+    const spawnFn = vi.fn(() => { const c = fakeChild(); children.push(c); return c; });
+    const { mgr } = makeManager({ spawnFn });
+    for (let i = 0; i < 3; i++) {
+      await mgr.startCore();
+      children[i].emit('exit', 1); // dies instantly — inside the 10s fast-crash window
+    }
+    expect(spawnFn).toHaveBeenCalledTimes(3);
+    await mgr.startCore(); // 4th attempt must be refused
+    expect(spawnFn).toHaveBeenCalledTimes(3);
+    expect(mgr.snapshot().services.core.detail).toContain('crash loop');
+    // manual restart clears the guard
+    await mgr.restartCore();
+    expect(spawnFn).toHaveBeenCalledTimes(4);
+  });
+
+  it('a long-lived core child resets the fast-crash counter', async () => {
+    const { mgr, spawnFn, child } = makeManager();
+    vi.useFakeTimers();
+    try {
+      await mgr.startCore();
+      vi.advanceTimersByTime(30_000); // survives 30s — not a fast crash
+      child.emit('exit', 1);
+      await mgr.startCore();
+      child.emit('exit', 1); // fast crash #1 only
+      await mgr.startCore(); // must still be allowed
+      expect(spawnFn).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('dev mode never spawns core and reports honestly', async () => {
     const { mgr, spawnFn } = makeManager({ ownsCore: false });
     await mgr.startCore();
