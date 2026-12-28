@@ -487,3 +487,21 @@ describe('round-5 routing precision', () => {
     expect(calls.some((c) => c.tool === 'polish_bullets_grounded')).toBe(true);
   });
 });
+
+describe('round-6 routing precision', () => {
+  it('layout vocabulary overrides content binding', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('tighten spacing in my experience section') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(true);
+  });
+  it('emphasis preservation clauses do not block polish', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('polish my bullets without changing what they emphasize') ?? [];
+    expect(calls.some((c) => c.tool === 'polish_bullets_grounded')).toBe(true);
+  });
+  it('analysis requests never route to layout mutation', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('run a page fit analysis on my resume') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(false);
+  });
+});
