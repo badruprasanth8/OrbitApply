@@ -45,7 +45,8 @@ export function ProfilePortabilityCard({ notify }: { notify: (message: string) =
       // (e.g. a profile with a null name) crashes the workspace on next load.
       const validObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
       const idOk = (value: unknown) => validObject(value) && typeof value.id === 'string' && value.id.length > 0;
-      const profileOk = (value: unknown) => idOk(value) && typeof (value as Record<string, unknown>).name === 'string';
+      // NamedProfile shape: { id, tabName, color, profile } — validate what the app actually writes.
+      const profileOk = (value: unknown) => idOk(value) && typeof (value as Record<string, unknown>).tabName === 'string' && validObject((value as Record<string, unknown>).profile);
       const listsOk =
         (state.accounts === undefined || (Array.isArray(state.accounts) && state.accounts.every(idOk))) &&
         (state.profiles === undefined || (Array.isArray(state.profiles) && state.profiles.every(profileOk))) &&
