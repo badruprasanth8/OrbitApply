@@ -315,7 +315,12 @@ export class ServiceManager {
         return;
       }
       core.log.push(`core engine exited (code ${code})`);
-      if (Date.now() - spawnedAt < 10_000) this._fastExitCount = (this._fastExitCount ?? 0) + 1;
+      // lifespan is the source of truth: a child reaching 10s proved the launch
+      // healthy even if its exit lands in the race before the survival timer
+      // callback runs (which clearTimeout above would otherwise cancel)
+      const lifespanMs = Date.now() - spawnedAt;
+      if (lifespanMs >= 10_000) this._fastExitCount = 0;
+      else this._fastExitCount = (this._fastExitCount ?? 0) + 1;
       if (core.state !== 'stopped') core.state = 'error';
       core.detail = `exited code ${code}`;
       core.pid = null;
