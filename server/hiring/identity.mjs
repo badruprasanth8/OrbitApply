@@ -27,8 +27,11 @@ export function extractContacts(text) {
     candidates.push({ at: m.index, value: m[0].toLowerCase(), clean: true });
   }
   for (const m of source.matchAll(/@/g)) {
-    const before = source.slice(0, m.index);
-    const after = source.slice(m.index + 1);
+    // bounded windows: slicing the whole source per at-sign is quadratic on
+    // at-dense adversarial text. An email spans at most 64+1+255 chars, so
+    // 400 each side covers every real address with margin
+    const before = source.slice(Math.max(0, m.index - 400), m.index);
+    const after = source.slice(m.index + 1, m.index + 401);
     if (!/\s$/.test(before) && !/^\s/.test(after)) continue; // intact — already collected
     const local = before.replace(/\s+$/, '').match(/([A-Z0-9._%+-]{1,64})$/i)?.[1];
     const domain = after.replace(/^\s+/, '').match(/^([A-Z0-9][A-Z0-9.-]{0,254}\.[A-Z]{2,})/i)?.[1];
