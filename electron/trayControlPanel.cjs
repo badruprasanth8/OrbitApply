@@ -237,6 +237,12 @@ function initTrayControlCenter(cfg) {
     return serviceManager.snapshot();
   });
 
+  ipcMain.handle('orbit:cp-set-runtime', async (_e, payload) => {
+    await serviceManager.setModelRuntime(payload?.kind ?? null);
+    await updateProbe();
+    return serviceManager.snapshot();
+  });
+
   ipcMain.handle('orbit:cp-logs', async (_e, payload) => {
     const service = payload?.service;
     if (service === 'model' && serviceManager._modelRuntime?.kind === 'docker') {

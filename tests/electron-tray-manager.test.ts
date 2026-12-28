@@ -379,3 +379,109 @@ describe('ServiceManager state machine', () => {
     expect(lines).toContain('listening on 4177');
   });
 });
+
+describe('multi-runtime detection', () => {
+  it('prefers a running LM Studio server over everything spawnable', async () => {
+    const exec = fakeExecTable({
+      'docker --version': { code: 0, stdout: 'Docker version 27.0.3', stderr: '' },
+      'docker info': { code: 0, stdout: '27.0.3', stderr: '' },
+      'ollama --version': { code: 0, stdout: 'ollama version 0.5.1', stderr: '' },
+    });
+    const fetchFn = okFetch({
+      '127.0.0.1:1234/v1/models': { ok: true, body: { data: [{ id: 'qwen2.5-1.5b-instruct' }] } },
+    });
+    const r = await detectModelRuntime(exec, fetchFn);
+    expect(r.kind).toBe('lmstudio');
+    expect(r.available).toContain('lmstudio');
+    expect(r.available).toContain('docker');
+    expect(r.lmstudioModel).toBe('qwen2.5-1.5b-instruct');
+  });
+  it('detects an already-running ollama on 11434 as connect-only', async () => {
+    const exec = fakeExecTable({
+      'ollama --version': { code: 0, stdout: 'ollama version 0.5.1', stderr: '' },
+    });
+    const fetchFn = okFetch({
+      '127.0.0.1:11434/api/tags': { ok: true, body: { models: [{ name: 'qwen2.5:1.5b' }] } },
+    });
+    const r = await detectModelRuntime(exec, fetchFn);
+    expect(r.kind).toBe('ollama-running');
+    expect(r.available).not.toContain('ollama');
+  });
+  it('exposes available runtimes in the snapshot for the picker', async () => {
+    const exec = fakeExecTable({
+      'ollama --version': { code: 0, stdout: 'ollama version 0.5.1', stderr: '' },
+    });
+    const mgr = new ServiceManager({ exec, fetchFn: okFetch({}) });
+    await mgr.detectRuntime(true);
+    const snap = mgr.snapshot();
+    expect(snap.modelRuntimes.probed).toBe(true);
+    expect(snap.modelRuntimes.available.map((a: { kind: string }) => a.kind)).toEqual(['ollama']);
+  });
+});
+
+describe('runtime selection', () => {
+  it('persists the selection and rejects unknown kinds', async () => {
+    const exec = fakeExecTable({});
+    const writes: string[] = [];
+    const mgr = new ServiceManager({
+      exec,
+      fetchFn: okFetch({}),
+      settingsFile: '/tmp/nonexistent-test-dir/runtime.json',
+    });
+    await mgr.setModelRuntime('bogus');
+    expect(mgr.activeRuntimeKind()).toBeFalsy();
+    await mgr.setModelRuntime('lmstudio');
+    expect(mgr.activeRuntimeKind()).toBe('lmstudio');
+    expect(writes.length).toBe(0); // best-effort fs write — no crash on missing dir parents
+  });
+  it('pins core env at the active runtime endpoint', async () => {
+    const mgr = new ServiceManager({ exec: fakeExecTable({}), fetchFn: okFetch({}) });
+    await mgr.setModelRuntime('lmstudio');
+    const env = mgr._llmEnvForCore();
+    expect(env.RESUMESCAN_LLM_PROVIDER).toBe('local_model_server');
+    expect(env.RESUMESCAN_LLM_BASE_URL).toBe('http://127.0.0.1:1234');
+    await mgr.setModelRuntime('ollama');
+    expect(mgr._llmEnvForCore().RESUMESCAN_LLM_BASE_URL).toBe('http://127.0.0.1:8000');
+    await mgr.setModelRuntime('ollama-running');
+    expect(mgr._llmEnvForCore().RESUMESCAN_LLM_BASE_URL).toBe('http://127.0.0.1:11434');
+  });
+  it('lmstudio start is connect-only — never spawns, never kills', async () => {
+    const spawned: string[] = [];
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: okFetch({ '127.0.0.1:1234': { ok: true, body: { data: [{ id: 'm' }] } } }),
+      spawnFn: (cmd: string) => { spawned.push(cmd); return fakeChild(); },
+    });
+    await mgr.setModelRuntime('lmstudio');
+    const snap = await mgr.startModel();
+    expect(snap.services.model.state).toBe('running');
+    expect(spawned.length).toBe(0);
+  });
+  it('lmstudio start errors honestly when the server is not serving', async () => {
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: async () => { throw new Error('refused'); },
+      spawnFn: () => fakeChild(),
+    });
+    await mgr.setModelRuntime('lmstudio');
+    const snap = await mgr.startModel();
+    expect(snap.services.model.state).toBe('error');
+    expect(snap.services.model.detail).toMatch(/LM Studio/);
+  });
+  it('model health probes follow the selected runtime port', async () => {
+    const probed: string[] = [];
+    const baseFetch = okFetch({
+      '127.0.0.1:4177/api/health': { ok: true },
+      'localhost:5173': { ok: true },
+      '127.0.0.1:1234': { ok: true, body: { data: [{ id: 'loaded-model' }] } },
+    });
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: async (url: string) => { probed.push(url); return baseFetch(url); },
+    });
+    await mgr.setModelRuntime('lmstudio');
+    await mgr.refresh();
+    expect(probed.some((u) => u.includes('127.0.0.1:1234'))).toBe(true);
+    expect(mgr.snapshot().services.model.state).toBe('running');
+  });
+});

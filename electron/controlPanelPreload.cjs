@@ -8,6 +8,8 @@ contextBridge.exposeInMainWorld('orbitControl', {
   openDataFolder: () => ipcRenderer.invoke('orbit:cp-open-data'),
   setLaunchAtLogin: (enabled) => ipcRenderer.invoke('orbit:cp-set-login', { enabled }),
   copyPairingCode: () => ipcRenderer.invoke('orbit:cp-copy-pairing'),
+  setModelRuntime: (kind) => ipcRenderer.invoke('orbit:cp-set-runtime', { kind }),
+  openExternal: (url) => ipcRenderer.invoke('orbit:open-external', url),
   openDashboard: () => ipcRenderer.invoke('orbit:cp-open-dashboard'),
   openDesignStudio: () => ipcRenderer.invoke('orbit:cp-open-studio'),
   closePanel: () => ipcRenderer.invoke('orbit:cp-close'),

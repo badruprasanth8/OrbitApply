@@ -81,6 +81,15 @@
     border-radius: 6px; color: #92400E; font-size: 11px; line-height: 1.45;
   }
   .setup-note code { background: #FEF3C7; padding: 0 4px; border-radius: 3px; font-size: 10px; }
+  .setup-note a { color: #B45309; font-weight: 600; }
+  .setup-note .link { color: #B45309; font-weight: 600; cursor: pointer; text-decoration: underline; }
+
+  .runtime-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; margin-left: 16px; }
+  .runtime-row label { font-size: 10px; color: #64748B; font-weight: 600; }
+  .runtime-row select {
+    flex: 1; font-size: 11px; padding: 3px 6px; border: 1px solid #CBD5E1; border-radius: 5px;
+    background: #fff; color: #1E293B; outline: none;
+  }
 
   .log-drawer {
     margin-top: 8px; margin-left: 16px; background: #0F172A; border-radius: 6px; padding: 8px;
@@ -218,11 +227,29 @@
       if (meta.pairing) html += `<button class="act" data-pairing="1">Copy Pairing Code</button>`;
       html += '</div>';
 
+      if (key === 'model') {
+        const rt = state.modelRuntimes;
+        if (rt && rt.available && rt.available.length > 0) {
+          const options = rt.available.map((r) => {
+            const sel = (rt.selected ?? rt.active) === r.kind ? 'selected' : '';
+            return `<option value="${esc(r.kind)}" ${sel}>${esc(r.label)}</option>`;
+          }).join('');
+          html += `<div class="runtime-row"><label>Runtime</label><select data-runtime-picker="1">${options}</select></div>`;
+        }
+      }
       if (key === 'model' && svc.state === 'error' && /setup guide/.test(svc.detail || '')) {
         html += `<div class="setup-note">
-          No local AI runtime detected. Install <b>Docker Desktop</b> or <b>Ollama</b>, then click Start —
-          or keep going: resume-scan falls back to <b>Cloud API mode</b> automatically.
-          Docker: <code>docker compose --profile full up -d model-server</code>
+          No local AI runtime detected. Pick one — all run models fully on your device:
+          <b>Ollama</b> (easiest — <span class="link" data-ext="https://ollama.com/download">ollama.com/download</span>),
+          <b>LM Studio</b> (GUI model browser — <span class="link" data-ext="https://lmstudio.ai">lmstudio.ai</span>, then start its local server),
+          or <b>Docker Desktop</b>. Then click Start —
+          or keep going without one: resume-scan falls back to <b>Cloud API / paste-back mode</b> automatically.
+        </div>`;
+      }
+      if (key === 'model' && svc.state === 'error' && /LM Studio not serving/.test(svc.detail || '')) {
+        html += `<div class="setup-note">
+          LM Studio is installed but its local server isn't running. Open LM Studio →
+          <b>Developer / Local Server</b> tab → load a model → click <b>Start Server</b> (port 1234), then Start here.
         </div>`;
       }
       if (logOpen[key]) html += `<div class="log-drawer" id="logs-${key}"><div class="ll log-empty">loading…</div></div>`;
@@ -249,7 +276,7 @@
   }
 
   servicesEl.addEventListener('click', async (e) => {
-    const t = e.target.closest('button');
+    const t = e.target.closest('button, span.link');
     if (!t) return;
     if (t.dataset.open === 'dashboard') return api.openDashboard();
     if (t.dataset.open === 'studio') return api.openDesignStudio();
@@ -257,6 +284,10 @@
       logOpen[t.dataset.logs] = !logOpen[t.dataset.logs];
       const state = await api.getState();
       render(state);
+      return;
+    }
+    if (t.dataset.ext) {
+      api.openExternal(t.dataset.ext);
       return;
     }
     if (t.dataset.pairing) {
@@ -277,6 +308,14 @@
       const full = await api.getState();
       render(full || snap);
     }
+  });
+
+  servicesEl.addEventListener('change', async (e) => {
+    const sel = e.target.closest('select[data-runtime-picker]');
+    if (!sel) return;
+    sel.disabled = true;
+    await api.setModelRuntime(sel.value);
+    render(await api.getState());
   });
 
   document.getElementById('startAll').addEventListener('click', async function () { this.disabled = true; await api.globalAction('start-all'); this.disabled = false; render(await api.getState()); });

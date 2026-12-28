@@ -180,6 +180,7 @@ async function bootServiceManager() {
     serverEntry: path.join(__dirname, '..', 'server', 'index.mjs'),
     dataDir: path.join(app.getPath('userData'), 'orbit-data'),
     nodeBin: process.execPath,
+    settingsFile: path.join(app.getPath('userData'), 'model-runtime.json'),
     // in packaged mode the tray manager owns the core lifecycle itself,
     // replacing the legacy fire-and-forget spawn in startApiServer()
     ownsCore: !isDev,
