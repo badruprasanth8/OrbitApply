@@ -32,7 +32,13 @@ function quotesVerbatim(quotes, resumeText) {
     // Word boundaries are required though: without them a fragment like 'Go'
     // validates vacuously inside 'Google' and the evidence-checked explanation
     // contradicts the matcher's own term-boundary scoring
-    if (inner.length < 2) return false;
+    if (inner.length < 2 || !hay.includes(inner)) return false;
+    // long substring coincidences are implausible, so length alone clears the
+    // vacuity bar — and evidence windows clipped mid-word (a comma-joined
+    // skills list is one giant whitespace token) MUST pass on length or every
+    // exact copy of clipped evidence would be rejected. Short quotes need
+    // word boundaries: without them 'Go' validates vacuously inside 'Google'
+    if (inner.length >= 8) return true;
     const rx = new RegExp(`(^|[^a-z0-9])${inner.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`);
     return rx.test(hay);
   });
