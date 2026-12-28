@@ -194,6 +194,9 @@ function createSqliteBackend(Database) {
         createdAt: new Date().toISOString(),
       });
     },
+    purgeSnapshots() {
+      db.prepare('DELETE FROM snapshots').run();
+    },
     getSnapshot(applicationId) {
       return stmts.getSnapshot.get(applicationId) ?? null;
     },
@@ -393,10 +396,16 @@ export async function persistApplicationSnapshot(appRecord, artifacts = {}) {
     err.code = 'quota-exceeded';
     throw err;
   }
-  if (bytes && bytes.length > 0 && snapshotDirBytes() + bytes.length > SNAPSHOT_TOTAL_CEILING) {
-    const err = new Error('snapshot storage is full (512 MB per workspace) — remove old application snapshots before saving more');
-    err.code = 'quota-exceeded';
-    throw err;
+  if (bytes && bytes.length > 0) {
+    // Replacements don't consume additional quota for the bytes they
+    // overwrite — subtract any existing file for this id before the check.
+    let replacingBytes = 0;
+    try { replacingBytes = fs.statSync(path.join(SNAPSHOT_DIR, `${applicationId}.pdf`)).size; } catch { /* no prior file */ }
+    if (snapshotDirBytes() - replacingBytes + bytes.length > SNAPSHOT_TOTAL_CEILING) {
+      const err = new Error('snapshot storage is full (512 MB per workspace) — remove old application snapshots before saving more');
+      err.code = 'quota-exceeded';
+      throw err;
+    }
   }
   if (bytes && bytes.length > 0) {
     const candidate = path.resolve(SNAPSHOT_DIR, `${applicationId}.pdf`);
@@ -418,6 +427,24 @@ export async function persistApplicationSnapshot(appRecord, artifacts = {}) {
 
 export async function getApplicationSnapshot(applicationId) {
   return selectBackend().getSnapshot(applicationId);
+}
+
+/** Purge every snapshot — files and rows. Used by the application-history
+ * purge: without it the storage ceiling stays consumed forever and users
+ * cannot save new snapshots even after clearing their entire history. */
+export async function purgeApplicationSnapshots() {
+  ensureDirs();
+  let filesPurged = 0;
+  try {
+    for (const name of fs.readdirSync(SNAPSHOT_DIR)) {
+      if (!name.endsWith('.pdf')) continue;
+      try { fs.unlinkSync(path.join(SNAPSHOT_DIR, name)); filesPurged++; } catch { /* best-effort */ }
+    }
+  } catch { /* dir missing is fine */ }
+  try {
+    selectBackend().purgeSnapshots?.();
+  } catch { /* backend without snapshot support */ }
+  return filesPurged;
 }
 
 export function getSnapshotDir() {

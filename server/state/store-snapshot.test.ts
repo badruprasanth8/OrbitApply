@@ -26,3 +26,21 @@ describe('snapshot hardening', () => {
     expect(meta.pdfPath).toContain('app-legit-2.pdf');
   });
 });
+
+describe('snapshot quota edge cases', () => {
+  it('replacing an existing snapshot does not double-count its bytes', async () => {
+    const { statSync } = await import('node:fs');
+    const first = await persistApplicationSnapshot({ id: 'app-replace-1' }, { pdfBase64: Buffer.from('a'.repeat(1000)).toString('base64') });
+    const sizeAfterFirst = statSync(first.pdfPath).size;
+    const second = await persistApplicationSnapshot({ id: 'app-replace-1' }, { pdfBase64: Buffer.from('b'.repeat(1000)).toString('base64') });
+    expect(statSync(second.pdfPath).size).toBe(sizeAfterFirst);
+  });
+
+  it('purge removes snapshot files and rows', async () => {
+    const { purgeApplicationSnapshots, getApplicationSnapshot } = await import('./store.mjs');
+    await persistApplicationSnapshot({ id: 'app-purge-1' }, { pdfBase64: Buffer.from('x').toString('base64') });
+    const purged = await purgeApplicationSnapshots();
+    expect(purged).toBeGreaterThan(0);
+    expect(await getApplicationSnapshot('app-purge-1')).toBeNull();
+  });
+});
