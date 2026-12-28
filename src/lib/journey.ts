@@ -10,6 +10,7 @@ const ROLE_PATTERNS: Array<{ re: RegExp; cluster: string }> = [
   { re: /\bback[\s-]?end\b/i, cluster: 'Backend Engineer' },
   { re: /\b(staff|principal|lead).*(cloud|platform|infra)|(cloud|platform|infra).*(architect)/i, cluster: 'Staff Cloud Architect' },
   { re: /\bdevops\b|\bsre\b|site reliability/i, cluster: 'DevOps / SRE Engineer' },
+
   { re: /\bdata\b.*\bengineer/i, cluster: 'Data Engineer' },
   { re: /\b(machine learning|ml|ai)\b.*\bengineer|\bengineer\b.*\b(machine learning|ml|ai)/i, cluster: 'Machine Learning Engineer' },
   { re: /\bmobile\b|\bios\b|\bandroid\b/i, cluster: 'Mobile Engineer' },
@@ -45,6 +46,12 @@ const ROLE_PATTERNS: Array<{ re: RegExp; cluster: string }> = [
   { re: /\bconsultant\b|\bconsulting\b/i, cluster: 'Consultant' },
 ];
 
+// generic engineering catch-all, consulted only after specialty patterns had
+// their chance on title AND description: 'Software Engineer, Growth' is an
+// engineering job that mentions growth (not marketing), but a plain 'Software
+// Engineer' posting describing backend infrastructure belongs in Backend.
+const GENERIC_ENGINEERING_PATTERN = { re: /\bsoftware\b.*\bengineer|\bswe\b|\bsdet\b/i, cluster: 'Software Engineer' };
+
 export interface RoleCluster {
   title: string;
   jobs: JobListing[];
@@ -64,8 +71,17 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
     // with exactly those false positives. Title carries the role's identity;
     // description only breaks a title miss.
     const title = job.title ?? '';
-    const matched = ROLE_PATTERNS.find((p) => p.re.test(title))?.cluster
-      ?? ROLE_PATTERNS.find((p) => p.re.test(`${title} ${(job.description ?? '').slice(0, 200)}`))?.cluster;
+    // engineering titles are never domain roles: 'Software Engineer, Growth'
+    // matches the marketing pattern's /growth/ but is an engineering job —
+    // domain matches lose to the generic engineering cluster in that case
+    const isEngineeringTitle = GENERIC_ENGINEERING_PATTERN.re.test(title) || /\bdeveloper\b|\bprogrammer\b/i.test(title);
+    const titleMatch = ROLE_PATTERNS.find((p) => p.re.test(title))?.cluster;
+    const ENGINEERING_CLUSTERS = new Set(['Senior Full-Stack AI Engineer', 'Full-Stack Engineer', 'Frontend Engineer', 'Backend Engineer', 'Staff Cloud Architect', 'DevOps / SRE Engineer']);
+    const matched = (isEngineeringTitle && titleMatch && !ENGINEERING_CLUSTERS.has(titleMatch))
+      ? GENERIC_ENGINEERING_PATTERN.cluster
+      : titleMatch
+        ?? ROLE_PATTERNS.find((p) => p.re.test(`${title} ${(job.description ?? '').slice(0, 400)}`))?.cluster
+        ?? (GENERIC_ENGINEERING_PATTERN.re.test(title) ? GENERIC_ENGINEERING_PATTERN.cluster : undefined);
     // honest fallback — bucket by the job's own title rather than a hardcoded
     // tech label, so non-tech profiles never see phantom 'Software Engineer' clusters
     const cluster = matched ?? (job.title?.trim().replace(/\s+/g, ' ').slice(0, 60) || 'Other Roles');
@@ -94,14 +110,17 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
       jobs: groupJobs.sort((a, b) => b.matchScore - a.matchScore),
       verifiedOverlap,
       honestGaps,
-      avgMatchScore: Math.round(groupJobs.reduce((sum, j) => sum + j.matchScore, 0) / groupJobs.length),
+      avgMatchScore: groupJobs.reduce((sum, j) => sum + j.matchScore, 0) / groupJobs.length,
     });
   }
   // relevance-first ordering: count-led sorting surfaced the biggest noise
   // bucket (13 marketing junk matches at 18% avg) above small high-fit
   // clusters for a senior engineer — the opposite of the product's promise.
-  // Fit leads; count breaks ties.
-  return clusters.sort((a, b) => b.avgMatchScore - a.avgMatchScore || b.jobs.length - a.jobs.length);
+  // Fit leads; count breaks ties. Sorting uses the unrounded average —
+  // rounding collisions otherwise let a larger, weaker cluster steal slots.
+  return clusters
+    .sort((a, b) => b.avgMatchScore - a.avgMatchScore || b.jobs.length - a.jobs.length)
+    .map((c) => ({ ...c, avgMatchScore: Math.round(c.avgMatchScore) }));
 }
 
 /* ---------- .hbs BYO-AI market import validator ---------- */

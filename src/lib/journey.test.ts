@@ -175,3 +175,18 @@ describe('cluster quality', () => {
     expect(clusters[0].jobs[0].id).toBe('f1');
   });
 });
+
+describe('cluster quality — review round 2', () => {
+  it('software engineer growth titles cluster as engineering, not marketing', () => {
+    const jobs = [{ id: 'g1', title: 'Software Engineer, Growth', description: 'backend systems for the growth team', matchScore: 65, requiredSkills: ['go'] }] as never[];
+    const clusters = clusterJobsByRole(jobs, ['go']);
+    expect(clusters.find((c) => c.jobs[0]?.id === 'g1')?.title).not.toBe('Marketing / Growth');
+  });
+
+  it('specialties appearing deep in the description still inform clustering', () => {
+    const pad = 'x'.repeat(250);
+    const jobs = [{ id: 'd1', title: 'Software Engineer', description: `${pad} this is a backend infrastructure role`, matchScore: 60, requiredSkills: [] }] as never[];
+    const clusters = clusterJobsByRole(jobs, []);
+    expect(clusters.find((c) => c.jobs[0]?.id === 'd1')?.title).toBe('Backend Engineer');
+  });
+});
