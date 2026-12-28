@@ -267,3 +267,14 @@ describe('cluster quality — review round 10', () => {
     expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'mt1')?.title).toBe('Software Engineer');
   });
 });
+
+describe('cluster quality — review round 11', () => {
+  it('level suffixes do not hide the engineering head', () => {
+    const jobs = [{ id: 'l1', title: 'Marketing Software Engineer (MarTech) II', description: '', matchScore: 65, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'l1')?.title).toBe('Software Engineer');
+  });
+  it('audiences with symbols still strip', () => {
+    const jobs = [{ id: 's1', title: 'Technical Recruiter (Contract) for C++ Software Engineers', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 's1')?.title).toBe('Talent Acquisition Specialist');
+  });
+});

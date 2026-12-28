@@ -91,11 +91,15 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
     // 'Technical Recruiter for Software Engineers' reduces to 'Technical
     // Recruiter' (domain role) while 'Marketing Software Engineer for Game
     // Developers' reduces to 'Marketing Software Engineer' (engineering)
-    const roleCore = headPart.replace(/\s+for\s+[\w\s,]*$/i, '').trim();
+    // the audience phrase can contain anything (C++, .NET, Node.js) — strip
+    // greedily to end rather than enumerating characters
+    const roleCore = headPart.replace(/\s+for\s+.+$/i, '').trim();
     // 'sales engineer' is a compound sales role, not an engineering one —
     // the head-noun heuristic alone can't tell it from a real engineer
-    const isCompoundDomainRole = /\bsales\s+engineers?\s*$/i.test(roleCore);
-    const hasEngineeringHead = !isCompoundDomainRole && /(?:engineer|developer|programmer)s?$/i.test(roleCore);
+    const isCompoundDomainRole = /\bsales\s+engineers?\s*(?:\s[ivx0-9]+)?$/i.test(roleCore);
+    // level suffixes (II, L5, Senior, Principal…) trail the head noun without
+    // changing the role
+    const hasEngineeringHead = !isCompoundDomainRole && /(?:engineer|developer|programmer)s?(?:\s+(?:[ivx0-9]+|senior|sr|junior|jr|staff|principal|lead)\.?)*$/i.test(roleCore);
     const leadsWithDomainRole = !hasEngineeringHead && /^\s*(?:technical\s+)?(?:recruiter|talent\s+acquisition|sales|business\s+development|account\s+manager|marketing|hr\b)/i.test(title);
     const isEngineeringTitle = !leadsWithDomainRole && (
       GENERIC_ENGINEERING_PATTERN.re.test(title)
