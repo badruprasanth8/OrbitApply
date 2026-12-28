@@ -28,9 +28,13 @@ function quotesVerbatim(quotes, resumeText) {
     // Verbatim means the CONTENT matches; the truncation marks are stripped.
     const inner = q.replace(/^[…\s]+|[…\s]+$/g, '').replace(/\s+/g, ' ').toLowerCase();
     // no length floor: verbatim-ness is the anti-fabrication test, and a short
-    // exact copy ('Go    SQL' in a skills row) is as genuine as a long one —
-    // the floor only needs to exclude the vacuous empty string
-    return inner.length >= 2 && hay.includes(inner);
+    // exact copy ('Go    SQL' in a skills row) is as genuine as a long one.
+    // Word boundaries are required though: without them a fragment like 'Go'
+    // validates vacuously inside 'Google' and the evidence-checked explanation
+    // contradicts the matcher's own term-boundary scoring
+    if (inner.length < 2) return false;
+    const rx = new RegExp(`(^|[^a-z0-9])${inner.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`);
+    return rx.test(hay);
   });
 }
 
