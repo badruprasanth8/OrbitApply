@@ -156,3 +156,22 @@ describe('computeFunnelMetrics', () => {
     expect(classifyApplication(app({}), { x: 'interviewing' })).toBe('interviewing');
   });
 });
+
+describe('cluster quality', () => {
+  it('backend jobs mentioning growth opportunities do not cluster as marketing', () => {
+    const jobs = [
+      { id: '1', title: 'Backend Engineer', description: 'Join us for huge growth opportunities and career growth', matchScore: 70, requiredSkills: ['go'] },
+      { id: '2', title: 'Marketing Manager', description: 'seo and brand', matchScore: 20, requiredSkills: ['seo'] },
+    ] as never[];
+    const clusters = clusterJobsByRole(jobs, ['go']);
+    const backend = clusters.find((c) => c.jobs.some((j) => j.id === '1'));
+    expect(backend?.title).not.toBe('Marketing / Growth');
+  });
+
+  it('high-fit small clusters rank above large low-fit noise buckets', () => {
+    const noise = Array.from({ length: 8 }, (_, i) => ({ id: `n${i}`, title: 'Marketing Role', matchScore: 18, requiredSkills: [] }));
+    const fit = [{ id: 'f1', title: 'Senior Backend Engineer', matchScore: 72, requiredSkills: ['go'] }];
+    const clusters = clusterJobsByRole([...noise, ...fit] as never[], ['go']);
+    expect(clusters[0].jobs[0].id).toBe('f1');
+  });
+});

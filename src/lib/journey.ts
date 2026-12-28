@@ -58,8 +58,14 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
   const owned = new Set(profileSkills.map((s) => s.toLowerCase()));
   const groups = new Map<string, JobListing[]>();
   for (const job of jobs) {
-    const hay = `${job.title} ${job.description ?? ''}`.slice(0, 400);
-    const matched = ROLE_PATTERNS.find((p) => p.re.test(hay))?.cluster;
+    // title-first matching: descriptions are full of cross-domain noise —
+    // "growth opportunities" in a backend-engineer posting is not a marketing
+    // role, yet description-inclusive matching filled the Marketing cluster
+    // with exactly those false positives. Title carries the role's identity;
+    // description only breaks a title miss.
+    const title = job.title ?? '';
+    const matched = ROLE_PATTERNS.find((p) => p.re.test(title))?.cluster
+      ?? ROLE_PATTERNS.find((p) => p.re.test(`${title} ${(job.description ?? '').slice(0, 200)}`))?.cluster;
     // honest fallback — bucket by the job's own title rather than a hardcoded
     // tech label, so non-tech profiles never see phantom 'Software Engineer' clusters
     const cluster = matched ?? (job.title?.trim().replace(/\s+/g, ' ').slice(0, 60) || 'Other Roles');
@@ -91,7 +97,11 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
       avgMatchScore: Math.round(groupJobs.reduce((sum, j) => sum + j.matchScore, 0) / groupJobs.length),
     });
   }
-  return clusters.sort((a, b) => b.jobs.length - a.jobs.length || b.avgMatchScore - a.avgMatchScore);
+  // relevance-first ordering: count-led sorting surfaced the biggest noise
+  // bucket (13 marketing junk matches at 18% avg) above small high-fit
+  // clusters for a senior engineer — the opposite of the product's promise.
+  // Fit leads; count breaks ties.
+  return clusters.sort((a, b) => b.avgMatchScore - a.avgMatchScore || b.jobs.length - a.jobs.length);
 }
 
 /* ---------- .hbs BYO-AI market import validator ---------- */
