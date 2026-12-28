@@ -549,7 +549,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
   }).length;
 
   return (
-    <div className="h-screen w-screen overflow-hidden relative bg-[#F8FAFC] text-[#0F172A] font-sans">
+    <div className="h-screen h-dvh w-screen overflow-hidden relative bg-[#F8FAFC] text-[#0F172A] font-sans">
 
       <div className="relative z-10 flex flex-col h-full">
         {/* Slim 48px top bar — logo + profile switcher left, plain-English status right */}

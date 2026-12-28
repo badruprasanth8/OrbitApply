@@ -28,12 +28,23 @@ interface Props<T extends string> {
 export function BottomTabBar<T extends string>({ items, moreItems = [], active, onSelect, ariaLabel }: Props<T>) {
   const [moreOpen, setMoreOpen] = useState(false);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const moreTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!moreOpen) return;
+    // Move focus into the sheet — otherwise Shift+Tab from the trigger reaches
+    // background tabs that can be activated through the open dialog.
+    sheetRef.current?.querySelector('button')?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMoreOpen(false); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, [moreOpen]);
+
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    // Restore focus to the trigger only when the sheet actually closed — never on mount.
+    if (!moreOpen && wasOpenRef.current) moreTriggerRef.current?.focus();
+    wasOpenRef.current = moreOpen;
   }, [moreOpen]);
 
   const pick = (id: T, locked?: boolean) => {
@@ -80,6 +91,7 @@ export function BottomTabBar<T extends string>({ items, moreItems = [], active, 
         {items.map((item) => tabButton(item))}
         {moreItems.length > 0 && (
           <button
+            ref={moreTriggerRef}
             type="button"
             data-testid="bottom-tab-more"
             aria-expanded={moreOpen}
@@ -94,7 +106,22 @@ export function BottomTabBar<T extends string>({ items, moreItems = [], active, 
       </nav>
       {moreOpen && (
         <div className="fixed inset-0 z-50 flex flex-col justify-end bg-[#0F172A]/35 sm:hidden" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setMoreOpen(false); }}>
-          <div ref={sheetRef} role="dialog" aria-modal="true" aria-label="More sections" className="rounded-t-2xl bg-white pb-[calc(env(safe-area-inset-bottom)+8px)] pt-2 shadow-xl">
+          <div
+            ref={sheetRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="More sections"
+            className="rounded-t-2xl bg-white pb-[calc(env(safe-area-inset-bottom)+8px)] pt-2 shadow-xl"
+            onKeyDown={(e) => {
+              if (e.key !== 'Tab' || !sheetRef.current) return;
+              const focusables = Array.from(sheetRef.current.querySelectorAll<HTMLElement>('button'));
+              if (!focusables.length) return;
+              const first = focusables[0];
+              const last = focusables[focusables.length - 1];
+              if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+              else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+            }}
+          >
             <div className="mx-auto mb-1 h-1 w-10 rounded-full bg-[#E2E8F0]" aria-hidden="true" />
             {moreItems.map((item) => tabButton(item, true))}
           </div>

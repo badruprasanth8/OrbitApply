@@ -65,7 +65,7 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
   }, [hideNames]);
 
   return (
-    <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#F8FAFC] text-[#0F172A] font-sans">
+    <div className="h-screen h-dvh w-screen overflow-hidden flex flex-col bg-[#F8FAFC] text-[#0F172A] font-sans">
       <header className="h-14 shrink-0 flex items-center gap-2 sm:gap-3 border-b border-[#E2E8F0] bg-white px-3 sm:px-4">
         <span className="text-sm font-semibold">resume-scan</span>
         <WorkspaceSwitch persona="employer" onSwitch={onSwitch} />
