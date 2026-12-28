@@ -265,6 +265,7 @@ export function ProfileStage({
 
   const [importing, setImporting] = useState(false);
   const [importSeconds, setImportSeconds] = useState(0);
+  const [rolesDraft, setRolesDraft] = useState<string | null>(null);
 
   const importFile = async (file: File) => {
     // pdfjs extraction for binary PDFs (file.text() on a PDF yields garbage),
@@ -385,8 +386,15 @@ export function ProfileStage({
           <input
             className={inputCls}
             data-testid="target-roles-input"
-            value={(profile.targetRoles ?? []).join(', ')}
-            onChange={(e) => set({ targetRoles: e.target.value.split(',').map((r) => r.trim()).filter(Boolean) })}
+            // a draft while typing: deriving the input's value back from the parsed
+            // array eats the trailing comma+space mid-keystroke, making a second
+            // role impossible to type.
+            value={rolesDraft ?? (profile.targetRoles ?? []).join(', ')}
+            onChange={(e) => {
+              setRolesDraft(e.target.value);
+              set({ targetRoles: e.target.value.split(',').map((r) => r.trim()).filter(Boolean) });
+            }}
+            onBlur={() => setRolesDraft(null)}
             placeholder="Backend Engineer, Platform Engineer"
           />
         </div>

@@ -257,7 +257,7 @@ export function analyzeResume(profile: ResumeProfile): ResumeAnalysis {
     profile.fullName.trim() &&
     profile.headline.trim() &&
     profile.skills.length >= 3 &&
-    profile.targetRoles.length >= 1 &&
+    (profile.targetRoles ?? []).length >= 1 &&
     (profile.summary.trim() || profile.experience.length > 0)
   );
 
@@ -286,7 +286,7 @@ function normSkill(s: string): string {
 }
 
 function titleOverlap(profile: ResumeProfile, jobTitle: string): number {
-  const roleTokens = new Set(tokenize(profile.targetRoles.join(' ') + ' ' + profile.headline));
+  const roleTokens = new Set(tokenize((profile.targetRoles ?? []).join(' ') + ' ' + profile.headline));
   const jobTokens = new Set(tokenize(jobTitle));
   if (jobTokens.size === 0 || roleTokens.size === 0) return 0;
   let inter = 0;
@@ -303,7 +303,7 @@ export function scoreJobsWithWasm(
 
   const profileSkills = new Set(profile.skills.map(normSkill));
   const resumeTokens = tokenize(
-    profile.skills.join(' ') + ' ' + profile.headline + ' ' + profile.summary + ' ' + profile.targetRoles.join(' ')
+    profile.skills.join(' ') + ' ' + profile.headline + ' ' + profile.summary + ' ' + (profile.targetRoles ?? []).join(' ')
   );
   const resumeHashes = hashTokens(resumeTokens);
 
