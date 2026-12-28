@@ -164,6 +164,10 @@ function decorateMessage(msg) {
 
 export function deliverLocalTestMessage(address, { from, subject, body, otpCode, receivedAt }) {
   loadStore();
+  // enforce BEFORE the lookup: a first-save-after-upgrade eviction can remove
+  // the very inbox being delivered to, and a delivery reported for an evicted
+  // inbox is a false confirmation — the OTP poller never sees the code
+  enforceCaps();
   // find inbox by address (any provider — local bus can deliver to live addresses too)
   const inbox = [...inboxes.values()].find((i) => i.address.toLowerCase() === String(address).toLowerCase());
   const message = {
