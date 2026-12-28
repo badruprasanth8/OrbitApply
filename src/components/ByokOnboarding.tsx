@@ -22,7 +22,9 @@ export function ByokOnboarding({ onOpenAiSettings }: { onOpenAiSettings: () => v
 
   useEffect(() => {
     if (!hosted) return;
-    if (localStorage.getItem(DISMISS_KEY) === '1') return;
+    // browsers with DOM storage disabled throw on any access — a blocked
+    // storage API must never crash the workspace, the card just re-shows
+    try { if (localStorage.getItem(DISMISS_KEY) === '1') return; } catch { /* storage disabled */ }
     let alive = true;
     (async () => {
       try {
@@ -45,7 +47,7 @@ export function ByokOnboarding({ onOpenAiSettings }: { onOpenAiSettings: () => v
 
   if (!visible) return null;
   const dismiss = () => {
-    localStorage.setItem(DISMISS_KEY, '1');
+    try { localStorage.setItem(DISMISS_KEY, '1'); } catch { /* storage disabled — dismiss for this session only */ }
     setVisible(false);
   };
 
