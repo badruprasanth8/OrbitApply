@@ -286,17 +286,23 @@ export function AutoApplyPanel({
                   <span className="font-mono text-[11px] text-[#0052CC] tabular-nums">{effectiveLanes} / max safe {maxSafe}</span>
                 </div>
                 <div className="flex rounded-full bg-[#F1F3F5] p-1 w-fit">
-                  {[1, 2, 4].map((n) => (
-                    <button
-                      key={n}
-                      onClick={() => onConfigChange({ ...config, parallelJobs: Math.min(n, maxSafe) })}
-                      disabled={runState.running || n > maxSafe}
-                      title={n > maxSafe ? `this hardware safely supports ${maxSafe} lane${maxSafe === 1 ? '' : 's'} at once` : undefined}
-                      className={`px-4 py-1.5 rounded-full font-mono text-xs tabular-nums transition-all disabled:opacity-40 ${
-                        config.parallelJobs === n ? 'bg-white text-[#0052CC] font-bold shadow-[0_1px_3px_rgba(16,24,40,0.10)]' : 'text-[#475569] hover:text-[#0F172A]'
-                      }`}
-                    >{n === 1 ? 'Gentle · 1' : n === 2 ? 'Balanced · 2' : 'Fast · 4'}</button>
-                  ))}
+                  {(() => {
+                    // presets capped by what the hardware safely supports — a 3-lane
+                    // machine offers Gentle/Balanced/Fast·3, never a dead or
+                    // dishonest choice.
+                    const lanes = [...new Set([1, 2, Math.min(4, maxSafe)].filter((n) => n <= maxSafe))];
+                    const labels = ['Gentle', 'Balanced', 'Fast'];
+                    return lanes.map((n, i) => (
+                      <button
+                        key={n}
+                        onClick={() => onConfigChange({ ...config, parallelJobs: n })}
+                        disabled={runState.running}
+                        className={`px-4 py-1.5 rounded-full font-mono text-xs tabular-nums transition-all disabled:opacity-40 ${
+                          effectiveLanes === n ? 'bg-white text-[#0052CC] font-bold shadow-[0_1px_3px_rgba(16,24,40,0.10)]' : 'text-[#475569] hover:text-[#0F172A]'
+                        }`}
+                      >{labels[i] ?? 'Fast'} · {n}</button>
+                    ));
+                  })()}
                   {!hosted && (
                   <button
                     onClick={() => onConfigChange({ ...config, parallelJobs: rec?.recommended ?? 4 })}
