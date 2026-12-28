@@ -473,6 +473,11 @@ export function createApp() {
   });
   app.use('/api/capabilities', rateLimit('capabilities', 60, 60_000));
   app.use('/api/hiring', rateLimit('hiring', 600, 60_000));
+  // Scan fans out to external job-board apis from the server ip. In hosted
+  // mode every tenant shares that ip — one account hammering scans gets the
+  // box banned and breaks scan for everyone. 10/min is generous for honest
+  // use (a scan takes seconds and users scan a handful of times per session).
+  app.use('/api/jobs/scan', rateLimit('jobs-scan', 10, 60_000));
   registerHiringRoutes(app);
 
   // Workflow resume/apply lanes touch durable journal rows written by older
