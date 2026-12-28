@@ -1,4 +1,12 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from 'react';
+
+// expiresAt comes back ISO from the API; older sqlite rows may surface as 'YYYY-MM-DD HH:MM:SS'.
+function expiryDate(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const raw = String(value);
+  const date = new Date(raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
 import { downloadHiringCsv, hiringJson, hiringRequest } from './api';
 import CockpitPage from './Cockpit';
 import { HiringIcon } from './icons';
@@ -807,7 +815,7 @@ function CandidateDrawer({ candidateId, onClose, onChanged }: { candidateId: str
           </section>
           <section className={cardClass}><h3 className="mb-3 font-semibold">Resume documents</h3>
             {candidate.documents?.map((doc) => <article key={doc.id} className="mb-4 border-b border-[#E2E8F0] pb-4 last:border-0">
-              <p className="mb-2 text-sm font-medium">{doc.fileName} · {doc.fileType}{doc.expiresAt ? <span className={`ml-2 rounded px-1.5 py-0.5 text-xs ${new Date(`${String(doc.expiresAt).replace(' ', 'T')}Z`) < new Date() ? 'bg-amber-100 text-[#B45309]' : 'bg-slate-100 text-[#475569]'}`}>{new Date(`${String(doc.expiresAt).replace(' ', 'T')}Z`) < new Date() ? 'Expired' : 'Expires'} {new Date(`${String(doc.expiresAt).replace(' ', 'T')}Z`).toLocaleDateString()}</span> : null}</p>
+              <p className="mb-2 text-sm font-medium">{doc.fileName} · {doc.fileType}{doc.expiresAt ? <span className={`ml-2 rounded px-1.5 py-0.5 text-xs ${(expiryDate(doc.expiresAt) ?? new Date(0)) < new Date() ? 'bg-amber-100 text-[#B45309]' : 'bg-slate-100 text-[#475569]'}`}>{(expiryDate(doc.expiresAt) ?? new Date(0)) < new Date() ? 'Expired' : 'Expires'} {(expiryDate(doc.expiresAt) ?? new Date(0)).toLocaleDateString()}</span> : null}</p>
               <div className="mb-2 flex gap-2">
                 <button type="button" className={buttonClass} onClick={() => void extendDocument(doc.id)}>Extend +30 days</button>
                 {doc.expiresAt && <button type="button" className={buttonClass} onClick={() => void clearExpiry(doc.id)}>Never expire</button>}
