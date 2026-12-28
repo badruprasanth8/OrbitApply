@@ -12,7 +12,6 @@ import { Plus, Mail, MessageSquare, Video, Users, Phone, Trash2, TrendingUp, Bri
 import type { ApplicationRecord, OutreachContact, OutreachChannel, OutreachStatus, InterviewFeedback, InterviewRoundType } from '../types';
 import { computeStages, conversionByChannel, followUpsDue, failurePatterns, wallOfFailure } from '../lib/volumeSearch';
 import { readStageOverrides } from '../lib/journey';
-import { putState } from '../lib/api';
 
 const CHANNEL_LABEL: Record<OutreachChannel, string> = {
   'cold-email': 'Cold email', 'linkedin-dm': 'LinkedIn DM', loom: 'Loom', referral: 'Referral', other: 'Other',
@@ -58,13 +57,26 @@ export function VolumeSearchPanel({ applications, notify }: { applications: Appl
   // offline snapshot, so passing only these keys would erase profiles+applications
   // from the offline backup.
   const persist = async (key: 'outreach' | 'interviewFeedback', value: unknown[]) => {
-    let merged: Record<string, unknown> = { [key]: value };
+    // local offline backup: merge into the existing snapshot so the other
+    // workspace keys survive
     try {
       const raw = localStorage.getItem('orbit-apply-state-backup');
-      if (raw) merged = { ...JSON.parse(raw), [key]: value };
-    } catch { /* backup merge best-effort */ }
-    const result = await putState(merged as never);
-    if (result !== 'api') notify?.('saved locally — cloud sync will retry on next write');
+      const merged = raw ? { ...JSON.parse(raw), [key]: value } : { [key]: value };
+      localStorage.setItem('orbit-apply-state-backup', JSON.stringify(merged));
+    } catch { /* storage full/unavailable — non-fatal */ }
+    // server: the PUT merges key-wise server-side, so send ONLY the changed
+    // key. uploading the full backup would resurrect applications the user
+    // cleared since this tab loaded
+    try {
+      const res = await fetch('/api/state', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ [key]: value }),
+      });
+      if (!res.ok) notify?.('saved locally — cloud sync will retry on next write');
+    } catch {
+      notify?.('saved locally — cloud sync will retry on next write');
+    }
   };
 
   const overrides = useMemo(() => readStageOverrides(), []);

@@ -73,3 +73,20 @@ describe('wallOfFailure', () => {
     expect(wall.message.length).toBeGreaterThan(10);
   });
 });
+
+describe('wallOfFailure edge cases (review regressions)', () => {
+  it('a rejected application is not counted in play', () => {
+    const apps = [app({ id: 'x' })];
+    const fb = [{ applicationId: 'x', outcome: 'failed', roundType: 'dsa' }] as InterviewFeedback[];
+    const wall = wallOfFailure(apps, { x: 'interviewing' }, fb);
+    expect(wall.rejections).toBe(1);
+    expect(wall.interviews).toBe(0);
+  });
+
+  it('feedback for purged applications does not inflate rejections', () => {
+    const fb = [{ applicationId: 'ghost', outcome: 'failed', roundType: 'dsa' }] as InterviewFeedback[];
+    const wall = wallOfFailure([], {}, fb);
+    expect(wall.rejections).toBe(0);
+    expect(wall.totalApplications).toBe(0);
+  });
+});

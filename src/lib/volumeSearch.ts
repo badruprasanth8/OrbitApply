@@ -64,8 +64,6 @@ export function failurePatterns(feedback: InterviewFeedback[]): Array<{ roundTyp
 
 /** the wall of failure — rejections reframed as progress, honestly counted */
 export function wallOfFailure(applications: ApplicationRecord[], overrides: Record<string, string> = {}, feedback: InterviewFeedback[] = []): { totalApplications: number; rejections: number; interviews: number; message: string } {
-  const stages = computeStages(applications, overrides);
-  const { interviewing } = stages;
   const total = applications.length;
   // rejection signals, unioned per application: automation failure, an explicit
   // reject override, or any interview round logged as failed. the pipeline's
@@ -76,17 +74,25 @@ export function wallOfFailure(applications: ApplicationRecord[], overrides: Reco
     if (app.status === 'failed') rejectedIds.add(app.id);
     if ((overrides[app.id] ?? '').toLowerCase().includes('reject')) rejectedIds.add(app.id);
   }
+  const liveAppIds = new Set(applications.map((a) => a.id));
   for (const f of feedback) {
-    if (f.outcome === 'failed') rejectedIds.add(f.applicationId);
+    // feedback for purged applications must not count — otherwise the wall can
+    // show more rejections than applications after history is cleared
+    if (f.outcome === 'failed' && liveAppIds.has(f.applicationId)) rejectedIds.add(f.applicationId);
   }
   const failed = rejectedIds.size;
+  // a rejected application is not "in play" even if its stage still says
+  // interviewing — the interview already ended in failure
+  const inPlay = applications.filter(
+    (a) => classifyApplication(a, overrides) === 'interviewing' && !rejectedIds.has(a.id),
+  ).length;
   const message =
     total === 0
       ? 'Every volume search starts at zero. The first application is the hardest.'
-      : interviewing > 0
-        ? `${failed} rejections behind you, ${interviewing} in play. The failures do not accumulate against you — they just do not count.`
+      : inPlay > 0
+        ? `${failed} rejections behind you, ${inPlay} in play. The failures do not accumulate against you — they just do not count.`
         : failed > 0
           ? `${failed} applications failed to convert. You only need one to succeed.`
           : `${total} in flight — volume negates luck.`;
-  return { totalApplications: total, rejections: failed, interviews: interviewing, message };
+  return { totalApplications: total, rejections: failed, interviews: inPlay, message };
 }
