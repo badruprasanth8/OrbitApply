@@ -113,6 +113,11 @@ export async function getState(): Promise<{ state: WorkspaceState | null; source
 
 export async function putState(state: WorkspaceState): Promise<'api' | 'local'> {
   const stamped: WorkspaceState = { ...state, savedAt: Date.now() };
+  // Capture the prior backup so a definitive server rejection can restore it —
+  // otherwise the rejected payload stays in localStorage with a newer savedAt
+  // and getState loads it as the live workspace despite the rejection.
+  let previousRaw: string | null = null;
+  try { previousRaw = localStorage.getItem(LS_KEY); } catch { /* storage unavailable */ }
   lsSave(stamped);
   try {
     await req('/api/state', { method: 'PUT', body: JSON.stringify(stamped) });
@@ -122,7 +127,13 @@ export async function putState(state: WorkspaceState): Promise<'api' | 'local'> 
     // will never accept this payload, so pretending the local fallback is a
     // successful save is a lie — backup imports then report success and reload
     // into the old workspace. Surface it and let the caller be honest.
-    if (err instanceof ApiError && err.status === 413) throw err;
+    if (err instanceof ApiError && err.status === 413) {
+      try {
+        if (previousRaw === null) localStorage.removeItem(LS_KEY);
+        else localStorage.setItem(LS_KEY, previousRaw);
+      } catch { /* storage unavailable */ }
+      throw err;
+    }
     return 'local';
   }
 }
