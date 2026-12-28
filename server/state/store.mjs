@@ -362,6 +362,18 @@ export async function getApplication(id) {
 // tens of KB; ids are app-generated slugs).
 const SNAPSHOT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const SNAPSHOT_PDF_CEILING = 15 * 1024 * 1024;
+// Aggregate ceiling: the per-file cap alone still allows 25k x 15MB of
+// snapshots per tenant — on a shared host that IS the disk. 512MB of
+// snapshots is far past any real volume-search workload (a 100KB apply
+// pdf per application = 5,000 applications documented).
+const SNAPSHOT_TOTAL_CEILING = 512 * 1024 * 1024;
+function snapshotDirBytes() {
+  try {
+    return fs.readdirSync(SNAPSHOT_DIR).reduce((total, name) => {
+      try { return total + fs.statSync(path.join(SNAPSHOT_DIR, name)).size; } catch { return total; }
+    }, 0);
+  } catch { return 0; }
+}
 
 export async function persistApplicationSnapshot(appRecord, artifacts = {}) {
   ensureDirs();
@@ -378,6 +390,11 @@ export async function persistApplicationSnapshot(appRecord, artifacts = {}) {
       : null;
   if (bytes && bytes.length > SNAPSHOT_PDF_CEILING) {
     const err = new Error('snapshot pdf exceeds the 15 MB ceiling');
+    err.code = 'quota-exceeded';
+    throw err;
+  }
+  if (bytes && bytes.length > 0 && snapshotDirBytes() + bytes.length > SNAPSHOT_TOTAL_CEILING) {
+    const err = new Error('snapshot storage is full (512 MB per workspace) — remove old application snapshots before saving more');
     err.code = 'quota-exceeded';
     throw err;
   }
