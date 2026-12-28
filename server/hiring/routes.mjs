@@ -155,7 +155,7 @@ function csvDocument(headers, rows) {
 }
 
 function redactContacts(text) {
-  let value = String(text ?? '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted]');
+  let value = String(text ?? '').replace(/[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]{1,255}\.[A-Z]{2,}/gi, '[redacted]');
   const phones = [...value.matchAll(/\+?\d[\d\s().-]{8,16}\d/g)].filter((match) => {
     const digits = match[0].replace(/\D/g, '');
     return digits.length >= 10 && digits.length <= 15;

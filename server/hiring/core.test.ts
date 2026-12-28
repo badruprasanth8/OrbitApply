@@ -129,3 +129,19 @@ describe('identity', () => {
     expect(() => findEvidence('text', 'toString')).not.toThrow();
   });
 });
+
+describe('extractContacts adversarial scaling', () => {
+  it('scans long alphanumeric runs in linear time — no regex blowup', () => {
+    // regression: unbounded quantifiers in EMAIL_RE consumed the whole run at
+    // every scan position — a 500KB upload blocked the event loop for minutes
+    const big = 'A'.repeat(200_000);
+    const t0 = Date.now();
+    extractContacts(big);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
+  it('still extracts emails after bounding', () => {
+    const result = extractContacts('Contact me at priya.sharma@example.com for details');
+    expect(result.email).toBe('priya.sharma@example.com');
+  });
+});

@@ -6,7 +6,12 @@ export function extractContacts(text) {
   // font spacing artifacts) — emails never contain spaces, so collapsing
   // whitespace adjacent to the at-sign can only repair, never corrupt
   const source = String(text);
-  const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+  // RFC 5321 bounds: local part max 64 chars, domain max 255. The unbounded
+  // '+' quantifiers were a quadratic-time trap: on any long alphanumeric run
+  // (a large resume text) the engine consumed the whole run at every scan
+  // position — a 500KB upload blocked the event loop for minutes, hanging
+  // the server for every user. Bounded quantifiers make scanning linear.
+  const EMAIL_RE = /[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]{1,255}\.[A-Z]{2,}/i;
   const PROVIDERS = /^(gmail|yahoo|hotmail|outlook|icloud|proton|protonmail|aol|live|msn|rediffmail)\./i;
   // pdf extraction inserts whitespace around the @ of real addresses — but a
   // global regex repair destroys token boundaries and invents addresses from
@@ -25,8 +30,8 @@ export function extractContacts(text) {
     const before = source.slice(0, m.index);
     const after = source.slice(m.index + 1);
     if (!/\s$/.test(before) && !/^\s/.test(after)) continue; // intact — already collected
-    const local = before.replace(/\s+$/, '').match(/([A-Z0-9._%+-]+)$/i)?.[1];
-    const domain = after.replace(/^\s+/, '').match(/^([A-Z0-9][A-Z0-9.-]*\.[A-Z]{2,})/i)?.[1];
+    const local = before.replace(/\s+$/, '').match(/([A-Z0-9._%+-]{1,64})$/i)?.[1];
+    const domain = after.replace(/^\s+/, '').match(/^([A-Z0-9][A-Z0-9.-]{0,254}\.[A-Z]{2,})/i)?.[1];
     if (!local || !domain) continue;
     const value = `${local}@${domain}`.toLowerCase();
     candidates.push({ at: m.index - local.length, value, clean: false });
