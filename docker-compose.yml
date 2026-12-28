@@ -4,6 +4,10 @@
 #
 #   docker compose --profile core up      # minimal footprint
 #   docker compose --profile full up      # everything incl. local inference
+#
+# Host-port conflicts? Override the published (host-side) ports without
+# editing this file — container-internal topology stays fixed either way:
+#   RESUMESCAN_BACKEND_PORT=4277 RESUMESCAN_FRONTEND_PORT=5273 RESUMESCAN_MODEL_PORT=8100 docker compose --profile full up
 
 services:
   backend:
@@ -13,7 +17,7 @@ services:
     profiles: ["core", "full"]
     ports:
       # loopback-only — the API carries PII + vault plaintext; never expose to LAN
-      - "127.0.0.1:4177:4177"
+      - "127.0.0.1:${RESUMESCAN_BACKEND_PORT:-4177}:4177"
     volumes:
       - resume-scan-data:/app/data
       - ./resume-scan.config.toml:/app/resume-scan.config.toml:ro
@@ -56,7 +60,7 @@ services:
       dockerfile: frontend.Dockerfile
     profiles: ["core", "full"]
     ports:
-      - "127.0.0.1:5173:5173"
+      - "127.0.0.1:${RESUMESCAN_FRONTEND_PORT:-5173}:5173"
     depends_on:
       backend:
         condition: service_healthy
@@ -69,7 +73,7 @@ services:
     image: ollama/ollama:latest
     profiles: ["full"]
     ports:
-      - "127.0.0.1:8000:11434"
+      - "127.0.0.1:${RESUMESCAN_MODEL_PORT:-8000}:11434"
     volumes:
       # persistent model store — qwen2.5:1.5b (~1 GB) is pulled exactly once
       # and survives container restarts/recreations forever
