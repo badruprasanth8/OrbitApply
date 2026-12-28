@@ -109,11 +109,17 @@ export function ScannerWorkspace({
       return [];
     }
   });
+  const [insights, setInsights] = useState<MarketInsights | null>(null);
+  // The mirror stays silent until the initial restore resolves: without the
+  // gate, startup would upload a stale/empty local cache over another device's
+  // newer scan before the restore answer even arrives.
+  const mirrorReady = useRef<boolean>(jobs.length > 0);
   useEffect(() => {
     try {
       if (jobs.length > 0) localStorage.setItem('orbit-market-jobs', JSON.stringify(jobs.slice(0, 120)));
       else localStorage.removeItem('orbit-market-jobs');
     } catch { /* quota exceeded is non-fatal */ }
+    if (!mirrorReady.current) return;
     // mirror server-side so scan results survive a device switch — debounced,
     // best-effort (localStorage remains the same-device fallback)
     const t = window.setTimeout(() => { void putScanJobs(jobs); }, 2000);
@@ -128,20 +134,24 @@ export function ScannerWorkspace({
     void getState().then(({ state }) => {
       if (cancelled) return;
       const mirrored = Array.isArray(state?.scanJobs) ? state.scanJobs : [];
-      if (mirrored.length > 0) setJobs(mirrored as JobListing[]);
-    }).catch(() => { /* best-effort */ });
+      // functional update: a scan or import that finished while the restore
+      // was in flight is newer than the mirror and must win
+      if (mirrored.length > 0) setJobs((prev) => (prev.length > 0 ? prev : mirrored as JobListing[]));
+    }).catch(() => { /* best-effort */ }).finally(() => {
+      mirrorReady.current = true;
+    });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Rehydrated jobs without a live scan: derive honest insights so the
-  // workspace unlocks exactly as an import would.
+  // workspace unlocks exactly as an import would. Watches jobs, not just
+  // mount — a device-switch restore lands jobs AFTER the first render.
   useEffect(() => {
     if (!insights && jobs.length > 0) {
       setInsights(deriveInsights(jobs, [{ name: 'Restored workspace', count: jobs.length, status: 'live' }]));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const [insights, setInsights] = useState<MarketInsights | null>(null);
+  }, [jobs, insights]);
   const [scanMeta, setScanMeta] = useState<{ liveApiCount: number; total: number }>(() => {
     try {
       return JSON.parse(localStorage.getItem('orbit-scan-meta') ?? '{"liveApiCount":0,"total":0}') as { liveApiCount: number; total: number };

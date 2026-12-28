@@ -589,6 +589,19 @@ export function createApp() {
       if (shape === 'array' && valid && value.some((entry) => entry === null || typeof entry !== 'object' || Array.isArray(entry))) {
         return res.status(400).json({ ok: false, code: 'invalid', error: `${key} entries must be objects — write rejected, existing state untouched` });
       }
+      // Scan jobs carry a contract the restore path trusts blindly on fresh
+      // devices: every entry needs the identity fields the Market ui keys and
+      // renders. Junk entries get dropped rather than bricking the restore.
+      if (key === 'scanJobs' && shape === 'array' && valid) {
+        const before = value.length;
+        const cleaned = value.filter((entry) => typeof entry.id === 'string' && entry.id.length > 0 && typeof entry.title === 'string' && entry.title.length > 0);
+        if (cleaned.length !== before) {
+          if (cleaned.length === 0) {
+            return res.status(400).json({ ok: false, code: 'invalid', error: 'scanJobs entries must carry string id and title — write rejected, existing state untouched' });
+          }
+          body[key] = cleaned;
+        }
+      }
     }
     // Range validation on numeric automation config: negative lane counts and
     // absurd caps are accepted by the JSON shape check but corrupt the
