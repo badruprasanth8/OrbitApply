@@ -40,7 +40,7 @@ export function CapHitBanner({ onOpenAiSettings }: { onOpenAiSettings: () => voi
     >
       <KeyRound size={15} className="shrink-0 mt-0.5" />
       <span className="flex-1">
-        <strong>Daily free-tier limit reached.</strong> {detail.message}{' '}
+        <strong>{detail.message}</strong>{' '}
         AI features resume at midnight UTC — or connect your own provider key for unlimited use with no queue.
       </span>
       <button
