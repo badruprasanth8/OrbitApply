@@ -382,3 +382,16 @@ describe('resume-content-editorial capability lane', () => {
     ).rejects.toBeInstanceOf(RevisionConflictError);
   });
 });
+
+describe('generative intent honesty', () => {
+  it('emphasis rewrites do not route to the deterministic tighten', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('rewrite my summary to emphasize backend scale') ?? [];
+    expect(calls.some((c) => c.tool === 'update_summary' && c.args?.tighten)).toBe(false);
+  });
+  it('plain tighten requests still route deterministically', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('tighten my summary') ?? [];
+    expect(calls.some((c) => c.tool === 'update_summary' && c.args?.tighten)).toBe(true);
+  });
+});

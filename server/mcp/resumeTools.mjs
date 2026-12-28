@@ -398,7 +398,7 @@ function computePatch(name, args) {
       return { patch: { design: { autofit: true } }, summary: 'Auto-fit applied — tightened toward one page' };
     case 'update_summary': {
       if (args.text) return { patch: { profile: { summaryOp: { text: args.text } } }, summary: 'Summary updated with your text' };
-      return { patch: { profile: { summaryOp: { tighten: true } } }, summary: 'Summary tightened — filler removed, zero new facts' };
+      return { patch: { profile: { summaryOp: { tighten: true } } }, summary: 'Summary editorial pass applied — filler phrases removed where present, zero new facts. If nothing needed stripping, your summary is unchanged.' };
     }
     case 'reorder_highlights':
       return {
@@ -563,8 +563,13 @@ export function routeLocalCommand(message) {
   if (/^undo/.test(m.trim())) return [{ tool: 'undo_last_change', args: {} }];
   if (/^redo/.test(m.trim())) return [{ tool: 'redo_last_change', args: {} }];
 
-  // summary tightening — deterministic editorial pass, never generative
-  if (/summary/.test(m) && /punchier|tighten|improve|rewrite|shorter|concise/.test(m)) {
+  // summary tightening — deterministic editorial pass, never generative.
+  // Emphasis/focus requests ('rewrite my summary to emphasize backend scale')
+  // ask for content CREATION the deterministic pass structurally cannot do —
+  // routing them here and reporting success is a lie. They fall through to
+  // the model path, which either does the work honestly or fails honestly.
+  const generativeIntent = /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(m);
+  if (!generativeIntent && /summary/.test(m) && /punchier|tighten|improve|rewrite|shorter|concise/.test(m)) {
     calls.push({ tool: 'update_summary', args: { tighten: true } });
   }
   // generation + analysis workflows — grounded deterministically in verified
