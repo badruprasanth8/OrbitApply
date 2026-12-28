@@ -115,9 +115,10 @@ export function VolumeSearchPanel({ applications, notify }: { applications: Appl
 
   const addFeedback = () => {
     if (!feedbackFor) return;
+    if (feedbackFor === 'manual' && !(fbDraft.company ?? '').trim()) return;
     const app = applications.find((a) => a.id === feedbackFor);
     const entry: InterviewFeedback = {
-      id: uid(), applicationId: feedbackFor, company: app?.company ?? '',
+      id: uid(), applicationId: feedbackFor === 'manual' ? '' : feedbackFor, company: app?.company ?? (fbDraft.company ?? '').trim(),
       round: feedback.filter((f) => f.applicationId === feedbackFor).length + 1,
       roundType: fbDraft.roundType ?? 'phone-screen', outcome: fbDraft.outcome ?? 'pending',
       notes: fbDraft.notes ?? '', createdAt: new Date().toISOString(),
@@ -285,8 +286,11 @@ export function VolumeSearchPanel({ applications, notify }: { applications: Appl
         <div className="flex items-center justify-between mb-3">
           <h3 className="text-xs font-bold text-[#0F172A] flex items-center gap-1.5"><StickyNote size={13} className="text-[#0052CC]" /> Interview feedback — your iteration loop</h3>
         </div>
-        {interviewingApps.length === 0 && feedback.length === 0 ? (
-          <p className="text-xs text-[#64748B]">when interviews start, capture what happened each round — the pattern of where you fail is the single most actionable data in your search</p>
+        {(interviewingApps.length === 0 && feedback.length === 0 && !feedbackFor) ? (
+          <div className="flex items-center gap-3 flex-wrap">
+            <p className="text-xs text-[#64748B] flex-1 min-w-[200px]">when interviews start, capture what happened each round — the pattern of where you fail is the single most actionable data in your search</p>
+            <button onClick={() => setFeedbackFor('manual')} className="px-2.5 py-1 rounded-md border border-[#0052CC] text-[11px] font-semibold text-[#0052CC] hover:bg-[#EFF6FF]" data-testid="add-feedback-manual">+ log a round manually</button>
+          </div>
         ) : (
           <div className="space-y-2">
             {interviewingApps.length > 0 && (
@@ -301,6 +305,9 @@ export function VolumeSearchPanel({ applications, notify }: { applications: Appl
             )}
             {feedbackFor && (
               <div className="p-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] flex items-end gap-2 flex-wrap">
+                {feedbackFor === 'manual' && (
+                  <input className={inputCls + ' !w-auto'} placeholder="company" value={fbDraft.company ?? ''} onChange={(e) => setFbDraft({ ...fbDraft, company: e.target.value })} data-testid="feedback-company-input" />
+                )}
                 <select className={inputCls + ' !w-auto'} value={fbDraft.roundType} onChange={(e) => setFbDraft({ ...fbDraft, roundType: e.target.value as InterviewRoundType })}>
                   {Object.entries(ROUND_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                 </select>

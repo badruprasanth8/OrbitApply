@@ -1,6 +1,7 @@
 ﻿import { Play, Pause, Square, RefreshCcw, Cpu, MailCheck } from 'lucide-react';
 import { useState } from 'react';
 import { ProcessIcon } from './ProcessIcon';
+import { useHostedMode } from './HostedAccountMenu';
 import { OtpActionCard } from './OtpActionCard';
 import type {
   AccountItem,
@@ -84,7 +85,7 @@ export function AutoApplyPanel({
     action: { type: 'SUBMIT_CODE'; code: string } | { type: 'RESEND_OTP' } | { type: 'RESTART_STEP' }
   ) => Promise<{ ok: boolean; rejected?: boolean; reason?: string; error?: string }>;
 }) {
-
+  const hosted = useHostedMode();
   const [runFilter, setRunFilter] = useState<'active' | 'queued' | 'completed' | 'archived'>('active');
   const [showSandbox, setShowSandbox] = useState(false);
   const [clearing, setClearing] = useState(false);
@@ -231,7 +232,11 @@ export function AutoApplyPanel({
           </div>
         </div>
 
-        {systemResources ? (
+        {hosted ? (
+          <p className="text-[11px] text-[#64748B] leading-relaxed mb-3">
+            Your workspace runs on resume-scan cloud — parallelism is managed within your tenant's share of the hosted hardware, so machine telemetry and desktop capacity math don't apply here.
+          </p>
+        ) : systemResources ? (
           <>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-3">
               <div className="rounded-md bg-[#F1F3F5] p-3">
