@@ -23,6 +23,13 @@
 - Pin a JD for its **KPI cockpit**: score distribution, requirement-coverage heatmap, funnel, vendor quality
 - Manage clients, projects, teams, vendors, duplicates review, anonymized shortlist exports
 
+## On your phone
+
+The same app is an installable **Progressive Web App** — open it in Chrome on Android, *Add to Home screen*, and it launches standalone with no browser chrome. The hiring workspace (matches review, duplicates, shortlists) is designed for phone widths. No app store, no native build, no fake offline mode — details and the HTTPS requirement in `docs/mobile-and-pwa.md`.
+
+| ![resume-scan installed on an Android home screen](docs/assets/screenshots/mobile-pwa-homescreen.png) | ![Hiring workspace running as a standalone Android app](docs/assets/screenshots/mobile-pwa-hiring.png) |
+|---|---|
+
 ## Quick start
 
 ```bash
@@ -110,6 +117,7 @@ CI runs typecheck, the full test suite, template validation, production build, a
 |---|---|
 | `docs-site/` | Hugo-powered product documentation — setup, compatibility, security, templates, capabilities |
 | `docs/hiring-workspace.md` | Recruiter workspace guide, scoring rules, data controls, API |
+| `docs/mobile-and-pwa.md` | Installable Android/mobile PWA — what works, HTTPS requirement, honest offline limits |
 | `docs/capability-system.md` | Declarative capability implementation contract |
 | `docs/security-and-privacy.md` | Local trust boundary and privacy implementation |
 | `docs/ats-and-templates.md` | ATS scoring and template renderer details |

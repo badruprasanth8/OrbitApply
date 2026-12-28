@@ -237,7 +237,7 @@ function ProjectsPage({ onNavigate }: PageProps) {
         <section className={cardClass}>
           <label className="mb-2 block text-sm font-medium" htmlFor="client-search">Search clients</label>
           <input id="client-search" className={inputClass} placeholder="Client name" value={clientQuery} onChange={(event) => setClientQuery(event.target.value)} />
-          <form className="mt-3 flex gap-2" onSubmit={addClient}>
+          <form className="mt-3 flex flex-wrap gap-2" onSubmit={addClient}>
             <label className="sr-only" htmlFor="new-client">New client name</label>
             <input id="new-client" className={inputClass} placeholder="Add a client" value={newClient} onChange={(event) => setNewClient(event.target.value)} />
             <button className={primaryClass} type="submit" aria-label="Add client"><HiringIcon name="add" /></button>
@@ -264,7 +264,7 @@ function ProjectsPage({ onNavigate }: PageProps) {
             </label>
             <label className="flex items-center gap-2 pb-2 text-sm font-medium"><input type="checkbox" checked={showArchived} onChange={(event) => setShowArchived(event.target.checked)} />Show archived</label>
           </div>
-          <form className="mb-4 flex gap-2" onSubmit={addProject}>
+          <form className="mb-4 flex flex-wrap gap-2" onSubmit={addProject}>
             <label className="sr-only" htmlFor="new-project">New project name</label>
             <input id="new-project" className={inputClass} placeholder="Add a project to this client" value={newProject} onChange={(event) => setNewProject(event.target.value)} disabled={!selectedClient} />
             <button className={primaryClass} type="submit" disabled={!selectedClient}>Add project</button>
@@ -304,7 +304,7 @@ function ProjectsPage({ onNavigate }: PageProps) {
                         <button type="button" className={buttonClass} onClick={() => void archive('teams', team.id, !team.archivedAt)}><HiringIcon name="archive" />{team.archivedAt ? 'Unarchive' : 'Archive'}</button>
                       </div>
                     ))}
-                    <form className="mt-2 flex gap-2" onSubmit={(event) => void addTeam(event, project.id)}>
+                    <form className="mt-2 flex flex-wrap gap-2" onSubmit={(event) => void addTeam(event, project.id)}>
                       <label className="sr-only" htmlFor={`new-team-${project.id}`}>New team name</label>
                       <input id={`new-team-${project.id}`} className={inputClass} placeholder="Add a team" value={newTeam[project.id] ?? ''} onChange={(event) => setNewTeam((items) => ({ ...items, [project.id]: event.target.value }))} />
                       <button type="submit" className={buttonClass}><HiringIcon name="add" />Add team</button>
@@ -476,7 +476,7 @@ function JdsPage({ onNavigate, initialRequisitionId, initialProjectId }: PagePro
             </label>
           </div>
           <button className={`${primaryClass} mb-4`} type="button" onClick={startNewJd}><HiringIcon name="add" />New JD</button>
-          <div className="mb-3 flex items-center gap-2 text-sm">
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-[#475569]">Sort:</span>
             {([['default', 'Drafts first'], ['created', 'Newest created'], ['title', 'Title'], ['status', 'Status']] as const).map(([key, label]) => (
               <button key={key} type="button" className={jdSort === key ? primaryClass : buttonClass} onClick={() => setJdSort(key)}>{label}</button>

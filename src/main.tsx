@@ -9,3 +9,10 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <PersonaRoot />
   </React.StrictMode>
 );
+
+// PWA installability: the worker only caches static assets — the API stays live.
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => undefined);
+  });
+}

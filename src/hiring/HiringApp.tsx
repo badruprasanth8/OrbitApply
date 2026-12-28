@@ -65,7 +65,7 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
 
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-[#F8FAFC] text-[#0F172A] font-sans">
-      <header className="h-14 shrink-0 flex items-center gap-3 border-b border-[#E2E8F0] bg-white px-4">
+      <header className="h-14 shrink-0 flex items-center gap-2 sm:gap-3 border-b border-[#E2E8F0] bg-white px-3 sm:px-4">
         <span className="text-sm font-semibold">resume-scan</span>
         <WorkspaceSwitch persona="employer" onSwitch={onSwitch} />
         {pins.length > 0 && (
@@ -86,7 +86,7 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
       </header>
       {status?.available ? (
         <div className="flex-1 min-h-0 flex">
-          <nav aria-label="Hiring sections" className="w-[104px] shrink-0 overflow-y-auto bg-[#F1F5F9] flex flex-col pt-1">
+          <nav aria-label="Hiring sections" className="w-14 sm:w-[104px] shrink-0 overflow-y-auto bg-[#F1F5F9] flex flex-col pt-1">
             {RAIL.map((r) => (
               <button
                 key={r.id}
@@ -95,16 +95,16 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
                 onClick={() => { setPage(r.id); setTarget(''); }}
                 aria-label={r.label}
                 title={r.label}
-                className={`flex min-h-[72px] flex-col items-center justify-center gap-1.5 py-3 ${
+                className={`flex min-h-[56px] sm:min-h-[72px] flex-col items-center justify-center gap-1.5 py-2 sm:py-3 ${
                   page === r.id ? 'bg-white text-[#0F172A]' : 'text-[#0F172A]/70 hover:text-[#0F172A]'
                 }`}
               >
                 <HiringIcon name={r.icon} size={25} />
-                <span className="text-[10px] leading-tight">{r.label}</span>
+                <span className="hidden sm:block text-[10px] leading-tight">{r.label}</span>
               </button>
             ))}
           </nav>
-          <main className="flex-1 min-w-0 overflow-auto p-6">
+          <main className="flex-1 min-w-0 overflow-auto p-3 sm:p-6">
             <Suspense fallback={<p role="status" className="mt-4 text-sm text-[#475569]"><HiringIcon name="busy" className="mr-2 inline animate-spin" />Loading Hiring page…</p>}>
               <div className="mt-4">
                 <HiringPages
@@ -125,7 +125,7 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
           </main>
         </div>
       ) : (
-        <main className="flex-1 min-w-0 overflow-auto p-6">
+        <main className="flex-1 min-w-0 overflow-auto p-3 sm:p-6">
           {statusError || (status && !status.available) ? (
             <div role="alert" className="w-full rounded-md border border-amber-300 bg-amber-50 p-5 text-[#7C2D12]">
               <h2 className="font-semibold">Hiring workspace is unavailable</h2>

@@ -552,7 +552,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
 
       <div className="relative z-10 flex flex-col h-full">
         {/* Slim 48px top bar — logo + profile switcher left, plain-English status right */}
-        <header className="shrink-0 h-12 bg-white border-b border-[#E2E8F0] flex items-center gap-3 px-4 relative z-40">
+        <header className="shrink-0 h-12 bg-white border-b border-[#E2E8F0] flex items-center gap-2 sm:gap-3 px-2 sm:px-4 relative z-40">
           <div className="flex items-center gap-2 pl-4 shrink-0">
             <img src={resumeScanIcon} alt="resume-scan logo" className="w-8 h-8 rounded-lg object-contain shrink-0" />
             <span className="font-display text-sm font-bold tracking-tight text-[#0F172A] shrink-0">resume-scan</span>
@@ -589,7 +589,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap tabular-nums"
               title="Real applications you have sent — practice runs are kept out of this count"
             >
-              <FileCheck size={13} /> Applications ({realApplicationCount})
+              <FileCheck size={13} /> <span className="hidden md:inline">Applications ({realApplicationCount})</span><span className="md:hidden">{realApplicationCount}</span>
             </button>
             <HostedAccountMenu />
             <button
@@ -632,7 +632,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
 
         <div className="flex-1 min-h-0 flex">
           {/* Fixed left vertical icon rail — 88px, flush */}
-          <nav className="w-[104px] shrink-0 bg-[#F1F5F9] flex flex-col items-stretch pt-1" aria-label="Workspace pillars">
+          <nav className="w-14 sm:w-[104px] shrink-0 bg-[#F1F5F9] flex flex-col items-stretch pt-1" aria-label="Workspace pillars">
             {RAIL_ITEMS.map((item, idx) => {
                             const locked = profileGateActive && (item.id === 'market' || item.id === 'autopilot');
               const active = mode === item.id;
@@ -648,7 +648,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
                     }
                     setMode(item.id);
                   }}
-                  className={`flex flex-col items-center justify-center gap-1.5 py-4 min-h-[78px] transition-colors duration-150 ${
+                  className={`flex flex-col items-center justify-center gap-1.5 py-3 sm:py-4 min-h-[56px] sm:min-h-[78px] transition-colors duration-150 ${
                     locked
                       ? 'text-[#0F172A]/30 cursor-not-allowed'
                       : active
@@ -677,7 +677,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
                       </span>
                     )}
                   </span>
-                  <span className="text-[10px] leading-tight text-center text-inherit px-1 w-full max-w-[96px] break-words">{item.label}</span>
+                  <span className="hidden sm:block text-[10px] leading-tight text-center text-inherit px-1 w-full max-w-[96px] break-words">{item.label}</span>
                 </button>
               );
             })}
