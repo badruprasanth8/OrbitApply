@@ -398,7 +398,7 @@ function computePatch(name, args) {
       return { patch: { design: { autofit: true } }, summary: 'Auto-fit applied — tightened toward one page' };
     case 'update_summary': {
       if (args.text) return { patch: { profile: { summaryOp: { text: args.text } } }, summary: 'Summary updated with your text' };
-      return { patch: { profile: { summaryOp: { tighten: true } } }, summary: 'Summary tightened — filler removed, zero new facts' };
+      return { patch: { profile: { summaryOp: { tighten: true } } }, summary: 'Summary editorial pass applied — filler phrases removed where present, zero new facts. If nothing needed stripping, your summary is unchanged.' };
     }
     case 'reorder_highlights':
       return {
@@ -548,12 +548,43 @@ export function routeLocalCommand(message) {
   } else if (/single[- ]column|one[- ]column|1[- ]column/.test(m)) {
     calls.push({ tool: 'update_layout', args: { columns: 'one' } });
   }
-  // page fit
-  if (/tighten|fit.*(one|1).*page|single page|too long|overflow/.test(m)) {
+  // page fit — explicit page intent always fires, even when the summary is
+  // mentioned ('fit to 1 page without touching my summary'). Only bare
+  // 'tighten' yields to the summary pass: it belongs to content, not layout.
+  // protection clauses invert meaning: in 'shorten my work history, not my
+  // summary' or 'leave my summary alone', the summary is EXCLUDED — routing
+  // on the bare keyword edits exactly what the user protected. Every
+  // summary-targeting decision below derives from the unprotected remainder.
+  const mUnprotected = m.replace(/(?:not|without\s+touching|leave|except|excluding|don'?t\s+touch)\s+(?:my\s+|the\s+)?summary\w*[^.,;]*?(?=\s+and\s+(?:make|tighten|shorten|rewrite|improve|polish|fit|emphasi[sz]e)|[.,;]|$)/gi, '');
+  const summaryTargeted = /summary/.test(mUnprotected);
+  const explicitPageIntent = /fit.*(one|1).*page|single[- ]page|too long|overflow|one page/.test(m) && !/analysis|analy[sz]e|audit|check|review/.test(m);
+  // 'my summary is too long' is a content complaint, not a layout one —
+  // when the summary is the subject and no layout words appear, resizing
+  // the page would answer a question nobody asked
+  const summaryIsTheSubject = summaryTargeted && !/page|fit|column|layout|margin/.test(m);
+  // bare 'tighten' binds to content when content targets are present —
+  // 'tighten my experience bullets' is an editorial request, not a layout one
+  // layout words in protection clauses ('without changing spacing') are
+  // constraints, not requests — strip them before testing layout intent
+  const mLayoutUnprotected = m.replace(/(?:not|without\s+(?:changing|altering|touching)|leave|except)\s+(?:the\s+|my\s+|its\s+)?(?:spacing|margin|padding|gap|layout)\w*[^.,;]*?(?=\s+and\s+(?:make|tighten|shorten|rewrite|improve|polish|fit|adjust|reduce|increase)|[.,;]|$)/gi, '');
+  // layout vocabulary overrides the binding: 'tighten spacing in my
+  // experience section' mentions a section but asks about layout
+  const layoutVocabulary = /spacing|margin|padding|gap|whitespace|white space/.test(mLayoutUnprotected);
+  const contentTargeted = !layoutVocabulary && (summaryTargeted || /bullet|experience|highlight/.test(mUnprotected));
+  // read-only verbs gate the whole mutation: 'check whether I need to tighten
+  // spacing' is a question — answering it with a layout edit is a violation
+  const leadsWithImperative = /^\s*(?:please\s+)?(?:tighten|make|fit|rewrite|shorten|polish|improve|fix|adjust|reduce|increase)\b/.test(m) && !/^(?:\s*(?:please\s+)?make\s+(?:a\s+)?(?:recommendation|suggestion)|\s*advise\b)/.test(m);
+  const readOnlyIntent = !leadsWithImperative && /analysis|analy[sz]e|audit|whether|should i|do i need|^\s*(check|review)\s|\b(?:check|review|inspect)\b[^.,;]*\b(?:if|whether|need|should)\b/.test(m);
+  if (!readOnlyIntent && !summaryIsTheSubject && (explicitPageIntent || (!contentTargeted && /tighten/.test(m)))) {
     calls.push({ tool: 'autofit_single_page', args: {} });
   }
-  // bullets
-  if (/polish|improve|tighten.*bullet|bullet/.test(m) && !/tighten.*page/.test(m)) {
+  // bullets — suppressed for generative summary rewrites: 'improve my summary
+  // to emphasize X' otherwise polishes experience bullets (which the user did
+  // not ask for) while the fallback that could do the real work never runs
+  const changeIntentTextEarly = m.replace(/(?:(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)|without\s+(?:changing|altering)\s+(?:what|how|the)\s+[^.,;]*?(?:emphasi[sz]e|focus)[^.,;]*?)[^.,;]*?(?=\s+and\s+(?:emphasi[sz]e|oriented|centered|highlight)|[.,;]|$)/gi, '');
+  const generativeIntentForBullets = /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(changeIntentTextEarly);
+  const generativeSummaryRewrite = summaryTargeted && /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(m.replace(/(?:(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)|without\s+(?:changing|altering)\s+(?:what|how|the)\s+[^.,;]*?(?:emphasi[sz]e|focus)[^.,;]*?)[^.,;]*?(?=\s+and\s+(?:emphasi[sz]e|oriented|centered|highlight)|[.,;]|$)/gi, ''));
+  if (!generativeSummaryRewrite && !generativeIntentForBullets && /polish|improve|tighten.*bullet|bullet/.test(m) && !/tighten.*page/.test(m)) {
     if (/polish|improve|bullet/.test(m)) calls.push({ tool: 'polish_bullets_grounded', args: {} });
   }
   // photo
@@ -563,8 +594,17 @@ export function routeLocalCommand(message) {
   if (/^undo/.test(m.trim())) return [{ tool: 'undo_last_change', args: {} }];
   if (/^redo/.test(m.trim())) return [{ tool: 'redo_last_change', args: {} }];
 
-  // summary tightening — deterministic editorial pass, never generative
-  if (/summary/.test(m) && /punchier|tighten|improve|rewrite|shorter|concise/.test(m)) {
+  // summary tightening — deterministic editorial pass, never generative.
+  // Emphasis/focus requests ('rewrite my summary to emphasize backend scale')
+  // ask for content CREATION the deterministic pass structurally cannot do —
+  // routing them here and reporting success is a lie. They fall through to
+  // the model path, which either does the work honestly or fails honestly.
+  // preservation clauses are not change requests: 'make it shorter, keeping
+  // its focus on backend scale' asks ONLY for shortening — stripping those
+  // clauses first keeps the offline edit available for them
+  const changeIntentText = m.replace(/(?:(?:keep(?:ing)?|retain(?:ing)?|maintain(?:ing)?|staying?)\s+(?:its\s+|the\s+|their\s+)?(?:focus|emphasis)|without\s+(?:changing|altering)\s+(?:what|how|the)\s+[^.,;]*?(?:emphasi[sz]e|focus)[^.,;]*?)[^.,;]*?(?=\s+and\s+(?:emphasi[sz]e|oriented|centered|highlight)|[.,;]|$)/gi, '');
+  const generativeIntent = /emphasi[sz]e|focus(?:ing)?\s+on|oriented\s+toward|centered\s+on/.test(changeIntentText);
+  if (!generativeIntent && summaryTargeted && /punchier|tighten|improve|rewrite|shorten|shorter|concise/.test(m)) {
     calls.push({ tool: 'update_summary', args: { tighten: true } });
   }
   // generation + analysis workflows — grounded deterministically in verified
