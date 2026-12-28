@@ -45,8 +45,28 @@ function loadStore() {
   }
 }
 
+function enforceCaps() {
+  // Universal enforcement point: trimming only at creation or delivery time
+  // leaves pre-upgrade oversized stores untouched forever, and concurrent
+  // creators can both pass a pre-insert check. Enforcing here — the single
+  // persistence funnel — covers existing data on first save after upgrade,
+  // and any race is corrected by the very next save.
+  if (inboxes.size > MAX_INBOXES) {
+    const sorted = [...inboxes.values()].sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)));
+    for (const stale of sorted.slice(0, inboxes.size - MAX_INBOXES)) {
+      inboxes.delete(stale.id);
+    }
+  }
+  for (const inbox of inboxes.values()) {
+    if ((inbox.localMessages?.length ?? 0) > MAX_MESSAGES_PER_INBOX) {
+      inbox.localMessages.splice(0, inbox.localMessages.length - MAX_MESSAGES_PER_INBOX);
+    }
+  }
+}
+
 function saveStore() {
   ensureDir();
+  enforceCaps();
   const arr = [...inboxes.values()].map((inbox) => ({
     ...inbox,
     token: undefined, // don't persist JWTs
@@ -73,19 +93,8 @@ export function disposableInboxWarning(provider, sandbox) {
     : {};
 }
 
-function evictOldestInboxes() {
-  // leaves room for the inbox the caller is about to create, so the store
-  // never exceeds MAX_INBOXES even transiently
-  if (inboxes.size < MAX_INBOXES) return;
-  const sorted = [...inboxes.values()].sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)));
-  for (const stale of sorted.slice(0, inboxes.size - MAX_INBOXES + 1)) {
-    inboxes.delete(stale.id);
-  }
-}
-
 export async function createTempEmail(options = {}) {
   loadStore();
-  evictOldestInboxes();
   const sandbox = options.sandbox === true;
   const rand = Math.random().toString(36).slice(2, 10);
   const id = `tmp-${Date.now().toString(36)}-${rand}`;
@@ -168,13 +177,6 @@ export function deliverLocalTestMessage(address, { from, subject, body, otpCode,
   };
   if (inbox) {
     inbox.localMessages.push(message);
-    // unbounded growth fills the host disk: temp-emails.json sits outside the
-    // workspace-state quota, and a long autopilot history accumulates one
-    // entry per OTP round-trip. The newest messages are the only ones an OTP
-    // guard can still act on, so evict oldest-first.
-    if (inbox.localMessages.length > MAX_MESSAGES_PER_INBOX) {
-      inbox.localMessages.splice(0, inbox.localMessages.length - MAX_MESSAGES_PER_INBOX);
-    }
     saveStore();
   }
   return { message, delivered: Boolean(inbox) };
