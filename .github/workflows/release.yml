@@ -317,11 +317,25 @@ jobs:
         run: trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "${{ env.IMAGE }}:scan"
 
       # multi-arch: hosted cloud tenants may run on arm64 (Oracle Ampere /
-      # Hetzner CAX) — publish amd64+arm64 manifests so `docker run` works
-      # natively on both. The strict Trivy scan above already validated the
-      # amd64 build of the identical Dockerfile.
-      - name: Set up QEMU + buildx
+      # Hetzner CAX). The strict gate must cover BOTH published arches, not
+      # just amd64 — so the arm64 variant is built locally and scanned with
+      # the same exit-code-1 strictness before anything is pushed.
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up buildx
         uses: docker/setup-buildx-action@v3
+
+      - name: Build arm64 image for scanning
+        run: |
+          docker buildx build \
+            --platform linux/arm64 \
+            -f ${{ matrix.dockerfile }} \
+            -t "$IMAGE:scan-arm64" \
+            --load .
+
+      - name: Trivy image scan arm64 (strict)
+        run: trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 "${{ env.IMAGE }}:scan-arm64"
 
       - name: Build and push multi-arch image
         run: |
