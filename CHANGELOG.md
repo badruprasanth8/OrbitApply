@@ -1,3 +1,17 @@
+# resume-scan v1.1.6 — Release Notes
+
+## Windows hotfix — instance cascade (P0)
+
+Repeated app launches (double-clicks, the installer's post-install auto-launch plus a manual start, a pinned shortcut hit twice) each booted a full extra copy of the app — no single-instance lock existed. Each copy carries its own renderer, GPU process and backend child, and a handful of them exhaust RAM. A second launch now focuses the running window instead.
+
+## Crash-loop guard
+
+A backend core that dies within seconds three times in a row is no longer relaunched — the tray reports the crash loop honestly and a manual restart (or Restart All) clears it. Streak tracking is survival-based: provably healthy launches reset it, killed or superseded processes never count as crashes.
+
+## Brand icons
+
+The app icon was never wired into packaging, so installers, the taskbar and alt-tab showed the default Electron icon. The resume-scan mark now ships in the window, the Windows installer, the mac dmg, and the Linux AppImage.
+
 # resume-scan v1.1.5 — Release Notes
 
 ## Realtime matching
