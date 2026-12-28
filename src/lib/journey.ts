@@ -81,13 +81,18 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
     // ...but a trailing engineering head-noun overrides the leading word:
     // 'Marketing Software Engineer' is an engineer embedded in the marketing
     // department — the head noun (the part before any dash) decides the role
-    const headPart = title.split(/[-–—|]/)[0].trim();
+    // parentheses are qualifier boundaries too: 'Technical Recruiter (for
+    // Software Engineers – Remote)' must reduce to 'Technical Recruiter'
+    const headPart = title.split(/[-–—|(]/)[0].trim();
     // strip the trailing audience qualifier first, THEN read the head noun:
     // 'Technical Recruiter for Software Engineers' reduces to 'Technical
     // Recruiter' (domain role) while 'Marketing Software Engineer for Game
     // Developers' reduces to 'Marketing Software Engineer' (engineering)
     const roleCore = headPart.replace(/\s+for\s+[\w\s,]*$/i, '').trim();
-    const hasEngineeringHead = /(?:engineer|developer|programmer)s?$/i.test(roleCore);
+    // 'sales engineer' is a compound sales role, not an engineering one —
+    // the head-noun heuristic alone can't tell it from a real engineer
+    const isCompoundDomainRole = /\bsales\s+engineers?\s*$/i.test(roleCore);
+    const hasEngineeringHead = !isCompoundDomainRole && /(?:engineer|developer|programmer)s?$/i.test(roleCore);
     const leadsWithDomainRole = !hasEngineeringHead && /^\s*(?:technical\s+)?(?:recruiter|talent\s+acquisition|sales|business\s+development|account\s+manager|marketing|hr\b)/i.test(title);
     const isEngineeringTitle = !leadsWithDomainRole && (
       GENERIC_ENGINEERING_PATTERN.re.test(title)

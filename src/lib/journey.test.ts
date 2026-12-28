@@ -249,3 +249,14 @@ describe('cluster quality — review round 8', () => {
     expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'a1')?.title).toBe('Software Engineer');
   });
 });
+
+describe('cluster quality — review round 9', () => {
+  it('sales engineer is a compound sales role', () => {
+    const jobs = [{ id: 'se1', title: 'Sales Engineer for Software Developers', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'se1')?.title).not.toBe('Software Engineer');
+  });
+  it('parenthesized audiences do not become the head noun', () => {
+    const jobs = [{ id: 'p1', title: 'Technical Recruiter (for Software Engineers – Remote)', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'p1')?.title).toBe('Talent Acquisition Specialist');
+  });
+});
