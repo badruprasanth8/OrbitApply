@@ -41,7 +41,7 @@ export function CapHitBanner({ onOpenAiSettings }: { onOpenAiSettings: () => voi
       <KeyRound size={15} className="shrink-0 mt-0.5" />
       <span className="flex-1">
         <strong>{detail.message}</strong>{' '}
-        AI features resume at midnight UTC — or connect your own provider key for unlimited use with no queue.
+        AI features resume at midnight UTC.
       </span>
       <button
         type="button"
