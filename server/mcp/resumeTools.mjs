@@ -573,7 +573,7 @@ export function routeLocalCommand(message) {
   const contentTargeted = !layoutVocabulary && (summaryTargeted || /bullet|experience|highlight/.test(mUnprotected));
   // read-only verbs gate the whole mutation: 'check whether I need to tighten
   // spacing' is a question — answering it with a layout edit is a violation
-  const leadsWithImperative = /^\s*(?:please\s+)?(?:tighten|make|fit|rewrite|shorten|polish|improve|fix|adjust|reduce|increase)\b/.test(m) && !/^\s*(?:please\s+)?make\s+(?:a\s+)?(?:recommendation|suggestion)|advice|advise/.test(m);
+  const leadsWithImperative = /^\s*(?:please\s+)?(?:tighten|make|fit|rewrite|shorten|polish|improve|fix|adjust|reduce|increase)\b/.test(m) && !/^(?:\s*(?:please\s+)?make\s+(?:a\s+)?(?:recommendation|suggestion)|\s*advise\b)/.test(m);
   const readOnlyIntent = !leadsWithImperative && /analysis|analy[sz]e|audit|whether|should i|do i need|^\s*(check|review)\s|\b(?:check|review|inspect)\b[^.,;]*\b(?:if|whether|need|should)\b/.test(m);
   if (!readOnlyIntent && !summaryIsTheSubject && (explicitPageIntent || (!contentTargeted && /tighten/.test(m)))) {
     calls.push({ tool: 'autofit_single_page', args: {} });
