@@ -17,6 +17,11 @@ function storeFile() {
 }
 
 const inboxes = new Map(); // id -> inbox session
+// Caps: inboxes and their messages persist to temp-emails.json on the host
+// disk, outside the 8 MB workspace-state quota. Bounds keep long-lived
+// automation from growing the file without limit.
+const MAX_INBOXES = 200;
+const MAX_MESSAGES_PER_INBOX = 50;
 let storeLoaded = false;
 
 function ensureDir() {
@@ -68,8 +73,19 @@ export function disposableInboxWarning(provider, sandbox) {
     : {};
 }
 
+function evictOldestInboxes() {
+  // leaves room for the inbox the caller is about to create, so the store
+  // never exceeds MAX_INBOXES even transiently
+  if (inboxes.size < MAX_INBOXES) return;
+  const sorted = [...inboxes.values()].sort((x, y) => String(x.createdAt).localeCompare(String(y.createdAt)));
+  for (const stale of sorted.slice(0, inboxes.size - MAX_INBOXES + 1)) {
+    inboxes.delete(stale.id);
+  }
+}
+
 export async function createTempEmail(options = {}) {
   loadStore();
+  evictOldestInboxes();
   const sandbox = options.sandbox === true;
   const rand = Math.random().toString(36).slice(2, 10);
   const id = `tmp-${Date.now().toString(36)}-${rand}`;
@@ -152,6 +168,13 @@ export function deliverLocalTestMessage(address, { from, subject, body, otpCode,
   };
   if (inbox) {
     inbox.localMessages.push(message);
+    // unbounded growth fills the host disk: temp-emails.json sits outside the
+    // workspace-state quota, and a long autopilot history accumulates one
+    // entry per OTP round-trip. The newest messages are the only ones an OTP
+    // guard can still act on, so evict oldest-first.
+    if (inbox.localMessages.length > MAX_MESSAGES_PER_INBOX) {
+      inbox.localMessages.splice(0, inbox.localMessages.length - MAX_MESSAGES_PER_INBOX);
+    }
     saveStore();
   }
   return { message, delivered: Boolean(inbox) };
