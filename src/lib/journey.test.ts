@@ -190,3 +190,14 @@ describe('cluster quality — review round 2', () => {
     expect(clusters.find((c) => c.jobs[0]?.id === 'd1')?.title).toBe('Backend Engineer');
   });
 });
+
+describe('cluster quality — review round 3', () => {
+  it('engineering specialties survive the engineering-title guard', () => {
+    const jobs = [{ id: 'm1', title: 'Mobile Software Engineer', description: '', matchScore: 70, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'm1')?.title).toBe('Mobile Engineer');
+  });
+  it('curriculum developers are not engineers', () => {
+    const jobs = [{ id: 'c1', title: 'Learning and Development Curriculum Developer', description: 'designs training programs', matchScore: 50, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'c1')?.title).toBe('Learning & Development Specialist');
+  });
+});

@@ -50,7 +50,7 @@ const ROLE_PATTERNS: Array<{ re: RegExp; cluster: string }> = [
 // their chance on title AND description: 'Software Engineer, Growth' is an
 // engineering job that mentions growth (not marketing), but a plain 'Software
 // Engineer' posting describing backend infrastructure belongs in Backend.
-const GENERIC_ENGINEERING_PATTERN = { re: /\bsoftware\b.*\bengineer|\bswe\b|\bsdet\b/i, cluster: 'Software Engineer' };
+const GENERIC_ENGINEERING_PATTERN = { re: /\bsoftware\b.*\b(?:engineer|developer)|\bswe\b|\bsdet\b/i, cluster: 'Software Engineer' };
 
 export interface RoleCluster {
   title: string;
@@ -74,10 +74,14 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
     // engineering titles are never domain roles: 'Software Engineer, Growth'
     // matches the marketing pattern's /growth/ but is an engineering job —
     // domain matches lose to the generic engineering cluster in that case
-    const isEngineeringTitle = GENERIC_ENGINEERING_PATTERN.re.test(title) || /\bdeveloper\b|\bprogrammer\b/i.test(title);
+    const isEngineeringTitle = GENERIC_ENGINEERING_PATTERN.re.test(title) || /\bprogrammer\b/i.test(title);
     const titleMatch = ROLE_PATTERNS.find((p) => p.re.test(title))?.cluster;
-    const ENGINEERING_CLUSTERS = new Set(['Senior Full-Stack AI Engineer', 'Full-Stack Engineer', 'Frontend Engineer', 'Backend Engineer', 'Staff Cloud Architect', 'DevOps / SRE Engineer']);
-    const matched = (isEngineeringTitle && titleMatch && !ENGINEERING_CLUSTERS.has(titleMatch))
+    // structural rule, not a hand-maintained list: engineering clusters are
+    // the ones whose names say so (Mobile Engineer, ML Engineer, Staff Cloud
+    // Architect…); domain clusters (Marketing, HR, Finance…) never do — so
+    // specialties survive and only domain mismatches yield to the guard
+    const matchIsEngineering = /engineer|architect|develop/i.test(titleMatch ?? '');
+    const matched = (isEngineeringTitle && titleMatch && !matchIsEngineering)
       ? GENERIC_ENGINEERING_PATTERN.cluster
       : titleMatch
         ?? ROLE_PATTERNS.find((p) => p.re.test(`${title} ${(job.description ?? '').slice(0, 400)}`))?.cluster
