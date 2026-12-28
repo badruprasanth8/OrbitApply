@@ -427,8 +427,19 @@ export class ServiceManager {
     core.detail = 'booting…';
     core.log.push('starting core engine…');
     // the LLM env depends on detection — probe before spawning so the core
-    // never boots pinned at a guess
-    if (this._modelRuntime === undefined) await this.detectRuntime();
+    // never boots pinned at a guess. Forced refresh, not cached: LM Studio
+    // users swap served models, and a stale model id pinned into the env
+    // breaks inference until the next restart.
+    const stopGen = this._coreStopGeneration ?? 0;
+    await this.detectRuntime(true);
+    if ((this._coreStopGeneration ?? 0) !== stopGen) {
+      // Stop All landed while detection was in flight — without this guard
+      // the core would spawn AFTER the stop command returned
+      core.state = 'stopped';
+      core.detail = '';
+      core.log.push('start cancelled — stopped during runtime detection');
+      return this.snapshot();
+    }
     const child = this.deps.spawnFn(this.deps.nodeBin, [this.deps.serverEntry], {
       env: {
         ...this.deps.env,
@@ -489,15 +500,18 @@ export class ServiceManager {
 
   /**
    * LLM env for the spawned core. When a local runtime is selected/detected,
-   * pin the core's OpenAI-compatible endpoint at it — overriding whatever the
-   * config file says, because the tray owns runtime lifecycle and the two
-   * must never disagree about where inference lives.
+   * pin the core's OpenAI-compatible endpoint at it — but ONLY when the user
+   * has not deliberately chosen a different provider in Settings. The env
+   * pin outranks the TOML in platformConfig, so pinning unconditionally
+   * would make a cloud-provider choice impossible to stick.
    */
   _llmEnvForCore() {
     const kind = this.activeRuntimeKind();
     if (!kind) return {};
     const profile = RUNTIME_PROFILES[kind];
     if (!profile) return {};
+    const configured = this._configuredProvider();
+    if (configured && configured !== 'local_model_server') return {};
     let model = DEFAULT_LOCAL_MODEL;
     if (kind === 'lmstudio') model = this._modelRuntime?.lmstudioModel || model;
     return {
@@ -507,8 +521,26 @@ export class ServiceManager {
     };
   }
 
+  /**
+   * The provider the user picked in Settings (AI Lab), read straight from
+   * the TOML beside the server entry. Null when absent/unparseable — the
+   * safe default, meaning local inference pinning is allowed.
+   */
+  _configuredProvider() {
+    if (!this.deps.serverEntry) return null;
+    for (const name of ['resume-scan.config.toml', 'orbitapply.config.toml']) {
+      try {
+        const toml = fs.readFileSync(path.join(path.dirname(this.deps.serverEntry), '..', name), 'utf8');
+        const m = toml.match(/^\s*active_provider\s*=\s*"([^"]+)"/m);
+        if (m) return m[1];
+      } catch { /* missing file — try the next name */ }
+    }
+    return null;
+  }
+
   async stopCore() {
     const core = this.services.core;
+    this._coreStopGeneration = (this._coreStopGeneration ?? 0) + 1;
     if (this._coreChild) {
       core.log.push('stopping core engine…');
       try { this._coreChild.kill(); } catch { /* already dead */ }
