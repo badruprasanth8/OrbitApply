@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Server, Cpu, Globe2, Bot, AlertTriangle, Check, Loader2 } from 'lucide-react';
 
 type ServiceStatus = {
@@ -45,6 +45,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
   const [savingProvider, setSavingProvider] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [hosted, setHosted] = useState(false);
+  const provisionedProvider = useRef<string>('');
 
   const refresh = async () => {
     try {
@@ -60,6 +61,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
         setProviders(configRes.providers?.providers ?? []);
         setActiveProvider(configRes.providers?.active?.id ?? '');
         setHosted(configRes.hosted === true);
+        if (!provisionedProvider.current) provisionedProvider.current = configRes.providers?.active?.id ?? '';
       }
       setLoaded(true);
     } catch {
@@ -142,7 +144,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
           {savingProvider && <Loader2 size={12} className="animate-spin text-[#0052CC]" />}
         </div>
         <div className="space-y-1.5">
-          {providers.filter((p) => !hosted || !['local_model_server', 'lmstudio', 'ollama', 'docker'].some((x) => p.id.includes(x))).map((p) => {
+          {providers.filter((p) => !hosted || p.id === provisionedProvider.current || !['local_model_server', 'lmstudio', 'ollama', 'docker'].some((x) => p.id.includes(x))).map((p) => {
             const active = p.id === activeProvider;
             return (
               <button
@@ -158,7 +160,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
                   {active && <Check size={10} className="text-white" />}
                 </span>
                 <span className="flex-1 min-w-0">
-                  <span className="block text-xs font-medium text-[#0F172A]">{p.label}</span>
+                  <span className="block text-xs font-medium text-[#0F172A]">{hosted && p.id === provisionedProvider.current && ['local_model_server', 'lmstudio', 'ollama', 'docker'].some((x) => p.id.includes(x)) ? 'Hosted AI (free tier)' : p.label}</span>
                   <span className="block text-[10px] text-[#98A2B3]">{p.cost}{p.needsKey ? (p.hasKey ? ' · key configured' : ' · API key required') : ''}</span>
                 </span>
               </button>

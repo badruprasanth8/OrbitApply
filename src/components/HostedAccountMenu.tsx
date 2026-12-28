@@ -22,6 +22,7 @@ export function HostedAccountMenu() {
   const hosted = useHostedMode();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -37,10 +38,17 @@ export function HostedAccountMenu() {
 
   const signOut = async () => {
     setBusy(true);
+    setError('');
     try {
-      await fetch('/api/logout', { method: 'POST' });
-    } catch { /* the redirect below re-authenticates either way */ }
-    window.location.href = '/login';
+      const res = await fetch('/api/logout', { method: 'POST' });
+      if (!res.ok) throw new Error(`status ${res.status}`);
+      window.location.href = '/login';
+    } catch {
+      // navigating anyway would be a lie — the session cookie is still valid
+      // and the service would silently reopen the workspace on this browser
+      setBusy(false);
+      setError('Sign-out failed — check your connection. You are still signed in.');
+    }
   };
 
   return (
@@ -64,6 +72,7 @@ export function HostedAccountMenu() {
           >
             <LogOut size={13} /> {busy ? 'Signing out…' : 'Sign out'}
           </button>
+          {error && <p role="alert" className="px-3 py-1.5 text-[10px] text-[#B91C1C] leading-snug">{error}</p>}
         </div>
       )}
     </div>
