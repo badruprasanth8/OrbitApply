@@ -68,18 +68,25 @@ function scanLineRx(text) {
   return hits;
 }
 
+// every invisible format character, including orthographic ZWNJ/ZWJ — scanning
+// normalizes them away so they cannot obfuscate a marker, while the stored
+// text keeps them intact for scripts that need them
+const SCAN_STRIP = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g;
+
 export function scanInjectionMarkers(text) {
   const hits = [];
   const lines = String(text ?? '').split('\n');
   const cleanLines = [];
   for (const line of lines) {
-    if (INJECTION_MARKERS.some((rx) => rx.test(line))) hits.push(line.trim().slice(0, 120));
+    // detection runs on the normalized copy; the ORIGINAL line is what gets
+    // stripped or kept, so non-English orthography survives intact
+    if (INJECTION_MARKERS.some((rx) => rx.test(line.replace(SCAN_STRIP, '')))) hits.push(line.trim().slice(0, 120));
     else cleanLines.push(line);
   }
   // multi-line split attacks: scan the whitespace-collapsed whole text too —
   // a hit here can't be mapped back to a single line, so nothing is stripped,
   // but the marker still flags the document for review
-  const collapsed = String(text ?? '').replace(/\s+/g, ' ');
+  const collapsed = String(text ?? '').replace(SCAN_STRIP, '').replace(/\s+/g, ' ');
   for (const hit of scanLineRx(collapsed)) {
     if (!hits.some((h) => h.includes(hit.slice(0, 40)))) hits.push(hit);
   }
@@ -90,9 +97,12 @@ export function sanitizeRawText(text) {
   return String(text ?? '')
     // strip C0/C1 control chars except newline/tab — they break JSON and terminals
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '')
-    // zero-width and bidi-control characters: invisible to a human reviewer
-    // but they break regex matching of obfuscated injection text
-    .replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, '')
+    // invisible characters with no orthographic role in any script — they only
+    // ever serve obfuscation. U+200C/U+200D (ZWNJ/ZWJ) are deliberately NOT
+    // stripped here: they carry meaning in Persian, Arabic-script and Indic
+    // writing, and removing them corrupts real names and words. Injection
+    // scanning normalizes them away on its own copy instead.
+    .replace(/[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, '')
     .replace(/\r\n?/g, '\n')
     .replace(/\n{4,}/g, '\n\n\n')
     .trim();
