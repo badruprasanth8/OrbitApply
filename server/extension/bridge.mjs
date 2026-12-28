@@ -152,17 +152,23 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
   const PAIR_ATTEMPT_LIMIT = 5;
   const PAIR_ATTEMPT_WINDOW_MS = 60_000;
   app.post('/api/extension/pair', (req, res) => {
-    const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
-    const now = Date.now();
-    const bucket = pairAttempts.get(ip);
-    if (bucket && now < bucket.resetAt && bucket.count >= PAIR_ATTEMPT_LIMIT) {
-      return res.status(429).json({ ok: false, error: 'too many pairing attempts — wait a minute and try again' });
-    }
-    if (!bucket || now >= bucket.resetAt) pairAttempts.set(ip, { count: 1, resetAt: now + PAIR_ATTEMPT_WINDOW_MS });
-    else bucket.count += 1;
     const { code, deviceName } = req.body ?? {};
     const result = exchangeCode(code, deviceName);
-    if (result.error) return res.status(403).json({ ok: false, error: result.error });
+    if (result.error) {
+      // only FAILURES consume quota: behind the hosted proxy every client
+      // shares the proxy's ip, so charging honest attempts would let attack
+      // traffic starve legitimate pairing. Correct codes succeed no matter
+      // how full the bucket is; wrong ones grind at 5/minute.
+      const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+      const now = Date.now();
+      const bucket = pairAttempts.get(ip);
+      const count = (!bucket || now >= bucket.resetAt) ? 1 : bucket.count + 1;
+      pairAttempts.set(ip, { count, resetAt: (!bucket || now >= bucket.resetAt) ? now + PAIR_ATTEMPT_WINDOW_MS : bucket.resetAt });
+      if (count > PAIR_ATTEMPT_LIMIT) {
+        return res.status(429).json({ ok: false, error: 'too many failed pairing attempts — wait a minute and try again' });
+      }
+      return res.status(403).json({ ok: false, error: result.error });
+    }
     emitEvent('EXTENSION_PAIRED', { device: deviceName ?? 'chrome-extension' });
     res.json({ ok: true, token: result.token });
   });
