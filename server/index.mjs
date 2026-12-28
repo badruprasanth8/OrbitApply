@@ -2526,10 +2526,18 @@ export function createApp() {
     app.use(express.static(distDir));
     // SPA fallback for non-API GETs — middleware form works across express versions
     app.use((req, res, next) => {
-      if (req.method !== 'GET' || req.path.startsWith('/api/')) return next();
+      if (req.method !== 'GET' || /^\/api(\/|$)/i.test(req.path)) return next();
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
+
+  // Unknown API routes answer as JSON — the SPA fallback above only handles
+  // non-API GETs, so without this an unmatched /api/* request hits express's
+  // default handler and the client receives HTML where the API contract
+  // promises JSON everywhere.
+  app.use('/api', (req, res) => {
+    res.status(404).json({ ok: false, code: 'not-found', error: 'unknown api endpoint' });
+  });
 
   // Body-parser failures are API responses too. In particular a hostile
   // oversized resume must receive machine-readable JSON, never Express's

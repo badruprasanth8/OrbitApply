@@ -144,10 +144,34 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
   };
 
   // Pairing exchange — no auth, the code IS the auth (single-use, 10-min expiry).
+  // Brute-force protection is per-IP throttling, NOT lockout: burning the code
+  // after failures would hand any untrusted caller a pairing DoS (spam five
+  // wrong codes, destroy the user's code). 5 guesses/minute/ip leaves at most
+  // ~50 tries inside the 10-minute window against the 31^6 space.
+  const pairAttempts = new Map(); // ip -> { count, resetAt }
+  const PAIR_ATTEMPT_LIMIT = 5;
+  const PAIR_ATTEMPT_WINDOW_MS = 60_000;
   app.post('/api/extension/pair', (req, res) => {
+    // strict per-IP throttle BEFORE the exchange. The 'failures-only' variant
+    // was no protection at all: a correct guess still issued a token when the
+    // bucket was full, so brute force was merely inconvenienced, never
+    // stopped. The tradeoff is accepted honestly — behind the hosted proxy,
+    // attack traffic can transiently starve a real pairing attempt for up to
+    // a minute; the user retries. That cost is minute compared to unlimited
+    // grinding of the 31^6 space (~50 guesses/window at 5/min).
+    const ip = req.ip ?? req.socket.remoteAddress ?? 'unknown';
+    const now = Date.now();
+    const bucket = pairAttempts.get(ip);
+    const count = (!bucket || now >= bucket.resetAt) ? 1 : bucket.count + 1;
+    pairAttempts.set(ip, { count, resetAt: (!bucket || now >= bucket.resetAt) ? now + PAIR_ATTEMPT_WINDOW_MS : bucket.resetAt });
+    if (count > PAIR_ATTEMPT_LIMIT) {
+      return res.status(429).json({ ok: false, error: 'too many pairing attempts — wait a minute and try again' });
+    }
     const { code, deviceName } = req.body ?? {};
     const result = exchangeCode(code, deviceName);
-    if (result.error) return res.status(403).json({ ok: false, error: result.error });
+    if (result.error) {
+      return res.status(403).json({ ok: false, error: result.error });
+    }
     emitEvent('EXTENSION_PAIRED', { device: deviceName ?? 'chrome-extension' });
     res.json({ ok: true, token: result.token });
   });
