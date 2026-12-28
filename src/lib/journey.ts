@@ -81,9 +81,12 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
     // ...but a trailing engineering head-noun overrides the leading word:
     // 'Marketing Software Engineer' is an engineer embedded in the marketing
     // department — the head noun (the part before any dash) decides the role
-    // parentheses are qualifier boundaries too: 'Technical Recruiter (for
-    // Software Engineers – Remote)' must reduce to 'Technical Recruiter'
-    const headPart = title.split(/[-–—|(]/)[0].trim();
+    // parenthesized segments are qualifiers wherever they appear — strip them
+    // wholesale: 'Technical Recruiter (for Software Engineers – Remote)'
+    // reduces to the recruiting role, while 'Marketing (MarTech) Software
+    // Engineer' keeps its engineering head
+    const deparenthesized = title.replace(/\([^)]*\)/g, ' ');
+    const headPart = deparenthesized.split(/[-–—|]/)[0].trim();
     // strip the trailing audience qualifier first, THEN read the head noun:
     // 'Technical Recruiter for Software Engineers' reduces to 'Technical
     // Recruiter' (domain role) while 'Marketing Software Engineer for Game

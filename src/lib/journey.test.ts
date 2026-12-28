@@ -260,3 +260,10 @@ describe('cluster quality — review round 9', () => {
     expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'p1')?.title).toBe('Talent Acquisition Specialist');
   });
 });
+
+describe('cluster quality — review round 10', () => {
+  it('mid-title parentheses do not eat the role', () => {
+    const jobs = [{ id: 'mt1', title: 'Marketing (MarTech) Software Engineer', description: '', matchScore: 65, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'mt1')?.title).toBe('Software Engineer');
+  });
+});
