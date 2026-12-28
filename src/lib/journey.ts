@@ -78,7 +78,12 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
     // 'Technical Recruiter - Web Developer Hiring' is a recruiting job ABOUT
     // engineers, and 'BD Manager - Software Engineering Services' sells to
     // them — the engineering words are the object, not the subject
-    const leadsWithDomainRole = /^\s*(?:technical\s+)?(?:recruiter|talent\s+acquisition|sales|business\s+development|account\s+manager|marketing|hr\b)/i.test(title);
+    // ...but a trailing engineering head-noun overrides the leading word:
+    // 'Marketing Software Engineer' is an engineer embedded in the marketing
+    // department — the head noun (the part before any dash) decides the role
+    const headPart = title.split(/[-–—|]/)[0].trim();
+    const hasEngineeringHead = /(?:engineer|developer|programmer)s?$/i.test(headPart);
+    const leadsWithDomainRole = !hasEngineeringHead && /^\s*(?:technical\s+)?(?:recruiter|talent\s+acquisition|sales|business\s+development|account\s+manager|marketing|hr\b)/i.test(title);
     const isEngineeringTitle = !leadsWithDomainRole && (
       GENERIC_ENGINEERING_PATTERN.re.test(title)
       || /\bprogrammer\b/i.test(title)

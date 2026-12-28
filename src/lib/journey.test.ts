@@ -224,3 +224,10 @@ describe('cluster quality — review round 5', () => {
     expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 's1')?.title).not.toBe('Software Engineer');
   });
 });
+
+describe('cluster quality — review round 6', () => {
+  it('engineers embedded in marketing departments are engineers', () => {
+    const jobs = [{ id: 'e1', title: 'Marketing Software Engineer', description: '', matchScore: 65, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'e1')?.title).toBe('Software Engineer');
+  });
+});
