@@ -131,6 +131,24 @@ export function parseUploadedResumeText(text: string, current: ResumeProfile): R
   }
   out.skills = [...foundSkills];
 
+  // Education: the section body up to the next section header, joined. The
+  // profile field is free-text — degree, institution, year all belong verbatim;
+  // structuring beyond that invents facts the resume didn't state.
+  if (!out.education) {
+    const eduStart = lines.findIndex((l) => /^education\b/i.test(l) && l.length < 30);
+    if (eduStart >= 0) {
+      const body: string[] = [];
+      for (let i = eduStart + 1; i < lines.length; i++) {
+        const line = lines[i];
+        if (!line && body.length > 0) break; // blank line after content ends the section
+        if (line && SECTION_RE.test(line) && line.length < 40) break; // next section header
+        if (line) body.push(line.replace(/^[-*\u2022]\s*/, ''));
+        if (body.length >= 6) break; // education sections are short — guard against runaway blobs
+      }
+      if (body.length > 0) out.education = body.join(' · ');
+    }
+  }
+
   // Experience: date-range anchored multi-role extraction, bullet-blob fallback
   if (out.experience.length === 0) {
     const entries = extractExperienceEntries(lines);

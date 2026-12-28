@@ -263,9 +263,18 @@ export function ProfileStage({
   const profileGraph = useMemo(() => buildProfileKnowledgeGraph(profile, activeProfileId, 'Active Profile'), [profile, activeProfileId]);
   const setDesign = (d: ResumeDesignConfig) => set({ design: d });
 
+  const [importing, setImporting] = useState(false);
+  const [importSeconds, setImportSeconds] = useState(0);
+  const [rolesDraft, setRolesDraft] = useState<string | null>(null);
+
   const importFile = async (file: File) => {
     // pdfjs extraction for binary PDFs (file.text() on a PDF yields garbage),
-    // then hybrid extraction: local model when connected, deterministic always
+    // then hybrid extraction: local model when connected, deterministic always.
+    // the hosted shared-model queue can hold this for a minute-plus — without
+    // visible progress the import looks dead and users retry or leave.
+    setImporting(true);
+    setImportSeconds(0);
+    const timer = setInterval(() => setImportSeconds((n) => n + 1), 1000);
     try {
       const { parsed, engine, warnings } = await importResumeFile(file, profile);
       setHistory((h) => h.push(parsed));
@@ -274,6 +283,9 @@ export function ProfileStage({
       notify(`Imported resume from ${file.name}${engine === 'llm' ? ' — AI-assisted extraction' : ''}${warningNote}`);
     } catch (err) {
       notify(err instanceof Error && err.message.length > 8 ? err.message : 'Could not import that resume — try a plain-text export');
+    } finally {
+      clearInterval(timer);
+      setImporting(false);
     }
   };
 
@@ -296,6 +308,7 @@ export function ProfileStage({
   if (!profile.fullName.trim()) missing.push('Full name');
   if (!profile.headline.trim()) missing.push('Professional headline');
   if (profile.skills.length < 3) missing.push(`At least 3 skills (${profile.skills.length}/3)`);
+  if ((profile.targetRoles ?? []).length === 0) missing.push('At least 1 target role');
   if (!profile.summary.trim() && profile.experience.length === 0) missing.push('Summary or experience entries');
 
   const updateExp = (id: string, patch: Partial<ExperienceItem>) => {
@@ -367,6 +380,23 @@ export function ProfileStage({
         <div>
           <label className={labelCls}>Location</label>
           <input className={inputCls} value={profile.location} onChange={(e) => set({ location: e.target.value })} placeholder="Remote / City" />
+        </div>
+        <div className="col-span-2">
+          <label className={labelCls}>Target roles — comma-separated, scanning is blocked without one</label>
+          <input
+            className={inputCls}
+            data-testid="target-roles-input"
+            // a draft while typing: deriving the input's value back from the parsed
+            // array eats the trailing comma+space mid-keystroke, making a second
+            // role impossible to type.
+            value={rolesDraft ?? (profile.targetRoles ?? []).join(', ')}
+            onChange={(e) => {
+              setRolesDraft(e.target.value);
+              set({ targetRoles: e.target.value.split(',').map((r) => r.trim()).filter(Boolean) });
+            }}
+            onBlur={() => setRolesDraft(null)}
+            placeholder="Backend Engineer, Platform Engineer"
+          />
         </div>
       </div>
 
@@ -621,6 +651,12 @@ export function ProfileStage({
               e.target.value = '';
             }}
           />
+          {importing && (
+            <span data-testid="import-progress" className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#EBF4FF] border border-[#BFDBFE] text-[11px] font-medium text-[#0052CC]">
+              <RefreshCcw size={11} className="animate-spin" />
+              Importing… {importSeconds}s{importSeconds > 15 ? ' — AI structuring can take a minute on the free tier' : ''}
+            </span>
+          )}
           <div className="relative">
             <button
               onClick={() => setActionsOpen((v) => !v)}
@@ -633,7 +669,7 @@ export function ProfileStage({
                 <button aria-label="Close profile actions" className="fixed inset-0 z-[30] cursor-default" onClick={() => setActionsOpen(false)} />
                 <div className="absolute right-0 top-full mt-1 z-[31] w-48 surface-card p-1.5 space-y-0.5">
                   {([
-                    { icon: <Upload size={12} />, label: 'Import resume', run: () => fileRef.current?.click() },
+                    { icon: <Upload size={12} />, label: importing ? `Importing… ${importSeconds}s (AI structuring can take a minute on the free tier)` : 'Import resume', run: () => fileRef.current?.click() },
                     { icon: <Sparkles size={12} />, label: 'Load demo profile', run: () => { onChangeProfile({ ...DEMO_PROFILE }); notify('Demo profile loaded'); } },
                     { icon: <RefreshCcw size={12} />, label: 'Pull from accounts', run: pullFromAccounts },
                     { icon: <RotateCcw size={12} />, label: 'Reset profile', run: () => { onChangeProfile({ ...EMPTY_PROFILE }); notify('Profile reset'); } },

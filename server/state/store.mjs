@@ -98,6 +98,15 @@ function createSqliteBackend(Database) {
         payload = excluded.payload`),
     listApps: db.prepare('SELECT payload FROM applications ORDER BY appliedAt ASC'),
     getApp: db.prepare('SELECT payload FROM applications WHERE id = ?'),
+    countApps: db.prepare('SELECT COUNT(*) AS c FROM applications'),
+    // Eviction order: rows with no appliedAt first (they sort as noise anyway),
+    // then oldest-applied. Never evicts rows the blob still references often
+    // enough to matter — the ceiling is far past the volume-job-search persona
+    // (~10k applications over 6 months is the documented extreme).
+    pruneApps: db.prepare(`DELETE FROM applications WHERE id IN (
+      SELECT id FROM applications ORDER BY (appliedAt IS NULL) DESC, appliedAt ASC
+      LIMIT ?
+    )`),
     upsertSnapshot: db.prepare(`INSERT INTO snapshots (applicationId, pdfPath, coverLetter, confirmationCode, createdAt)
       VALUES (@applicationId, @pdfPath, @coverLetter, @confirmationCode, @createdAt)
       ON CONFLICT(applicationId) DO UPDATE SET
@@ -129,6 +138,17 @@ function createSqliteBackend(Database) {
     };
   }
 
+  // Hard bound on the typed applications table: rows upsert by id but are never
+  // deleted, so a tenant cycling ids through saves grew the table without limit
+  // even with the 8 MB blob quota — unbounded disk growth on a shared host.
+  // 25k rows is far past the documented volume-search extreme (~10k over six
+  // months); eviction drops the least-useful rows first.
+  const APPLICATIONS_CEILING = 25_000;
+  function pruneApplications() {
+    const count = stmts.countApps.get().c;
+    if (count > APPLICATIONS_CEILING) stmts.pruneApps.run(count - APPLICATIONS_CEILING);
+  }
+
   return {
     kind: 'sqlite',
     loadWorkspaceBlob() {
@@ -146,11 +166,16 @@ function createSqliteBackend(Database) {
             if (app && app.id) stmts.upsertApp.run(appRowPayload(app));
           }
         }
+        pruneApplications();
       });
       write();
     },
     insertApplication(app) {
-      stmts.upsertApp.run(appRowPayload(app));
+      const write = db.transaction(() => {
+        stmts.upsertApp.run(appRowPayload(app));
+        pruneApplications();
+      });
+      write();
     },
     listApplications() {
       return stmts.listApps.all().map((r) => { try { return JSON.parse(r.payload); } catch { return null; } }).filter(Boolean);
