@@ -133,7 +133,7 @@ function loadState() {
       // a legacy-switch — its mere presence (even empty) moves contact lookups
       // off the legacy single-profile path, so inventing it here would break
       // OTP resend flows on pre-profiles workspaces.
-      for (const key of ['accounts', 'applications', 'profiles', 'outreach', 'interviewFeedback']) {
+      for (const key of ['accounts', 'applications', 'profiles', 'outreach', 'interviewFeedback', 'scanJobs']) {
         if (!(key in state)) continue;
         if (Array.isArray(state[key])) {
           state[key] = state[key].filter((entry) => entry !== null && typeof entry === 'object' && !Array.isArray(entry));
@@ -568,7 +568,7 @@ export function createApp() {
     // storing a string where an array is expected corrupts the workspace until
     // reset. Reject the write honestly instead of persisting corruption.
     const shapes = {
-      accounts: 'array', applications: 'array', profiles: 'array', outreach: 'array', interviewFeedback: 'array',
+      accounts: 'array', applications: 'array', profiles: 'array', outreach: 'array', interviewFeedback: 'array', scanJobs: 'array',
       profile: 'object-or-null', autoApplyConfig: 'object-or-null', activeProfileId: 'string-or-null',
     };
     for (const key of Object.keys(shapes)) {

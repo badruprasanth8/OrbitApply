@@ -16,7 +16,7 @@ import type {
   ResumeTemplateId,
 } from '../types';
 import { analyzeResume, generateTailoredCoverNote, getWasmEngineState, scoreJobsWithWasm } from '../wasm/engine';
-import { scanJobs, fetchSystemResources, startDurableWorkflow, sendOtpAction, fetchDurableWorkflows } from '../lib/api';
+import { scanJobs, putScanJobs, getState, fetchSystemResources, startDurableWorkflow, sendOtpAction, fetchDurableWorkflows } from '../lib/api';
 import { importResumeFile } from '../lib/resumeImport';
 import { useHostedMode } from './HostedAccountMenu';
 import { ProfileStage, type ProfileTabOps } from './ProfileStage';
@@ -114,7 +114,25 @@ export function ScannerWorkspace({
       if (jobs.length > 0) localStorage.setItem('orbit-market-jobs', JSON.stringify(jobs.slice(0, 120)));
       else localStorage.removeItem('orbit-market-jobs');
     } catch { /* quota exceeded is non-fatal */ }
+    // mirror server-side so scan results survive a device switch — debounced,
+    // best-effort (localStorage remains the same-device fallback)
+    const t = window.setTimeout(() => { void putScanJobs(jobs); }, 2000);
+    return () => window.clearTimeout(t);
   }, [jobs]);
+
+  // Device-switch restore: localStorage is empty on a new device, so hydrate
+  // from the server mirror when it has scan results and the local cache does not
+  useEffect(() => {
+    if (jobs.length > 0) return;
+    let cancelled = false;
+    void getState().then(({ state }) => {
+      if (cancelled) return;
+      const mirrored = Array.isArray(state?.scanJobs) ? state.scanJobs : [];
+      if (mirrored.length > 0) setJobs(mirrored as JobListing[]);
+    }).catch(() => { /* best-effort */ });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Rehydrated jobs without a live scan: derive honest insights so the
   // workspace unlocks exactly as an import would.
   useEffect(() => {

@@ -16,6 +16,10 @@ export interface WorkspaceState {
   activeProfileId?: string;
   applications: ApplicationRecord[];
   autoApplyConfig: AutoApplyConfig;
+  // Scan results mirrored server-side so they survive device switches in
+  // hosted mode. NOT part of the backup autosave — that path overwrites the
+  // whole document, so scans sync through putScanJobs' key-only write.
+  scanJobs?: JobListing[];
   // Client-side save clock (ms epoch). Stamped by putState so a reload can tell
   // whether the server copy or the localStorage copy is newer — a pagehide flush
   // can have its fetch cancelled by the browser after the synchronous local write.
@@ -136,6 +140,18 @@ export async function putState(state: WorkspaceState): Promise<'api' | 'local'> 
     }
     return 'local';
   }
+}
+
+// Scan-result mirroring: key-only server write, never touching the backup
+// document. Best-effort — localStorage remains the same-device fallback.
+export async function putScanJobs(jobs: JobListing[]): Promise<void> {
+  try {
+    const trimmed = jobs.slice(0, 120).map((j) => ({
+      ...j,
+      description: typeof j.description === 'string' ? j.description.slice(0, 1500) : j.description,
+    }));
+    await req('/api/state', { method: 'PUT', body: JSON.stringify({ scanJobs: trimmed }) });
+  } catch { /* mirror failure is non-fatal */ }
 }
 
 // Set while a backup import is being written: in-memory React state is stale in
