@@ -48,6 +48,13 @@ function startApiServer() {
 }
 
 function createWindow() {
+  // idempotent — a second-instance relaunch during boot can create the window
+  // before whenReady's own createWindow runs; without this guard the user gets
+  // two dashboards whose close buttons cross-hide each other
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.show();
+    return;
+  }
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 920,
