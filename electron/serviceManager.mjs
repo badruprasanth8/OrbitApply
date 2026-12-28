@@ -293,18 +293,22 @@ export class ServiceManager {
     child.stderr?.on?.('data', (d) => String(d).split(/\r?\n/).forEach((l) => core.log.push(l)));
     const spawnedAt = Date.now();
     child.on?.('exit', (code) => {
+      // a long-lived child always clears the crash streak — evaluated before the
+      // stale-exit bail because a deliberately stopped core has its reference
+      // cleared in stopCore BEFORE the exit event arrives, and its long life
+      // must still reset earlier fast crashes
+      if (Date.now() - spawnedAt >= 10_000) this._fastExitCount = 0;
       // stale-exit guard: when startCore replaces an unresponsive core, the old
       // process exits AFTER the replacement spawned. Without this check the old
       // handler would clear the replacement's reference (leaking it from Stop
       // All / tray Quit) and clobber the replacement's state and crash counter.
       if (this._coreChild !== child) {
-        core.log.push('previous core instance exited (superseded)');
+        core.log.push('previous core instance exited (superseded or stopped)');
         return;
       }
       core.log.push(`core engine exited (code ${code})`);
-      // count fast crashes toward the loop guard; a long-lived child resets it
+      // count fast crashes toward the loop guard
       if (Date.now() - spawnedAt < 10_000) this._fastExitCount = (this._fastExitCount ?? 0) + 1;
-      else this._fastExitCount = 0;
       if (core.state !== 'stopped') core.state = 'error';
       core.detail = `exited code ${code}`;
       core.pid = null;
