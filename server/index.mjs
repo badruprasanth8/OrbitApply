@@ -581,7 +581,7 @@ export function createApp() {
         if (!Number.isFinite(n)) return fallback;
         return Math.min(hi, Math.max(lo, Math.round(n)));
       };
-      if ('parallelJobs' in cfg) cfg.parallelJobs = clampInt(cfg.parallelJobs, 1, 8, 2);
+      if ('parallelJobs' in cfg) cfg.parallelJobs = clampInt(cfg.parallelJobs, 1, 12, 2);
       if ('maxApplications' in cfg) cfg.maxApplications = clampInt(cfg.maxApplications, 1, 500, 25);
       if ('delayMs' in cfg) cfg.delayMs = clampInt(cfg.delayMs, 0, 60000, 2000);
       if ('minMatchScore' in cfg) cfg.minMatchScore = clampInt(cfg.minMatchScore, 0, 100, 0);

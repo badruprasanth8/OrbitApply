@@ -86,3 +86,13 @@ describe('state value validation', () => {
     expect(res.status).toBe(200);
   });
 });
+
+  it('preserves legitimate high lane counts (desktop supports up to 12)', async () => {
+    const res = await fetch(`${base}/api/state`, {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoApplyConfig: { parallelJobs: 11 } }),
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.state.autoApplyConfig.parallelJobs).toBe(11);
+  });
