@@ -543,7 +543,27 @@ export function createApp() {
       return res.status(400).json({ ok: false, error: 'Body must be an object' });
     }
     const state = loadState();
-    for (const key of ['accounts', 'profile', 'applications', 'autoApplyConfig', 'profiles', 'activeProfileId', 'outreach', 'interviewFeedback']) {
+    // Shape-check the whitelisted keys: the UI relies on these types (accounts
+    // is mapped over, applications iterated), so a client bug or crafted write
+    // storing a string where an array is expected corrupts the workspace until
+    // reset. Reject the write honestly instead of persisting corruption.
+    const shapes = {
+      accounts: 'array', applications: 'array', profiles: 'array', outreach: 'array', interviewFeedback: 'array',
+      profile: 'object-or-null', autoApplyConfig: 'object-or-null', activeProfileId: 'string-or-null',
+    };
+    for (const key of Object.keys(shapes)) {
+      if (!(key in body)) continue;
+      const value = body[key];
+      const shape = shapes[key];
+      const valid =
+        (shape === 'array' && Array.isArray(value)) ||
+        (shape === 'object-or-null' && (value === null || (typeof value === 'object' && !Array.isArray(value)))) ||
+        (shape === 'string-or-null' && (value === null || typeof value === 'string'));
+      if (!valid) {
+        return res.status(400).json({ ok: false, code: 'invalid', error: `${key} has the wrong shape — write rejected, existing state untouched` });
+      }
+    }
+    for (const key of Object.keys(shapes)) {
       if (key in body) state[key] = body[key];
     }
     saveState(state);
@@ -551,7 +571,18 @@ export function createApp() {
   });
 
   app.post('/api/jobs/scan', async (req, res) => {
-    const body = req.body || {};
+    // Express does not catch async handler errors — an unhandled rejection here
+    // kills the whole process, and in hosted mode one malformed request is a
+    // remote kill switch for the tenant. Validate the input shape honestly and
+    // contain any downstream failure to the request that caused it.
+    try {
+    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    if (body.targetRoles != null && !Array.isArray(body.targetRoles)) {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'targetRoles must be an array of strings' });
+    }
+    if (body.skills != null && !Array.isArray(body.skills)) {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'skills must be an array of strings' });
+    }
     const sourcesScanned = [];
     const allJobs = [];
     let liveApiCount = 0;
@@ -585,6 +616,12 @@ export function createApp() {
       sourcesScanned,
       scannedAt: new Date().toISOString(),
     });
+    } catch (err) {
+      console.error('[api] jobs/scan failed:', err instanceof Error ? err.stack ?? err.message : err);
+      if (!res.headersSent) {
+        res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'scan failed' });
+      }
+    }
   });
 
   function withHumanInputMemory(profile) {
