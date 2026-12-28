@@ -203,6 +203,8 @@ export class ServiceManager {
     this._ollamaChild = null;
     this._modelRuntime = undefined; // undefined = not yet probed
     this._selectedRuntime = this._loadRuntimeSelection();
+    this._startedKind = null; // runtime the tray actually brought up — stopModel keys off this
+    this._pullInFlight = false;
   }
 
   /** Persisted runtime choice (userData json) — null means auto-detect. */
@@ -210,7 +212,9 @@ export class ServiceManager {
     if (!this.deps.settingsFile) return null;
     try {
       const parsed = JSON.parse(fs.readFileSync(this.deps.settingsFile, 'utf8'));
-      return RUNTIME_PROFILES[parsed?.kind] ? parsed.kind : null;
+      // hasOwnProperty, not truthiness: inherited keys like 'constructor'
+      // must not validate as runtimes
+      return Object.prototype.hasOwnProperty.call(RUNTIME_PROFILES, parsed?.kind) ? parsed.kind : null;
     } catch {
       return null;
     }
@@ -242,7 +246,7 @@ export class ServiceManager {
    */
   async setModelRuntime(kind) {
     const model = this.services.model;
-    if (kind !== null && !RUNTIME_PROFILES[kind]) {
+    if (kind !== null && !Object.prototype.hasOwnProperty.call(RUNTIME_PROFILES, kind)) {
       model.log.push(`unknown runtime: ${kind}`);
       return this.snapshot();
     }
@@ -250,6 +254,12 @@ export class ServiceManager {
     this._persistRuntimeSelection();
     model.log.push(kind ? `runtime selected: ${RUNTIME_PROFILES[kind].label}` : 'runtime selection reset to auto-detect');
     await this.stopModel();
+    // the core's LLM endpoint is fixed at spawn time — a runtime switch only
+    // reaches inference if the core restarts onto the new env
+    if (this.services.core.state === 'running' || this._coreChild) {
+      model.log.push('restarting core engine onto the new runtime…');
+      await this.restartCore();
+    }
     return this.snapshot();
   }
 
@@ -318,6 +328,14 @@ export class ServiceManager {
     if (modelOk) {
       model.state = 'running';
       if (!model.startedAt) model.startedAt = Date.now();
+      // an ollama server answering without the default model is not actually
+      // usable — kick the pull from the probe loop too, since refresh flips
+      // state to running before startModel ever runs (Start All would
+      // otherwise skip setup entirely). Idempotent: returns early once the
+      // model is present.
+      const probeKind = this.activeRuntimeKind();
+      if (probeKind === 'ollama-running') this._ensureOllamaModel('http://127.0.0.1:11434');
+      else if (probeKind === 'ollama') this._ensureOllamaModel('http://127.0.0.1:8000');
       // Report the model the runtime actually loaded (ollama /api/tags), never
       // a hardcoded name — a user-served model can differ from the compose pull.
       let modelName = '';
@@ -408,6 +426,9 @@ export class ServiceManager {
     core.state = 'starting';
     core.detail = 'booting…';
     core.log.push('starting core engine…');
+    // the LLM env depends on detection — probe before spawning so the core
+    // never boots pinned at a guess
+    if (this._modelRuntime === undefined) await this.detectRuntime();
     const child = this.deps.spawnFn(this.deps.nodeBin, [this.deps.serverEntry], {
       env: {
         ...this.deps.env,
@@ -546,6 +567,7 @@ export class ServiceManager {
     model.state = 'starting';
     model.detail = kind === 'docker' ? 'docker compose up…' : 'ollama serve…';
     model.log.push(`starting model server via ${kind}…`);
+    this._startedKind = kind;
     if (kind === 'docker') {
       // fire-and-forget: compose up blocks while pulling; run detached and let probes flip state
       this.deps.exec('docker', ['compose', '--profile', 'full', 'up', '-d', 'model-server'], { cwd: this.deps.composeDir })
@@ -594,36 +616,43 @@ export class ServiceManager {
   _ensureOllamaModel(baseUrl) {
     const model = this.services.model;
     const fetchFn = this.deps.fetchFn;
-    if (!fetchFn) return;
+    if (!fetchFn || this._pullInFlight) return;
+    this._pullInFlight = true;
     (async () => {
-      for (let attempt = 0; attempt < 20; attempt += 1) {
-        await new Promise((r) => setTimeout(r, 3000));
-        const tags = await probeJson(fetchFn, `${baseUrl}/api/tags`);
-        if (!tags) continue; // server not up yet
-        const present = Array.isArray(tags.models)
-          && tags.models.some((m) => String(m?.name ?? '').startsWith(DEFAULT_LOCAL_MODEL));
-        if (present) return;
-        model.log.push(`pulling ${DEFAULT_LOCAL_MODEL} — first run downloads ~1 GB…`);
-        try {
-          await fetchFn(`${baseUrl}/api/pull`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ name: DEFAULT_LOCAL_MODEL, stream: false }),
-          });
-          model.log.push(`${DEFAULT_LOCAL_MODEL} pull finished`);
-        } catch (e) {
-          model.log.push(`model pull failed: ${e?.message ?? e} — pull manually: ollama pull ${DEFAULT_LOCAL_MODEL}`);
+      try {
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+          await new Promise((r) => setTimeout(r, 3000));
+          const tags = await probeJson(fetchFn, `${baseUrl}/api/tags`);
+          if (!tags) continue; // server not up yet
+          const present = Array.isArray(tags.models)
+            && tags.models.some((m) => String(m?.name ?? '').startsWith(DEFAULT_LOCAL_MODEL));
+          if (present) return;
+          model.log.push(`pulling ${DEFAULT_LOCAL_MODEL} — first run downloads ~1 GB…`);
+          try {
+            await fetchFn(`${baseUrl}/api/pull`, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ name: DEFAULT_LOCAL_MODEL, stream: false }),
+            });
+            model.log.push(`${DEFAULT_LOCAL_MODEL} pull finished`);
+          } catch (e) {
+            model.log.push(`model pull failed: ${e?.message ?? e} — pull manually: ollama pull ${DEFAULT_LOCAL_MODEL}`);
+          }
+          return;
         }
-        return;
+      } finally {
+        this._pullInFlight = false;
       }
-    })().catch(() => { /* best effort */ });
+    })().catch(() => { this._pullInFlight = false; });
   }
 
   async stopModel() {
     const model = this.services.model;
     model.log.push('stopping model server…');
-    const kind = this.activeRuntimeKind();
-    if (kind === 'docker') {
+    // stop what the tray actually started, not what is currently selected —
+    // after a runtime switch the two differ, and a docker container left
+    // running keeps :8000 occupied so the replacement cannot bind
+    if (this._startedKind === 'docker') {
       try {
         await this.deps.exec('docker', ['compose', 'stop', 'model-server'], { cwd: this.deps.composeDir });
         model.log.push('model-server container stopped');
@@ -631,6 +660,7 @@ export class ServiceManager {
         model.log.push(`compose stop error: ${e?.message ?? e}`);
       }
     }
+    this._startedKind = null;
     // user-owned runtimes (lmstudio, ollama-running): never killed — just detach
     if (this._ollamaChild) {
       try { this._ollamaChild.kill(); } catch { /* already dead */ }

@@ -1,4 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 // @ts-expect-error — plain-JS ESM module without type declarations
 import {
   ServiceManager,
@@ -422,17 +425,22 @@ describe('multi-runtime detection', () => {
 describe('runtime selection', () => {
   it('persists the selection and rejects unknown kinds', async () => {
     const exec = fakeExecTable({});
-    const writes: string[] = [];
+    const dir = mkdtempSync(join(tmpdir(), 'rs-runtime-test-'));
     const mgr = new ServiceManager({
       exec,
       fetchFn: okFetch({}),
-      settingsFile: '/tmp/nonexistent-test-dir/runtime.json',
+      settingsFile: join(dir, 'runtime.json'),
     });
     await mgr.setModelRuntime('bogus');
     expect(mgr.activeRuntimeKind()).toBeFalsy();
     await mgr.setModelRuntime('lmstudio');
     expect(mgr.activeRuntimeKind()).toBe('lmstudio');
-    expect(writes.length).toBe(0); // best-effort fs write — no crash on missing dir parents
+    // round-trip: a fresh manager over the same file sees the persisted pick
+    const mgr2 = new ServiceManager({ exec, fetchFn: okFetch({}), settingsFile: join(dir, 'runtime.json') });
+    expect(mgr2.activeRuntimeKind()).toBe('lmstudio');
+    // inherited prototype keys must not validate as runtime ids
+    await mgr.setModelRuntime('constructor');
+    expect(mgr.activeRuntimeKind()).toBe('lmstudio');
   });
   it('pins core env at the active runtime endpoint', async () => {
     const mgr = new ServiceManager({ exec: fakeExecTable({}), fetchFn: okFetch({}) });
@@ -483,5 +491,38 @@ describe('runtime selection', () => {
     await mgr.refresh();
     expect(probed.some((u) => u.includes('127.0.0.1:1234'))).toBe(true);
     expect(mgr.snapshot().services.model.state).toBe('running');
+  });
+});
+
+describe('runtime-switch consistency (review round 1)', () => {
+  it('switching runtimes restarts a running core so inference follows', async () => {
+    const child = fakeChild();
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({ 'ollama --version': { code: 0, stdout: 'ollama 0.5.1', stderr: '' } }),
+      fetchFn: okFetch({ '127.0.0.1:4177/api/health': { ok: true } }),
+      spawnFn: () => child,
+      serverEntry: '/fake/server.mjs',
+    });
+    await mgr.startCore();
+    let restarts = 0;
+    const orig = mgr.restartCore.bind(mgr);
+    mgr.restartCore = async () => { restarts += 1; return orig(); };
+    await mgr.setModelRuntime('lmstudio');
+    expect(restarts).toBe(1);
+  });
+  it('stopModel tears down docker based on what was started, not what is now selected', async () => {
+    const execCalls: string[] = [];
+    const exec = async (cmd: string, args: string[] = []) => {
+      execCalls.push(`${cmd} ${args.join(' ')}`);
+      if (`${cmd} ${args[0]}` === 'docker --version') return { code: 0, stdout: 'Docker version 27', stderr: '' };
+      return { code: 0, stdout: '', stderr: '' };
+    };
+    const mgr = new ServiceManager({ exec, fetchFn: okFetch({}), spawnFn: () => fakeChild() });
+    await mgr.setModelRuntime('docker');
+    execCalls.length = 0;
+    await mgr.startModel();
+    // user switches away — the container the tray started must still be stopped
+    await mgr.setModelRuntime('lmstudio');
+    expect(execCalls.some((c) => c.startsWith('docker compose stop'))).toBe(true);
   });
 });
