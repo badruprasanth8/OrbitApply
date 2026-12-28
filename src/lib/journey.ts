@@ -74,13 +74,15 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
     // engineering titles are never domain roles: 'Software Engineer, Growth'
     // matches the marketing pattern's /growth/ but is an engineering job —
     // domain matches lose to the generic engineering cluster in that case
-    const isEngineeringTitle = GENERIC_ENGINEERING_PATTERN.re.test(title) || /\bprogrammer\b/i.test(title);
+    const isEngineeringTitle = GENERIC_ENGINEERING_PATTERN.re.test(title)
+      || /\bprogrammer\b/i.test(title)
+      || /\b(?:web|front[\s-]?end|back[\s-]?end|full[\s-]?stack|mobile|software)\b.{0,20}\bdeveloper\b/i.test(title);
     const titleMatch = ROLE_PATTERNS.find((p) => p.re.test(title))?.cluster;
     // structural rule, not a hand-maintained list: engineering clusters are
     // the ones whose names say so (Mobile Engineer, ML Engineer, Staff Cloud
     // Architect…); domain clusters (Marketing, HR, Finance…) never do — so
     // specialties survive and only domain mismatches yield to the guard
-    const matchIsEngineering = /engineer|architect|develop/i.test(titleMatch ?? '');
+    const matchIsEngineering = /engineer|architect/i.test(titleMatch ?? '');
     const matched = (isEngineeringTitle && titleMatch && !matchIsEngineering)
       ? GENERIC_ENGINEERING_PATTERN.cluster
       : titleMatch

@@ -201,3 +201,15 @@ describe('cluster quality — review round 3', () => {
     expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'c1')?.title).toBe('Learning & Development Specialist');
   });
 });
+
+describe('cluster quality — review round 4', () => {
+  it('web developers resist marketing clusters', () => {
+    const jobs = [{ id: 'w1', title: 'Web Developer, Marketing', description: 'builds web experiences', matchScore: 60, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'w1')?.title).not.toBe('Marketing / Growth');
+  });
+  it('business development is not engineering even for software titles', () => {
+    const jobs = [{ id: 'b1', title: 'Software Engineer - Business Development', description: '', matchScore: 60, requiredSkills: [] }] as never[];
+    const cluster = clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'b1')?.title;
+    expect(cluster).not.toBe('Sales / Business Development');
+  });
+});
