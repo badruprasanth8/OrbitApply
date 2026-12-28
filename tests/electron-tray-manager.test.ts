@@ -1,4 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 // @ts-expect-error — plain-JS ESM module without type declarations
 import {
   ServiceManager,
@@ -377,5 +380,204 @@ describe('ServiceManager state machine', () => {
     const lines = mgr.logsFor('core').map((l: { text: string }) => l.text);
     expect(lines).toContain('booting');
     expect(lines).toContain('listening on 4177');
+  });
+});
+
+describe('multi-runtime detection', () => {
+  it('prefers a running LM Studio server over everything spawnable', async () => {
+    const exec = fakeExecTable({
+      'docker --version': { code: 0, stdout: 'Docker version 27.0.3', stderr: '' },
+      'docker info': { code: 0, stdout: '27.0.3', stderr: '' },
+      'ollama --version': { code: 0, stdout: 'ollama version 0.5.1', stderr: '' },
+    });
+    const fetchFn = okFetch({
+      '127.0.0.1:1234/v1/models': { ok: true, body: { data: [{ id: 'qwen2.5-1.5b-instruct' }] } },
+    });
+    const r = await detectModelRuntime(exec, fetchFn);
+    expect(r.kind).toBe('lmstudio');
+    expect(r.available).toContain('lmstudio');
+    expect(r.available).toContain('docker');
+    expect(r.lmstudioModel).toBe('qwen2.5-1.5b-instruct');
+  });
+  it('detects an already-running ollama on 11434 as connect-only', async () => {
+    const exec = fakeExecTable({
+      'ollama --version': { code: 0, stdout: 'ollama version 0.5.1', stderr: '' },
+    });
+    const fetchFn = okFetch({
+      '127.0.0.1:11434/api/tags': { ok: true, body: { models: [{ name: 'qwen2.5:1.5b' }] } },
+    });
+    const r = await detectModelRuntime(exec, fetchFn);
+    expect(r.kind).toBe('ollama-running');
+    expect(r.available).not.toContain('ollama');
+  });
+  it('exposes available runtimes in the snapshot for the picker', async () => {
+    const exec = fakeExecTable({
+      'ollama --version': { code: 0, stdout: 'ollama version 0.5.1', stderr: '' },
+    });
+    const mgr = new ServiceManager({ exec, fetchFn: okFetch({}) });
+    await mgr.detectRuntime(true);
+    const snap = mgr.snapshot();
+    expect(snap.modelRuntimes.probed).toBe(true);
+    expect(snap.modelRuntimes.available.map((a: { kind: string }) => a.kind)).toEqual(['ollama']);
+  });
+});
+
+describe('runtime selection', () => {
+  it('persists the selection and rejects unknown kinds', async () => {
+    const exec = fakeExecTable({});
+    const dir = mkdtempSync(join(tmpdir(), 'rs-runtime-test-'));
+    const mgr = new ServiceManager({
+      exec,
+      fetchFn: okFetch({}),
+      settingsFile: join(dir, 'runtime.json'),
+    });
+    await mgr.setModelRuntime('bogus');
+    expect(mgr.activeRuntimeKind()).toBeFalsy();
+    await mgr.setModelRuntime('lmstudio');
+    expect(mgr.activeRuntimeKind()).toBe('lmstudio');
+    // round-trip: a fresh manager over the same file sees the persisted pick
+    const mgr2 = new ServiceManager({ exec, fetchFn: okFetch({}), settingsFile: join(dir, 'runtime.json') });
+    expect(mgr2.activeRuntimeKind()).toBe('lmstudio');
+    // inherited prototype keys must not validate as runtime ids
+    await mgr.setModelRuntime('constructor');
+    expect(mgr.activeRuntimeKind()).toBe('lmstudio');
+  });
+  it('pins core env at the active runtime endpoint', async () => {
+    const mgr = new ServiceManager({ exec: fakeExecTable({}), fetchFn: okFetch({}) });
+    await mgr.setModelRuntime('lmstudio');
+    const env = mgr._llmEnvForCore();
+    expect(env.RESUMESCAN_LLM_PROVIDER).toBe('local_model_server');
+    expect(env.RESUMESCAN_LLM_BASE_URL).toBe('http://127.0.0.1:1234');
+    await mgr.setModelRuntime('ollama');
+    expect(mgr._llmEnvForCore().RESUMESCAN_LLM_BASE_URL).toBe('http://127.0.0.1:8000');
+    await mgr.setModelRuntime('ollama-running');
+    expect(mgr._llmEnvForCore().RESUMESCAN_LLM_BASE_URL).toBe('http://127.0.0.1:11434');
+  });
+  it('lmstudio start is connect-only — never spawns, never kills', async () => {
+    const spawned: string[] = [];
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: okFetch({ '127.0.0.1:1234': { ok: true, body: { data: [{ id: 'm' }] } } }),
+      spawnFn: (cmd: string) => { spawned.push(cmd); return fakeChild(); },
+    });
+    await mgr.setModelRuntime('lmstudio');
+    const snap = await mgr.startModel();
+    expect(snap.services.model.state).toBe('running');
+    expect(spawned.length).toBe(0);
+  });
+  it('lmstudio start errors honestly when the server is not serving', async () => {
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: async () => { throw new Error('refused'); },
+      spawnFn: () => fakeChild(),
+    });
+    await mgr.setModelRuntime('lmstudio');
+    const snap = await mgr.startModel();
+    expect(snap.services.model.state).toBe('error');
+    expect(snap.services.model.detail).toMatch(/LM Studio/);
+  });
+  it('model health probes follow the selected runtime port', async () => {
+    const probed: string[] = [];
+    const baseFetch = okFetch({
+      '127.0.0.1:4177/api/health': { ok: true },
+      'localhost:5173': { ok: true },
+      '127.0.0.1:1234': { ok: true, body: { data: [{ id: 'loaded-model' }] } },
+    });
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: async (url: string) => { probed.push(url); return baseFetch(url); },
+    });
+    await mgr.setModelRuntime('lmstudio');
+    await mgr.refresh();
+    expect(probed.some((u) => u.includes('127.0.0.1:1234'))).toBe(true);
+    expect(mgr.snapshot().services.model.state).toBe('running');
+  });
+});
+
+describe('runtime-switch consistency (review round 1)', () => {
+  it('switching runtimes restarts a running core so inference follows', async () => {
+    const child = fakeChild();
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({ 'ollama --version': { code: 0, stdout: 'ollama 0.5.1', stderr: '' } }),
+      fetchFn: okFetch({ '127.0.0.1:4177/api/health': { ok: true } }),
+      spawnFn: () => child,
+      serverEntry: '/fake/server.mjs',
+    });
+    await mgr.startCore();
+    let restarts = 0;
+    const orig = mgr.restartCore.bind(mgr);
+    mgr.restartCore = async () => { restarts += 1; return orig(); };
+    await mgr.setModelRuntime('lmstudio');
+    expect(restarts).toBe(1);
+  });
+  it('stopModel tears down docker based on what was started, not what is now selected', async () => {
+    const execCalls: string[] = [];
+    const exec = async (cmd: string, args: string[] = []) => {
+      execCalls.push(`${cmd} ${args.join(' ')}`);
+      if (`${cmd} ${args[0]}` === 'docker --version') return { code: 0, stdout: 'Docker version 27', stderr: '' };
+      return { code: 0, stdout: '', stderr: '' };
+    };
+    const mgr = new ServiceManager({ exec, fetchFn: okFetch({}), spawnFn: () => fakeChild() });
+    await mgr.setModelRuntime('docker');
+    execCalls.length = 0;
+    await mgr.startModel();
+    // user switches away — the container the tray started must still be stopped
+    await mgr.setModelRuntime('lmstudio');
+    expect(execCalls.some((c) => c.startsWith('docker compose stop'))).toBe(true);
+  });
+});
+
+describe('review round 2 fixes', () => {
+  it('a cloud provider chosen in Settings is not overridden by runtime pinning', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rs-cfg-test-'));
+    mkdirSync(join(dir, 'server'), { recursive: true });
+    writeFileSync(join(dir, 'resume-scan.config.toml'), '[llm]\nactive_provider = "openai"\n');
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({ 'ollama --version': { code: 0, stdout: 'ollama 0.5.1', stderr: '' } }),
+      fetchFn: okFetch({}),
+      serverEntry: join(dir, 'server', 'index.mjs'),
+    });
+    await mgr.setModelRuntime('ollama');
+    expect(mgr._llmEnvForCore()).toEqual({});
+  });
+  it('local_model_server in Settings still gets pinned', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'rs-cfg-test-'));
+    mkdirSync(join(dir, 'server'), { recursive: true });
+    writeFileSync(join(dir, 'resume-scan.config.toml'), '[llm]\nactive_provider = "local_model_server"\n');
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: okFetch({}),
+      serverEntry: join(dir, 'server', 'index.mjs'),
+    });
+    await mgr.setModelRuntime('ollama');
+    expect(mgr._llmEnvForCore().RESUMESCAN_LLM_PROVIDER).toBe('local_model_server');
+  });
+  it('Stop All during runtime detection prevents the core spawn', async () => {
+    let spawned = 0;
+    const mgr = new ServiceManager({
+      exec: fakeExecTable({}),
+      fetchFn: okFetch({}),
+      spawnFn: () => { spawned += 1; return fakeChild(); },
+      serverEntry: '/fake/server.mjs',
+    });
+    const start = mgr.startCore();
+    await mgr.stopCore(); // lands while detection is in flight
+    await start;
+    expect(spawned).toBe(0);
+    expect(mgr.snapshot().services.core.state).toBe('stopped');
+  });
+  it('lmstudio model id refreshes across core starts', async () => {
+    let served = 'model-a';
+    const dynamicFetch = async (url: string) => {
+      if (url.includes('1234/v1/models')) return { ok: true, status: 200, json: async () => ({ data: [{ id: served }] }) } as unknown as Response;
+      throw new Error('refused');
+    };
+    const mgr = new ServiceManager({ exec: fakeExecTable({}), fetchFn: dynamicFetch, serverEntry: '/fake/server.mjs' });
+    await mgr.setModelRuntime('lmstudio');
+    await mgr.detectRuntime(true);
+    expect(mgr._llmEnvForCore().RESUMESCAN_LLM_MODEL).toBe('model-a');
+    served = 'model-b';
+    await mgr.detectRuntime(true);
+    expect(mgr._llmEnvForCore().RESUMESCAN_LLM_MODEL).toBe('model-b');
   });
 });
