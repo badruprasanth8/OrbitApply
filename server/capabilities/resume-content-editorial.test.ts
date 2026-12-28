@@ -519,3 +519,16 @@ describe('round-7 routing precision', () => {
     expect(calls.some((c) => c.tool === 'polish_bullets_grounded')).toBe(true);
   });
 });
+
+describe('round-8 routing precision', () => {
+  it('review as a reason does not block edits', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('tighten spacing before I send my resume for review') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(true);
+  });
+  it('layout constraints do not swallow spacing instructions', async () => {
+    const { routeLocalCommand } = await import('../../server/mcp/resumeTools.mjs');
+    const calls = routeLocalCommand('leave the layout columns as they are and tighten spacing in my experience section') ?? [];
+    expect(calls.some((c) => c.tool === 'autofit_single_page')).toBe(true);
+  });
+});
