@@ -83,7 +83,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
   // deep-link initial mode — the docs portal's "Try in AI Editor →" buttons
   // open /?mode=ai-editor&cat=X&prompt=Y; captured once at module load
   const [mode, setMode] = useState<WorkspaceMode>(() =>
-    deepLink.mode && ['status', 'studio', 'ai-editor', 'market', 'autopilot', 'analytics', 'ailab'].includes(deepLink.mode)
+    deepLink.mode && ['status', 'studio', 'ai-editor', 'workflows', 'market', 'autopilot', 'analytics', 'ailab'].includes(deepLink.mode)
       ? (deepLink.mode as WorkspaceMode)
       : 'status',
 
@@ -108,6 +108,17 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
   const gateRef = useRef(false);
 
   const isDesktop = Boolean(window.orbitDesktop?.isDesktop);
+
+  // Reflect the workspace mode into the URL so a reload lands back on the same
+  // screen. The module-load capture in lib/deepLink reads it back before
+  // scrubbing; one-shot params (prompt/cat) are never rewritten, so their
+  // fire-once semantics are untouched.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === mode) return;
+    params.set('mode', mode);
+    window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+  }, [mode]);
 
   const notify = useCallback((message: string, action?: { label: string; run: () => void }) => {
     const id = ++toastId;
