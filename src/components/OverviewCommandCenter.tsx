@@ -267,15 +267,24 @@ export function OverviewCommandCenter({
             {privacyOpen && (
               <div className="absolute right-0 top-full mt-2 w-[360px] rounded-lg border border-[#E2E8F0] bg-white shadow-lg z-40 p-4" data-testid="privacy-popover">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-xs font-bold text-[#0F172A]">What leaves your machine</span>
+                  <span className="text-xs font-bold text-[#0F172A]">{hosted ? 'What leaves your workspace' : 'What leaves your machine'}</span>
                   <button onClick={() => setPrivacyOpen(false)} className="text-[#64748B] hover:text-[#0F172A]"><X size={13} /></button>
                 </div>
-                <ul className="space-y-1.5 text-xs text-[#334155] leading-relaxed">
-                  <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Your resume, answers, and credentials stay in a local database on this computer — encrypted at rest.</li>
-                  <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Nothing is uploaded to any cloud you have not chosen yourself.</li>
-                  <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> The only outbound traffic is the job application forms you review and approve, plus the AI provider you configure.</li>
-                  <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Every resume bullet is strictly grounded in your verified career evidence — nothing is ever invented.</li>
-                </ul>
+                {hosted ? (
+                  <ul className="space-y-1.5 text-xs text-[#334155] leading-relaxed">
+                    <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Your resume, answers, and credentials live in your own isolated workspace container on resume-scan servers — never shared with other users.</li>
+                    <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Portal passwords are stored encrypted (AES-256) in your workspace database.</li>
+                    <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Free-tier AI runs on a small shared model on our servers; connect your own provider key and inference never touches our hardware.</li>
+                    <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Every resume bullet is strictly grounded in your verified career evidence — nothing is ever invented.</li>
+                  </ul>
+                ) : (
+                  <ul className="space-y-1.5 text-xs text-[#334155] leading-relaxed">
+                    <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Your resume, answers, and credentials stay in a local database on this computer — encrypted at rest.</li>
+                    <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Nothing is uploaded to any cloud you have not chosen yourself.</li>
+                    <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> The only outbound traffic is the job application forms you review and approve, plus the AI provider you configure.</li>
+                    <li className="flex gap-2"><Check size={11} className="text-emerald-600 shrink-0 mt-0.5" /> Every resume bullet is strictly grounded in your verified career evidence — nothing is ever invented.</li>
+                  </ul>
+                )}
               </div>
             )}
           </div>
