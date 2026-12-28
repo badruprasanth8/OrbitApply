@@ -63,10 +63,23 @@ export function failurePatterns(feedback: InterviewFeedback[]): Array<{ roundTyp
 }
 
 /** the wall of failure — rejections reframed as progress, honestly counted */
-export function wallOfFailure(applications: ApplicationRecord[], overrides: Record<string, string> = {}): { totalApplications: number; rejections: number; interviews: number; message: string } {
+export function wallOfFailure(applications: ApplicationRecord[], overrides: Record<string, string> = {}, feedback: InterviewFeedback[] = []): { totalApplications: number; rejections: number; interviews: number; message: string } {
   const stages = computeStages(applications, overrides);
-  const { failed, interviewing } = stages;
+  const { interviewing } = stages;
   const total = applications.length;
+  // rejection signals, unioned per application: automation failure, an explicit
+  // reject override, or any interview round logged as failed. the pipeline's
+  // terminal stage conflates offer/closed, so feedback is where rejections
+  // honestly surface — without this the wall would flatter the user.
+  const rejectedIds = new Set<string>();
+  for (const app of applications) {
+    if (app.status === 'failed') rejectedIds.add(app.id);
+    if ((overrides[app.id] ?? '').toLowerCase().includes('reject')) rejectedIds.add(app.id);
+  }
+  for (const f of feedback) {
+    if (f.outcome === 'failed') rejectedIds.add(f.applicationId);
+  }
+  const failed = rejectedIds.size;
   const message =
     total === 0
       ? 'Every volume search starts at zero. The first application is the hardest.'

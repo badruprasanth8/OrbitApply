@@ -226,7 +226,7 @@ export function readStageOverrides(): Record<string, string> {
 export function classifyApplication(app: ApplicationRecord, overrides: Record<string, string>): AnalyticsStatus {
   const override = overrides[app.id]?.toLowerCase() ?? '';
   if (override.includes('interview')) return 'interviewing';
-  if (app.status === 'failed') return 'failed';
+  if (app.status === 'failed' || override.includes('reject')) return 'failed';
   if (override.includes('otp') || override.includes('input') || app.status === 'queued') return 'awaiting';
   return 'applied';
 }

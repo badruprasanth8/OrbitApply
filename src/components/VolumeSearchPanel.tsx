@@ -52,8 +52,19 @@ export function VolumeSearchPanel({ applications, notify }: { applications: Appl
     }).catch(() => setLoaded(true));
   }, []);
 
-  const persist = (nextOutreach: OutreachContact[], nextFeedback: InterviewFeedback[]) => {
-    void putState({ outreach: nextOutreach, interviewFeedback: nextFeedback } as never);
+  // persist ONE collection per call: sending both would let a stale tab's
+  // untouched collection overwrite newer edits from the other tab (lost-update).
+  // the local backup must merge — putState writes what it gets as the whole
+  // offline snapshot, so passing only these keys would erase profiles+applications
+  // from the offline backup.
+  const persist = async (key: 'outreach' | 'interviewFeedback', value: unknown[]) => {
+    let merged: Record<string, unknown> = { [key]: value };
+    try {
+      const raw = localStorage.getItem('orbit-apply-state-backup');
+      if (raw) merged = { ...JSON.parse(raw), [key]: value };
+    } catch { /* backup merge best-effort */ }
+    const result = await putState(merged as never);
+    if (result !== 'api') notify?.('saved locally — cloud sync will retry on next write');
   };
 
   const overrides = useMemo(() => readStageOverrides(), []);
@@ -61,7 +72,7 @@ export function VolumeSearchPanel({ applications, notify }: { applications: Appl
   const channels = useMemo(() => conversionByChannel(applications, overrides), [applications, overrides]);
   const due = useMemo(() => followUpsDue(outreach), [outreach]);
   const patterns = useMemo(() => failurePatterns(feedback), [feedback]);
-  const wall = useMemo(() => wallOfFailure(applications, overrides), [applications, overrides]);
+  const wall = useMemo(() => wallOfFailure(applications, overrides, feedback), [applications, overrides, feedback]);
 
   const addContact = () => {
     if (!draft.name?.trim() || !draft.company?.trim()) return;
@@ -73,7 +84,7 @@ export function VolumeSearchPanel({ applications, notify }: { applications: Appl
       status: 'sent', notes: draft.notes ?? '',
     };
     const next = [contact, ...outreach];
-    setOutreach(next); persist(next, feedback);
+    setOutreach(next); void persist('outreach', next);
     setAddingContact(false); setDraft({ channel: 'cold-email' });
     notify?.('outreach logged — follow-up due in 3 days');
   };
@@ -82,12 +93,12 @@ export function VolumeSearchPanel({ applications, notify }: { applications: Appl
     const next = outreach.map((c) => c.id === id
       ? { ...c, status, followUpAt: status === 'followed-up' ? new Date(Date.now() + 3 * 86400_000).toISOString() : c.followUpAt }
       : c);
-    setOutreach(next); persist(next, feedback);
+    setOutreach(next); void persist('outreach', next);
   };
 
   const removeContact = (id: string) => {
     const next = outreach.filter((c) => c.id !== id);
-    setOutreach(next); persist(next, feedback);
+    setOutreach(next); void persist('outreach', next);
   };
 
   const addFeedback = () => {
@@ -100,7 +111,7 @@ export function VolumeSearchPanel({ applications, notify }: { applications: Appl
       notes: fbDraft.notes ?? '', createdAt: new Date().toISOString(),
     };
     const next = [entry, ...feedback];
-    setFeedback(next); persist(outreach, next);
+    setFeedback(next); void persist('interviewFeedback', next);
     setFeedbackFor(null); setFbDraft({ roundType: 'phone-screen', outcome: 'pending' });
     notify?.('interview feedback captured');
   };
