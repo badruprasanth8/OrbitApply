@@ -40,8 +40,8 @@ RUN apt-get update && apt-get upgrade -y --no-install-recommends \
 RUN apt-get update && apt-get install -y --no-install-recommends python3 make g++ \
     && rm -rf /var/lib/apt/lists/* \
     && npm ci --omit=dev \
-    && (node -e "require('better-sqlite3')" 2>/dev/null || npm install better-sqlite3 --no-save --build-from-source) \
-    && node -e "require('better-sqlite3'); console.log('better-sqlite3 native binding OK')" \
+    && (node -e "const db=new (require('better-sqlite3'))(':memory:'); db.exec('create table t(x)'); db.close()" 2>/dev/null || npm install better-sqlite3 --no-save --omit=dev --build-from-source) \
+    && node -e "const db=new (require('better-sqlite3'))(':memory:'); db.exec('create table t(x)'); db.close(); console.log('better-sqlite3 native binding OK')" \
     && npx playwright-core install --with-deps chromium --only-shell \
     && chown -R node:node /ms-playwright \
     && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /root/.npm \
