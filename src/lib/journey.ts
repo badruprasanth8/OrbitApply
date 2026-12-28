@@ -96,7 +96,7 @@ export function clusterJobsByRole(jobs: JobListing[], profileSkills: string[]): 
     const roleCore = headPart.replace(/\s+for\s+.+$/i, '').trim();
     // 'sales engineer' is a compound sales role, not an engineering one —
     // the head-noun heuristic alone can't tell it from a real engineer
-    const isCompoundDomainRole = /\bsales\s+engineers?\s*(?:\s[ivx0-9]+)?$/i.test(roleCore);
+    const isCompoundDomainRole = /\bsales\s+engineers?(?:\s+(?:[ivx0-9]+|senior|sr|junior|jr|staff|principal|lead)\.?)*$/i.test(roleCore);
     // level suffixes (II, L5, Senior, Principal…) trail the head noun without
     // changing the role
     const hasEngineeringHead = !isCompoundDomainRole && /(?:engineer|developer|programmer)s?(?:\s+(?:[ivx0-9]+|senior|sr|junior|jr|staff|principal|lead)\.?)*$/i.test(roleCore);

@@ -278,3 +278,10 @@ describe('cluster quality — review round 11', () => {
     expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 's1')?.title).toBe('Talent Acquisition Specialist');
   });
 });
+
+describe('cluster quality — review round 12', () => {
+  it('sales engineer leads stay sales', () => {
+    const jobs = [{ id: 'sl1', title: 'Sales Engineer Lead – Software Engineering Services', description: '', matchScore: 55, requiredSkills: [] }] as never[];
+    expect(clusterJobsByRole(jobs, []).find((c) => c.jobs[0]?.id === 'sl1')?.title).not.toBe('Software Engineer');
+  });
+});
