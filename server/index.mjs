@@ -2186,27 +2186,18 @@ export function createApp() {
     return { profile: guarded.profile, dropped: guarded.dropped, model: provider.model, spineRescued: reconciled.rescued };
   };
 
-  const startExtractionJob = (input, kind) => {
-    sweepExtractionJobs();
-    const id = `xj-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    extractionJobs.set(id, { status: 'pending', createdAt: Date.now() });
+  // shared settle-and-store for both job-launch paths — the sync endpoint
+  // adopts its in-flight promise into a job when it outgrows the budget,
+  // so the work is never duplicated (devin-review: abandoned inference
+  // still bills paid providers).
+  const adoptExtractionPromise = (id, promise, extra) => {
     void (async () => {
       try {
-        const text = kind === 'file'
-          ? input.llmSafeText
-          : input;
-        const result = await runLlmExtraction(text);
+        const result = await promise;
         if (result.error) {
           extractionJobs.set(id, { status: 'error', error: result.error, createdAt: extractionJobs.get(id)?.createdAt ?? Date.now() });
           return;
         }
-        const extra = kind === 'file'
-          ? {
-              engine: input.engine ?? input.type, type: input.type,
-              injectionMarkers: input.injectionMarkers, ocrConfidence: input.ocrConfidence,
-              warnings: input.warnings ?? [],
-            }
-          : {};
         extractionJobs.set(id, {
           status: 'done', createdAt: extractionJobs.get(id)?.createdAt ?? Date.now(),
           result: {
@@ -2233,6 +2224,23 @@ export function createApp() {
         extractionJobs.set(id, { status: 'error', error: String(err?.message ?? err).slice(0, 200), createdAt: Date.now() });
       }
     })();
+  };
+
+  const newExtractionJobId = () => `xj-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+  const startExtractionJob = (input, kind) => {
+    sweepExtractionJobs();
+    const id = newExtractionJobId();
+    extractionJobs.set(id, { status: 'pending', createdAt: Date.now() });
+    const text = kind === 'file' ? input.llmSafeText : input;
+    const extra = kind === 'file'
+      ? {
+          engine: input.engine ?? input.type, type: input.type,
+          injectionMarkers: input.injectionMarkers, ocrConfidence: input.ocrConfidence,
+          warnings: input.warnings ?? [],
+        }
+      : {};
+    adoptExtractionPromise(id, runLlmExtraction(text), extra);
     return id;
   };
 
@@ -2271,15 +2279,27 @@ export function createApp() {
       // the caller would see a bare timeout instead of a useful error.
       // race the extraction against a budget and answer honestly in time.
       const budgetMs = Math.max(5000, parseInt(process.env.SYNC_EXTRACT_BUDGET_MS ?? '100000', 10) || 100000);
-      const result = await Promise.race([
-        runLlmExtraction(text),
-        new Promise((resolve) => setTimeout(() => resolve({
-          error: 'extraction is taking too long for a synchronous request — retry with {"async": true} and poll the job endpoint',
-          overBudget: true,
-        }), budgetMs)),
+      const inflight = runLlmExtraction(text);
+      const outcome = await Promise.race([
+        inflight.then((r) => ({ settled: true, result: r })),
+        new Promise((resolve) => setTimeout(() => resolve({ settled: false }), budgetMs)),
       ]);
+      if (!outcome.settled) {
+        // adopt rather than abandon: the inference is already paid for
+        // (cloud keys bill per call) — hand the caller a job over the SAME
+        // in-flight promise instead of a dead 504 and a duplicate retry.
+        sweepExtractionJobs();
+        const id = newExtractionJobId();
+        extractionJobs.set(id, { status: 'pending', createdAt: Date.now() });
+        adoptExtractionPromise(id, inflight, {});
+        return res.status(202).json({
+          ok: true, async: true, jobId: id,
+          note: 'extraction outgrew the synchronous time budget — poll the extraction-job endpoint for the result',
+        });
+      }
+      const result = outcome.result;
       if (result.error) {
-        return res.status(result.overBudget ? 504 : 502).json({ ok: false, error: result.error });
+        return res.status(502).json({ ok: false, error: result.error });
       }
       res.json({
         ok: true, engine: 'llm', model: result.model, profile: result.profile, provenanceDropped: result.dropped,
