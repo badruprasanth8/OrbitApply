@@ -667,7 +667,7 @@ const cleanRoleTitle = (role, company) => {
   return String(role ?? '');
 };
 
-const EDU_ROW_RE = /^(ausbildung|education|formation|formación|educación|educação|studium|qualification|academic)/i;
+const EDU_ROW_RE = /^(ausbildung|education|formation|formación|educación|educação|studium|qualification|academic)\s*[—–-]/i;
 
 export const reconcileExperienceSpine = (profile, text) => {
   const rawExpAll = Array.isArray(profile.experience) ? profile.experience : [];
