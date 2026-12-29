@@ -17,6 +17,7 @@ import { ApplicationsDrawer } from './components/ApplicationsDrawer';
 import { SettingsPage } from './components/SettingsPage';
 import { PluginSetupModal } from './components/PluginSetupModal';
 import { NotificationBellCenter } from './components/NotificationBellCenter';
+import { UpdateReadyBanner } from './components/UpdateReadyBanner';
 import { ManagedQueueBanner } from './components/ManagedQueueBanner';
 import { ByokOnboarding } from './components/ByokOnboarding';
 import { CapHitBanner } from './components/CapHitBanner';
@@ -574,6 +575,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
 
   return (
     <div className="h-screen w-screen overflow-hidden relative bg-[#F8FAFC] text-[#0F172A] font-sans rs-mobile-scroll">
+      <UpdateReadyBanner />
       <div className="rs-mobile-banner" role="status">
         <span>resume-scan is desktop-first for now — everything works, but you may need to scroll horizontally. Full mobile support is being built.</span>
       </div>
