@@ -749,8 +749,38 @@ export function createApp() {
       if ('delayMs' in cfg) cfg.delayMs = clampInt(cfg.delayMs, 0, 60000, 2000);
       if ('minMatchScore' in cfg) cfg.minMatchScore = clampInt(cfg.minMatchScore, 0, 100, 0);
     }
+    // multi-tab conflict detection, per key. writes already merge per key —
+    // the silent-loss case is specifically two tabs writing the SAME key
+    // against different reads. whole-state versioning would false-conflict
+    // constantly (a background scanJobs mirror in one tab is not a reason to
+    // reject a profile edit in another), so versions track each key
+    // independently: a write conflicts only when a key it carries moved since
+    // the client read it. clients echo their base versions; mismatch is an
+    // honest 409 rather than silent destruction. writes without base versions
+    // (legacy clients, probes, the scan mirror) are accepted as before —
+    // detection is strictly opt-in and strictly better than silence.
+    if (!state._keyVersions || typeof state._keyVersions !== 'object') state._keyVersions = {};
+    const keyVersions = state._keyVersions;
+    const writtenKeys = Object.keys(shapes).filter((k) => k in body);
+    if (body._baseVersions && typeof body._baseVersions === 'object' && !Array.isArray(body._baseVersions)) {
+      const stale = writtenKeys.filter((k) => {
+        const base = body._baseVersions[k];
+        const current = typeof keyVersions[k] === 'number' ? keyVersions[k] : 0;
+        return typeof base === 'number' && base !== current;
+      });
+      if (stale.length > 0) {
+        return res.status(409).json({
+          ok: false, code: 'conflict',
+          error: `${stale.join(', ')} changed in another tab or device since you loaded it — write rejected rather than silently overwriting; reload and retry`,
+          staleKeys: stale,
+        });
+      }
+    }
     for (const key of Object.keys(shapes)) {
       if (key in body) state[key] = body[key];
+    }
+    for (const key of writtenKeys) {
+      keyVersions[key] = (typeof keyVersions[key] === 'number' ? keyVersions[key] : 0) + 1;
     }
     // Storage ceiling: state is persisted as one JSON document per tenant, and
     // in hosted mode every tenant shares the host disk — unbounded growth by a

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import type { AccountItem, ApplicationRecord, AutoApplyConfig, GuidedWorkflowId, NamedProfile, ResumeProfile, ScannerStage, WorkspaceMode } from './types';
 import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB_COLORS, buildPresetProfiles } from './data/defaults';
 import type { ProfileTabOps } from './components/ProfileStage';
-import { getState, putState, savesSuppressed } from './lib/api';
+import { getState, saveStateFireAndForget, savesSuppressed } from './lib/api';
 import { deepLink } from './lib/deepLink';
 import type { Persona } from './lib/persona';
 import { WorkspaceSwitch } from './hiring/WorkspaceSwitch';
@@ -140,6 +140,27 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? readingMs + 2500 : readingMs);
   }, []);
 
+  // multi-tab convergence: another tab or device committed workspace state
+  // while this one was editing. the server rejected our stale write (409) and
+  // the storage layer already refreshed localStorage — pull the truth into
+  // react state and tell the user exactly what happened to their edit.
+  useEffect(() => {
+    const onConflict = () => {
+      void getState().then(({ state }) => {
+        if (!state) return;
+        if (Array.isArray(state.accounts)) setAccounts(state.accounts as typeof accounts);
+        if (Array.isArray(state.profiles)) setProfiles(state.profiles as typeof profiles);
+        if (Array.isArray(state.applications)) setApplications(state.applications);
+        if (state.autoApplyConfig) setAutoApplyConfig(state.autoApplyConfig as typeof autoApplyConfig);
+        if (typeof state.activeProfileId === 'string') setActiveProfileId(state.activeProfileId);
+        notify('Workspace updated in another tab or device — refreshed to the latest version; your last unsynced edit was not kept.');
+      });
+    };
+    window.addEventListener('resume-scan:state-conflict', onConflict);
+    return () => window.removeEventListener('resume-scan:state-conflict', onConflict);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [notify]);
+
   // ---- real-time extension sync: SSE stream + pairing-device freshness ----
   const [extensionConnected, setExtensionConnected] = useState(false);
   useEffect(() => {
@@ -267,7 +288,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
     if (saveTimer.current) window.clearTimeout(saveTimer.current);
     saveTimer.current = window.setTimeout(() => {
       if (savesSuppressed()) return;
-      void putState({ accounts, profile: null, profiles, activeProfileId, applications, autoApplyConfig });
+      void saveStateFireAndForget({ accounts, profile: null, profiles, activeProfileId, applications, autoApplyConfig });
     }, 1200);
     return () => {
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
@@ -280,7 +301,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
   useEffect(() => {
     if (!loaded) { pendingSave.current = null; return; }
     pendingSave.current = () => {
-      void putState({ accounts, profile: null, profiles, activeProfileId, applications, autoApplyConfig });
+      void saveStateFireAndForget({ accounts, profile: null, profiles, activeProfileId, applications, autoApplyConfig });
     };
   }, [accounts, profiles, activeProfileId, applications, autoApplyConfig, loaded]);
   useEffect(() => {
@@ -411,7 +432,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
       if (opts?.flush) {
         // explicit user saves bypass the 1.2s debounced autosave — a reload or
         // tab close inside the debounce window must never lose a confirmed save
-        void putState({ accounts, profile: null, profiles: next, activeProfileId, applications, autoApplyConfig });
+        void saveStateFireAndForget({ accounts, profile: null, profiles: next, activeProfileId, applications, autoApplyConfig });
       }
     },
     [activeProfileId, profiles, accounts, applications, autoApplyConfig]
@@ -467,7 +488,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
         setProfiles(next);
         setActiveProfileId(idNew);
         // Save-as-Tailored-Copy is an explicit user commit — flush past the debounce
-        void putState({ accounts, profile: null, profiles: next, activeProfileId: idNew, applications, autoApplyConfig });
+        void saveStateFireAndForget({ accounts, profile: null, profiles: next, activeProfileId: idNew, applications, autoApplyConfig });
         notify('Added profile tab "' + tabName + '"');
       },
       onAddTab: (choice) => {

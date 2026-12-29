@@ -99,6 +99,19 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+// multi-tab concurrency, per key: the server versions each state key
+// independently — a scan-mirror write in one tab must not false-conflict a
+// profile edit in another, while two tabs editing the same key must not
+// silently destroy each other. this client echoes the versions it read as
+// _baseVersions on writes; a same-key staleness is an honest 409.
+let keyVersions: Record<string, number> = {};
+function noteVersion(state: unknown): void {
+  const kv = (state as { _keyVersions?: unknown } | null)?._keyVersions;
+  if (kv && typeof kv === 'object' && !Array.isArray(kv)) {
+    keyVersions = { ...(kv as Record<string, number>) };
+  }
+}
+
 export async function getHealth(): Promise<{ ok: boolean; service: string; uptimeSec: number } | null> {
   try {
     return await req('/api/health');
@@ -118,6 +131,7 @@ export async function getState(): Promise<{ state: WorkspaceState | null; source
       void req('/api/state', { method: 'PUT', body: JSON.stringify(local) }).catch(() => undefined);
       return { state: local, source: 'local' };
     }
+    noteVersion(state);
     lsSave(state);
     return { state, source: 'api' };
   } catch {
@@ -138,9 +152,26 @@ export async function putState(state: WorkspaceState): Promise<'api' | 'local'> 
   try { previousRaw = localStorage.getItem(LS_KEY); } catch { /* storage unavailable */ }
   lsSave(stamped);
   try {
-    await req('/api/state', { method: 'PUT', body: JSON.stringify(stamped) });
+    const writtenKeys = ['accounts', 'applications', 'profiles', 'outreach', 'interviewFeedback', 'scanJobs', 'profile', 'autoApplyConfig', 'activeProfileId']
+      .filter((k) => k in stamped);
+    const baseVersions: Record<string, number> = {};
+    for (const k of writtenKeys) if (typeof keyVersions[k] === 'number') baseVersions[k] = keyVersions[k];
+    const payload = Object.keys(baseVersions).length > 0 ? { ...stamped, _baseVersions: baseVersions } : stamped;
+    const resp = await req<{ ok: boolean; state?: WorkspaceState }>('/api/state', { method: 'PUT', body: JSON.stringify(payload) });
+    if (resp?.state) noteVersion(resp.state);
     return 'api';
   } catch (err) {
+    // conflict: another tab or device committed while this one was editing.
+    // the honest move is surfacing it — the caller reloads server state and
+    // the user is told, rather than this tab silently clobbering the other.
+    if (err instanceof ApiError && err.status === 409) {
+      try {
+        const fresh = await req<WorkspaceState>('/api/state');
+        noteVersion(fresh);
+        lsSave(fresh);
+      } catch { /* reload best-effort; the throw below still carries truth */ }
+      throw err;
+    }
     // A definitive server rejection is NOT a connectivity failure: the server
     // will never accept this payload, so pretending the local fallback is a
     // successful save is a lie — backup imports then report success and reload
@@ -153,6 +184,25 @@ export async function putState(state: WorkspaceState): Promise<'api' | 'local'> 
       throw err;
     }
     return 'local';
+  }
+}
+
+/**
+ * Fire-and-forget save for autosave/flush paths. A multi-tab conflict is not
+ * a caller bug — it means another tab committed first — so instead of throwing
+ * into the void it reloads the server's truth and broadcasts
+ * 'resume-scan:state-conflict'; the app shell listens, refreshes React state,
+ * and tells the user their unsynced edit lost. Explicit callers that await
+ * putState (backup imports) still get the raw 409 throw to handle honestly.
+ */
+export async function saveStateFireAndForget(state: WorkspaceState): Promise<void> {
+  try {
+    await putState(state);
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 409) {
+      try { window.dispatchEvent(new CustomEvent('resume-scan:state-conflict')); } catch { /* non-dom */ }
+    }
+    // every other failure already fell back to local inside putState
   }
 }
 
