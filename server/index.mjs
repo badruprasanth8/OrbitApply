@@ -217,6 +217,31 @@ function formatSalary(min, max) {
   return 'Not disclosed';
 }
 
+// approximate static rates to USD — honest ordering-of-magnitude conversion
+// for fit comparison, not financial precision. a wrong-rate comparison is
+// still vastly closer than the raw cross-currency number comparison it
+// replaces (₹12L vs $80k compared as 1200000 vs 80000).
+const FX_TO_USD = { USD: 1, INR: 0.012, EUR: 1.08, GBP: 1.27, SGD: 0.74, AED: 0.27, AUD: 0.66, CAD: 0.74 };
+const ADZUNA_MARKET_CURRENCY = { in: 'INR', us: 'USD', gb: 'GBP', de: 'EUR', sg: 'SGD', ae: 'AED', au: 'AUD', ca: 'CAD' };
+
+function detectSalaryCurrency(salaryText, source, market) {
+  const text = String(salaryText ?? '');
+  if (/[₹]|\blpa\b|\blakh/i.test(text)) return 'INR';
+  if (/€/.test(text)) return 'EUR';
+  if (/£/.test(text)) return 'GBP';
+  if (/\$|\busd\b/i.test(text)) return 'USD';
+  if (source === 'Adzuna' && ADZUNA_MARKET_CURRENCY[market]) return ADZUNA_MARKET_CURRENCY[market];
+  if (source === 'Arbeitnow') return 'EUR';
+  return 'USD';
+}
+
+function convertSalary(value, fromCurrency, toCurrency) {
+  if (value === undefined || value === null) return value;
+  const from = FX_TO_USD[fromCurrency] ?? 1;
+  const to = FX_TO_USD[toCurrency] ?? 1;
+  return Math.round((value * from) / to);
+}
+
 function normalizeJob(partial, source) {
   const textBlob = `${partial.title} ${partial.description || ''} ${(partial.tags || []).join(' ')}`;
   let skills = extractSkills(textBlob);
@@ -244,6 +269,7 @@ function normalizeJob(partial, source) {
     remote: Boolean(partial.remote),
     salaryMin,
     salaryMax,
+    salaryCurrency: partial.salaryCurrency,
     salaryLabel: formatSalary(salaryMin, salaryMax),
     source,
     dataOrigin: 'live-api',
@@ -317,6 +343,7 @@ async function scanAdzuna(targetRoles, country) {
         tags: j.category ? [j.category.label ?? j.category] : [],
         salaryMin: j.salary_min > 0 ? Math.round(j.salary_min) : undefined,
         salaryMax: j.salary_max > 0 ? Math.round(j.salary_max) : undefined,
+        salaryCurrency: ADZUNA_MARKET_CURRENCY[market] ?? 'USD',
       },
       'Adzuna'
     )
@@ -743,7 +770,30 @@ export function createApp() {
     // No fabricated rows: when every live source is unreachable the response is
     // an honest empty result with per-source fallback status — the UI renders
     // the "no scan yet" state rather than invented postings.
-    const ranked = rankJobsForUser(allJobs, body).slice(0, 60);
+    // every salary figure is converted into the requester's currency before
+    // ranking or scoring touches it — without this the comparison was raw
+    // numbers across currencies: ₹12,00,000 versus $80,000 compared as
+    // 1200000 < 80000, scoring a job paying 5x the requirement as unfit.
+    const targetCurrency = typeof body.currency === 'string' ? body.currency : 'USD';
+    const normalizedJobs = allJobs.map((job) => {
+      const from = job.salaryCurrency
+        ?? detectSalaryCurrency(job.salaryText ?? job.salaryLabel ?? '', job.source, scanCountry?.toLowerCase());
+      if (from === targetCurrency) return job;
+      const salaryMin = convertSalary(job.salaryMin, from, targetCurrency);
+      const salaryMax = convertSalary(job.salaryMax, from, targetCurrency);
+      return {
+        ...job,
+        salaryMin,
+        salaryMax,
+        salaryCurrency: targetCurrency,
+        salaryLabel: formatSalary(salaryMin, salaryMax),
+        // the unconverted figures stay visible for honesty in the inspector
+        originalSalary: job.salaryMin !== undefined
+          ? { min: job.salaryMin, max: job.salaryMax, currency: from }
+          : undefined,
+      };
+    });
+    const ranked = rankJobsForUser(normalizedJobs, body).slice(0, 60);
     res.json({
       ok: true,
       jobs: ranked,
