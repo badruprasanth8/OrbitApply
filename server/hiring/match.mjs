@@ -26,6 +26,33 @@ function lineHasTerm(line, term) {
  * requirement expansions. Every quote returned can be checked verbatim —
  * this is the grounding the trust shield validates explanations against.
  */
+/**
+ * Bounded evidence window centered on the matched term. Capping at the line
+ * start produced quotes that omitted the very skill they evidenced whenever
+ * the match sat past the cap, and a hard mid-token cut could slice through
+ * an email — the unrecognizable fragment then survived redaction. The window
+ * is instead aligned to whitespace at both edges: every token in the quote
+ * is whole, so redaction sees complete shapes and the skill is always visible.
+ */
+export function evidenceQuote(line, term, radius = 160) {
+  const text = String(line ?? '').trim();
+  if (text.length <= radius * 2) return text;
+  const at = text.toLowerCase().indexOf(String(term).toLowerCase());
+  const center = at === -1 ? Math.floor(text.length / 2) : at;
+  let start = Math.max(0, center - radius);
+  let end = Math.min(text.length, center + radius);
+  // align outward to whitespace so no token is ever cut in half
+  if (start > 0) {
+    const ws = text.indexOf(' ', start);
+    start = ws !== -1 && ws < end ? ws + 1 : start;
+  }
+  if (end < text.length) {
+    const ws = text.lastIndexOf(' ', end);
+    end = ws > start ? ws : end;
+  }
+  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
+}
+
 export function findEvidence(text, skill, aliases = [], limit = 3) {
   // ALIASES is a plain object: a skill literally named 'constructor' (or
   // 'toString', …) would read the inherited Object member instead of missing —
@@ -36,7 +63,7 @@ export function findEvidence(text, skill, aliases = [], limit = 3) {
   const lines = String(text).split('\n');
   for (let i = 0; i < lines.length && hits.length < limit; i += 1) {
     const term = terms.find((t) => lineHasTerm(lines[i], t));
-    if (term) hits.push({ line: i + 1, quote: lines[i].trim(), term });
+    if (term) hits.push({ line: i + 1, quote: evidenceQuote(lines[i], term), term });
   }
   return hits;
 }
