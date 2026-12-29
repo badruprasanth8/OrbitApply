@@ -569,7 +569,6 @@ function rankJobsForUser(jobs, body) {
         ie: ['ie', 'ireland'],
         jp: ['jp', 'japan'],
         br: ['br', 'brazil', 'brasil'],
-        ca2: ['ca', 'canada'],
       };
       const rawUserText = [body.country ?? '', ...(body.preferredLocations ?? [])]
         .join(' ')
