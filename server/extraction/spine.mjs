@@ -1,0 +1,177 @@
+// deterministic extraction spine — moved verbatim from server/index.mjs as
+// part of the file-size decomposition (#160). pure move, zero behavior change.
+// the spine anchors resume structure on date lines deterministically so small
+// models can't merge distinct employers; reconcileExperienceSpine is the
+// authority that rebuilds experience structure when the model's output
+// diverges.
+
+const SPINE_MONTH_STEM = '(?:jan|janv|ene|feb|févr|fev|mar|mär|apr|abr|avr|may|mai|jun|juin|jul|juil|aug|ago|août|sep|sept|set|oct|okt|nov|dec|dez|déc|dic)';
+const SPINE_PRESENT_RE = '(?:present|current|now|today|heute|présent|actuel|presente|actualidad|atual|heden|huidig|nuvarande|obecnie|laufend|seit)';
+const SPINE_DATE_RE = new RegExp(
+  `(?:${SPINE_MONTH_STEM}[a-zà-ü]*\\.?\\s+)?(?:19|20)\\d{2}\\s*[-–—]\\s*(?:(?:${SPINE_MONTH_STEM}[a-zà-ü]*\\.?\\s+)?(?:19|20)\\d{2}|${SPINE_PRESENT_RE})`,
+  'i'
+);
+const SPINE_EDU_RE = /education|universit|college|bachelor|master'?s?\s|ph\.?d|degree|diploma|b\.?tech|m\.?tech|b\.?e\b|b\.?sc|m\.?sc|high school|secondary school|ausbildung|studium|hochschule|universität|université|universidad|formación|formation|educación|educação|escuela|école|licenciatura|maestría/i;
+
+export const segmentExperienceSpine = (text) => {
+  const lines = String(text).split(/\r?\n/);
+  const anchors = [];
+  lines.forEach((line, i) => {
+    const t = line.trim();
+    if (t.length <= 3 || !SPINE_DATE_RE.test(t)) return;
+    // education dates often sit on their own line — judge by the window above
+    const context = lines.slice(Math.max(0, i - 3), i + 1).join(' ');
+    if (!SPINE_EDU_RE.test(context)) anchors.push(i);
+  });
+  // dedupe strictly adjacent anchors — one role's dates sometimes wrap across
+  // two lines. roles in compact resumes sit 2 lines apart, so the threshold
+  // must be exactly 1: anything further is a distinct role, not a wrap.
+  const deduped = anchors.filter((a, idx) => idx === 0 || a - anchors[idx - 1] > 1);
+  if (deduped.length < 2) return [];
+  return deduped.map((lineIndex, idx) => ({
+    lineIndex,
+    endLine: idx + 1 < deduped.length ? deduped[idx + 1] : lines.length,
+  }));
+};
+
+// section headers must never become roles — verified in production (v1.1.28,
+// dec-30): 'EXPERIENCE' directly above a role line was picked as the role and
+// the real role line demoted to company. known-section vocabulary, matched
+// case-insensitively against the whole line (a bare header on its own line).
+const isSectionHeader = (x) => /^(?:(?:work|professional|employment)\s+)?(?:experience|history|career)(?:\s+(?:summary|history))?$/i.test(x) || /^(?:skills|summary|profile|objective|education|certifications?|projects?|achievements?|awards?|references?|languages?|interests?|erfahrung|berufserfahrung|ausbildung|studium|formation|formación|educación|educação|expérience|experiencia|compétences|habilidades|competenze|competências|kenntnisse|fähigkeiten)$/i.test(x);
+
+const spineRoleFromSegment = (lines, seg) => {
+  // header = the anchor line's pre-date text plus up to 2 lines above it
+  const anchorLine = (lines[seg.lineIndex] ?? '').trim();
+  const dateAt = anchorLine.search(SPINE_DATE_RE);
+  const inline = dateAt > 0 ? anchorLine.slice(0, dateAt).trim() : '';
+  const above = [];
+  for (let k = seg.lineIndex - 1; k >= 0 && k >= seg.lineIndex - 2; k--) {
+    const t = (lines[k] ?? '').trim();
+    if (!t) continue;
+    if (SPINE_DATE_RE.test(t)) break;
+    if (t.length > 60) break; // a long line is a highlight, not a header
+    if (/[.;]$/.test(t)) continue; // sentences end in punctuation — headers don't
+    if (/^[•\-*\u2022\u25CF\u00B7]/.test(t)) continue; // bullets are highlights
+    if (k < 3) continue; // name/contact block
+    if (isSectionHeader(t)) continue; // section titles are not roles
+    above.unshift(t);
+  }
+  const candidates = [...above, inline].filter((c) => c && !isSectionHeader(c));
+  if (candidates.length === 0) return null;
+  const durationMatch = anchorLine.match(SPINE_DATE_RE);
+  const duration = durationMatch ? durationMatch[0].trim() : '';
+  let role = ''; let company = '';
+  if (candidates.length >= 2) {
+    role = candidates[0];
+    company = candidates[candidates.length - 1] === role ? '' : candidates[candidates.length - 1];
+  } else {
+    // single line — try the common "role — company" / "role, company" / "role at company" splits
+    const single = candidates[0];
+    const split = single.split(/\s[-–—|]\s|\s+at\s+|,\s*/).map((x) => x.trim()).filter(Boolean);
+    if (split.length >= 2) { role = split[0]; company = split.slice(1).join(', '); }
+    else role = single;
+  }
+  if (!role && !company) return null;
+  return { role: role.slice(0, 120), company: company.slice(0, 120), duration };
+};
+
+// returns { experience, rescued } — when the deterministic spine is strictly
+// richer than the llm's experience list, rebuild roles from the spine and
+// graft llm highlights onto the segment they best overlap with.
+// single-line "Role — Company, City" headers are the commonest resume
+// layout worldwide; small models regularly copy the whole line into the
+// role field even when they separately extract the company. when the
+// company corroborates the tail, split deterministically. verified on a
+// german resume: every role arrived as 'Personalreferentin — Siemens AG,
+// Berlin' with company 'Siemens AG' corroborating.
+const cleanRoleTitle = (role, company) => {
+  const m = String(role ?? '').match(/^(.{3,60}?)\s+[—–-]\s+(.+)$/);
+  if (!m) return String(role ?? '');
+  const tail = m[2].split(',')[0].trim().toLowerCase();
+  const co = String(company ?? '').trim().toLowerCase();
+  if (co && tail && (tail.startsWith(co) || co.startsWith(tail))) return m[1].trim();
+  return String(role ?? '');
+};
+
+const EDU_ROW_RE = /^(ausbildung|education|formation|formación|educación|educação|studium|qualification|academic)\s*[—–-]/i;
+
+export const reconcileExperienceSpine = (profile, text) => {
+  const rawExpAll = Array.isArray(profile.experience) ? profile.experience : [];
+  // education rows misfiled as experience — small models copy the section
+  // header into the role ('Ausbildung — Bachelor of...', verified on the
+  // german corpus). no genuine job title starts with an education keyword.
+  const filteredExp = rawExpAll.filter((e) => !EDU_ROW_RE.test(String(e?.role ?? '').trim()));
+  const rawExp = filteredExp.length === rawExpAll.length ? rawExpAll : filteredExp;
+  let titlesMutated = false;
+  const mappedExp = rawExp.map((e) => {
+    const cleaned = cleanRoleTitle(e?.role, e?.company);
+    if (cleaned === String(e?.role ?? '')) return e;
+    titlesMutated = true;
+    return { ...e, role: cleaned };
+  });
+  const llmExpPre = titlesMutated ? mappedExp : rawExp;
+  const segments = segmentExperienceSpine(text);
+  // rows whose 'role' is a bare section header are model noise — but the
+  // row often carries the real job in its other fields (production dec-30:
+  // role='EXPERIENCE', company='HR Operations Manager — Flipkart, Bengaluru').
+  // salvage before dropping: the company field holding an em-dash role line
+  // splits into the real role+company, and the row's highlights survive for
+  // grafting. only unsalvageable rows are dropped, and only when the spine
+  // has the anchors to rebuild — otherwise dirty data beats no data.
+  // rows whose 'role' is a bare section header are model noise, not jobs.
+  // no salvage heuristics: keyword classification is unbounded ('ticketmaster'
+  // contains 'master', 'information' contains 'formation', employers named
+  // 'Experience' exist) — every repair rule invents a new wrong answer. the
+  // deterministic spine is the authority: noise rows drop, the count gap
+  // lets the rebuild fire, and roles come back from the date-anchored text
+  // itself. rows the spine genuinely can't anchor (dateless jobs) never
+  // reach here — drops require segments >= 2 by construction.
+  let llmExp = llmExpPre;
+  if (segments.length >= 2) {
+    const dedupeKey = (e) => (String(e?.role ?? '') + '|' + String(e?.company ?? '') + '|' + String(e?.duration ?? '')).toLowerCase().replace(/\s+/g, ' ');
+    const seenRows = new Set();
+    const cleaned = llmExpPre.filter((e) => {
+      if (isSectionHeader(String(e?.role ?? '').trim())) return false;
+      const key = dedupeKey(e);
+      if (seenRows.has(key)) return false;
+      seenRows.add(key);
+      return true;
+    });
+    if (cleaned.length !== llmExpPre.length) llmExp = cleaned;
+  }
+  if (segments.length < 2 || segments.length <= llmExp.length) {
+    return { experience: llmExp, rescued: false };
+  }
+  const lines = String(text).split(/\r?\n/);
+  const seen = new Set();
+  const spineRoles = segments.map((seg) => spineRoleFromSegment(lines, seg)).filter(Boolean)
+    .filter((sr) => {
+      const key = (sr.role + '|' + sr.company).toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  if (spineRoles.length <= llmExp.length) return { experience: llmExp, rescued: false };
+  const tokenOverlap = (a, b) => {
+    const ta = new Set(String(a).toLowerCase().split(/\W+/).filter((w) => w.length > 2));
+    const tb = new Set(String(b).toLowerCase().split(/\W+/).filter((w) => w.length > 2));
+    let n = 0;
+    for (const w of ta) if (tb.has(w)) n++;
+    return n;
+  };
+  const rescued = spineRoles.map((sr) => {
+    let best = null; let bestScore = 0;
+    for (const le of llmExp) {
+      const score = tokenOverlap(sr.role + ' ' + sr.company, (le.role ?? '') + ' ' + (le.company ?? ''));
+      if (score > bestScore) { bestScore = score; best = le; }
+    }
+    return {
+      role: sr.role || (best?.role ?? ''),
+      company: sr.company || (best?.company ?? ''),
+      duration: sr.duration || (best?.duration ?? ''),
+      highlights: bestScore >= 2 && Array.isArray(best?.highlights) ? best.highlights : [],
+    };
+  });
+  return { experience: rescued, rescued: true };
+};

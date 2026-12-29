@@ -12,11 +12,14 @@
 
 **As a job seeker**
 - Upload your resume (PDF/DOCX/TXT, even scans and two-column layouts) — see your ATS readiness score and exactly what to fix. Extraction runs as an async job with real progress states, so large files never hit a timeout wall
+- **Deterministic extraction spine**: resume structure is anchored on date lines deterministically, so even small local models can't merge two employers into one role — the model enriches structure, never invents it. Resumes containing embedded prompt-injection text are stripped before inference
 - Edit with 120 declarative AI capabilities through a chat-like editor — every change evidence-bound, nothing invented
 - Render professional templates, tailor against real job descriptions, track applications
-- Scan job boards with honest fit ranking — assisted form fill that never auto-submits
+- Scan job boards with honest fit ranking — five public sources (Remotive, Arbeitnow, Jobicy, RemoteOK, optional Adzuna), relevance floor, and hard exclusion of restricted-market listings ("US Only" jobs never rank for users outside the US)
 - Your market, your units: per-profile country, currency, and language — Indian salaries parse as lakhs/LPA and render as ₹12L, and fit scoring converts currencies before comparing
 - One-click apply flow: apply URLs open directly, jobs track as in-progress automatically, per-job resume customization, mark-as-submitted when done
+- Multi-tab safe: concurrent edits across browser tabs conflict-detect (HTTP 409) instead of silently clobbering; notification center + browser pings when long scans and apply runs finish
+- Installable as a PWA and responsive on phones — signup-to-value works at 360px
 
 **As a recruiter**
 - Create or paste a JD — get matching resumes **instantly, in real time**, ranked with quoted evidence
@@ -61,6 +64,8 @@ Desktop installers (Windows/macOS/Linux) and the browser extension are on the [r
 **Realtime evidence-based matching.** Matching is deterministic and immediate: scores count explicitly found JD requirements, and each match shows the exact resume line used as evidence. Create a JD, the pool is scored before you finish blinking; upload a resume, every open JD is scored against it. No manual "run matching" step.
 
 **Local-first privacy.** Deterministic scoring and editing work fully offline; the optional local LLM (Ollama-compatible, qwen2.5) runs on your machine. Original resume files are never retained; audit trails carry no names, emails, or phone numbers. Hide-names mode redacts PII inside explanations while preserving dates.
+
+**Your data is yours.** GDPR data-portability export built in — one click downloads everything the service holds about you as machine-readable JSON (`/api/account/export`, or Account menu → Download my data).
 
 **Human approval for external effects.** CAPTCHA, OTP, low-confidence fields, final submission, and scheduling pause or require explicit approval. The browser extension reviews every fill and never silently submits.
 
