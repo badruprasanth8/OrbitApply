@@ -63,6 +63,24 @@ describe('buildRequisitionAnalytics', () => {
     closeHiringDb();
   });
 
+  it('counts gate statuses from the true stored status — unknowns never read as passes', () => {
+    const db = seededDb();
+    const now = new Date().toISOString();
+    // gateRank deliberately tiers unknown with pass for ordering; counting by
+    // rank inflated pass-counts. seed one of each true status sharing rank 0.
+    db.prepare('INSERT INTO candidates (id, displayName, nameKey, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)').run('c4', 'Person c4', 'c4', now, now);
+    db.prepare('INSERT INTO documents (id, candidateId, sha256, fileName, fileType, text, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?)').run('dc4', 'c4', 'sha-c4', 'r.txt', 'txt', 'resume text', now);
+    db.prepare(`INSERT INTO matches (requisitionId, candidateId, documentId, requisitionRevision, engineVersion, score, gateRank, result, createdAt)
+      VALUES ('req1', 'c4', 'dc4', 1, 'rules-1', 70, 2, ?, ?)`).run(JSON.stringify({ gateStatus: 'fail', items: [] }), now);
+    db.prepare(`UPDATE matches SET result = ? WHERE candidateId = 'c1'`).run(JSON.stringify({ gateStatus: 'pass', items: [{ skill: 'Kubernetes', found: true }, { skill: 'Go', found: true }] }));
+    db.prepare(`UPDATE matches SET result = ? WHERE candidateId = 'c2'`).run(JSON.stringify({ gateStatus: 'unknown', items: [{ skill: 'Kubernetes', found: true }, { skill: 'Go', found: false }] }));
+    db.prepare(`UPDATE matches SET result = ? WHERE candidateId = 'c3'`).run(JSON.stringify({ gateStatus: 'unknown', items: [{ skill: 'Kubernetes', found: false }, { skill: 'Go', found: false }] }));
+    // @ts-ignore
+    const analytics = buildRequisitionAnalytics(db, 'req1');
+    expect(analytics.totals.gateCounts).toEqual({ pass: 1, unknown: 2, fail: 1 });
+    closeHiringDb();
+  });
+
   it('returns null for an unknown requisition', () => {
     const db = seededDb();
     // @ts-ignore
