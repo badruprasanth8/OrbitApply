@@ -622,7 +622,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
         <header className="shrink-0 h-12 bg-white border-b border-[#E2E8F0] flex items-center gap-3 px-4 relative z-40 overflow-x-auto md:overflow-visible">
           <div className="flex items-center gap-2 pl-4 shrink-0">
             <img src={resumeScanIcon} alt="resume-scan logo" className="w-8 h-8 rounded-lg object-contain shrink-0" />
-            <span className="font-display text-sm font-bold tracking-tight text-[#0F172A] shrink-0">resume-scan</span>
+            <span className="hidden sm:inline font-display text-sm font-bold tracking-tight text-[#0F172A] shrink-0">resume-scan</span>
           </div>
 
           <ProfileSwitcher
@@ -638,8 +638,8 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
           <div className="flex-1" />
 
           <div className="flex items-center justify-end gap-1.5 shrink-0">
-            <WorkspaceSwitch persona="candidate" onSwitch={onSwitchWorkspace} />
-            <NotificationBellCenter
+            <span className="hidden md:inline-flex"><WorkspaceSwitch persona="candidate" onSwitch={onSwitchWorkspace} /></span>
+            <span className="hidden md:inline-flex"><NotificationBellCenter
               pluginConnected={extensionConnected}
               emailConnected={emailConnected}
               onConnectEmail={() => {
@@ -651,21 +651,21 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
                 setMode('ailab');
               }}
               onGetPlugin={() => setPluginSetupOpen(true)}
-            />
+            /></span>
             <button
               onClick={() => setShowApplications(true)}
               data-testid="applications-count"
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap tabular-nums"
               title="Real applications you have sent — practice runs are kept out of this count"
             >
-              <FileCheck size={13} /> Applications ({realApplicationCount})
+              <FileCheck size={13} /> <span className="hidden sm:inline">Applications</span> ({realApplicationCount})
             </button>
             <HostedAccountMenu />
             <NotificationBell />
             <button
               onClick={() => setMode('ailab')}
               data-testid="settings-gear"
-              className="w-8 h-8 rounded-lg text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A] flex items-center justify-center transition-colors"
+              className="hidden md:flex w-8 h-8 rounded-lg text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A] items-center justify-center transition-colors"
               title="Settings — system diagnostics, platform config, sandbox test logs"
             >
               <Settings size={15} />

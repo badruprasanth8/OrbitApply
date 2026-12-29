@@ -965,7 +965,7 @@ export function ScannerWorkspace({
         ];
         return (
           <div className="h-full flex flex-col max-w-[1400px] mx-auto pb-4" data-testid="profiles-hub">
-            <div className="flex items-center gap-1 mb-4 border-b border-[#E2E8F0] overflow-x-auto" data-testid="profiles-hub-tabs">
+            <div className="shrink-0 flex items-center gap-1 mb-4 border-b border-[#E2E8F0] overflow-x-auto" data-testid="profiles-hub-tabs">
               {hubTabs.map((tab) => (
                 <button
                   key={tab.id}

@@ -95,7 +95,7 @@ export function SettingsPage({
           <>
             <h1 className="text-xl font-bold text-[#0F172A] tracking-tight">Settings</h1>
             <p className="text-sm text-[#64748B] mt-1 mb-6">Everyday setup lives here — nothing technical unless you ask for it.</p>
-            <div className="grid grid-cols-3 gap-4" data-testid="settings-grid">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" data-testid="settings-grid">
               {SECTIONS.map((s) => {
                 const Icon = s.icon;
                 return (

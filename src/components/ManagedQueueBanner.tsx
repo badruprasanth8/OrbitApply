@@ -27,10 +27,19 @@ export function ManagedQueueBanner({ onOpenAiSettings }: { onOpenAiSettings: () 
 
   useEffect(() => {
     let alive = true;
+    let timer: ReturnType<typeof setInterval> | null = null;
     const probe = async () => {
       try {
         const res = await fetch('/api/queue/status');
-        if (!res.ok) return; // self-hosted: no such route — stay hidden
+        // a 404 is a permanent condition, not a transient failure: the OSS
+        // backend never gains this route at runtime, so continuing to poll
+        // is 17k requests/day of pure console+network noise on self-hosted
+        // installs (mobile-verified: the spam dominates the devtools log).
+        if (res.status === 404) {
+          if (timer) clearInterval(timer);
+          return;
+        }
+        if (!res.ok) return; // transient upstream failure — keep probing
         const body = await res.json();
         // validate at the trust boundary: the hosted service is upstream of
         // this UI, and an unexpected shape must degrade to hidden, never render
@@ -49,8 +58,9 @@ export function ManagedQueueBanner({ onOpenAiSettings }: { onOpenAiSettings: () 
       }
     };
     probe();
-    const timer = setInterval(probe, 5000);
-    return () => { alive = false; clearInterval(timer); };
+    void probe();
+    timer = setInterval(probe, 5000);
+    return () => { alive = false; if (timer) clearInterval(timer); };
   }, []);
 
   if (!status) return null;
