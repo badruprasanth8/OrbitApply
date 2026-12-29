@@ -714,11 +714,14 @@ export const reconcileExperienceSpine = (profile, text) => {
     if (!isSectionHeader(role)) return e;
     const co = String(e?.company ?? '').trim();
     // education content misfiled as a job (role='EDUCATION', company=
-    // 'B.Tech — University') is not salvageable as work experience — drop it
-    if (SPINE_EDU_RE.test(role + ' ' + co)) return null;
+    // 'B.Tech — University') is not salvageable as work experience — drop it.
+    // degree keywords only: 'university/college' alone is the EMPLOYER for
+    // plenty of real jobs ('IT Support Specialist — State University').
+    const DEGREE_RE = /bachelor|master'?s?\b|ph\.?d|b\.?tech|m\.?tech|diploma|degree|licenciatura|maestría|b\.?sc|m\.?sc|b\.?e\b/i;
+    if (DEGREE_RE.test(role + ' ' + co)) return null;
     // only the explicit 'role — employer' shape salvages: without the
     // separator the employer-alone guess corrupts the title field
-    const split = co.split(/\s[-–—|]\s/).map((x) => x.trim()).filter(Boolean);
+    const split = co.split(/\s[-–—|]\s|\s+at\s+/).map((x) => x.trim()).filter(Boolean);
     if (split.length >= 2 && split[0].length >= 3 && !isSectionHeader(split[0])) {
       return { ...e, role: split[0], company: split.slice(1).join(', ') };
     }
@@ -726,7 +729,9 @@ export const reconcileExperienceSpine = (profile, text) => {
   };
   let llmExp = llmExpPre;
   if (segments.length >= 2) {
-    const dedupeKey = (e) => (String(e?.role ?? '') + '|' + String(e?.company ?? '')).toLowerCase().replace(/\s+/g, ' ');
+    // duration in the key: returning to the same employer for a second stint
+    // is real career history, not model duplication — only true copies collapse
+    const dedupeKey = (e) => (String(e?.role ?? '') + '|' + String(e?.company ?? '') + '|' + String(e?.duration ?? '')).toLowerCase().replace(/\s+/g, ' ');
     const seenRows = new Set();
     const salvaged = llmExpPre.map(salvageHeaderRow).filter(Boolean).filter((e) => {
       // the model sometimes emits one job twice — once clean, once under a
