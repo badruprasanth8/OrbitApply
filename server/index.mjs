@@ -2220,9 +2220,12 @@ export function createApp() {
         });
         try {
           const { logActivityEvent } = await import('./services/activityEvents.mjs');
-          const name = result.profile?.fullName || 'your document';
+          // no personal names in the audit record: the feed is durable and
+          // outlives the draft, so it logs counts only (devin-review sec
+          // finding — the name needn't persist where the resume itself
+          // never was saved).
           logActivityEvent('extraction_completed', {
-            detail: `profile extracted from ${name}${result.profile?.experience?.length ? ` — ${result.profile.experience.length} roles, ${(result.profile.skills || []).length} skills` : ''}`,
+            detail: `profile extraction complete${result.profile?.experience?.length ? ` — ${result.profile.experience.length} roles, ${(result.profile.skills || []).length} skills` : ''}`,
             throttleMs: 30_000,
           });
         } catch { /* activity logging must never break extraction */ }
@@ -2259,64 +2262,17 @@ export function createApp() {
         const jobId = startExtractionJob(text, 'text');
         return res.status(202).json({ ok: true, async: true, jobId });
       }
-      const { chatCompletion } = await import('./ai/llmClient.mjs');
-      // injection-stripped copy for the model — verified live: imperative
-      // sentences embedded in pasted text corrupted extracted fields because
-      // the demanded values are literally present, defeating provenance.
-      const { scanInjectionMarkers, sanitizeRawText } = await import('./services/resumeFileExtractor.mjs');
-      const { cleanText } = scanInjectionMarkers(sanitizeRawText(text));
-      const llmText = (cleanText || text).slice(0, 6000);
-      const completion = await chatCompletion([
-        { role: 'system', content: 'You are a resume parser. Extract structured data from the resume text. Respond with JSON only: {"fullName":"","headline":"","email":"","phone":"","location":"","linkedInUrl":"","summary":"","skills":["..."],"experience":[{"role":"","company":"","duration":"","highlights":["..."]}],"education":""}. No commentary.' },
-        { role: 'user', content: llmText },
-      ], { jsonMode: true, maxTokens: 3500, timeoutMs: 110000, temperature: 0 });
-      if (!completion.ok) {
-        return res.status(502).json({ ok: false, error: 'model inference failed: ' + String(completion.error ?? '').slice(0, 120) });
+      // centralized: the sync path previously duplicated runLlmExtraction's
+      // entire prompt/parse/retry/guard/spine chain inline — the injection fix
+      // had to be applied in two places and the two paths already drifted
+      // once. one implementation now.
+      const result = await runLlmExtraction(text);
+      if (result.error) {
+        return res.status(502).json({ ok: false, error: result.error });
       }
-      const tryParse = (content) => {
-        try {
-          const cleaned = String(content ?? '').replace(/```(?:json)?/g, '').trim();
-          const si = cleaned.indexOf('{'); const ei = cleaned.lastIndexOf('}');
-          return JSON.parse(si >= 0 && ei > si ? cleaned.slice(0, ei + 1) : cleaned);
-        } catch { return null; }
-      };
-      let parsed = tryParse(completion.content);
-      if (!parsed || typeof parsed !== 'object') {
-        // corrective retry — small models intermittently emit prose or
-        // truncated json; a pointed correction recovers most failures
-        // (production incident dec-29: systematic invalid-json on qwen 0.5b).
-        const retry = await chatCompletion([
-          { role: 'system', content: 'You are a resume parser. Extract structured data from the resume text. Respond with JSON only: {"fullName":"","headline":"","email":"","phone":"","location":"","linkedInUrl":"","summary":"","skills":["..."],"experience":[{"role":"","company":"","duration":"","highlights":["..."]}],"education":""}. No commentary. Your previous reply was not valid JSON — reply with ONLY the corrected JSON object.' },
-          { role: 'user', content: llmText },
-        ], { jsonMode: true, maxTokens: 3500, timeoutMs: 110000, temperature: 0 });
-        if (retry.ok) parsed = tryParse(retry.content);
-      }
-      if (!parsed || typeof parsed !== 'object') {
-        return res.status(502).json({ ok: false, error: 'model returned invalid JSON — try again or shorten the input' });
-      }
-      const profile = {
-        fullName: String(parsed.fullName ?? ''),
-        headline: String(parsed.headline ?? ''),
-        summary: String(parsed.summary ?? ''),
-        email: String(parsed.email ?? ''),
-        phone: String(parsed.phone ?? ''),
-        location: String(parsed.location ?? ''),
-        linkedInUrl: String(parsed.linkedInUrl ?? ''),
-        skills: Array.isArray(parsed.skills) ? parsed.skills.map(String).filter(Boolean).slice(0, 40) : [],
-        experience: (Array.isArray(parsed.experience) ? parsed.experience : []).slice(0, 12).map((e) => ({
-          role: String(e?.role ?? ''),
-          company: String(e?.company ?? ''),
-          duration: String(e?.duration ?? ''),
-          highlights: Array.isArray(e?.highlights) ? e.highlights.map(String).filter(Boolean).slice(0, 10) : [],
-        })),
-        education: String(parsed.education ?? ''),
-      };
-      const guarded = guardExtractedProfileFacts(profile, text.slice(0, 6000));
-      const reconciled = reconcileExperienceSpine(guarded.profile, text.slice(0, 6000));
-      guarded.profile.experience = reconciled.experience;
       res.json({
-        ok: true, engine: 'llm', model: provider.model, profile: guarded.profile, provenanceDropped: guarded.dropped,
-        warnings: reconciled.rescued ? ['role structure rebuilt deterministically — the model had merged distinct employers; review the experience section'] : [],
+        ok: true, engine: 'llm', model: result.model, profile: result.profile, provenanceDropped: result.dropped,
+        warnings: result.spineRescued ? ['role structure rebuilt deterministically — the model had merged distinct employers; review the experience section'] : [],
       });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err?.message ?? err) });
