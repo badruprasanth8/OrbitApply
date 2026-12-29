@@ -555,7 +555,13 @@ function rankJobsForUser(jobs, body) {
       const aliases = { us: ['us', 'usa', 'united states', 'america'], uk: ['uk', 'united kingdom', 'britain', 'england'], uae: ['uae', 'emirates'] };
       const tokens = aliases[restrictedTo] ?? [restrictedTo];
       const userInMarket = tokens.some((t) => userMarket.includes(t));
-      if (!userInMarket && placeTokens.length > 0) rank -= 40;
+      // hard exclusion, not a penalty: a job the user legally cannot take is
+      // not a worse match, it is no match at all — verified live that even
+      // -40 left strong skill/title matches ranked positive (9 restricted
+      // listings survived a software-engineer scan with plenty of open
+      // inventory). users with no location preference keep everything — the
+      // restriction only bites when they told us where they can work.
+      if (!userInMarket && placeTokens.length > 0) return { job, rank: -1000, restricted: true };
     }
     return { job, rank };
   });
@@ -569,7 +575,11 @@ function rankJobsForUser(jobs, body) {
   // thin-result scan at least shows what the market carried.
   const positive = scored.filter((s) => s.rank > 0);
   const cut = positive.length >= 10 ? positive : scored;
-  return cut.map((s) => s.job);
+  // eligibility-incompatible listings never survive, even in the thin-scan
+  // fallback: relevance noise is tolerable when inventory is thin (it shows
+  // what the market carried), but a job the user legally cannot take is
+  // never information.
+  return cut.filter((s) => !s.restricted).map((s) => s.job);
 }
 
 // ---- deterministic experience spine -------------------------------------
