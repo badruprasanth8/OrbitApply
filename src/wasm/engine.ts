@@ -332,11 +332,31 @@ export function scoreJobsWithWasm(
 
     const titlePct = titleOverlap(profile, raw.title);
 
+    // workplace fit: work-mode arrangement AND geography together — the weight
+    // this feeds was always meant as "can the user actually take this job",
+    // and a bengaluru-onsite user cannot take a berlin desk no matter how
+    // onsite it is. remote roles satisfy any location preference partially
+    // (timezones and eligibility still bite, hence partial not full).
     let remoteFit = 50;
     if (profile.workMode === 'any') remoteFit = 100;
     else if (profile.workMode === 'remote') remoteFit = raw.remote ? 100 : 20;
     else if (profile.workMode === 'onsite') remoteFit = raw.remote ? 40 : 100;
     else remoteFit = 80; // hybrid: most jobs acceptable
+
+    const placeTokens = (profile.preferredLocations ?? [])
+      .flatMap((loc) => String(loc).toLowerCase().split(/[\s,\/]+/))
+      .filter((t) => t.length > 2 && !['the', 'and', 'any', 'remote'].includes(t));
+    if (placeTokens.length > 0 && profile.workMode !== 'remote' && profile.workMode !== 'any') {
+      const jobPlace = String(raw.location ?? '').toLowerCase();
+      const placeHit = placeTokens.some((t) => jobPlace.includes(t));
+      if (!raw.remote) {
+        // onsite/hybrid job in the wrong geography caps hard — this is the
+        // signal that was entirely absent before
+        remoteFit = placeHit ? remoteFit : Math.min(remoteFit, 25);
+      } else if (!placeHit) {
+        remoteFit = Math.min(remoteFit, 70);
+      }
+    }
 
     let salaryFitPct = 60;
     if (profile.minSalary > 0 && raw.salaryMin !== undefined) {
