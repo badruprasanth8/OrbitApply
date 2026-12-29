@@ -197,6 +197,20 @@ describe('evidenceQuote windows', () => {
     expect(line.includes(' ' + last + ' ') || line.endsWith(' ' + last)).toBe(true);
   });
 
+
+  it('never leaks a fragment of a phone split across the window edge', () => {
+    // phones span whitespace-separated digit groups — a fragment under the
+    // 8-digit redaction floor must never survive in the quote
+    const phone = '+91 98450 12345';
+    const line = 'Kubernetes ' + 'x '.repeat(150) + phone + ' backend engineer ' + 'y '.repeat(100);
+    const q = evidenceQuote(line, 'backend', 60);
+    const groups = ['98450', '12345'];
+    const present = groups.filter((g) => q.includes(g));
+    expect(present.length === 0 || q.includes(phone)).toBe(true);
+    // fully inside the window the phone stays whole (redaction handles it)
+    expect(evidenceQuote(line, 'backend', 160)).toContain(phone);
+  });
+
   it('passes short lines through unchanged', () => {
     expect(evidenceQuote('short line', 'line')).toBe('short line');
   });

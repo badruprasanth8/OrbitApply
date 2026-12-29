@@ -63,7 +63,26 @@ export function evidenceQuote(line, term, radius = 160) {
     const ws = text.indexOf(' ', end);
     end = ws !== -1 ? ws : text.length;
   }
-  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
+  // a phone number spans whitespace-separated digit groups ('+91 98450 12345'),
+  // so a whitespace-aligned edge can still be one fragment of it — and a
+  // fragment under 8 digits falls below the redaction floor. drop leading or
+  // trailing short digit runs when the text just outside the window continues
+  // digit-shaped: the whole phone is either fully inside (and redacts) or
+  // absent, never partial.
+  let sliceStart = start;
+  let sliceEnd = end;
+  const leadTok = text.slice(start, end).match(/^\d{1,7}(?=\s|$)/);
+  if (leadTok) {
+    const before = text.slice(Math.max(0, start - 12), start);
+    if (/[\d).+-]\s*$/.test(before) || /\d\s+$/.test(before)) sliceStart = start + leadTok[0].length + (text[start + leadTok[0].length] === ' ' ? 1 : 0);
+  }
+  const trailTok = text.slice(sliceStart, end).match(/(?<=^|\s)\d{1,7}$/);
+  if (trailTok) {
+    const after = text.slice(end, end + 12);
+    if (/^\s*[(+]?\d/.test(after)) sliceEnd = end - trailTok[0].length - (text[end - trailTok[0].length - 1] === ' ' ? 1 : 0);
+  }
+  if (sliceEnd <= sliceStart) { sliceStart = start; sliceEnd = end; }
+  return `${sliceStart > 0 ? '…' : ''}${text.slice(sliceStart, sliceEnd)}${sliceEnd < text.length ? '…' : ''}`;
 }
 
 export function findEvidence(text, skill, aliases = [], limit = 3) {
