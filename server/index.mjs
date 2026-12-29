@@ -624,6 +624,12 @@ export const segmentExperienceSpine = (text) => {
   }));
 };
 
+// section headers must never become roles — verified in production (v1.1.28,
+// dec-30): 'EXPERIENCE' directly above a role line was picked as the role and
+// the real role line demoted to company. known-section vocabulary, matched
+// case-insensitively against the whole line (a bare header on its own line).
+const isSectionHeader = (x) => /^(?:(?:work|professional|employment)\s+)?(?:experience|history|career)(?:\s+(?:summary|history))?$/i.test(x) || /^(?:skills|summary|profile|objective|education|certifications?|projects?|achievements?|awards?|references?|languages?|interests?|erfahrung|berufserfahrung|ausbildung|studium|formation|formación|educación|educação|expérience|experiencia|compétences|habilidades|competenze|competências|kenntnisse|fähigkeiten)$/i.test(x);
+
 const spineRoleFromSegment = (lines, seg) => {
   // header = the anchor line's pre-date text plus up to 2 lines above it
   const anchorLine = (lines[seg.lineIndex] ?? '').trim();
@@ -638,9 +644,10 @@ const spineRoleFromSegment = (lines, seg) => {
     if (/[.;]$/.test(t)) continue; // sentences end in punctuation — headers don't
     if (/^[•\-*\u2022\u25CF\u00B7]/.test(t)) continue; // bullets are highlights
     if (k < 3) continue; // name/contact block
+    if (isSectionHeader(t)) continue; // section titles are not roles
     above.unshift(t);
   }
-  const candidates = [...above, inline].filter(Boolean);
+  const candidates = [...above, inline].filter((c) => c && !isSectionHeader(c));
   if (candidates.length === 0) return null;
   const durationMatch = anchorLine.match(SPINE_DATE_RE);
   const duration = durationMatch ? durationMatch[0].trim() : '';
@@ -652,7 +659,7 @@ const spineRoleFromSegment = (lines, seg) => {
     // single line — try the common "role — company" / "role, company" / "role at company" splits
     const single = candidates[0];
     const split = single.split(/\s[-–—|]\s|\s+at\s+|,\s*/).map((x) => x.trim()).filter(Boolean);
-    if (split.length >= 2) { role = split[0]; company = split.slice(1).join(' '); }
+    if (split.length >= 2) { role = split[0]; company = split.slice(1).join(', '); }
     else role = single;
   }
   if (!role && !company) return null;
@@ -693,8 +700,17 @@ export const reconcileExperienceSpine = (profile, text) => {
     titlesMutated = true;
     return { ...e, role: cleaned };
   });
-  const llmExp = titlesMutated ? mappedExp : rawExp;
+  const llmExpPre = titlesMutated ? mappedExp : rawExp;
   const segments = segmentExperienceSpine(text);
+  // rows whose 'role' is a bare section header are model noise, not jobs —
+  // when the spine can rebuild the structure they only block the rescue
+  // (count parity means no rebuild, so 'EXPERIENCE' survived as a role in
+  // production). drop them only when the spine has the anchors to recover
+  // the real rows; otherwise dirty data beats no data.
+  const llmExpFiltered = segments.length >= 2
+    ? llmExpPre.filter((e) => !isSectionHeader(String(e?.role ?? '').trim()))
+    : llmExpPre;
+  const llmExp = llmExpFiltered.length === llmExpPre.length ? llmExpPre : llmExpFiltered;
   if (segments.length < 2 || segments.length <= llmExp.length) {
     return { experience: llmExp, rescued: false };
   }

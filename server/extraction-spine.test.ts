@@ -78,4 +78,37 @@ MIT
     expect(roles).toContain('Education Program Manager');
     expect(roles).toContain('HR Generalist');
   });
+
+it('section headers never become roles — production regression dec-30', () => {
+  // production v1.1.28: 'EXPERIENCE' directly above the role line was picked
+  // as the role; the real role line demoted into the company field.
+  const text = [
+    'Priya Sharma',
+    'Bengaluru, India | priya@example.com | +91 98765 43210',
+    '',
+    'EXPERIENCE',
+    'HR Operations Manager — Flipkart, Bengaluru',
+    'Jan 2021 - Present',
+    '- Led HR operations for 2000+ employees',
+    '',
+    'HR Executive — Wipro, Bengaluru',
+    'Mar 2018 - Dec 2020',
+    '- Payroll and compliance',
+    '',
+    'SKILLS',
+    'HRIS, Payroll, Onboarding',
+  ].join('\n');
+  const llm = {
+    experience: [
+      { role: 'EXPERIENCE', company: 'HR Operations Manager — Flipkart, Bengaluru', duration: '', highlights: [] },
+      { role: 'HR Executive', company: 'Wipro', duration: '', highlights: [] },
+    ],
+  };
+  const out = reconcileExperienceSpine(llm, text);
+  const roles = out.experience.map((e: any) => e.role);
+  expect(roles).not.toContain('EXPERIENCE');
+  expect(roles.some((r: string) => /HR Operations Manager/.test(r))).toBe(true);
+  expect(roles.some((r: string) => /SKILLS/i.test(r))).toBe(false);
+});
+
 });
