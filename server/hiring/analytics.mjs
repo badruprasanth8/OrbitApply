@@ -88,9 +88,14 @@ export function buildRequisitionAnalytics(db, requisitionId) {
   const scores = matchRows.map((r) => r.score);
   const gateCounts = { pass: 0, unknown: 0, fail: 0 };
   for (const row of matchRows) {
-    if (row.gateRank === 0) gateCounts.pass += 1;
-    else if (row.gateRank === 1) gateCounts.unknown += 1;
-    else gateCounts.fail += 1;
+    // gateRank is an ordering rank that deliberately tiers unknown with pass —
+    // counting by it reported every unverifiable gate as cleared. the true
+    // per-match status lives in the stored result payload
+    let status = 'unknown';
+    try { status = JSON.parse(row.result)?.gateStatus ?? 'unknown'; } catch { /* malformed payload counts as unknown, never as pass */ }
+    if (status === 'pass') gateCounts.pass += 1;
+    else if (status === 'fail') gateCounts.fail += 1;
+    else gateCounts.unknown += 1;
   }
 
   // scores computed against an older JD revision are stale — the cockpit
