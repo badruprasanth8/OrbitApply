@@ -142,29 +142,79 @@ async function extractPdfText(bytes) {
           x: item.transform?.[4] ?? 0,
           y: Math.round(item.transform?.[5] ?? 0),
           w: item.width ?? 0,
+          h: Math.abs(item.height || item.transform?.[3] || 0),
         });
       }
-      items.sort((a, b) => (Math.abs(b.y - a.y) > 2 ? b.y - a.y : a.x - b.x));
-      const pageLines = [];
-      let line = '';
-      let lastY = null;
-      let lastEndX = null;
-      for (const it of items) {
-        const newRow = lastY !== null && Math.abs(it.y - lastY) > 2;
-        // a jump backward in x, or a forward gap far wider than a space,
-        // means this item starts a different column — never merge across it
-        const columnBreak = !newRow && lastEndX !== null && (it.x < lastEndX - 8 || it.x - lastEndX > 30);
-        if (newRow || columnBreak) {
-          if (line.trim()) pageLines.push(line.trimEnd());
-          line = '';
-        } else if (line && it.str && !line.endsWith(' ') && !it.str.startsWith(' ')) {
-          if (!/[\s\-–—(/]$/.test(line) && !/^\s/.test(it.str)) line += ' ';
+      // true column segmentation: row-order reconstruction still interleaves a
+      // sidebar into the main text line-by-line (the sidebar shares y rows with
+      // the content column), shredding paragraphs and burying the candidate
+      // name under section headers. detect a vertical whitespace band no text
+      // crosses; when one exists, emit each column as a contiguous block so
+      // multi-line paragraphs survive intact.
+      const joinItems = (list) => {
+        list.sort((a, b) => (Math.abs(b.y - a.y) > 2 ? b.y - a.y : a.x - b.x));
+        const out = [];
+        let line = '';
+        let lastY = null;
+        let lastEndX = null;
+        for (const it of list) {
+          const newRow = lastY !== null && Math.abs(it.y - lastY) > 2;
+          const columnBreak = !newRow && lastEndX !== null && (it.x < lastEndX - 8 || it.x - lastEndX > 30);
+          if (newRow || columnBreak) {
+            if (line.trim()) out.push(line.trimEnd());
+            line = '';
+          } else if (line && it.str && !line.endsWith(' ') && !it.str.startsWith(' ')) {
+            if (!/[\s\-–—(/]$/.test(line) && !/^\s/.test(it.str)) line += ' ';
+          }
+          line += it.str;
+          lastY = it.y;
+          lastEndX = it.x + it.w;
         }
-        line += it.str;
-        lastY = it.y;
-        lastEndX = it.x + it.w;
+        if (line.trim()) out.push(line.trimEnd());
+        return out;
+      };
+
+      const pageWidth = Math.max(...items.map((it) => it.x + it.w), 1);
+      const minX = Math.min(...items.map((it) => it.x));
+      // scan candidate gutter positions across the central band of the page;
+      // a true column gutter is crossed by zero (or almost zero) text items
+      let bestGutter = null;
+      for (let gx = minX + pageWidth * 0.15; gx < pageWidth * 0.85; gx += 4) {
+        const width = 10;
+        const crossers = items.filter((it) => it.x < gx + width - 2 && it.x + it.w > gx + 2).length;
+        if (crossers === 0) {
+          const left = items.filter((it) => it.x + it.w / 2 < gx);
+          const right = items.filter((it) => it.x + it.w / 2 >= gx);
+          if (left.length >= 5 && right.length >= 5) {
+            bestGutter = { x: gx, left, right };
+            break;
+          }
+        }
       }
-      if (line.trim()) pageLines.push(line.trimEnd());
+
+      let pageLines;
+      if (bestGutter) {
+        const widthOf = (list) => Math.max(...list.map((it) => it.x + it.w)) - Math.min(...list.map((it) => it.x));
+        const columns = [bestGutter.left, bestGutter.right];
+        // a narrow sidebar (contact details, dates, skills) is a real column;
+        // a few stray indented items are not. require genuine narrowness.
+        const widths = columns.map(widthOf);
+        const narrowIdx = widths[0] < widths[1] ? 0 : 1;
+        const isRealSidebar = widths[narrowIdx] < widths[1 - narrowIdx] * 0.6;
+        if (isRealSidebar) {
+          // emit the wider content column first — the candidate name and
+          // experience live there; the sidebar (headers, contacts) follows.
+          // without this, an all-caps section header like SUMMARY is the
+          // first text the parser sees and small models adopt it as the name.
+          const maxFont = (list) => Math.max(...list.map((it) => it.h), 0);
+          const ordered = columns.sort((a, b) => maxFont(b) - maxFont(a));
+          pageLines = ordered.flatMap((col) => [...joinItems(col), '']);
+        } else {
+          pageLines = joinItems(items);
+        }
+      } else {
+        pageLines = joinItems(items);
+      }
       lines.push(...pageLines, '');
     }
   } finally {
