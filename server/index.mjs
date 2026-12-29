@@ -1102,6 +1102,17 @@ export function createApp() {
       };
     });
     const ranked = rankJobsForUser(normalizedJobs, body).slice(0, 60);
+    // activity depth: scan completion is a high-signal event the notification
+    // bell should show — the feed was extension-only, so server-side scans
+    // were invisible (testing-agent finding, dec-30). throttled so a user
+    // hammering rescan doesn't drown the feed.
+    try {
+      const { logActivityEvent } = await import('./services/activityEvents.mjs');
+      logActivityEvent('scan_completed', {
+        detail: `${ranked.length} matches from ${sourcesScanned.length} sources${body.targetRoles?.length ? ` — ${body.targetRoles.slice(0, 2).join(', ')}` : ''}`,
+        throttleMs: 60_000,
+      });
+    } catch { /* activity logging must never break scanning */ }
     res.json({
       ok: true,
       jobs: ranked,
@@ -2207,6 +2218,14 @@ export function createApp() {
             ],
           },
         });
+        try {
+          const { logActivityEvent } = await import('./services/activityEvents.mjs');
+          const name = result.profile?.fullName || 'your document';
+          logActivityEvent('extraction_completed', {
+            detail: `profile extracted from ${name}${result.profile?.experience?.length ? ` — ${result.profile.experience.length} roles, ${(result.profile.skills || []).length} skills` : ''}`,
+            throttleMs: 30_000,
+          });
+        } catch { /* activity logging must never break extraction */ }
       } catch (err) {
         extractionJobs.set(id, { status: 'error', error: String(err?.message ?? err).slice(0, 200), createdAt: Date.now() });
       }
