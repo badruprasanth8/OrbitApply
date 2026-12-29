@@ -560,10 +560,32 @@ function rankJobsForUser(jobs, body) {
         in: ['in', 'india', 'bharat'],
         ae: ['ae', 'uae', 'emirates'],
         uae: ['ae', 'uae', 'emirates'],
+        ca: ['ca', 'canada'],
+        sg: ['sg', 'singapore'],
+        au: ['au', 'australia'],
+        de: ['de', 'germany', 'deutschland'],
+        fr: ['fr', 'france'],
+        nl: ['nl', 'netherlands', 'holland'],
+        ie: ['ie', 'ireland'],
+        jp: ['jp', 'japan'],
+        br: ['br', 'brazil', 'brasil'],
+        ca2: ['ca', 'canada'],
       };
       const rawUserText = [body.country ?? '', ...(body.preferredLocations ?? [])]
         .join(' ')
         .toLowerCase();
+      // trailing comma-suffix iso codes in free text are country-position
+      // evidence ('london, uk') — users write locations that way constantly.
+      // residual ambiguity: us-city postal codes share the shape ('fort
+      // wayne, in') — accepted, since silent job loss for the common case
+      // is worse than a few extra listings in the rare one.
+      // us-state collisions: 'in'/'ca'/'de' are indiana/california/delaware
+      // in us addresses as often as they are india/canada/germany — trailing
+      // suffix evidence for those codes is meaningless and must be ignored.
+      const US_STATE_ISO_COLLISIONS = new Set(['in', 'ca', 'de']);
+      const trailingIso = (body.preferredLocations ?? [])
+        .map((loc) => String(loc).toLowerCase().match(/,\s*([a-z]{2})\s*$/)?.[1])
+        .filter((code) => code && !US_STATE_ISO_COLLISIONS.has(code));
       // word-boundary matching against the ORIGINAL text — three failure
       // modes in the naive version, all verified by devin-review: substring
       // matching finds 'ae' inside 'israel' and 'us' inside 'austin';
@@ -571,19 +593,21 @@ function rankJobsForUser(jobs, body) {
       // states'; and free-text locations carry postal collisions ('fort
       // wayne, in' is indiana, not india — iso expansion only applies to
       // the controlled country field, never to free-text locations).
+      const isoEvidence = [String(body.country ?? '').trim().toLowerCase(), ...trailingIso];
       const expandedText = [
         rawUserText,
-        ...(countryAliases[String(body.country ?? '').trim().toLowerCase()] ?? []),
+        ...isoEvidence.flatMap((code) => countryAliases[code] ?? []),
       ].join(' ');
-      // bare two-letter tokens never match on the user side: 'in' appears in
-      // 'fort wayne, in' (indiana), 'us' in free text. the country-field
-      // expansion already added the long forms for genuine residents, so
-      // dropping the short forms loses nothing and kills the postal
-      // collision class entirely.
-      const tokens = (countryAliases[restrictedTo] ?? [restrictedTo]).filter((t) => t.length > 2);
-      const userInMarket = tokens.length > 0 && tokens.some((t) =>
-        new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}\\b`).test(expandedText)
-      );
+      // matching: long-form tokens use word-boundary regex against the
+      // expanded text; bare two-letter tokens match ONLY against the iso
+      // evidence (country field or trailing comma-suffix), never free text —
+      // kills the substring class ('israel' contains 'ae') and the worst of
+      // the postal collisions while 'london, uk' still matches uk-only.
+      const tokens = countryAliases[restrictedTo] ?? [restrictedTo];
+      const userInMarket = tokens.some((t) => {
+        if (t.length <= 2) return isoEvidence.includes(t) || isoEvidence.some((code) => (countryAliases[code] ?? []).includes(t));
+        return new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}\\b`).test(expandedText);
+      });
       // hard exclusion, not a penalty: a job the user legally cannot take is
       // not a worse match, it is no match at all — verified live that even
       // -40 left strong skill/title matches ranked positive (9 restricted
