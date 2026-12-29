@@ -123,7 +123,14 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
       max_tokens: maxTokens ?? provider.maxTokens,
       ...(temperature != null ? { temperature } : {}),
       ...(req.model ? { model: req.model } : {}),
-      ...(jsonMode ? { response_format: { type: 'json_object' }, format: 'json' } : {}),
+      // jsonMode format enforcement is cloud-provider-safe but breaks small
+      // local models: verified on ollama qwen2.5:0.5b — format=json constrained
+      // decoding derails the model into repetition loops (skills repeated until
+      // max_tokens, finish_reason 'length', truncated invalid json every time;
+      // the identical call without format enforcement returns complete valid
+      // json in a sixth of the tokens). local extraction relies on prompt
+      // instructions plus the parse-and-corrective-retry path instead.
+      ...(jsonMode && provider.id !== 'local_model_server' ? { response_format: { type: 'json_object' }, format: 'json' } : {}),
     };
   }
   const usesLocalSlot = provider.id === 'local_model_server';
