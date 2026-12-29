@@ -80,6 +80,20 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
       if (body?.code) code = String(body.code);
       if (body?.error) message = String(body.error);
     } catch { /* non-json error body */ }
+    // a 401 means the session is gone — in hosted mode that is now a normal
+    // daily event (12h inactivity expiry). dumping the user into a maze of
+    // failing toasts would punish them for a security feature working as
+    // designed; send them to sign in again instead. guarded so genuinely
+    // local/desktop sessions — where no login page exists — never see a
+    // broken redirect.
+    if (
+      res.status === 401 &&
+      typeof window !== 'undefined' &&
+      window.location.hostname.endsWith('resume-scan.com') &&
+      !window.location.pathname.startsWith('/login')
+    ) {
+      window.location.href = '/login';
+    }
     throw new ApiError(res.status, code, message);
   }
   return (await res.json()) as T;
