@@ -407,6 +407,18 @@ export function ProfileStage({
           </select>
         </div>
         <div>
+          <label className={labelCls}>Minimum salary — annual, in your currency. Jobs below this score lower.</label>
+          <input
+            className={inputCls}
+            data-testid="min-salary-input"
+            type="number"
+            min={0}
+            value={profile.minSalary ?? ''}
+            onChange={(e) => set({ minSalary: e.target.value === '' ? undefined : Math.max(0, Number(e.target.value) || 0) })}
+            placeholder="e.g. 1200000 for ₹12L"
+          />
+        </div>
+        <div>
           <label className={labelCls}>Language — stored for upcoming localized UI + parsing</label>
           <select className={inputCls} data-testid="language-select" value={profile.language ?? ''} onChange={(e) => set({ language: e.target.value })}>
             <option value="">English (current UI)</option>
