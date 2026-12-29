@@ -416,6 +416,43 @@ async function scanJobicy(targetRoles) {
   );
 }
 
+async function scanRemoteOk(targetRoles) {
+  // zero-key json api with real asia-remote and worldwide inventory — the
+  // western boards (arbeitnow eu, remotive us) structurally underserve
+  // india-eligible scanning, verified in production: 0 of 300 arbeitnow and
+  // 0 of 10 remotive hr results india-eligible. remoteok's api terms require
+  // a follow link back and source mention — both satisfied by design: every
+  // job url is its remoteok page and the ui renders the source column.
+  const data = await fetchJson('https://remoteok.com/api');
+  const rows = (Array.isArray(data) ? data : []).filter((j) => j && typeof j === 'object' && j.position);
+  const roles = (targetRoles ?? []).map((r) => String(r).toLowerCase()).filter(Boolean);
+  const relevant = roles.length === 0
+    ? rows
+    : rows.filter((j) => {
+        const hay = `${j.position ?? ''} ${(j.tags ?? []).join(' ')}`.toLowerCase();
+        return roles.some((r) => r.split(/\s+/).some((tok) => tok.length > 2 && hay.includes(tok)));
+      });
+  return relevant.slice(0, 25).map((j) =>
+    normalizeJob(
+      {
+        id: `remoteok-${j.id ?? j.slug ?? j.position}`,
+        title: j.position,
+        company: j.company,
+        location: j.location || 'Worldwide',
+        remote: true,
+        url: j.url ?? (j.slug ? `https://remoteok.com/remote-jobs/${j.slug}` : undefined),
+        postedAt: j.date ?? (Number.isFinite(j.last_updated) ? new Date(j.last_updated * 1000).toISOString() : undefined),
+        description: j.description,
+        tags: j.tags ?? [],
+        salaryMin: j.salary_min > 0 ? Math.round(j.salary_min) : undefined,
+        salaryMax: j.salary_max > 0 ? Math.round(j.salary_max) : undefined,
+        salaryCurrency: 'USD',
+      },
+      'RemoteOK'
+    )
+  );
+}
+
 function normalizedFactText(value) {
   return String(value ?? '')
     .normalize('NFKD')
@@ -940,6 +977,7 @@ export function createApp() {
       { name: 'Remotive', fn: scanRemotive },
       { name: 'Arbeitnow', fn: scanArbeitnow },
       { name: 'Jobicy', fn: scanJobicy },
+      { name: 'RemoteOK', fn: scanRemoteOk },
       ...(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY
         ? [{ name: 'Adzuna', fn: (roles) => scanAdzuna(roles, scanCountry) }]
         : []),
