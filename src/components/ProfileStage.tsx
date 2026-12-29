@@ -364,7 +364,7 @@ export function ProfileStage({
         onChange={(patch) => set(patch)}
         notify={notify}
       />
-      <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
         <div>
           <label className={labelCls}>Full name</label>
           <input className={inputCls} value={profile.fullName} onChange={(e) => set({ fullName: e.target.value })} placeholder="Jane Doe" />
@@ -470,7 +470,7 @@ export function ProfileStage({
         )}
       </div>
       {(profile.phone || profile.portfolioUrl || profile.githubUrl || profile.linkedInUrl) && (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
           {!!profile.linkedInUrl && (
             <div>
               <label className={labelCls}>LinkedIn URL</label>
@@ -677,9 +677,9 @@ export function ProfileStage({
   const scanCtaState = scanning ? 'scanning' : hasMarketResults ? 'results' : analysis.readyToScan ? 'ready' : 'disabled';
 
   return (
-    <div className="flex items-start gap-5 w-full pb-8">
+    <div className="flex flex-col md:flex-row md:items-start gap-5 w-full pb-8">
       {/* Left editor column — 44% */}
-      <div className="w-[44%] min-w-[430px] shrink-0 space-y-3">
+      <div className="w-full md:w-[44%] md:min-w-[430px] shrink-0 space-y-3">
 
         <div className="flex flex-wrap items-center gap-2">
           <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium ${analysis.readyToScan ? 'bg-[#ECFDF5] text-[#10B981]' : 'bg-[#FFFBEB] text-[#D97706]'}`}>

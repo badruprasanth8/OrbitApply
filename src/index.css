@@ -247,7 +247,7 @@ h1, h2, h3, .font-display {
 .rs-mobile-banner {
   display: none;
   position: fixed;
-  bottom: 0;
+  bottom: 52px;
   left: 0;
   right: 0;
   z-index: 9999;

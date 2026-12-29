@@ -70,7 +70,7 @@ export function ContactAnswersCard({
           )}
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="flex flex-col sm:grid sm:grid-cols-2 gap-4">
           {field(Mail, 'Application email', ext.email ?? '', 'email', 'you@gmail.com', 'Verification codes from employers arrive here.')}
           {field(Phone, 'Phone (with country code)', ext.phone ?? '', 'phone', '+91 98765 43210')}
           {field(MapPin, 'Current location', ext.location ?? '', 'location', 'Bengaluru, Karnataka, India')}

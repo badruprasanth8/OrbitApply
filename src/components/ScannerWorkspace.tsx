@@ -965,21 +965,21 @@ export function ScannerWorkspace({
         ];
         return (
           <div className="h-full flex flex-col max-w-[1400px] mx-auto pb-4" data-testid="profiles-hub">
-            <div className="flex items-center gap-1 mb-4 border-b border-[#E2E8F0]" data-testid="profiles-hub-tabs">
+            <div className="flex items-center gap-1 mb-4 border-b border-[#E2E8F0] overflow-x-auto" data-testid="profiles-hub-tabs">
               {hubTabs.map((tab) => (
                 <button
                   key={tab.id}
                   data-testid={`profiles-tab-${tab.id}`}
                   onClick={() => setProfilesHubTab(tab.id)}
-                  className={`px-4 py-2.5 text-[13px] font-medium border-b-2 -mb-px transition-colors ${profilesHubTab === tab.id ? 'border-[#0052CC] text-[#0052CC]' : 'border-transparent text-[#64748B] hover:text-[#0F172A]'}`}
+                  className={`shrink-0 px-4 py-2.5 text-[13px] font-medium border-b-2 -mb-px transition-colors whitespace-nowrap ${profilesHubTab === tab.id ? 'border-[#0052CC] text-[#0052CC]' : 'border-transparent text-[#64748B] hover:text-[#0F172A]'}`}
                 >
                   {tab.label}
                 </button>
               ))}
-              <div className="flex-1" />
+              <div className="flex-1 min-w-2" />
               <button
                 onClick={() => onModeChange('status')}
-                className="px-3 py-1.5 rounded-md border border-[#E2E8F0] text-xs font-medium text-[#334155] hover:bg-[#F1F5F9] mb-1"
+                className="shrink-0 px-3 py-1.5 rounded-md border border-[#E2E8F0] text-xs font-medium text-[#334155] hover:bg-[#F1F5F9] mb-1 whitespace-nowrap"
               >
                 Back to Overview
               </button>
@@ -1141,7 +1141,7 @@ export function ScannerWorkspace({
           {/* Custom Import Jobs from ChatGPT / Gemini — always accessible in Market, scan or no scan */}
           {!scanning && (
             <div className="space-y-3">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   data-testid="hbs-import-toggle"
                   onClick={() => setHbsOpen((v) => !v)}
@@ -1149,7 +1149,7 @@ export function ScannerWorkspace({
                 >
                   Import Jobs from ChatGPT / Gemini
                 </button>
-                <span className="text-[10px] font-mono text-[#475569]">paste a Google AI / Gemini / ChatGPT-generated job list — strict-validated before import</span>
+                <span className="text-[10px] font-mono text-[#475569] min-w-[200px] flex-1">paste a Google AI / Gemini / ChatGPT-generated job list — strict-validated before import</span>
               </div>
 
               {hbsOpen && (

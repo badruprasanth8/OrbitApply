@@ -196,7 +196,7 @@ export function AccountsWorkspace({
             {/* Metadata editor */}
             <div className="surface-card p-5">
               <h3 className="font-display text-sm font-semibold text-[#0F172A] mb-4">Account Details</h3>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1">EMAIL ADDRESS</label>
                   <input
