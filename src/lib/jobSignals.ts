@@ -24,7 +24,10 @@ export type JobSignals = {
 
 export const GHOST_AGE_DAYS = 45;
 export const GHOST_REPOST_COUNT = 3;
-export const LOW_FIT_THRESHOLD = 75;
+// 75 labeled a 72% match with every required skill verified as "Low Fit — Skip
+// Recommended" (caught in the v1.1.18 user sweep) — match scores in this system
+// cluster high, so the skip line must sit well below the strong-match band
+export const LOW_FIT_THRESHOLD = 50;
 
 function daysSince(iso: string | null | undefined, now: Date): number | null {
   if (!iso) return null;
