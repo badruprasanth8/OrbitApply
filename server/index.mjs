@@ -56,25 +56,19 @@ import {
   getStoreKind,
 } from './state/store.mjs';
 import { registerHiringRoutes } from './hiring/routes.mjs';
+import { rankJobsForUser } from './jobs/ranking.mjs';
+import { registerVaultRoutes } from './routes/vault.mjs';
+import { registerPurgeRoutes } from './routes/purge.mjs';
+import { registerTempEmailRoutes } from './routes/tempEmail.mjs';
+import { registerExportRoutes } from './routes/export.mjs';
+import { persistApplication, registerApplicationRoutes } from './routes/applications.mjs';
+import { registerQaMemoryRoutes } from './routes/qaMemory.mjs';
+import { registerSkillsRoutes } from './routes/skills.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = process.env.ORBIT_DATA_DIR ? path.resolve(process.env.ORBIT_DATA_DIR) : path.join(__dirname, '..', 'data');
 const STATE_FILE = path.join(DATA_DIR, 'workspace-state.json');
 
-const SKILL_DICTIONARY = [
-  'javascript', 'typescript', 'react', 'react native', 'vue', 'angular', 'svelte', 'next.js', 'node.js', 'node',
-  'express', 'python', 'django', 'flask', 'fastapi', 'java', 'spring', 'kotlin', 'swift', 'go', 'golang', 'rust',
-  'c++', 'c#', '.net', 'php', 'laravel', 'ruby', 'rails', 'sql', 'postgresql', 'mysql', 'mongodb', 'redis',
-  'elasticsearch', 'graphql', 'rest', 'aws', 'azure', 'gcp', 'google cloud', 'docker', 'kubernetes', 'terraform',
-  'ci/cd', 'jenkins', 'git', 'linux', 'machine learning', 'ml', 'ai', 'deep learning', 'nlp', 'pytorch',
-  'tensorflow', 'pandas', 'data analysis', 'data engineering', 'spark', 'kafka', 'airflow', 'dbt', 'tableau',
-  'power bi', 'excel', 'figma', 'sketch', 'ui/ux', 'ux', 'product management', 'agile', 'scrum', 'jira',
-  'seo', 'sem', 'marketing', 'content marketing', 'copywriting', 'salesforce', 'hubspot', 'devops', 'sre',
-  'security', 'penetration testing', 'blockchain', 'solidity', 'web3', 'rust', 'microservices', 'serverless',
-  'tailwind', 'css', 'html', 'sass', 'redux', 'webpack', 'vite', 'testing', 'jest', 'cypress', 'playwright',
-  'electron', 'webassembly', 'wasm', 'three.js', 'leadership', 'communication', 'mentoring', 'recruiting',
-  'accounting', 'finance', 'fp&a', 'analytics', 'statistics', 'r', 'matlab', 'scala', 'haskell', 'elixir',
-];
 
 function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -104,94 +98,9 @@ import { defaultState, loadState, saveState } from './state/workspace.mjs';
 
 import { extractSkills, estimateSalary, parseSalaryText, formatSalary, detectSalaryCurrency, convertSalary, normalizeJob } from './jobs/normalize.mjs';
 import { scanRemotive, scanAdzuna, scanArbeitnow, scanJobicy, scanRemoteOk } from './jobs/adapters.mjs';
-function normalizedFactText(value) {
-  return String(value ?? '')
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, ' ')
-    .trim();
-}
-
-function factTokens(value) {
-  const normalized = normalizedFactText(value);
-  return normalized ? normalized.split(/\s+/).filter((token) => token.length >= 2) : [];
-}
-
-function factAppearsInSource(value, sourceText) {
-  if (!String(value ?? '').trim()) return true;
-  const tokens = factTokens(value);
-  if (tokens.length === 0) return true;
-  const sourceTokens = new Set(factTokens(sourceText));
-  return tokens.every((token) => sourceTokens.has(token));
-}
-
-// Small local models sometimes emit plausible-but-invented contact links. The
-// API contract says extraction may only structure supplied facts, so every
-// model-authored scalar/list item must be token-grounded in the input text.
-function guardExtractedProfileFacts(profile, sourceText) {
-  const dropped = [];
-  const scalar = (key) => {
-    const value = String(profile[key] ?? '');
-    if (value && !factAppearsInSource(value, sourceText)) {
-      dropped.push(key);
-      return '';
-    }
-    return value;
-  };
-  const grounded = {
-    ...profile,
-    fullName: scalar('fullName'),
-    headline: scalar('headline'),
-    summary: scalar('summary'),
-    email: scalar('email'),
-    phone: scalar('phone'),
-    location: scalar('location'),
-    linkedInUrl: scalar('linkedInUrl'),
-    education: scalar('education'),
-    skills: (profile.skills ?? []).filter((skill) => {
-      const keep = factAppearsInSource(skill, sourceText);
-      if (!keep) dropped.push(`skills:${skill}`);
-      return keep;
-    }),
-    experience: (profile.experience ?? []).map((entry, index) => ({
-      role: factAppearsInSource(entry.role, sourceText) ? entry.role : (dropped.push(`experience.${index}.role`), ''),
-      company: factAppearsInSource(entry.company, sourceText) ? entry.company : (dropped.push(`experience.${index}.company`), ''),
-      duration: factAppearsInSource(entry.duration, sourceText) ? entry.duration : (dropped.push(`experience.${index}.duration`), ''),
-      highlights: (entry.highlights ?? []).filter((highlight) => {
-        const keep = factAppearsInSource(highlight, sourceText);
-        if (!keep) dropped.push(`experience.${index}.highlights`);
-        return keep;
-      }),
-    })),
-  };
-  return { profile: grounded, dropped };
-}
-
-import { rankJobsForUser } from './jobs/ranking.mjs';
-import { registerVaultRoutes } from './routes/vault.mjs';
-import { registerPurgeRoutes } from './routes/purge.mjs';
-import { registerTempEmailRoutes } from './routes/tempEmail.mjs';
-import { registerExportRoutes } from './routes/export.mjs';
-import { persistApplication, registerApplicationRoutes } from './routes/applications.mjs';
-import { registerQaMemoryRoutes } from './routes/qaMemory.mjs';
-import { registerSkillsRoutes } from './routes/skills.mjs';
-
-// ---- deterministic experience spine -------------------------------------
-// small hosted models merge distinct employers into one experience object;
-// no downstream logic can recover roles the model never separated. the spine
-// segments the text at date-range anchors deterministically and acts as the
-// authoritative role structure — llm output enriches it, never defines it.
-// conservative by design: rescue fires only when the spine is strictly
-// richer than the model output and every segment has a plausible header.
-// multilingual month stems + present-markers: the spine anchors on date
-// ranges, and resumes written in the user's own language carry their own
-// month names — verified on a german resume (märz/oktober/heute) that the
-// english-only regex matched nothing, the spine found zero anchors, and the
-// un-rescued model output leaked education into experience. stems cover
-// en/de/fr/es/pt/nl; the i flag + loose suffix keep it best-effort.
 import { segmentExperienceSpine, reconcileExperienceSpine } from './extraction/spine.mjs';
 export { segmentExperienceSpine, reconcileExperienceSpine };
+import { guardExtractedProfileFacts } from './extraction/factGuard.mjs';
 
 
 

@@ -2,6 +2,21 @@
 // conversion, job normalization — moved verbatim from server/index.mjs as
 // part of the file-size decomposition (#160). pure move, zero behavior change.
 
+const SKILL_DICTIONARY = [
+  'javascript', 'typescript', 'react', 'react native', 'vue', 'angular', 'svelte', 'next.js', 'node.js', 'node',
+  'express', 'python', 'django', 'flask', 'fastapi', 'java', 'spring', 'kotlin', 'swift', 'go', 'golang', 'rust',
+  'c++', 'c#', '.net', 'php', 'laravel', 'ruby', 'rails', 'sql', 'postgresql', 'mysql', 'mongodb', 'redis',
+  'elasticsearch', 'graphql', 'rest', 'aws', 'azure', 'gcp', 'google cloud', 'docker', 'kubernetes', 'terraform',
+  'ci/cd', 'jenkins', 'git', 'linux', 'machine learning', 'ml', 'ai', 'deep learning', 'nlp', 'pytorch',
+  'tensorflow', 'pandas', 'data analysis', 'data engineering', 'spark', 'kafka', 'airflow', 'dbt', 'tableau',
+  'power bi', 'excel', 'figma', 'sketch', 'ui/ux', 'ux', 'product management', 'agile', 'scrum', 'jira',
+  'seo', 'sem', 'marketing', 'content marketing', 'copywriting', 'salesforce', 'hubspot', 'devops', 'sre',
+  'security', 'penetration testing', 'blockchain', 'solidity', 'web3', 'rust', 'microservices', 'serverless',
+  'tailwind', 'css', 'html', 'sass', 'redux', 'webpack', 'vite', 'testing', 'jest', 'cypress', 'playwright',
+  'electron', 'webassembly', 'wasm', 'three.js', 'leadership', 'communication', 'mentoring', 'recruiting',
+  'accounting', 'finance', 'fp&a', 'analytics', 'statistics', 'r', 'matlab', 'scala', 'haskell', 'elixir',
+];
+
 export function extractSkills(text) {
   const lower = ` ${text.toLowerCase()} `;
   const found = new Set();
