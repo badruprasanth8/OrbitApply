@@ -301,7 +301,8 @@ export function computeFunnelMetrics(
   overrides: Record<string, string> = {},
   atsBefore?: number,
   atsAfter?: number,
-  now: number = Date.now()
+  now: number = Date.now(),
+  funnelApplied?: number
 ): FunnelMetrics {
   const byStatus: Record<AnalyticsStatus, number> = { applied: 0, awaiting: 0, interviewing: 0, failed: 0 };
   let appliedToday = 0;
@@ -313,12 +314,17 @@ export function computeFunnelMetrics(
   }
   const applied = byStatus.applied;
   const total = applications.length;
+  // the funnel's apply-stage count is scan-scoped when the caller passes it:
+  // applications from older scans or manual entries must not inflate a ratio
+  // whose denominator is the current corpus — that is how the funnel printed
+  // impossible math (62 matched > 60 scanned) in production validation.
+  const funnelAppliedCount = funnelApplied ?? applied;
   return {
     scanned: scannedCount,
     matched: matchedCount,
     applied,
     scanToMatchRatio: scannedCount > 0 ? Math.min(100, Math.round((matchedCount / scannedCount) * 100)) : 0,
-    matchToApplyRatio: matchedCount > 0 ? Math.min(100, Math.round((applied / matchedCount) * 100)) : 0,
+    matchToApplyRatio: matchedCount > 0 ? Math.min(100, Math.round((funnelAppliedCount / matchedCount) * 100)) : 0,
     interviewRatio: total > 0 ? Math.round((byStatus.interviewing / total) * 100) : 0,
     avgAtsLift: atsBefore != null && atsAfter != null ? Math.round((atsAfter - atsBefore) * 10) / 10 : null,
     byStatus,

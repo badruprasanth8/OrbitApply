@@ -211,11 +211,18 @@ export function AnalyticsDashboard({
   // sweep). applications whose job entry is gone (or never existed — manual
   // entries) still count once via the application itself.
   const appliedJobIds = new Set(applications.map((a) => a.jobId));
-  const inFlight = jobs.filter((j) => j.status !== 'applied' && j.status !== 'skipped' && !appliedJobIds.has(j.id)).length;
-  const matchedCount = inFlight + applications.length;
+  // scan-scoped funnel: "matched" means the corpus jobs that clear the
+  // product's own action tier (score ≥ 50 — the mid/high bands the match
+  // distribution card renders) and haven't been acted on, plus corpus
+  // applications. counting every corpus job as in-flight — regardless of fit —
+  // printed impossible math (62 matched > 60 scanned) in production.
+  const corpusIds = new Set(jobs.map((j) => j.id));
+  const corpusApplied = applications.filter((a) => corpusIds.has(a.jobId)).length;
+  const inFlight = jobs.filter((j) => (j.matchScore ?? 0) >= 50 && j.status !== 'applied' && j.status !== 'skipped' && !appliedJobIds.has(j.id)).length;
+  const matchedCount = inFlight + corpusApplied;
   const metrics = useMemo(
-    () => computeFunnelMetrics(scannedCount || jobs.length, matchedCount, applications, overrides, atsBefore, atsAfter),
-    [scannedCount, jobs.length, matchedCount, applications, overrides, atsBefore, atsAfter]
+    () => computeFunnelMetrics(scannedCount || jobs.length, matchedCount, applications, overrides, atsBefore, atsAfter, undefined, corpusApplied),
+    [scannedCount, jobs.length, matchedCount, applications, overrides, atsBefore, atsAfter, corpusApplied]
   );
 
   const activeLanes = lanes.filter((l) => l.status !== 'idle');
