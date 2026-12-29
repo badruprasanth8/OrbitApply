@@ -549,11 +549,27 @@ function rankJobsForUser(jobs, body) {
     const restriction = jobPlace.match(/\b([a-z]{2,10})\s*only\b/);
     if (restriction) {
       const restrictedTo = restriction[1];
-      const userMarket = [body.country ?? '', ...(body.preferredLocations ?? [])]
+      // iso-expansion on BOTH sides: the profile stores iso codes ('GB',
+      // 'IN', 'AE') but restriction text says 'uk only'/'india only' —
+      // unidirectional matching dropped eligible local jobs for exactly the
+      // users the feature exists for (devin-review, dec-30).
+      const countryAliases = {
+        us: ['us', 'usa', 'united states', 'america'],
+        gb: ['uk', 'gb', 'united kingdom', 'britain', 'england'],
+        uk: ['uk', 'gb', 'united kingdom', 'britain', 'england'],
+        in: ['in', 'india', 'bharat'],
+        ae: ['ae', 'uae', 'emirates'],
+        uae: ['ae', 'uae', 'emirates'],
+      };
+      const rawUserBits = [body.country ?? '', ...(body.preferredLocations ?? [])]
         .join(' ')
         .toLowerCase();
-      const aliases = { us: ['us', 'usa', 'united states', 'america'], uk: ['uk', 'united kingdom', 'britain', 'england'], uae: ['uae', 'emirates'] };
-      const tokens = aliases[restrictedTo] ?? [restrictedTo];
+      const expanded = new Set(rawUserBits.split(/[\s,\/]+/).filter(Boolean));
+      for (const bit of [...expanded]) {
+        for (const alias of (countryAliases[bit] ?? [])) expanded.add(alias);
+      }
+      const userMarket = [...expanded].join(' ');
+      const tokens = countryAliases[restrictedTo] ?? [restrictedTo];
       const userInMarket = tokens.some((t) => userMarket.includes(t));
       // hard exclusion, not a penalty: a job the user legally cannot take is
       // not a worse match, it is no match at all — verified live that even
