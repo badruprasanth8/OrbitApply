@@ -154,15 +154,9 @@ function csvDocument(headers, rows) {
   return [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
 }
 
-function redactContacts(text) {
-  let value = String(text ?? '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted]');
-  const phones = [...value.matchAll(/\+?\d[\d\s().-]{8,16}\d/g)].filter((match) => {
-    const digits = match[0].replace(/\D/g, '');
-    return digits.length >= 10 && digits.length <= 15;
-  }).map((match) => match[0]);
-  for (const phone of phones) value = value.replace(phone, '[redacted]');
-  return value;
-}
+import { redactContactsText } from './redact.mjs';
+
+const redactContacts = redactContactsText;
 
 export function candidateLabel(id) {
   return `Candidate ${String(id).replace(/^cand_/, '').slice(0, 8)}`;

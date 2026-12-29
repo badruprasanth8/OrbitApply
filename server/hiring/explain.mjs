@@ -7,6 +7,7 @@
 // or any LLM failure — degrades honestly to a rule-based explanation that
 // states exactly what the matcher found, never an improvisation.
 import { chatCompletion } from '../ai/llmClient.mjs';
+import { redactPhones } from './redact.mjs';
 
 const digitTokens = (s) => String(s).match(/(?<![A-Za-z0-9])\d+(?:[.,]\d+)*%?(?![A-Za-z0-9])/g) ?? [];
 
@@ -266,22 +267,7 @@ export function redactExplanation(explanation, { displayName } = {}) {
   const scrub = (text) => {
     if (typeof text !== 'string') return text;
     let out = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted]');
-    out = out.replace(/\+?\d[\d\s().-]{6,16}\d/g, (m) => {
-      const digits = m.replace(/\D/g, '');
-      if (digits.length < 8 || digits.length > 15) return m;
-      // dates are not phone numbers — but only semantically valid ones:
-      // a phone grouped 4-2-2 (5550-13-24) is shaped like an ISO date, so
-      // the year must be 19xx/20xx with a real month/day
-      const t = m.trim();
-      if (/^(19|20)\d{2}\s*[-–]\s*(19|20)\d{2}$/.test(t)) return m;
-      if (/^(19|20)\d{2}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/.test(t)) return m;
-      if (/^(0?[1-9]|[12]\d|3[01])\/(0?[1-9]|1[0-2])\/\d{2,4}$/.test(t)) return m;
-      // hyphenated MM-DD-YYYY / DD-MM-YYYY — the trailing group must be a
-      // real year, which keeps 4-digit-suffix phones like 55-50-1324 redacted
-      if (/^(0?[1-9]|1[0-2])-(0?[1-9]|[12]\d|3[01])-(19|20)\d{2}$/.test(t)) return m;
-      if (/^(0?[1-9]|[12]\d|3[01])-(0?[1-9]|1[0-2])-(19|20)\d{2}$/.test(t)) return m;
-      return '[redacted]';
-    });
+    out = redactPhones(out);
     if (displayName) {
       out = out.replace(new RegExp(displayName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), 'the candidate');
       const parts = displayName.split(/\s+/).filter((w) => w.length > 2);
