@@ -6,7 +6,12 @@ export function extractContacts(text) {
   // font spacing artifacts) — emails never contain spaces, so collapsing
   // whitespace adjacent to the at-sign can only repair, never corrupt
   const source = String(text);
-  const EMAIL_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
+  // RFC 5321 bounds: local part max 64 chars, domain max 255. The unbounded
+  // '+' quantifiers were a quadratic-time trap: on any long alphanumeric run
+  // (a large resume text) the engine consumed the whole run at every scan
+  // position — a 500KB upload blocked the event loop for minutes, hanging
+  // the server for every user. Bounded quantifiers make scanning linear.
+  const EMAIL_RE = /(?<![A-Z0-9._%+-])[A-Z0-9._%+-]{1,64}@[A-Z0-9.-]{1,255}\.[A-Z]{2,}(?![A-Z0-9-])/i;
   const PROVIDERS = /^(gmail|yahoo|hotmail|outlook|icloud|proton|protonmail|aol|live|msn|rediffmail)\./i;
   // pdf extraction inserts whitespace around the @ of real addresses — but a
   // global regex repair destroys token boundaries and invents addresses from
@@ -22,11 +27,27 @@ export function extractContacts(text) {
     candidates.push({ at: m.index, value: m[0].toLowerCase(), clean: true });
   }
   for (const m of source.matchAll(/@/g)) {
-    const before = source.slice(0, m.index);
-    const after = source.slice(m.index + 1);
+    // bounded windows: slicing the whole source per at-sign is quadratic on
+    // at-dense adversarial text. An email spans at most 64+1+255 chars, so
+    // 400 each side covers every real address with margin
+    const before = source.slice(Math.max(0, m.index - 400), m.index);
+    const after = source.slice(m.index + 1, m.index + 401);
     if (!/\s$/.test(before) && !/^\s/.test(after)) continue; // intact — already collected
-    const local = before.replace(/\s+$/, '').match(/([A-Z0-9._%+-]+)$/i)?.[1];
-    const domain = after.replace(/^\s+/, '').match(/^([A-Z0-9][A-Z0-9.-]*\.[A-Z]{2,})/i)?.[1];
+    // the lookbehind anchors the local part at a real token boundary: a match
+    // starting mid-token is rejected because the preceding character is an
+    // email character. One gap remains at the window edge itself: if the
+    // candidate starts exactly where the clipped window starts, nothing
+    // precedes it inside the window — but the token may continue beyond what
+    // we can see, and accepting the visible suffix would FABRICATE an address
+    // that exists nowhere in the resume. Reject unless the window genuinely
+    // reaches the start of the document.
+    const windowStart = Math.max(0, m.index - 400);
+    const trimmed = before.replace(/\s+$/, '');
+    const localMatch = trimmed.match(/(?<![A-Z0-9._%+-])([A-Z0-9._%+-]{1,64})$/i);
+    const touchesClippedEdge = localMatch != null && windowStart > 0
+      && trimmed.length - (localMatch[1]?.length ?? 0) === 0;
+    const local = touchesClippedEdge ? null : localMatch?.[1];
+    const domain = after.replace(/^\s+/, '').match(/^([A-Z0-9][A-Z0-9.-]{0,254}\.[A-Z]{2,})(?![A-Z0-9-])/i)?.[1];
     if (!local || !domain) continue;
     const value = `${local}@${domain}`.toLowerCase();
     candidates.push({ at: m.index - local.length, value, clean: false });

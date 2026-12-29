@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
 import { HIRING_SCHEMA_SQL, migrateHiringDb } from './schema.mjs';
-import { matchResume, findEvidence, evaluateGates } from './match.mjs';
+import { matchResume, findEvidence, evaluateGates, evidenceQuote } from './match.mjs';
 import { nameKey, extractContacts, decideIdentity, guessName } from './identity.mjs';
 
 const Database = createRequire(import.meta.url)('better-sqlite3');
@@ -127,5 +127,91 @@ describe('identity', () => {
     // spreading it used to kill the whole matching run
     expect(() => findEvidence('Skills: construction, contractor\nBuilt things', 'Constructor')).not.toThrow();
     expect(() => findEvidence('text', 'toString')).not.toThrow();
+  });
+});
+
+describe('extractContacts adversarial scaling', () => {
+  it('scans long alphanumeric runs in linear time — no regex blowup', () => {
+    // regression: unbounded quantifiers in EMAIL_RE consumed the whole run at
+    // every scan position — a 500KB upload blocked the event loop for minutes
+    const big = 'A'.repeat(200_000);
+    const t0 = Date.now();
+    extractContacts(big);
+    expect(Date.now() - t0).toBeLessThan(2000);
+  });
+
+  it('still extracts emails after bounding', () => {
+    const result = extractContacts('Contact me at priya.sharma@example.com for details');
+    expect(result.email).toBe('priya.sharma@example.com');
+  });
+});
+
+describe('email token boundary correctness', () => {
+  it('rejects over-long local parts instead of accepting a clipped suffix', () => {
+    // 65-char local part: not an email, and extracting its 64-char suffix
+    // would attach the document to a wrong candidate
+    const overlong = 'a'.repeat(65) + '@example.com';
+    expect(extractContacts(`contact ${overlong} here`).email).toBeNull();
+  });
+
+  it('accepts a local part at exactly the RFC 64-char boundary', () => {
+    const exact = 'a'.repeat(64) + '@example.com';
+    expect(extractContacts(`contact ${exact} here`).email).toBe(exact);
+  });
+
+  it('does not clip a domain that continues past the repair window', () => {
+    // padding pushes the domain start beyond 400 chars after the @ — a
+    // clipped suffix-domain is never a real address
+    const padded = 'user@ ' + 'x'.repeat(410) + 'example.com';
+    expect(extractContacts(padded).email).toBeNull();
+  });
+});
+
+describe('evidenceQuote windows', () => {
+  it('centers on the boundary-matched term, not a substring decoy', () => {
+    const line = 'Skills: JavaScript, TypeScript, ' + 'x'.repeat(200) + ' Java, Kotlin, ' + 'y'.repeat(200);
+    const q = evidenceQuote(line, 'Java');
+    // the window must contain the standalone Java occurrence that earned the
+    // match — substring centering landed on 'JavaScript' and omitted it
+    expect(/(^|[^a-zA-Z])Java(,|\s|$)/.test(q.replace(/…/g, ' '))).toBe(true);
+  });
+
+  it('never drops the term when aligning to whitespace', () => {
+    // a long spaceless prefix used to make forward alignment jump past the term
+    const line = 'A'.repeat(200) + ' Python ' + 'B'.repeat(300);
+    expect(evidenceQuote(line, 'Python')).toContain('Python');
+  });
+
+  it('emits only whole tokens at the window edges', () => {
+    // a mid-token clip left email fragments that survived redaction — edges
+    // must align outward so redaction always sees complete shapes
+    const email = 'bob.smith@example.com';
+    const line = 'Z'.repeat(100) + ' ' + email + ' ' + 'W'.repeat(400) + ' Kubernetes ' + 'Q'.repeat(100);
+    const q = evidenceQuote(line, 'Kubernetes', 40);
+    const inner = q.replace(/^…/, '').replace(/…$/, '');
+    if (inner.includes('@')) expect(inner).toContain(email);
+    // no edge may be a fragment of a longer token
+    const first = inner.split(' ')[0];
+    const last = inner.split(' ').at(-1);
+    expect(line.includes(' ' + first + ' ') || line.startsWith(first + ' ')).toBe(true);
+    expect(line.includes(' ' + last + ' ') || line.endsWith(' ' + last)).toBe(true);
+  });
+
+
+  it('never leaks a fragment of a phone split across the window edge', () => {
+    // phones span whitespace-separated digit groups — a fragment under the
+    // 8-digit redaction floor must never survive in the quote
+    const phone = '+91 98450 12345';
+    const line = 'Kubernetes ' + 'x '.repeat(150) + phone + ' backend engineer ' + 'y '.repeat(100);
+    const q = evidenceQuote(line, 'backend', 60);
+    const groups = ['98450', '12345'];
+    const present = groups.filter((g) => q.includes(g));
+    expect(present.length === 0 || q.includes(phone)).toBe(true);
+    // fully inside the window the phone stays whole (redaction handles it)
+    expect(evidenceQuote(line, 'backend', 160)).toContain(phone);
+  });
+
+  it('passes short lines through unchanged', () => {
+    expect(evidenceQuote('short line', 'line')).toBe('short line');
   });
 });
