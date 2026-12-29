@@ -286,6 +286,43 @@ async function scanRemotive(targetRoles) {
   );
 }
 
+async function scanAdzuna(targetRoles, country) {
+  // adzuna operates per-market endpoints with real local inventory — india
+  // included — unlike the remote-first western boards. keys come from env or
+  // the platform config; absent keys mean the scanner is honestly inactive
+  // rather than fabricated.
+  const appId = process.env.ADZUNA_APP_ID || '';
+  const appKey = process.env.ADZUNA_APP_KEY || '';
+  if (!appId || !appKey) return [];
+  const market = /^[a-z]{2}$/i.test(String(country ?? '').trim()) ? String(country).trim().toLowerCase() : 'in';
+  const role = (targetRoles ?? [])[0] ?? '';
+  const params = new URLSearchParams({
+    app_id: appId,
+    app_key: appKey,
+    results_per_page: '30',
+    ...(role ? { what: role } : {}),
+  });
+  const data = await fetchJson(`https://api.adzuna.com/v1/api/jobs/${market}/search/1?${params}`);
+  return (data.results || []).slice(0, 30).map((j) =>
+    normalizeJob(
+      {
+        id: `adzuna-${j.id}`,
+        title: j.title,
+        company: j.company?.display_name,
+        location: j.location?.display_name || 'Unspecified',
+        remote: /remote/i.test(`${j.title} ${j.location?.display_name ?? ''}`),
+        url: j.redirect_url,
+        postedAt: j.created,
+        description: j.description,
+        tags: j.category ? [j.category.label ?? j.category] : [],
+        salaryMin: j.salary_min > 0 ? Math.round(j.salary_min) : undefined,
+        salaryMax: j.salary_max > 0 ? Math.round(j.salary_max) : undefined,
+      },
+      'Adzuna'
+    )
+  );
+}
+
 async function scanArbeitnow() {
   const data = await fetchJson('https://www.arbeitnow.com/api/job-board-api');
   return (data.data || []).slice(0, 25).map((j) =>
@@ -675,14 +712,21 @@ export function createApp() {
     if (body.skills != null && (!Array.isArray(body.skills) || body.skills.some((s) => typeof s !== 'string'))) {
       return res.status(400).json({ ok: false, code: 'invalid', error: 'skills must be an array of strings' });
     }
+    if (body.country != null && (typeof body.country !== 'string' || body.country.length > 8)) {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'country must be a short string' });
+    }
     const sourcesScanned = [];
     const allJobs = [];
     let liveApiCount = 0;
 
+    const scanCountry = typeof body.country === 'string' ? body.country : undefined;
     const scanners = [
       { name: 'Remotive', fn: scanRemotive },
       { name: 'Arbeitnow', fn: scanArbeitnow },
       { name: 'Jobicy', fn: scanJobicy },
+      ...(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY
+        ? [{ name: 'Adzuna', fn: (roles) => scanAdzuna(roles, scanCountry) }]
+        : []),
     ];
 
     const results = await Promise.allSettled(scanners.map((s) => s.fn(body.targetRoles)));

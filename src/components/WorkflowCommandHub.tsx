@@ -270,6 +270,7 @@ export function WorkflowCommandHub({
         workMode: scanProfile.workMode,
         preferredLocations: scanProfile.preferredLocations,
         minSalary: scanProfile.minSalary,
+        country: profile.country && profile.country !== 'OTHER' ? profile.country : undefined,
       });
       const portals = (res.sourcesScanned || []).map((s) => ({ name: s.name, count: s.count }));
       const topJobs = (res.jobs || []).slice(0, 6).map((j) => ({ id: j.id, title: j.title, company: j.company, source: j.source, url: (j as { url?: string }).url ?? '', matchScore: (j as { matchScore?: number }).matchScore }));

@@ -177,6 +177,7 @@ export interface ScanRequest {
   workMode: string;
   preferredLocations: string[];
   minSalary: number;
+  country?: string;
 }
 
 export async function scanJobs(body: ScanRequest): Promise<ScanResponse> {
