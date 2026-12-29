@@ -231,3 +231,31 @@ h1, h2, h3, .font-display {
 .badge-blue { background: #EFF6FF; color: #1E40AF; }
 .badge-amber { background: #FFFBEB; color: #92400E; }
 .badge-rose { background: #FEF2F2; color: #991B1B; }
+
+/* mobile interim (#106): the workspace is desktop-first — on small viewports
+   nothing may become unreachable, and the user must hear that honestly
+   rather than hit a silently clipped app */
+@media (max-width: 768px) {
+  .rs-mobile-scroll {
+    overflow: auto !important;
+    min-width: 760px;
+  }
+  .rs-mobile-banner {
+    display: flex !important;
+  }
+}
+.rs-mobile-banner {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 9999;
+  background: #1E293B;
+  color: #E2E8F0;
+  font-size: 12px;
+  padding: 8px 14px;
+  align-items: center;
+  gap: 8px;
+  line-height: 1.4;
+}
