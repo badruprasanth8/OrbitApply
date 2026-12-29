@@ -76,6 +76,19 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
   }, []);
 
   const switchProvider = async (id: string) => {
+    // hosted trap-guard: switching the backend to a key-needing external
+    // provider breaks inference immediately — hosted is shared-tier-only and
+    // accepts no keys yet. select it in the ui so the coming-soon panel shows,
+    // but never persist the switch.
+    if (hosted) {
+      const target = providers.find((p) => p.id === id);
+      const sharedFamily = ['local_model_server', 'lmstudio', 'ollama', 'docker'].some((x) => id.includes(x));
+      if (target?.needsKey && !sharedFamily) {
+        setActiveProvider(id);
+        notify('Bring-your-own-key is coming soon to hosted workspaces — your provider was not switched');
+        return;
+      }
+    }
     setActiveProvider(id);
     setSavingProvider(true);
     try {
@@ -161,7 +174,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
                 </span>
                 <span className="flex-1 min-w-0">
                   <span className="block text-xs font-medium text-[#0F172A]">{hosted && p.id === provisionedProvider.current && ['local_model_server', 'lmstudio', 'ollama', 'docker'].some((x) => p.id.includes(x)) ? 'Hosted AI (free tier)' : p.label}</span>
-                  <span className="block text-[10px] text-[#98A2B3]">{p.cost}{p.needsKey ? (p.hasKey ? ' · key configured' : ' · API key required') : ''}</span>
+                  <span className="block text-[10px] text-[#98A2B3]">{hosted && p.id === provisionedProvider.current && ['local_model_server', 'lmstudio', 'ollama', 'docker'].some((x) => p.id.includes(x)) ? 'free · shared tier' : p.cost}{p.needsKey ? (p.hasKey ? ' · key configured' : ' · API key required') : ''}</span>
                 </span>
               </button>
             );
@@ -199,6 +212,20 @@ function ProviderConfigForm({ provider, notify, hosted = false }: { provider: Pr
   // is a preview, not a live control — letting users save keys here implied a
   // BYOK path the hosted service doesn't honor yet
   const sharedProvisioned = ['local_model_server', 'lmstudio', 'ollama', 'docker'].some((x) => provider.id.includes(x));
+  if (hosted && sharedProvisioned) {
+    // the connection form is meaningless in a hosted tenant — localhost is the
+    // container, not the user's machine, and the shared model is managed by
+    // the service. say so honestly instead of offering a dead control.
+    return (
+      <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3.5" data-testid="shared-provider-managed">
+        <div className="text-xs font-semibold text-[#0F172A]">Managed by the service</div>
+        <p className="text-[11px] text-[#64748B] leading-relaxed mt-1">
+          Hosted AI runs on resume-scan infrastructure — there is nothing to connect or configure.
+          Free tier covers 10 AI operations per day; bring-your-own-key is coming soon.
+        </p>
+      </div>
+    );
+  }
   if (hosted && provider.needsKey && !sharedProvisioned) {
     return (
       <div className="mt-3 rounded-lg border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3.5" data-testid="byok-coming-soon">
