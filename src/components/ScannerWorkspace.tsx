@@ -249,6 +249,7 @@ export function ScannerWorkspace({
       setScanProgress((p) => Math.min(92, p + Math.random() * 9));
     }, 260);
 
+    void import('../lib/notify').then(({ ensureNotificationPermission }) => ensureNotificationPermission());
     try {
       const response = await scanJobs({
         targetRoles: profile.targetRoles,
@@ -297,6 +298,8 @@ export function ScannerWorkspace({
         onStageChange('results');
         setScanning(false);
         notify(`Scan complete — ${total} jobs matched against your profile`);
+        void import('../lib/notify').then(({ notifyWhenHidden }) =>
+          notifyWhenHidden('Scan complete', `${total} jobs matched against your profile — results are ready`));
       }, 450);
     } catch (err) {
       window.clearInterval(ticker);
