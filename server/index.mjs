@@ -997,6 +997,31 @@ export function createApp() {
     res.json(loadState());
   });
 
+  // GDPR art. 20 data portability: everything the service holds about the
+  // user, in one machine-readable download. state + durable activity events
+  // are the complete personal-data inventory — extraction jobs are transient
+  // memory, logs are not user-facing.
+  app.get('/api/account/export', async (req, res) => {
+    try {
+      const state = loadState();
+      let events = [];
+      try {
+        const { queryActivityEvents } = await import('./services/activityEvents.mjs');
+        events = queryActivityEvents({ limit: 10000 });
+      } catch { /* events table optional */ }
+      const exportDoc = {
+        exportedAt: new Date().toISOString(),
+        format: 'resume-scan-data-export/v1',
+        state,
+        activityEvents: events,
+      };
+      res.setHeader('Content-Disposition', `attachment; filename="resume-scan-export-${new Date().toISOString().slice(0, 10)}.json"`);
+      res.json(exportDoc);
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
   app.put('/api/state', (req, res) => {
     const body = req.body || {};
     if (typeof body !== 'object' || Array.isArray(body)) {
