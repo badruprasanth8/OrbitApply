@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { useHostedMode } from './HostedAccountMenu';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Upload, ChevronDown, AlertTriangle, Check } from 'lucide-react';
 import type { ResumeProfile, ResumeTemplateId, ExperienceItem } from '../types';
@@ -91,6 +92,7 @@ export function OnboardingWizard({
   onComplete: () => void;
   notify: (msg: string) => void;
 }) {
+  const hosted = useHostedMode();
   const [draft, setDraft] = useState<ResumeProfile>(() => ({ ...EMPTY_PROFILE, ...initialProfile }));
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [selectedTemplate, setSelectedTemplate] = useState<ResumeTemplateId | null>(null);
@@ -234,7 +236,7 @@ export function OnboardingWizard({
               <div className="text-sm font-semibold text-[#0F172A]">
                 {extracting
                   ? extractStage === 'ai'
-                    ? `AI is structuring your career graph… ${extractSeconds}s — the free shared model can take a minute or two`
+                    ? `AI is structuring your career graph… ${extractSeconds}s — ${hosted ? 'the free shared model' : 'the local model'} can take a minute or two`
                     : 'Reading and extracting text…'
                   : 'Drop your resume here, or click to browse'}
               </div>

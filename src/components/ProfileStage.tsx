@@ -395,7 +395,7 @@ export function ProfileStage({
               set({ targetRoles: e.target.value.split(',').map((r) => r.trim()).filter(Boolean) });
             }}
             onBlur={() => setRolesDraft(null)}
-            placeholder="Backend Engineer, Platform Engineer"
+            placeholder="e.g. HR Operations Specialist, Backend Engineer — yours, comma-separated"
           />
         </div>
       </div>
