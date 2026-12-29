@@ -771,15 +771,26 @@ export function createApp() {
     // remote kill switch for the tenant. Validate the input shape honestly and
     // contain any downstream failure to the request that caused it.
     try {
-    const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+    if (req.body != null && (typeof req.body !== 'object' || Array.isArray(req.body))) {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'scan request must be a json object' });
+    }
+    const body = req.body ?? {};
     if (body.targetRoles != null && (!Array.isArray(body.targetRoles) || body.targetRoles.some((r) => typeof r !== 'string'))) {
       return res.status(400).json({ ok: false, code: 'invalid', error: 'targetRoles must be an array of strings' });
     }
     if (body.skills != null && (!Array.isArray(body.skills) || body.skills.some((s) => typeof s !== 'string'))) {
       return res.status(400).json({ ok: false, code: 'invalid', error: 'skills must be an array of strings' });
     }
-    if (body.country != null && (typeof body.country !== 'string' || body.country.length > 8)) {
-      return res.status(400).json({ ok: false, code: 'invalid', error: 'country must be a short string' });
+    if (body.country != null && (typeof body.country !== 'string' || !/^[A-Za-z]{2}$/.test(body.country))) {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'country must be a two-letter iso code' });
+    }
+    if (body.currency != null && (typeof body.currency !== 'string' || !/^[A-Z]{3}$/.test(body.currency))) {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'currency must be an iso-4217 code' });
+    }
+    // numerics must be numerics — a string salary or a negative floor used to
+    // sail through and silently corrupt fit comparisons downstream
+    if (body.minSalary != null && (typeof body.minSalary !== 'number' || !Number.isFinite(body.minSalary) || body.minSalary < 0)) {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'minSalary must be a non-negative number' });
     }
     const sourcesScanned = [];
     const allJobs = [];
@@ -1965,6 +1976,31 @@ export function createApp() {
   // profile out. Extension, automation and onboarding all share this path;
   // adversarial input (renamed exe, 0-byte, truncated, oversized, encrypted)
   // gets an honest typed error, never a silent empty profile. ----
+  app.post('/api/resume/extract-text', async (req, res) => {
+    try {
+      const fileName = String(req.body?.fileName ?? 'upload').slice(0, 200);
+      const base64 = String(req.body?.base64 ?? '');
+      if (req.body?.base64 == null) return res.status(400).json({ ok: false, error: 'base64 file bytes required' });
+      let bytes;
+      try { bytes = Buffer.from(base64, 'base64'); } catch {
+        return res.status(400).json({ ok: false, error: 'invalid base64 payload' });
+      }
+      const { extractTextFromFile } = await import('./services/resumeFileExtractor.mjs');
+      const extraction = await extractTextFromFile({ fileName, bytes });
+      if (!extraction.ok) {
+        return res.status(422).json({ ok: false, ...extraction, text: undefined });
+      }
+      return res.json({
+        ok: true, type: extraction.type, engine: extraction.engine,
+        textLength: extraction.text.length, injectionMarkers: extraction.injectionMarkers,
+        ocrConfidence: extraction.ocrConfidence, warnings: extraction.warnings ?? [],
+        text: extraction.text.slice(0, 20000),
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+    }
+  });
+
   app.post('/api/resume/extract-file', async (req, res) => {
     try {
       const fileName = String(req.body?.fileName ?? 'upload').slice(0, 200);
@@ -2690,8 +2726,28 @@ export function createApp() {
 
   app.put('/api/apply/config', (req, res) => {
     const body = req.body ?? {};
+    // the pacing config is the mechanism that keeps shared-infrastructure
+    // users from torching the service ip on job boards — it must reject bad
+    // input honestly, never silently coerce: a string cap used to zero the
+    // user's daily budget, a huge one to abolish it entirely.
+    if ('dailyCap' in body) {
+      const cap = body.dailyCap;
+      if (typeof cap !== 'number' || !Number.isFinite(cap) || cap < 1 || cap > 200) {
+        return res.status(400).json({ ok: false, code: 'invalid', error: 'dailyCap must be a number between 1 and 200' });
+      }
+    }
+    if (body.pacing != null) {
+      const p = body.pacing;
+      const validPace = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= 5000;
+      if (typeof p !== 'object' || p == null
+        || ('minMsPerChar' in p && !validPace(p.minMsPerChar))
+        || ('maxMsPerChar' in p && !validPace(p.maxMsPerChar))
+        || (validPace(p.minMsPerChar) && validPace(p.maxMsPerChar) && p.minMsPerChar > p.maxMsPerChar)) {
+        return res.status(400).json({ ok: false, code: 'invalid', error: 'pacing must be positive millisecond values, min not above max' });
+      }
+    }
     const update = {};
-    if ('dailyCap' in body) update.dailyCap = Math.max(0, Number(body.dailyCap) || 0);
+    if ('dailyCap' in body) update.dailyCap = Math.round(body.dailyCap);
     if (body.pacing && typeof body.pacing === 'object') update.pacing = body.pacing;
     if (body.resetUsage === true) update.resetUsage = true;
     if (body.usageByDay && typeof body.usageByDay === 'object') update.usageByDay = body.usageByDay;

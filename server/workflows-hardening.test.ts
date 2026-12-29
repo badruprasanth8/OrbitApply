@@ -466,7 +466,7 @@ describe('domain mutex, human pacing, daily cap, and telemetry', () => {
       const put = await fetch(`${api}/api/apply/config`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dailyCap: 0, resetUsage: true }),
+        body: JSON.stringify({ dailyCap: 1, resetUsage: true }),
       });
       expect((await put.json()).ok).toBe(true);
       const res = await fetch(`${api}/api/workflows/apply`, {
@@ -482,9 +482,24 @@ describe('domain mutex, human pacing, daily cap, and telemetry', () => {
       });
       const body = await res.json();
       expect(body.ok).toBe(true);
-      expect(body.workflow.status).toBe('deferred_daily_cap');
-      expect(body.workflow.scheduledFor).toBeTruthy();
-      expect(body.scheduler.admission).toBe('deferred_daily_cap');
+      // cap 1 — the first workflow consumes the single daily slot
+      expect(body.scheduler.admission).not.toBe('deferred_daily_cap');
+      const res2 = await fetch(`${api}/api/workflows/apply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          job: { ...baseJob, id: 'daily-cap-job-2', url: 'https://acme.lever.co/jobs/2' },
+          profile: baseProfile,
+          account: baseAccount,
+          mode: 'smart-auto',
+          tailoredCoverNote: 'note',
+        }),
+      });
+      const body2 = await res2.json();
+      expect(body2.ok).toBe(true);
+      expect(body2.workflow.status).toBe('deferred_daily_cap');
+      expect(body2.workflow.scheduledFor).toBeTruthy();
+      expect(body2.scheduler.admission).toBe('deferred_daily_cap');
       const schedulerStatus = await (await fetch(`${api}/api/apply/scheduler-status`)).json();
       expect(schedulerStatus.scheduler.deferredCount).toBeGreaterThanOrEqual(1);
     } finally {

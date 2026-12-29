@@ -39,13 +39,16 @@ export function ApplicationsDrawer({
   }, [open, onClose]);
 
   const filtered = useMemo(() => {
-    if (!query) return applications;
+    const validRows = applications.filter((a) => a && typeof a.jobTitle === 'string' && typeof a.company === 'string');
+    if (!query) return validRows;
     const q = query.toLowerCase();
-    return applications.filter((a) => `${a.jobTitle} ${a.company} ${a.confirmationCode}`.toLowerCase().includes(q));
+    return validRows.filter((a) => `${a.jobTitle} ${a.company} ${a.confirmationCode ?? ''}`.toLowerCase().includes(q));
   }, [applications, query]);
 
-  const autoCount = applications.filter((a) => a.mode === 'auto').length;
-  const avgMatch = applications.length > 0 ? Math.round(applications.reduce((n, a) => n + a.matchScore, 0) / applications.length) : 0;
+  // malformed rows (bad imports, legacy corruption) must not crash the render
+  const valid = applications.filter((a) => a && typeof a.id === 'string' && typeof a.jobTitle === 'string' && typeof a.company === 'string');
+  const autoCount = valid.filter((a) => a.mode === 'auto').length;
+  const avgMatch = valid.length > 0 ? Math.round(valid.reduce((n, a) => n + (typeof a.matchScore === 'number' ? a.matchScore : 0), 0) / valid.length) : 0;
 
   const exportJson = () => download('orbit-applications.json', JSON.stringify(applications, null, 2), 'application/json');
   const exportCsv = () => {
@@ -95,7 +98,7 @@ export function ApplicationsDrawer({
 
             <div className="grid grid-cols-3 gap-2 px-5 py-3 border-b border-[#E2E8F0]">
               {[
-                { label: 'TOTAL APPLIED', value: applications.length, color: 'text-[#0F172A]' },
+                { label: 'TOTAL APPLIED', value: valid.length, color: 'text-[#0F172A]' },
                 { label: 'AUTO-APPLIED', value: autoCount, color: 'text-[#0052CC]' },
                 { label: 'AVG MATCH', value: `${avgMatch}%`, color: 'text-[#10B981]' },
               ].map((s) => (
@@ -139,7 +142,7 @@ export function ApplicationsDrawer({
                         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                           <span className="px-1.5 py-0.5 rounded bg-emerald-400/15 text-[#10B981] text-[11px] font-mono">{app.confirmationCode}</span>
                           <span className={`px-1.5 py-0.5 rounded text-[11px] font-mono ${app.mode === 'auto' ? 'bg-[#EBF4FF] text-[#0052CC]' : 'bg-[#EBF4FF] text-[#0052CC]'}`}>
-                            {app.mode.toUpperCase()}
+                            {(app.mode ?? 'manual').toUpperCase()}
                           </span>
                           {app.status === 'opened' ? (
                             <span className="px-1.5 py-0.5 rounded bg-amber-400/15 text-[#D97706] text-[11px] font-mono" title="You opened the posting — finish applying, then mark it submitted">

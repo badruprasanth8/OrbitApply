@@ -30,24 +30,84 @@ export async function extractPdfText(file: File): Promise<string> {
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);
       const content = await page.getTextContent();
-      let lastY: number | null = null;
-      let line = '';
+      // Content-stream order is NOT reading order — multi-column resume
+      // templates emit the sidebar first, burying the candidate's name under
+      // dates/headers. Same visual reconstruction as the server extractor:
+      // detect a vertical whitespace gutter no text crosses; emit the wider
+      // content column as a contiguous block before the sidebar.
+      interface Item { str: string; x: number; y: number; w: number; h: number }
+      const items: Item[] = [];
       for (const item of content.items) {
-        if (!('str' in item)) continue;
-        const y = Math.round((item as { transform: number[] }).transform[5] ?? 0);
-        const str = (item as { str: string }).str;
-        if (lastY !== null && Math.abs(y - lastY) > 2) {
-          if (line.trim()) lines.push(line.trimEnd());
-          line = '';
-        } else if (line && str && !line.endsWith(' ') && !str.startsWith(' ') && (item as { hasEOL?: boolean }).hasEOL !== true) {
-          // same visual line — ensure tokens don't jam together
-          if (!/[\s\-–—(/]$/.test(line) && !/^\s/.test(str)) line += ' ';
-        }
-        line += str;
-        lastY = y;
+        if (!('str' in item) || !(item as { str: string }).str.trim()) continue;
+        const it = item as { str: string; transform: number[]; width?: number; height?: number };
+        items.push({
+          str: it.str,
+          x: it.transform?.[4] ?? 0,
+          y: Math.round(it.transform?.[5] ?? 0),
+          w: it.width ?? 0,
+          h: Math.abs(it.height || it.transform?.[3] || 0),
+        });
       }
-      if (line.trim()) lines.push(line.trimEnd());
-      lines.push(''); // page break
+      const joinItems = (list: Item[]): string[] => {
+        list.sort((a, b) => (Math.abs(b.y - a.y) > 2 ? b.y - a.y : a.x - b.x));
+        const out: string[] = [];
+        let line = '';
+        let lastY: number | null = null;
+        let lastEndX: number | null = null;
+        for (const it of list) {
+          const newRow = lastY !== null && Math.abs(it.y - lastY) > 2;
+          const columnBreak = !newRow && lastEndX !== null && (it.x < lastEndX - 8 || it.x - lastEndX > 30);
+          if (newRow || columnBreak) {
+            if (line.trim()) out.push(line.trimEnd());
+            line = '';
+          } else if (line && it.str && !line.endsWith(' ') && !it.str.startsWith(' ')) {
+            if (!/[\s\-–—(/]$/.test(line) && !/^\s/.test(it.str)) line += ' ';
+          }
+          line += it.str;
+          lastY = it.y;
+          lastEndX = it.x + it.w;
+        }
+        if (line.trim()) out.push(line.trimEnd());
+        return out;
+      };
+
+      let pageLines: string[];
+      if (items.length === 0) {
+        pageLines = [];
+      } else {
+        const pageWidth = Math.max(...items.map((it) => it.x + it.w), 1);
+        const minX = Math.min(...items.map((it) => it.x));
+        let bestGutter: { left: Item[]; right: Item[] } | null = null;
+        for (let gx = minX + pageWidth * 0.15; gx < pageWidth * 0.85; gx += 4) {
+          const width = 10;
+          const crossers = items.filter((it) => it.x < gx + width - 2 && it.x + it.w > gx + 2).length;
+          if (crossers === 0) {
+            const left = items.filter((it) => it.x + it.w / 2 < gx);
+            const right = items.filter((it) => it.x + it.w / 2 >= gx);
+            if (left.length >= 5 && right.length >= 5) {
+              bestGutter = { left, right };
+              break;
+            }
+          }
+        }
+        if (bestGutter) {
+          const widthOf = (list: Item[]) => Math.max(...list.map((it) => it.x + it.w)) - Math.min(...list.map((it) => it.x));
+          const columns = [bestGutter.left, bestGutter.right];
+          const widths = columns.map(widthOf);
+          const narrowIdx = widths[0] < widths[1] ? 0 : 1;
+          const isRealSidebar = widths[narrowIdx] < widths[1 - narrowIdx] * 0.6;
+          if (isRealSidebar) {
+            const maxFont = (list: Item[]) => Math.max(...list.map((it) => it.h), 0);
+            const ordered = columns.sort((a, b) => maxFont(b) - maxFont(a));
+            pageLines = ordered.flatMap((col) => [...joinItems(col), '']);
+          } else {
+            pageLines = joinItems(items);
+          }
+        } else {
+          pageLines = joinItems(items);
+        }
+      }
+      lines.push(...pageLines, ''); // page break
     }
   } finally {
     void doc.destroy();
@@ -141,7 +201,7 @@ export async function extractResumeTextSmart(file: File): Promise<SmartExtractio
     for (let i = 0; i < view.length; i += CHUNK) {
       bin += String.fromCharCode(...view.subarray(i, i + CHUNK));
     }
-    const res = await fetch('/api/resume/extract-file', {
+    const res = await fetch('/api/resume/extract-text', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ fileName: file.name, base64: btoa(bin), textOnly: true }),
