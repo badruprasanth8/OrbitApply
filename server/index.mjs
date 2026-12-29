@@ -702,15 +702,36 @@ export const reconcileExperienceSpine = (profile, text) => {
   });
   const llmExpPre = titlesMutated ? mappedExp : rawExp;
   const segments = segmentExperienceSpine(text);
-  // rows whose 'role' is a bare section header are model noise, not jobs —
-  // when the spine can rebuild the structure they only block the rescue
-  // (count parity means no rebuild, so 'EXPERIENCE' survived as a role in
-  // production). drop them only when the spine has the anchors to recover
-  // the real rows; otherwise dirty data beats no data.
-  const llmExpFiltered = segments.length >= 2
-    ? llmExpPre.filter((e) => !isSectionHeader(String(e?.role ?? '').trim()))
-    : llmExpPre;
-  const llmExp = llmExpFiltered.length === llmExpPre.length ? llmExpPre : llmExpFiltered;
+  // rows whose 'role' is a bare section header are model noise — but the
+  // row often carries the real job in its other fields (production dec-30:
+  // role='EXPERIENCE', company='HR Operations Manager — Flipkart, Bengaluru').
+  // salvage before dropping: the company field holding an em-dash role line
+  // splits into the real role+company, and the row's highlights survive for
+  // grafting. only unsalvageable rows are dropped, and only when the spine
+  // has the anchors to rebuild — otherwise dirty data beats no data.
+  const salvageHeaderRow = (e) => {
+    const role = String(e?.role ?? '').trim();
+    if (!isSectionHeader(role)) return e;
+    const co = String(e?.company ?? '').trim();
+    const split = co.split(/\s[-–—|]\s/).map((x) => x.trim()).filter(Boolean);
+    if (split.length >= 2 && split[0].length >= 3 && !isSectionHeader(split[0])) {
+      return { ...e, role: split[0], company: split.slice(1).join(', ') };
+    }
+    if (co && !isSectionHeader(co)) {
+      // no separator — the company field alone is the best role guess we have
+      return { ...e, role: co, company: '' };
+    }
+    return null; // nothing salvageable — both fields are headers or empty
+  };
+  let llmExp = llmExpPre;
+  if (segments.length >= 2) {
+    const salvaged = llmExpPre.map(salvageHeaderRow).filter(Boolean);
+    // identity preservation: the no-noise fast path must hand back the
+    // caller's original array — the reconcile contract depends on it
+    const unchanged = salvaged.length === llmExpPre.length
+      && salvaged.every((row, i) => row === llmExpPre[i]);
+    if (!unchanged) llmExp = salvaged;
+  }
   if (segments.length < 2 || segments.length <= llmExp.length) {
     return { experience: llmExp, rescued: false };
   }
