@@ -2266,9 +2266,20 @@ export function createApp() {
       // entire prompt/parse/retry/guard/spine chain inline — the injection fix
       // had to be applied in two places and the two paths already drifted
       // once. one implementation now.
-      const result = await runLlmExtraction(text);
+      // sync deadline budget: two attempts can total 220s worst case, but
+      // hosted tenants sit behind a proxy that kills connections ~125s —
+      // the caller would see a bare timeout instead of a useful error.
+      // race the extraction against a budget and answer honestly in time.
+      const budgetMs = Math.max(5000, parseInt(process.env.SYNC_EXTRACT_BUDGET_MS ?? '100000', 10) || 100000);
+      const result = await Promise.race([
+        runLlmExtraction(text),
+        new Promise((resolve) => setTimeout(() => resolve({
+          error: 'extraction is taking too long for a synchronous request — retry with {"async": true} and poll the job endpoint',
+          overBudget: true,
+        }), budgetMs)),
+      ]);
       if (result.error) {
-        return res.status(502).json({ ok: false, error: result.error });
+        return res.status(result.overBudget ? 504 : 502).json({ ok: false, error: result.error });
       }
       res.json({
         ok: true, engine: 'llm', model: result.model, profile: result.profile, provenanceDropped: result.dropped,
