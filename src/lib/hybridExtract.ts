@@ -41,6 +41,7 @@ export async function hybridExtractResume(
     if (lp.phone && !parsed.phone) parsed.phone = lp.phone;
     if (lp.location && !parsed.location) parsed.location = lp.location;
     if (lp.education && !parsed.education) parsed.education = lp.education;
+    if (lp.summary && !parsed.summary) parsed.summary = lp.summary;
     if (Array.isArray(lp.skills) && lp.skills.length > (parsed.skills?.length ?? 0)) parsed.skills = lp.skills;
     if (Array.isArray(lp.experience) && lp.experience.length > 0) {
       const detBullets = (parsed.experience ?? []).reduce((n, e) => n + (e.highlights?.length ?? 0), 0);

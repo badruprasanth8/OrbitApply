@@ -354,6 +354,7 @@ function guardExtractedProfileFacts(profile, sourceText) {
     ...profile,
     fullName: scalar('fullName'),
     headline: scalar('headline'),
+    summary: scalar('summary'),
     email: scalar('email'),
     phone: scalar('phone'),
     location: scalar('location'),
@@ -1666,7 +1667,7 @@ export function createApp() {
       }
       const { chatCompletion } = await import('./ai/llmClient.mjs');
       const completion = await chatCompletion([
-        { role: 'system', content: 'You are a resume parser. Extract structured data from the resume text. Respond with JSON only: {"fullName":"","headline":"","email":"","phone":"","location":"","linkedInUrl":"","skills":["..."],"experience":[{"role":"","company":"","duration":"","highlights":["..."]}],"education":""}. Use only facts literally present in the text; empty string/array when absent. No commentary.' },
+        { role: 'system', content: 'You are a resume parser. Extract structured data from the resume text. Respond with JSON only: {"fullName":"","headline":"","email":"","phone":"","location":"","linkedInUrl":"","summary":"","skills":["..."],"experience":[{"role":"","company":"","duration":"","highlights":["..."]}],"education":""}. For "summary" copy the professional-summary/objective section verbatim when present — never invent one. Use only facts literally present in the text; empty string/array when absent. No commentary.' },
         { role: 'user', content: text.slice(0, 6000) },
       ], { jsonMode: true, maxTokens: 1800, timeoutMs: 110000, temperature: 0 });
       if (!completion.ok) {
@@ -1684,6 +1685,7 @@ export function createApp() {
       const profile = {
         fullName: String(parsed.fullName ?? ''),
         headline: String(parsed.headline ?? ''),
+        summary: String(parsed.summary ?? ''),
         email: String(parsed.email ?? ''),
         phone: String(parsed.phone ?? ''),
         location: String(parsed.location ?? ''),

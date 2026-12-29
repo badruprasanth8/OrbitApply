@@ -109,15 +109,22 @@ export function parseUploadedResumeText(text: string, current: ResumeProfile): R
 
   // Name & headline from first non-empty lines
   const nonEmpty = lines.filter((l) => l.length > 0);
+  // a section header is never the candidate's name — templates that lead with
+  // one produced exactly that defect in production (fullName literally "SUMMARY")
+  const SECTION_HEADERS = /^(summary|objective|profile|experience|employment|education|skills|contact|projects|certifications|references|languages|interests|resume|curriculum\s*vitae|cv)\b/i;
   if (!out.fullName && nonEmpty.length > 0) {
-    const first = nonEmpty[0];
-    if (first.length < 60 && !emailMatch?.[0]?.includes(first)) {
-      out.fullName = first.replace(/[^a-zA-Z ,.'-]/g, '').trim() || out.fullName;
+    // scan the first few lines for the first non-header candidate — templates
+    // that lead with a section header have the name one or two lines down
+    for (const candidate of nonEmpty.slice(0, 5)) {
+      if (candidate.length < 60 && !emailMatch?.[0]?.includes(candidate) && !SECTION_HEADERS.test(candidate) && !/@/.test(candidate) && !/\d{5}/.test(candidate)) {
+        out.fullName = candidate.replace(/[^a-zA-Z ,.'-]/g, '').trim() || out.fullName;
+        if (out.fullName) break;
+      }
     }
   }
   if (!out.headline && nonEmpty.length > 1) {
     const second = nonEmpty[1];
-    if (second.length < 90 && !/@/.test(second)) out.headline = second;
+    if (second.length < 90 && !/@/.test(second) && !SECTION_HEADERS.test(second)) out.headline = second;
   }
 
   // Skills
@@ -130,6 +137,25 @@ export function parseUploadedResumeText(text: string, current: ResumeProfile): R
     }
   }
   out.skills = [...foundSkills];
+
+  // Summary/objective: the candidate's own words, verbatim — the extraction
+  // schema shipped without this field for months, so rich summaries silently
+  // dropped to "No summary yet" even when the resume led with one
+  if (!out.summary) {
+    const sumStart = lines.findIndex((l) => /^(professional\s+)?(summary|objective|profile)\b/i.test(l) && l.length < 40);
+    if (sumStart >= 0) {
+      const body: string[] = [];
+      for (let i = sumStart + 1; i < lines.length; i++) {
+        const line = lines[i];
+        if (!line && body.length > 0) break;
+        if (line && SECTION_RE.test(line) && line.length < 40 && !/^(summary|objective|profile)\b/i.test(line)) break;
+        if (line && /^(experience|employment|work\s+history|education|skills|contact)\b/i.test(line) && line.length < 40) break;
+        if (line) body.push(line);
+        if (body.length >= 8) break; // summaries are short — guard against runaway blobs
+      }
+      if (body.length > 0) out.summary = body.join(' ').replace(/\s+/g, ' ').trim();
+    }
+  }
 
   // Education: the section body up to the next section header, joined. The
   // profile field is free-text — degree, institution, year all belong verbatim;
