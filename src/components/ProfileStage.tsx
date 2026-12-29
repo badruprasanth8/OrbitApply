@@ -381,6 +381,41 @@ export function ProfileStage({
           <label className={labelCls}>Location</label>
           <input className={inputCls} value={profile.location} onChange={(e) => set({ location: e.target.value })} placeholder="Remote / City" />
         </div>
+        <div>
+          <label className={labelCls}>Country</label>
+          <select className={inputCls} data-testid="country-select" value={profile.country ?? ''} onChange={(e) => set({ country: e.target.value })}>
+            <option value="">Choose…</option>
+            <option value="IN">India</option>
+            <option value="US">United States</option>
+            <option value="GB">United Kingdom</option>
+            <option value="DE">Germany</option>
+            <option value="SG">Singapore</option>
+            <option value="AE">UAE</option>
+            <option value="AU">Australia</option>
+            <option value="CA">Canada</option>
+            <option value="OTHER">Other</option>
+          </select>
+        </div>
+        <div>
+          <label className={labelCls}>Currency — salary figures render in this</label>
+          <select className={inputCls} data-testid="currency-select" value={profile.currency ?? ''} onChange={(e) => set({ currency: e.target.value })}>
+            <option value="">Default (USD)</option>
+            <option value="INR">INR — ₹ (lakh style: ₹12L)</option>
+            <option value="USD">USD — $</option>
+            <option value="EUR">EUR — €</option>
+            <option value="GBP">GBP — £</option>
+          </select>
+        </div>
+        <div>
+          <label className={labelCls}>Language — stored for upcoming localized UI + parsing</label>
+          <select className={inputCls} data-testid="language-select" value={profile.language ?? ''} onChange={(e) => set({ language: e.target.value })}>
+            <option value="">English (current UI)</option>
+            <option value="hi">Hindi — soon</option>
+            <option value="ta">Tamil — soon</option>
+            <option value="te">Telugu — soon</option>
+            <option value="kn">Kannada — soon</option>
+          </select>
+        </div>
         <div className="col-span-2">
           <label className={labelCls}>Target roles — comma-separated, scanning is blocked without one</label>
           <input

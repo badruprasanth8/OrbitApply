@@ -154,6 +154,10 @@ export interface ResumeProfile {
   /** multi-select work-mode combinations from the location workflow */
   workModes?: string[];
   minSalary: number;
+  /** locale preferences — drive salary formatting/parsing and (future) UI language */
+  country?: string;
+  currency?: string;
+  language?: string;
   yearsExperience: number;
   summary: string;
   skills: string[];
