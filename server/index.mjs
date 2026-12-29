@@ -225,6 +225,7 @@ function guardExtractedProfileFacts(profile, sourceText) {
 
 import { rankJobsForUser } from './jobs/ranking.mjs';
 import { registerVaultRoutes } from './routes/vault.mjs';
+import { registerSkillsRoutes } from './routes/skills.mjs';
 
 // ---- deterministic experience spine -------------------------------------
 // small hosted models merge distinct employers into one experience object;
@@ -1227,37 +1228,7 @@ export function createApp() {
     }
   });
 
-  // ---- SKILL.md registry (@skills) ----
-  app.get('/api/skills', async (req, res) => {
-    try {
-      const { listSkills } = await import('./mcp/skillsRegistry.mjs');
-      res.json({ ok: true, skills: listSkills().map(({ instructions, ...s }) => ({ ...s, instructionsPreview: instructions.slice(0, 200) })) });
-    } catch (err) { res.status(500).json({ ok: false, error: String(err?.message ?? err) }); }
-  });
-
-  app.post('/api/skills', async (req, res) => {
-    try {
-      const { createSkill } = await import('./mcp/skillsRegistry.mjs');
-      const skill = createSkill({ name: req.body?.name, description: req.body?.description, instructions: req.body?.instructions });
-      res.json({ ok: true, skill });
-    } catch (err) { res.status(400).json({ ok: false, error: String(err?.message ?? err) }); }
-  });
-
-  app.post('/api/skills/import', async (req, res) => {
-    try {
-      const { importSkillMd } = await import('./mcp/skillsRegistry.mjs');
-      const skill = importSkillMd(String(req.body?.content ?? ''));
-      res.json({ ok: true, skill });
-    } catch (err) { res.status(400).json({ ok: false, error: String(err?.message ?? err) }); }
-  });
-
-  app.put('/api/skills/:slug/toggle', async (req, res) => {
-    try {
-      const { setSkillEnabled } = await import('./mcp/skillsRegistry.mjs');
-      const skill = setSkillEnabled(req.params.slug, Boolean(req.body?.enabled));
-      res.json({ ok: true, skill });
-    } catch (err) { res.status(404).json({ ok: false, error: String(err?.message ?? err) }); }
-  });
+  registerSkillsRoutes(app);
 
   app.post('/api/ai/resume-copilot', async (req, res) => {
     try {
