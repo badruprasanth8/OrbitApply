@@ -903,6 +903,20 @@ export function createApp() {
     };
 
     const state = loadState();
+    // duplicate guard: the same job applied through the same account within 7
+    // days is almost always a retry, race, or double-click — silent dupe rows
+    // corrupt the tracker and the funnel math. return the existing row with a
+    // duplicate flag instead of writing a second one; past the window a
+    // re-application is legitimate and writes fresh.
+    const WEEK_MS = 7 * 24 * 3600 * 1000;
+    const now = Date.now();
+    const existingDupe = (state.applications || []).find((a) => (
+      a && typeof a === 'object' && a.jobId === job.id && a.accountId === accountId
+      && typeof a.appliedAt === 'string' && (now - new Date(a.appliedAt).getTime()) < WEEK_MS
+    ));
+    if (existingDupe) {
+      return { ...existingDupe, duplicate: true };
+    }
     state.applications = [...(state.applications || []), application];
     saveState(state);
     return application;
