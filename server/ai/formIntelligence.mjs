@@ -320,8 +320,8 @@ function resolveSlotValue(slot, profile, job) {
     case 'sponsorship': return 'No';
     case 'education': return p.education ?? '';
     case 'skills': return (p.skills ?? []).slice(0, 10).join(', ');
-    case 'coverNote': return job?.tailoredCoverNote ?? `I'm excited to apply for the ${job?.title ?? 'role'} and believe my background is a strong match.`;
-    case 'whyCompany': return `I'm drawn to ${job?.company ?? 'your company'}'s mission and engineering culture, and the ${job?.title ?? 'role'} aligns precisely with where I deliver the most impact.`;
+    case 'coverNote': return job?.tailoredCoverNote ?? `I'm excited to apply for the ${job?.title ?? 'role'} and believe my background is relevant.`;
+    case 'whyCompany': return `I'm drawn to ${job?.company ?? 'your company'}'s mission, and the ${job?.title ?? 'role'} aligns with where I deliver impact.`;
     case 'emailOtp': return '[DEFERRED -> DBOS EMAIL OTP GATE]';
     default: return '';
   }
