@@ -11,10 +11,12 @@
 ## What you can do with it
 
 **As a job seeker**
-- Upload your resume (PDF/DOCX/TXT, even scans) — see your ATS readiness score and exactly what to fix
+- Upload your resume (PDF/DOCX/TXT, even scans and two-column layouts) — see your ATS readiness score and exactly what to fix. Extraction runs as an async job with real progress states, so large files never hit a timeout wall
 - Edit with 120 declarative AI capabilities through a chat-like editor — every change evidence-bound, nothing invented
 - Render professional templates, tailor against real job descriptions, track applications
 - Scan job boards with honest fit ranking — assisted form fill that never auto-submits
+- Your market, your units: per-profile country, currency, and language — Indian salaries parse as lakhs/LPA and render as ₹12L, and fit scoring converts currencies before comparing
+- One-click apply flow: apply URLs open directly, jobs track as in-progress automatically, per-job resume customization, mark-as-submitted when done
 
 **As a recruiter**
 - Create or paste a JD — get matching resumes **instantly, in real time**, ranked with quoted evidence
@@ -113,6 +115,7 @@ CI runs typecheck, the full test suite, template validation, production build, a
 | `docs/capability-system.md` | Declarative capability implementation contract |
 | `docs/security-and-privacy.md` | Local trust boundary and privacy implementation |
 | `docs/ats-and-templates.md` | ATS scoring and template renderer details |
+| `docs/ui-states-and-animations.md` | Loading states, progress indicators, animations — and the honesty rules they obey |
 | `CONTRIBUTING.md` | Contributor setup, quality gates, DCO sign-off, coding standards |
 | `SECURITY.md` | Vulnerability reporting and security policy |
 

@@ -40,6 +40,20 @@ Hiring uses its own lazy-opened SQLite database, separate from the candidate wor
 └───────────────────────────────┘
 ```
 
+## Extraction pipeline (upload → profile)
+
+Extraction is layered, and each layer degrades honestly:
+
+1. **Text extraction** (`server/services/resumeFileExtractor.mjs`) — PDF/DOCX/TXT bytes → text, with column-aware reconstruction for two-column layouts (gutter detection, sidebar identification, wider-column-first emission). Scanned image PDFs route through OCR (tesseract) with a measured confidence score. Injection markers are stripped before anything downstream sees the text.
+2. **Text-only endpoint** — `POST /api/resume/extract-text` does just this layer. In the hosted service it is unmetered because no inference is involved.
+3. **LLM structuring** — `POST /api/resume/extract-file` runs the local/cloud model with an anti-injection, anti-merge prompt (one experience object per distinct employer). Small models can still collapse roles; the response carries a date-anchor divergence warning when the text shows more date ranges than extracted roles, so the UI can ask the user to review instead of silently trusting a merged career history.
+4. **Async jobs for long extractions** — hosted inference can exceed proxy timeouts, so `async: true` returns `202` + job id immediately and the client polls real job states. `POST /api/resume/extract` (paste-text path) is synchronous because it skips file parsing.
+5. **Fact guard** — `guardExtractedProfileFacts` drops anything the model emitted that is not literally present in the source text; dropped fields are reported in `provenanceDropped`.
+
+## Localization & market matching
+
+Profiles carry country, currency, language, and minimum salary. Scan requests forward them: salary figures are normalized into the requester's currency **before** ranking or fit comparison (₹/LPA parsing included — '12-18 LPA' and '₹6,00,000' are first-class inputs), location proximity orders the corpus before the relevance cut, and a relevance floor keeps off-target roles out of results. Estimated salaries are deterministic per title, labeled `est.`, and never treated as fact in scoring.
+
 ## Surfaces you may be looking for
 
 - Gallery / zoom / related row: `src/components/TemplateGallery.tsx`
