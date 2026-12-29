@@ -200,7 +200,10 @@ export interface JobListing {
   salaryMin?: number;
   salaryMax?: number;
   salaryLabel: string;
-  source: 'Remotive' | 'Arbeitnow' | 'Jobicy' | 'LinkedIn Index' | 'Direct ATS';
+  salaryEstimated?: boolean;
+  estimatedSalaryMin?: number;
+  estimatedSalaryMax?: number;
+  source: 'Remotive' | 'Arbeitnow' | 'Jobicy' | 'Adzuna' | 'LinkedIn Index' | 'Direct ATS';
   dataOrigin: 'live-api' | 'market-index';
   url: string;
   postedAt: string;
@@ -444,6 +447,9 @@ export interface JdAnalysisResult {
   location: string;
   workMode: 'remote' | 'hybrid' | 'onsite' | 'any';
   salaryLabel: string;
+  salaryEstimated?: boolean;
+  estimatedSalaryMin?: number;
+  estimatedSalaryMax?: number;
   seniority: string;
   mustHaveSkills: string[];
   niceToHaveSkills: string[];
