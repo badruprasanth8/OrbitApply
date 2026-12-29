@@ -56,6 +56,7 @@ import {
   getStoreKind,
 } from './state/store.mjs';
 import { registerHiringRoutes } from './hiring/routes.mjs';
+import { registerScanRoutes } from './routes/scan.mjs';
 import { rankJobsForUser } from './jobs/ranking.mjs';
 import { registerVaultRoutes } from './routes/vault.mjs';
 import { registerPurgeRoutes } from './routes/purge.mjs';
@@ -415,119 +416,7 @@ export function createApp() {
     res.json({ ok: true, state });
   });
 
-  app.post('/api/jobs/scan', async (req, res) => {
-    // Express does not catch async handler errors — an unhandled rejection here
-    // kills the whole process, and in hosted mode one malformed request is a
-    // remote kill switch for the tenant. Validate the input shape honestly and
-    // contain any downstream failure to the request that caused it.
-    try {
-    if (req.body != null && (typeof req.body !== 'object' || Array.isArray(req.body))) {
-      return res.status(400).json({ ok: false, code: 'invalid', error: 'scan request must be a json object' });
-    }
-    const body = req.body ?? {};
-    if (body.targetRoles != null && (!Array.isArray(body.targetRoles) || body.targetRoles.some((r) => typeof r !== 'string'))) {
-      return res.status(400).json({ ok: false, code: 'invalid', error: 'targetRoles must be an array of strings' });
-    }
-    if (body.skills != null && (!Array.isArray(body.skills) || body.skills.some((s) => typeof s !== 'string'))) {
-      return res.status(400).json({ ok: false, code: 'invalid', error: 'skills must be an array of strings' });
-    }
-    if (body.country != null && (typeof body.country !== 'string' || !/^[A-Za-z]{2}$/.test(body.country))) {
-      return res.status(400).json({ ok: false, code: 'invalid', error: 'country must be a two-letter iso code' });
-    }
-    if (body.currency != null && (typeof body.currency !== 'string' || !/^[A-Z]{3}$/.test(body.currency))) {
-      return res.status(400).json({ ok: false, code: 'invalid', error: 'currency must be an iso-4217 code' });
-    }
-    // numerics must be numerics — a string salary or a negative floor used to
-    // sail through and silently corrupt fit comparisons downstream
-    if (body.minSalary != null && (typeof body.minSalary !== 'number' || !Number.isFinite(body.minSalary) || body.minSalary < 0)) {
-      return res.status(400).json({ ok: false, code: 'invalid', error: 'minSalary must be a non-negative number' });
-    }
-    const sourcesScanned = [];
-    const allJobs = [];
-    let liveApiCount = 0;
-
-    const scanCountry = typeof body.country === 'string' ? body.country : undefined;
-    const scanners = [
-      { name: 'Remotive', fn: scanRemotive },
-      { name: 'Arbeitnow', fn: scanArbeitnow },
-      { name: 'Jobicy', fn: scanJobicy },
-      { name: 'RemoteOK', fn: scanRemoteOk },
-      ...(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY
-        ? [{ name: 'Adzuna', fn: (roles) => scanAdzuna(roles, scanCountry) }]
-        : []),
-    ];
-
-    const results = await Promise.allSettled(scanners.map((s) => s.fn(body.targetRoles)));
-    results.forEach((result, i) => {
-      if (result.status === 'fulfilled' && result.value.length > 0) {
-        allJobs.push(...result.value);
-        liveApiCount += result.value.length;
-        sourcesScanned.push({ name: scanners[i].name, count: result.value.length, status: 'live' });
-      } else {
-        sourcesScanned.push({ name: scanners[i].name, count: 0, status: 'fallback' });
-      }
-    });
-
-    // No fabricated rows: when every live source is unreachable the response is
-    // an honest empty result with per-source fallback status — the UI renders
-    // the "no scan yet" state rather than invented postings.
-    // every salary figure is converted into the requester's currency before
-    // ranking or scoring touches it — without this the comparison was raw
-    // numbers across currencies: ₹12,00,000 versus $80,000 compared as
-    // 1200000 < 80000, scoring a job paying 5x the requirement as unfit.
-    const targetCurrency = typeof body.currency === 'string' ? body.currency : 'USD';
-    const normalizedJobs = allJobs.map((job) => {
-      const from = job.salaryCurrency
-        ?? detectSalaryCurrency(job.salaryText ?? job.salaryLabel ?? '', job.source, scanCountry?.toLowerCase());
-      if (from === targetCurrency) return job;
-      const salaryMin = convertSalary(job.salaryMin, from, targetCurrency);
-      const salaryMax = convertSalary(job.salaryMax, from, targetCurrency);
-      return {
-        ...job,
-        salaryMin,
-        salaryMax,
-        salaryCurrency: targetCurrency,
-        estimatedSalaryMin: convertSalary(job.estimatedSalaryMin, from, targetCurrency),
-        estimatedSalaryMax: convertSalary(job.estimatedSalaryMax, from, targetCurrency),
-        salaryLabel: job.salaryEstimated
-          ? `est. ${formatSalary(convertSalary(job.estimatedSalaryMin, from, targetCurrency), convertSalary(job.estimatedSalaryMax, from, targetCurrency), targetCurrency)}`
-          : formatSalary(salaryMin, salaryMax, targetCurrency),
-        // the unconverted figures stay visible for honesty in the inspector
-        originalSalary: job.salaryMin !== undefined
-          ? { min: job.salaryMin, max: job.salaryMax, currency: from }
-          : undefined,
-      };
-    });
-    const ranked = rankJobsForUser(normalizedJobs, body).slice(0, 60);
-    // activity depth: scan completion is a high-signal event the notification
-    // bell should show — the feed was extension-only, so server-side scans
-    // were invisible (testing-agent finding, dec-30). throttled so a user
-    // hammering rescan doesn't drown the feed.
-    try {
-      const { logActivityEvent } = await import('./services/activityEvents.mjs');
-      logActivityEvent('scan_completed', {
-        detail: `${ranked.length} matches from ${sourcesScanned.length} sources${body.targetRoles?.length ? ` — ${body.targetRoles.slice(0, 2).join(', ')}` : ''}`,
-        throttleMs: 60_000,
-      });
-    } catch { /* activity logging must never break scanning */ }
-    res.json({
-      ok: true,
-      jobs: ranked,
-      // everything gathered before ranking + the display cut — reporting
-      // ranked.length here capped 'scanned' at 60 and made the funnel read
-      // '60 scanned · 60 matched', a meaningless artifact.
-      totalScanned: normalizedJobs.length,
-      liveApiCount,
-      sourcesScanned,
-      scannedAt: new Date().toISOString(),
-    });
-    } catch (err) {
-      console.error('[api] jobs/scan failed:', err instanceof Error ? err.stack ?? err.message : err);
-      if (!res.headersSent) {
-        res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'scan failed' });
-      }
-    }
-  });
+  registerScanRoutes(app);
 
   function withHumanInputMemory(profile) {
     const state = loadState();
