@@ -89,23 +89,44 @@ async function extractPdfText(bytes) {
     for (let p = 1; p <= doc.numPages; p++) {
       const page = await doc.getPage(p);
       const content = await page.getTextContent();
-      let lastY = null;
-      let line = '';
+      // Content-stream order is NOT reading order — multi-column resume
+      // templates (the common case) emit the sidebar first, so a date column
+      // ended up ahead of the candidate's name and column text merged into
+      // nonsense lines. reconstruct visually: group items into lines by
+      // y-proximity, split a line when the x-gap says the next item belongs
+      // to another column, then emit top-to-bottom, left-to-right.
+      const items = [];
       for (const item of content.items) {
-        if (!('str' in item)) continue;
-        const y = Math.round(item.transform?.[5] ?? 0);
-        const str = item.str ?? '';
-        if (lastY !== null && Math.abs(y - lastY) > 2) {
-          if (line.trim()) lines.push(line.trimEnd());
-          line = '';
-        } else if (line && str && !line.endsWith(' ') && !str.startsWith(' ')) {
-          if (!/[\s\-–—(/]$/.test(line) && !/^\s/.test(str)) line += ' ';
-        }
-        line += str;
-        lastY = y;
+        if (!('str' in item) || !(item.str ?? '').trim()) continue;
+        items.push({
+          str: item.str,
+          x: item.transform?.[4] ?? 0,
+          y: Math.round(item.transform?.[5] ?? 0),
+          w: item.width ?? 0,
+        });
       }
-      if (line.trim()) lines.push(line.trimEnd());
-      lines.push('');
+      items.sort((a, b) => (Math.abs(b.y - a.y) > 2 ? b.y - a.y : a.x - b.x));
+      const pageLines = [];
+      let line = '';
+      let lastY = null;
+      let lastEndX = null;
+      for (const it of items) {
+        const newRow = lastY !== null && Math.abs(it.y - lastY) > 2;
+        // a jump backward in x, or a forward gap far wider than a space,
+        // means this item starts a different column — never merge across it
+        const columnBreak = !newRow && lastEndX !== null && (it.x < lastEndX - 8 || it.x - lastEndX > 30);
+        if (newRow || columnBreak) {
+          if (line.trim()) pageLines.push(line.trimEnd());
+          line = '';
+        } else if (line && it.str && !line.endsWith(' ') && !it.str.startsWith(' ')) {
+          if (!/[\s\-–—(/]$/.test(line) && !/^\s/.test(it.str)) line += ' ';
+        }
+        line += it.str;
+        lastY = it.y;
+        lastEndX = it.x + it.w;
+      }
+      if (line.trim()) pageLines.push(line.trimEnd());
+      lines.push(...pageLines, '');
     }
   } finally {
     void doc.destroy();
