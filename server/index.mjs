@@ -506,7 +506,16 @@ function rankJobsForUser(jobs, body) {
     return { job, rank };
   });
   scored.sort((a, b) => b.rank - a.rank);
-  return scored.map((s) => s.job);
+  // relevance floor: a zero-rank job shares not one title word, skill, or
+  // location token with what the user asked for — it is noise the loose
+  // board search APIs leak in (verified live: 'HR Operations' returned a
+  // german-language business-operations internship). when genuinely relevant
+  // inventory exists, the noise must not dilute it; when nothing relevant
+  // exists the noise stays — an empty scan reads as broken, an honest
+  // thin-result scan at least shows what the market carried.
+  const positive = scored.filter((s) => s.rank > 0);
+  const cut = positive.length >= 10 ? positive : scored;
+  return cut.map((s) => s.job);
 }
 
 export function createApp() {
