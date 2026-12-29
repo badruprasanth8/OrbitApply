@@ -256,6 +256,7 @@ export function ScannerWorkspace({
         workMode: profile.workMode,
         preferredLocations: profile.preferredLocations,
         minSalary: profile.minSalary,
+        country: profile.country && profile.country !== 'OTHER' ? profile.country : undefined,
       });
 
       const { jobs: scored, computeTimeUs } = scoreJobsWithWasm(profile, response.jobs);
