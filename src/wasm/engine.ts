@@ -397,16 +397,35 @@ export function generateTailoredCoverNote(profile: ResumeProfile, job: JobListin
       ? `hands-on experience with ${topMatches.slice(0, -1).join(', ')}${topMatches.length > 1 ? ' and ' : ''}${topMatches[topMatches.length - 1]}`
       : `experience across ${profile.skills.slice(0, 3).join(', ')}`;
 
-  const leadHighlight = profile.experience[0]?.highlights?.[0];
-  const impactClause = leadHighlight ? ` Most recently, ${leadHighlight.charAt(0).toLowerCase()}${leadHighlight.slice(1).replace(/\.$/, '')}.` : '';
+  // fragment cleanup: bullets that lead with a short section label
+  // ("Lifecycle Ownership: Execute …") paste as broken machine assembly —
+  // strip the label prefix and cap at the first sentence.
+  const rawHighlight = profile.experience[0]?.highlights?.[0];
+  const cleanedHighlight = rawHighlight
+    ?.replace(/^[\w &/-]{3,40}:\s+/, '')
+    .split(/(?<=[.!?])\s/)[0]
+    ?.trim();
+  const impactClause = cleanedHighlight && cleanedHighlight.length > 30
+    ? ` Most recently, ${cleanedHighlight.charAt(0).toLowerCase()}${cleanedHighlight.slice(1).replace(/\.$/, '')}.`
+    : '';
 
   const tenure = profile.yearsExperience > 0
     ? `with ${profile.yearsExperience}+ years of experience`
     : 'with a strong background';
 
+  // fit-aware honesty: the product's own match logic must not contradict the
+  // prose it generates — claiming "strong match" for a job the scanner labels
+  // low-fit/skip is the product lying to the recruiter in the user's voice.
+  const score = typeof job.matchScore === 'number' ? job.matchScore : 0;
+  const fitClaim = score >= 60
+    ? `Your ${job.title} opening is a strong match for my background: I bring ${skillPhrase}.`
+    : score >= 35
+      ? `Your ${job.title} opening aligns with parts of my background: I bring ${skillPhrase}.`
+      : `Your ${job.title} opening caught my attention — I bring ${skillPhrase}.`;
+
   return (
     `Hi ${job.company} team — I'm ${profile.fullName}, a ${profile.headline} ${tenure}. ` +
-    `Your ${job.title} opening is a strong match for my background: I bring ${skillPhrase}.` +
+    fitClaim +
     impactClause +
     ` I'm excited about the impact I can make in this role and would love to discuss how I can contribute to ${job.company}.`
   );
