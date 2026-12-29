@@ -17,6 +17,27 @@ function storeFile() {
 }
 
 const inboxes = new Map(); // id -> inbox session
+
+// temp inboxes are throwaway by design — but every one ever created (and every
+// message it ever received) accumulated in process memory and the on-disk
+// store forever, an unbounded growth vector on small hosted containers. caps
+// are generous for real use and tight enough to bound the blast radius.
+const MAX_INBOXES = 200;
+const MAX_MESSAGES_PER_INBOX = 100;
+const MAX_MESSAGE_BODY_CHARS = 20000;
+
+function enforceCaps() {
+  while (inboxes.size > MAX_INBOXES) {
+    // Map iterates in insertion order — the first key is the oldest inbox
+    inboxes.delete(inboxes.keys().next().value);
+  }
+  for (const inbox of inboxes.values()) {
+    if (Array.isArray(inbox.localMessages) && inbox.localMessages.length > MAX_MESSAGES_PER_INBOX) {
+      inbox.localMessages = inbox.localMessages.slice(-MAX_MESSAGES_PER_INBOX);
+    }
+  }
+}
+
 let storeLoaded = false;
 
 function ensureDir() {
@@ -34,6 +55,7 @@ function loadStore() {
         inbox.localMessages = inbox.localMessages ?? [];
         inboxes.set(inbox.id, inbox);
       }
+      enforceCaps();
     }
   } catch {
     // corrupted — start fresh
@@ -42,6 +64,7 @@ function loadStore() {
 
 function saveStore() {
   ensureDir();
+  enforceCaps();
   const arr = [...inboxes.values()].map((inbox) => ({
     ...inbox,
     token: undefined, // don't persist JWTs
@@ -151,6 +174,9 @@ export function deliverLocalTestMessage(address, { from, subject, body, otpCode,
     source: 'local-bus',
   };
   if (inbox) {
+    if (typeof message.body === 'string' && message.body.length > MAX_MESSAGE_BODY_CHARS) {
+      message.body = `${message.body.slice(0, MAX_MESSAGE_BODY_CHARS)}\n[truncated — message body exceeded the per-message size cap]`;
+    }
     inbox.localMessages.push(message);
     saveStore();
   }
