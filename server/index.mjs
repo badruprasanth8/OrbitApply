@@ -824,6 +824,15 @@ export function createApp() {
     registerDocsRoutes(app, { appOrigin });
   }
 
+
+  // self-hosted honesty: the managed queue is a hosted-service concept.
+  // answering managed:false (instead of 404) is the difference between the
+  // banner retiring after one probe and re-probing on every screen mount —
+  // the 404 fallback stays for older backends.
+  app.get('/api/queue/status', (req, res) => {
+    res.json({ ok: true, managed: false, running: 0, waiting: 0, myPosition: null });
+  });
+
   app.get('/api/health', async (req, res) => {
     const mem = process.memoryUsage();
     res.json({

@@ -41,6 +41,13 @@ export function ManagedQueueBanner({ onOpenAiSettings }: { onOpenAiSettings: () 
         }
         if (!res.ok) return; // transient upstream failure — keep probing
         const body = await res.json();
+        // an explicit managed:false is as permanent as a 404 (self-hosted
+        // backends answering honestly): retire instead of polling forever.
+        if (body && body.managed === false) {
+          if (timer) clearInterval(timer);
+          if (alive) setStatus(null);
+          return;
+        }
         // validate at the trust boundary: the hosted service is upstream of
         // this UI, and an unexpected shape must degrade to hidden, never render
         if (
@@ -57,7 +64,6 @@ export function ManagedQueueBanner({ onOpenAiSettings }: { onOpenAiSettings: () 
         /* self-hosted or offline — hidden */
       }
     };
-    probe();
     void probe();
     timer = setInterval(probe, 5000);
     return () => { alive = false; if (timer) clearInterval(timer); };
