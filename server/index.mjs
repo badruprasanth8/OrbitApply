@@ -464,6 +464,12 @@ function rankJobsForUser(jobs, body) {
   const userSkills = new Set((body.skills || []).map((s) => s.toLowerCase()));
   const minSalary = body.minSalary || 0;
   const workMode = body.workMode || 'any';
+  // location tokens the user actually asked for — without this the 60-job cut
+  // filled with whatever the western boards happened to return, and a
+  // bengaluru user's scan results were berlin-shaped before scoring ever ran.
+  const placeTokens = (body.preferredLocations || [])
+    .flatMap((loc) => String(loc).toLowerCase().split(/[\s,\/]+/))
+    .filter((t) => t.length > 2 && !['the', 'and', 'any'].includes(t));
 
   const scored = jobs.map((job) => {
     let rank = 0;
@@ -473,6 +479,9 @@ function rankJobsForUser(jobs, body) {
     if (workMode === 'remote' && job.remote) rank += 12;
     if (workMode === 'onsite' && !job.remote) rank += 6;
     if (minSalary > 0 && job.salaryMin >= minSalary) rank += 10;
+    const jobPlace = `${job.location ?? ''}`.toLowerCase();
+    if (placeTokens.some((t) => jobPlace.includes(t))) rank += 15;
+    else if (job.remote && placeTokens.length > 0) rank += 4;
     return { job, rank };
   });
   scored.sort((a, b) => b.rank - a.rank);
