@@ -7,6 +7,19 @@ const { initTrayControlCenter } = require('./trayControlPanel.cjs');
 const { migrateLegacyUserData } = require('./userDataMigration.cjs');
 const { execFile } = require('node:child_process');
 
+// desktop auto-update: before this existed, every installed desktop was
+// stranded on its build version forever — a pre-launch must-fix, since the
+// desktop channel is how non-technical users consume the app.
+// honest constraints: macOS artifacts are unsigned, and electron-updater
+// refuses unsigned mac builds entirely — update checks there log honestly
+// and the user relies on the manual download path until signing exists.
+let autoUpdater = null;
+try {
+  autoUpdater = require('electron-updater').autoUpdater;
+} catch {
+  autoUpdater = null; // dev checkouts without the dep — the app must still boot
+}
+
 const DEV_SERVER_URL = 'http://localhost:5173';
 const isDev = process.argv.includes('--dev');
 
@@ -275,6 +288,32 @@ app.whenReady().then(async () => {
   }
   createWindow();
   startAssetDownloads();
+
+  // auto-update: check on boot and hourly thereafter, download in the
+  // background, and offer the restart — never force-install mid-work, the
+  // user's in-flight application run matters more than our release cadence.
+  if (autoUpdater && !isDev && app.isPackaged) {
+    autoUpdater.autoDownload = true;
+    autoUpdater.on('update-available', (info) => {
+      console.log('update available:', info?.version);
+    });
+    autoUpdater.on('update-downloaded', (info) => {
+      const win = BrowserWindow.getAllWindows()[0];
+      if (win?.webContents) {
+        win.webContents.send('resume-scan:update-ready', { version: info?.version });
+      }
+    });
+    autoUpdater.on('error', (err) => {
+      // unsigned-mac refusal and offline states land here — a log line is the
+      // honest ceiling until apple signing exists; never a crash or a fake
+      console.log('auto-update check failed (expected on unsigned mac builds):', String(err?.message ?? err).slice(0, 160));
+    });
+    autoUpdater.checkForUpdates().catch(() => {});
+    setInterval(() => autoUpdater.checkForUpdates().catch(() => {}), 60 * 60 * 1000).unref();
+    ipcMain.handle('resume-scan:apply-update', () => {
+      autoUpdater.quitAndInstall(false, true);
+    });
+  }
   trayCenter = initTrayControlCenter({
     serviceManager,
     getMainWindow: () => mainWindow,

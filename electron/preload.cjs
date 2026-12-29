@@ -18,4 +18,12 @@ contextBridge.exposeInMainWorld('orbitDesktop', {
     ipcRenderer.on('asset-download-progress', listener);
     return () => ipcRenderer.removeListener('asset-download-progress', listener);
   },
+  // auto-update bridge: the main process pushes update-ready when a new
+  // installer has downloaded; applying is always the user's call
+  onUpdateReady: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('resume-scan:update-ready', listener);
+    return () => ipcRenderer.removeListener('resume-scan:update-ready', listener);
+  },
+  applyUpdate: () => ipcRenderer.invoke('resume-scan:apply-update'),
 });
