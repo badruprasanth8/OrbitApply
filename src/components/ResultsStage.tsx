@@ -6,7 +6,7 @@ import {
 } from 'lucide-react';
 import type { ApplicationRecord, JobListing, MarketInsights, ResumeProfile } from '../types';
 import { generateTailoredCoverNote } from '../wasm/engine';
-import { formatRelativeDate, formatSalaryRange } from '../lib/format';
+import { formatRelativeDate, formatSalaryRange, normalizeCurrency } from '../lib/format';
 import { analyzeJobSignals, LOW_FIT_THRESHOLD } from '../lib/jobSignals';
 import { RotatingChevron } from './ProcessIcon';
 import { JobInspectorDrawer } from './market/JobInspectorDrawer';
@@ -650,7 +650,7 @@ export function ResultsStage({
                       <JobSignalBadges job={job} />
                     </div>
                     <div className="text-xs text-[#475569] mt-0.5">
-                      {job.company} · {job.location} {job.remote && <span className="text-[#10B981]">· Remote</span>} · <span className="text-[#D97706]/90 tabular-nums">{formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel)}</span>
+                      {job.company} · {job.location} {job.remote && <span className="text-[#10B981]">· Remote</span>} · <span className="text-[#D97706]/90 tabular-nums">{formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel, normalizeCurrency(profile.currency))}</span>
                     </div>
                     {jobMetaRow(job)}
                     <div className="flex flex-wrap gap-1 mt-2">
@@ -722,7 +722,7 @@ export function ResultsStage({
                         <div className="text-[11px] text-[#475569] truncate">{job.company} · {job.location}{job.remote ? ' · Remote' : ''}</div>
                       </td>
                       <td className="py-2.5 px-2 font-mono text-[11px] text-[#D97706]/90 tabular-nums whitespace-nowrap">
-                        {formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel)}
+                        {formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel, normalizeCurrency(profile.currency))}
                       </td>
                       <td className="py-2.5 px-2">
                         <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[11px] font-mono text-[#475569] whitespace-nowrap">{job.source}</span>

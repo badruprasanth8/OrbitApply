@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { X, ExternalLink, Wand2, Plus, RotateCw } from 'lucide-react';
 import type { JobListing, ResumeProfile } from '../../types';
 import { generateTailoredCoverNote } from '../../wasm/engine';
-import { formatRelativeDate, formatSalaryRange } from '../../lib/format';
+import { formatRelativeDate, formatSalaryRange, normalizeCurrency } from '../../lib/format';
 import { generateCoverLetter, generateRecruiterNote } from './marketTypes';
 
 function MatchRing({ score, size = 64 }: { score: number; size?: number }) {
@@ -87,7 +87,7 @@ export function JobInspectorDrawer({
                     {job.company} · {job.location} {job.remote && <span className="text-[#10B981]">· Remote</span>}
                   </div>
                   <div className="font-mono text-xs text-[#D97706] tabular-nums mt-1">
-                    {formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel)}
+                    {formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel, normalizeCurrency(profile.currency))}
                   </div>
                 </div>
                 <div className="flex flex-col items-center gap-1">

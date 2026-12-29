@@ -184,7 +184,23 @@ function estimateSalary(title) {
 
 function parseSalaryText(text) {
   if (!text) return null;
-  const m = text.replace(/,/g, '').match(/\$?\s?(\d{2,3})k?[\s-–—]+(?:to)?\s*\$?\s?(\d{2,3})k/i);
+  const flat = text.replace(/,/g, '');
+  // indian conventions first — lakh-based figures are unambiguous and the
+  // us-style pattern below would mangle them ('12-18 LPA' reads as $12k-$18k)
+  const lpa = flat.match(/[₹]?\s?(\d+(?:\.\d+)?)\s*(?:l|lpa|lakh|lakhs)?[\s-–—]+(?:to\s*)?[₹]?\s?(\d+(?:\.\d+)?)\s*(l|lpa|lakh|lakhs)\b/i);
+  if (lpa) {
+    const lo = Math.round(parseFloat(lpa[1]) * 100000);
+    const hi = Math.round(parseFloat(lpa[2]) * 100000);
+    if (lo >= 100000 && hi >= lo) return { min: lo, max: hi };
+  }
+  // absolute rupee figures: ₹6,00,000 – ₹9,00,000 (commas already stripped)
+  const inr = flat.match(/[₹]\s?(\d{5,7})[\s-–—]+(?:to\s*)?[₹]?\s?(\d{5,7})/);
+  if (inr) {
+    const lo = parseInt(inr[1], 10);
+    const hi = parseInt(inr[2], 10);
+    if (lo >= 100000 && hi >= lo) return { min: lo, max: hi };
+  }
+  const m = flat.match(/\$?\s?(\d{2,3})k?[\s-–—]+(?:to)?\s*\$?\s?(\d{2,3})k/i);
   if (m) {
     let lo = parseInt(m[1], 10);
     let hi = parseInt(m[2], 10);
