@@ -367,7 +367,45 @@ export function ScannerWorkspace({
     [profile, tabOps, onProfileChange, notify]
   );
 
+  // Apply Now is the manual-assist path: open the posting in a new tab and
+  // track it immediately, so the user keeps a record even before they finish
+  // applying — they flip it to submitted themselves. no account needed, no
+  // automation workflow: most users apply by hand, and the old behavior
+  // (silently starting a heavyweight automation that needed configured
+  // accounts) read as broken to them.
   const applyNow = useCallback(
+    (job: JobListing) => {
+      if (!job.url) {
+        notify('This listing has no apply URL — it may be an index entry without a live posting');
+        return;
+      }
+      window.open(job.url, '_blank', 'noopener');
+      updateJob({ ...job, status: 'applying' });
+      onApplicationSubmitted({
+        id: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        jobId: job.id,
+        jobTitle: job.title,
+        company: job.company,
+        source: job.source,
+        applyUrl: job.url,
+        matchScore: job.matchScore ?? 0,
+        accountId: 'manual',
+        accountLabel: 'manual browser apply',
+        mode: 'manual',
+        status: 'opened',
+        appliedAt: new Date().toISOString(),
+        confirmationCode: '',
+        tailoredCoverNote: job.tailoredCoverNote ?? '',
+      } as ApplicationRecord);
+      log(`  → APPLY OPENED — ${job.company} · ${job.title} (tracked — mark submitted when done)`, 'info');
+      notify(`Opened ${job.company} in a new tab — tracked as in-progress; flip it to submitted in the tracker when you finish`);
+    },
+    [updateJob, onApplicationSubmitted, notify, log]
+  );
+
+  // the heavyweight automation path stays one click away for users who DID
+  // configure accounts — it is a power feature, not the default apply meaning
+  const autoApplyNow = useCallback(
     async (job: JobListing) => {
       const account = accounts.find((a) => a.id === autoApplyConfig.accountId) ?? accounts[0];
       if (!account) {
@@ -1269,7 +1307,8 @@ export function ScannerWorkspace({
                     insights={insights}
                     profile={profile}
                     onUpdateJob={updateJob}
-                    onApplyNow={(job) => void applyNow(job)}
+                    onApplyNow={(job) => applyNow(job)}
+                    onAutoApplyNow={(job) => void autoApplyNow(job)}
                     onRescan={() => void runScan()}
                     onEditResume={() => onModeChange('studio')}
                     onOpenAutoApply={() => setMarketTab('queue')}

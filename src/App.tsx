@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus, Sparkles, Lock, AlertTriangle } from 'lucide-react';
+import { FileCheck, Zap, X, Home, FileText, Target, Settings, BarChart3, Check, ChevronDown, UserRound, Plus, Sparkles, Lock, AlertTriangle, Trash2, Copy } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { AccountItem, ApplicationRecord, AutoApplyConfig, GuidedWorkflowId, NamedProfile, ResumeProfile, ScannerStage, WorkspaceMode } from './types';
 import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB_COLORS, buildPresetProfiles } from './data/defaults';
@@ -586,6 +586,8 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
             onSwitch={(id) => { setActiveProfileId(id); }}
             onNew={() => { profileTabOps.onAddTab('blank'); setMode('studio'); }}
             onManage={() => setMode('studio')}
+            onDeleteProfile={(id) => profileTabOps.onDeleteTab(id)}
+            onDuplicateProfile={(id) => profileTabOps.onDuplicateTab(id)}
           />
 
           <div className="flex-1" />
@@ -821,7 +823,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
       </div>
 
       {showAddAccount && <AddAccountModal onAdd={addAccount} onClose={() => setShowAddAccount(false)} />}
-      <ApplicationsDrawer applications={applications} open={showApplications} onClose={() => setShowApplications(false)} />
+      <ApplicationsDrawer applications={applications} open={showApplications} onClose={() => setShowApplications(false)} onUpdateApplication={(updated) => setApplications((apps) => apps.map((a) => (a.id === updated.id ? updated : a)))} />
       <PluginSetupModal
         open={pluginSetupOpen}
         onClose={() => setPluginSetupOpen(false)}
@@ -839,12 +841,16 @@ function ProfileSwitcher({
   onSwitch,
   onNew,
   onManage,
+  onDeleteProfile,
+  onDuplicateProfile,
 }: {
   profiles: NamedProfile[];
   activeProfileId: string;
   onSwitch: (id: string) => void;
   onNew: () => void;
   onManage: () => void;
+  onDeleteProfile?: (id: string) => void;
+  onDuplicateProfile?: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
@@ -878,15 +884,34 @@ function ProfileSwitcher({
         <div className="absolute left-0 top-full mt-1.5 w-72 rounded-lg border border-[#E2E8F0] bg-white shadow-lg z-50 py-1" data-testid="profile-switcher-menu">
           <div className="px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">Profiles</div>
           {profiles.map((np) => (
-            <button
-              key={np.id}
-              onClick={() => { onSwitch(np.id); setOpen(false); }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-left hover:bg-[#F8FAFC] transition-colors"
-            >
-              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: np.color || '#0052CC' }} />
-              <span className="flex-1 text-xs font-medium text-[#0F172A] truncate">{np.tabName}</span>
-              {np.id === activeProfileId && <Check size={13} className="text-[#0052CC] shrink-0" />}
-            </button>
+            <div key={np.id} className="w-full flex items-center gap-2 px-3 py-2 hover:bg-[#F8FAFC] transition-colors group">
+              <button
+                onClick={() => { onSwitch(np.id); setOpen(false); }}
+                className="flex-1 flex items-center gap-2 text-left min-w-0"
+              >
+                <span className="w-2 h-2 rounded-full shrink-0" style={{ background: np.color || '#0052CC' }} />
+                <span className="flex-1 text-xs font-medium text-[#0F172A] truncate">{np.tabName}</span>
+                {np.id === activeProfileId && <Check size={13} className="text-[#0052CC] shrink-0" />}
+              </button>
+              {onDuplicateProfile && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); onDuplicateProfile(np.id); }}
+                  title="Duplicate this profile"
+                  className="opacity-0 group-hover:opacity-100 text-[#94A3B8] hover:text-[#0052CC] transition-opacity shrink-0"
+                >
+                  <Copy size={12} />
+                </button>
+              )}
+              {onDeleteProfile && profiles.length > 1 && (
+                <button
+                  onClick={(e) => { e.stopPropagation(); onDeleteProfile(np.id); }}
+                  title="Delete this profile"
+                  className="opacity-0 group-hover:opacity-100 text-[#94A3B8] hover:text-[#BE123C] transition-opacity shrink-0"
+                >
+                  <Trash2 size={12} />
+                </button>
+              )}
+            </div>
           ))}
           <div className="border-t border-[#F1F5F9] mt-1 pt-1">
             <button onClick={() => { onNew(); setOpen(false); }} className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs font-medium text-[#0052CC] hover:bg-[#F8FAFC]">
