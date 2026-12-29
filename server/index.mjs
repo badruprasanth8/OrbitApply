@@ -518,6 +518,115 @@ function rankJobsForUser(jobs, body) {
   return cut.map((s) => s.job);
 }
 
+// ---- deterministic experience spine -------------------------------------
+// small hosted models merge distinct employers into one experience object;
+// no downstream logic can recover roles the model never separated. the spine
+// segments the text at date-range anchors deterministically and acts as the
+// authoritative role structure — llm output enriches it, never defines it.
+// conservative by design: rescue fires only when the spine is strictly
+// richer than the model output and every segment has a plausible header.
+const SPINE_DATE_RE = /(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?(?:19|20)\d{2}\s*[-–—]\s*(?:(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+)?(?:19|20)\d{2}|present|current|now|today)/i;
+const SPINE_EDU_RE = /education|universit|college|bachelor|master'?s?\s|ph\.?d|degree|diploma|b\.?tech|m\.?tech|b\.?e\b|b\.?sc|m\.?sc|high school|secondary school/i;
+
+export const segmentExperienceSpine = (text) => {
+  const lines = String(text).split(/\r?\n/);
+  const anchors = [];
+  lines.forEach((line, i) => {
+    const t = line.trim();
+    if (t.length <= 3 || !SPINE_DATE_RE.test(t)) return;
+    // education dates often sit on their own line — judge by the window above
+    const context = lines.slice(Math.max(0, i - 3), i + 1).join(' ');
+    if (!SPINE_EDU_RE.test(context)) anchors.push(i);
+  });
+  // dedupe strictly adjacent anchors — one role's dates sometimes wrap across
+  // two lines. roles in compact resumes sit 2 lines apart, so the threshold
+  // must be exactly 1: anything further is a distinct role, not a wrap.
+  const deduped = anchors.filter((a, idx) => idx === 0 || a - anchors[idx - 1] > 1);
+  if (deduped.length < 2) return [];
+  return deduped.map((lineIndex, idx) => ({
+    lineIndex,
+    endLine: idx + 1 < deduped.length ? deduped[idx + 1] : lines.length,
+  }));
+};
+
+const spineRoleFromSegment = (lines, seg) => {
+  // header = the anchor line's pre-date text plus up to 2 lines above it
+  const anchorLine = (lines[seg.lineIndex] ?? '').trim();
+  const dateAt = anchorLine.search(SPINE_DATE_RE);
+  const inline = dateAt > 0 ? anchorLine.slice(0, dateAt).trim() : '';
+  const above = [];
+  for (let k = seg.lineIndex - 1; k >= 0 && k >= seg.lineIndex - 2; k--) {
+    const t = (lines[k] ?? '').trim();
+    if (!t) continue;
+    if (SPINE_DATE_RE.test(t)) break;
+    if (t.length > 60) break; // a long line is a highlight, not a header
+    if (/[.;]$/.test(t)) continue; // sentences end in punctuation — headers don't
+    if (/^[•\-*\u2022\u25CF\u00B7]/.test(t)) continue; // bullets are highlights
+    if (k < 3) continue; // name/contact block
+    above.unshift(t);
+  }
+  const candidates = [...above, inline].filter(Boolean);
+  if (candidates.length === 0) return null;
+  const durationMatch = anchorLine.match(SPINE_DATE_RE);
+  const duration = durationMatch ? durationMatch[0].trim() : '';
+  let role = ''; let company = '';
+  if (candidates.length >= 2) {
+    role = candidates[0];
+    company = candidates[candidates.length - 1] === role ? '' : candidates[candidates.length - 1];
+  } else {
+    // single line — try the common "role — company" / "role, company" / "role at company" splits
+    const single = candidates[0];
+    const split = single.split(/\s[-–—|]\s|\s+at\s+|,\s*/).map((x) => x.trim()).filter(Boolean);
+    if (split.length >= 2) { role = split[0]; company = split.slice(1).join(' '); }
+    else role = single;
+  }
+  if (!role && !company) return null;
+  return { role: role.slice(0, 120), company: company.slice(0, 120), duration };
+};
+
+// returns { experience, rescued } — when the deterministic spine is strictly
+// richer than the llm's experience list, rebuild roles from the spine and
+// graft llm highlights onto the segment they best overlap with.
+export const reconcileExperienceSpine = (profile, text) => {
+  const llmExp = Array.isArray(profile.experience) ? profile.experience : [];
+  const segments = segmentExperienceSpine(text);
+  if (segments.length < 2 || segments.length <= llmExp.length) {
+    return { experience: llmExp, rescued: false };
+  }
+  const lines = String(text).split(/\r?\n/);
+  const seen = new Set();
+  const spineRoles = segments.map((seg) => spineRoleFromSegment(lines, seg)).filter(Boolean)
+    .filter((sr) => {
+      const key = (sr.role + '|' + sr.company).toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  if (spineRoles.length <= llmExp.length) return { experience: llmExp, rescued: false };
+  const tokenOverlap = (a, b) => {
+    const ta = new Set(String(a).toLowerCase().split(/\W+/).filter((w) => w.length > 2));
+    const tb = new Set(String(b).toLowerCase().split(/\W+/).filter((w) => w.length > 2));
+    let n = 0;
+    for (const w of ta) if (tb.has(w)) n++;
+    return n;
+  };
+  const rescued = spineRoles.map((sr) => {
+    let best = null; let bestScore = 0;
+    for (const le of llmExp) {
+      const score = tokenOverlap(sr.role + ' ' + sr.company, (le.role ?? '') + ' ' + (le.company ?? ''));
+      if (score > bestScore) { bestScore = score; best = le; }
+    }
+    return {
+      role: sr.role || (best?.role ?? ''),
+      company: sr.company || (best?.company ?? ''),
+      duration: sr.duration || (best?.duration ?? ''),
+      highlights: bestScore >= 2 && Array.isArray(best?.highlights) ? best.highlights : [],
+    };
+  });
+  return { experience: rescued, rescued: true };
+};
+
+
 export function createApp() {
   const app = express();
   // Boot-time orphan scan/recovery marking (fire-and-forget; endpoints also
@@ -1879,6 +1988,7 @@ export function createApp() {
     }
   };
 
+
   const runLlmExtraction = async (text) => {
     const provider = activeLlmProvider();
     const { chatCompletion } = await import('./ai/llmClient.mjs');
@@ -1911,7 +2021,9 @@ export function createApp() {
       education: str(parsed.education),
     };
     const guarded = guardExtractedProfileFacts(profile, text.slice(0, 6000));
-    return { profile: guarded.profile, dropped: guarded.dropped, model: provider.model };
+    const reconciled = reconcileExperienceSpine(guarded.profile, text.slice(0, 6000));
+    if (reconciled.rescued) guarded.profile.experience = reconciled.experience;
+    return { profile: guarded.profile, dropped: guarded.dropped, model: provider.model, spineRescued: reconciled.rescued };
   };
 
   const startExtractionJob = (input, kind) => {
@@ -1940,6 +2052,10 @@ export function createApp() {
           result: {
             ok: true, model: result.model, profile: result.profile,
             provenanceDropped: result.dropped, ...extra,
+            warnings: [
+              ...(extra.warnings ?? []),
+              ...(result.spineRescued ? ['role structure rebuilt deterministically — the model had merged distinct employers; review the experience section'] : []),
+            ],
           },
         });
       } catch (err) {
@@ -2010,7 +2126,12 @@ export function createApp() {
         education: String(parsed.education ?? ''),
       };
       const guarded = guardExtractedProfileFacts(profile, text.slice(0, 6000));
-      res.json({ ok: true, engine: 'llm', model: provider.model, profile: guarded.profile, provenanceDropped: guarded.dropped });
+      const reconciled = reconcileExperienceSpine(guarded.profile, text.slice(0, 6000));
+      if (reconciled.rescued) guarded.profile.experience = reconciled.experience;
+      res.json({
+        ok: true, engine: 'llm', model: provider.model, profile: guarded.profile, provenanceDropped: guarded.dropped,
+        warnings: reconciled.rescued ? ['role structure rebuilt deterministically — the model had merged distinct employers; review the experience section'] : [],
+      });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err?.message ?? err) });
     }
@@ -2117,10 +2238,16 @@ export function createApp() {
       // the parsed role count, warn honestly so the ui can ask the user to
       // review rather than trusting a silently-merged career history.
       const warnings = [...(extraction.warnings ?? [])];
-      const dateAnchors = (extraction.llmSafeText.match(/\b(19|20)\d{2}\s*[-–—]\s*((19|20)\d{2}|present|current|now)\b/gi) ?? []).length;
-      const parsedRoles = guarded.profile.experience.filter((e) => e.role || e.company).length;
-      if (dateAnchors >= 2 && parsedRoles < dateAnchors) {
-        warnings.push(`possible role merge: the resume text shows ${dateAnchors} date ranges but only ${parsedRoles} role(s) were extracted — review the experience section before relying on it`);
+      const reconciled = reconcileExperienceSpine(guarded.profile, extraction.llmSafeText.slice(0, 6000));
+      if (reconciled.rescued) {
+        guarded.profile.experience = reconciled.experience;
+        warnings.push('role structure rebuilt deterministically — the model had merged distinct employers; review the experience section');
+      } else {
+        const dateAnchors = (extraction.llmSafeText.match(/\b(19|20)\d{2}\s*[-–—]\s*((19|20)\d{2}|present|current|now)\b/gi) ?? []).length;
+        const parsedRoles = guarded.profile.experience.filter((e) => e.role || e.company).length;
+        if (dateAnchors >= 2 && parsedRoles < dateAnchors) {
+          warnings.push(`possible role merge: the resume text shows ${dateAnchors} date ranges but only ${parsedRoles} role(s) were extracted — review the experience section before relying on it`);
+        }
       }
       res.json({
         ok: true, engine: extraction.engine ?? extraction.type, model: provider.model,
