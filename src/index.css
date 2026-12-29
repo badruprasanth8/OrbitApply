@@ -238,7 +238,7 @@ h1, h2, h3, .font-display {
 @media (max-width: 768px) {
   .rs-mobile-scroll {
     overflow: auto !important;
-    min-width: 760px;
+    min-width: 360px;
   }
   .rs-mobile-banner {
     display: flex !important;
