@@ -94,15 +94,26 @@ const SALARY_RE = /\$\s?(\d{2,3})[kK](?:\s*[–\-—to]+\s*\$?\s?(\d{2,3})[kK])?
 function extractTitle(text, lines) {
   const m = text.match(TITLE_RE);
   if (m) return m[1].trim().slice(0, 90);
+  const firstLine = (lines[0] ?? '').trim();
+  // pasted one-liners lead with the title then a separator — the most common
+  // real-world paste shape ("Senior HR Operations Manager at TechCorp …").
+  // precise separator-anchored extraction runs first: the loose short-line
+  // heuristic below would otherwise swallow the requirements sentence too.
+  const frag = firstLine.match(/^([A-Z][A-Za-z0-9 &/+'-]{7,80}?)\s+(?:at|[-–—|])\s+/);
+  if (frag && frag[1] && !/apply|posted|share/i.test(frag[1]) && /[a-z]/.test(frag[1])) return frag[1].trim().slice(0, 90);
   // heuristic: first short line that looks like a role
   for (const line of lines.slice(0, 8)) {
     const clean = line.trim();
-    if (clean.length > 8 && clean.length < 90 && /engineer|developer|architect|manager|designer|scientist|analyst|lead|director|partner|specialist|recruiter|coordinator|talent|people|hr\b|operations/i.test(clean) && !/apply|posted|share/i.test(clean)) {
+    if (clean.length > 8 && clean.length < 90 && /engineer|developer|architect|manager|designer|scientist|analyst|lead|director|partner|specialist|recruiter|coordinator|talent|people|hr\b|operations|accountant|consultant|intern|officer|executive|administrator|assistant|editor|marketer|representative|supervisor|planner|strategist|auditor|cashier|clerk|nurse|teacher|instructor/i.test(clean) && !/apply|posted|share/i.test(clean)) {
+      // a line with sentence punctuation past the title is a description, not a title
+      const titlePart = clean.split(/[.!?]/)[0].trim();
+      if (titlePart.length > 8 && titlePart.length < 90) return titlePart.slice(0, 90);
       return clean;
     }
   }
   return '';
 }
+
 
 function extractCompany(text, lines) {
   const m = text.match(COMPANY_RE);
@@ -110,7 +121,7 @@ function extractCompany(text, lines) {
   const atMatch = text.match(/(?:^|\n)\s*at\s+([A-Z0-9][A-Za-z0-9&., ]{1,40}?)(?:\s*(?:\n|$|[.,]))/i);
   if (atMatch) return atMatch[1].trim();
   // inline "Title at Company" — the most common posting line shape
-  const inlineAt = text.match(/\bat\s+([A-Z0-9][A-Za-z0-9&]{1,30})\b/);
+  const inlineAt = text.match(/\bat\s+([A-Z0-9][A-Za-z0-9&]*(?:\s+[A-Z0-9][A-Za-z0-9&]*){0,3})\b/);
   if (inlineAt) return inlineAt[1].trim();
   const about = text.match(/(?:about|join)\s+([A-Z0-9][A-Za-z0-9&]{1,30})\b/);
   if (about) return about[1].trim();
@@ -201,7 +212,7 @@ export async function extractJobDetailsFromJd({ jdText = '', jdUrl = '' }) {
   const urlHints = jdUrl ? deriveFromUrl(jdUrl) : { companyGuess: '', titleGuess: '' };
   const lines = text.split('\n').filter((l) => l.trim());
 
-  const title = extractTitle(text, lines) || urlHints.titleGuess || 'Software Engineer';
+  const title = extractTitle(text, lines) || urlHints.titleGuess || '';
   const company = extractCompany(text, lines) || urlHints.companyGuess || 'Unknown Company';
   const locM = text.match(LOCATION_RE);
   const location = locM ? locM[1].trim().slice(0, 80) : /remote/i.test(text) ? 'Remote' : '';
