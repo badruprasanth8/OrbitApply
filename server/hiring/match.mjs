@@ -64,25 +64,28 @@ export function evidenceQuote(line, term, radius = 160) {
     end = ws !== -1 ? ws : text.length;
   }
   // a phone number spans whitespace-separated digit groups ('+91 98450 12345'),
-  // so a whitespace-aligned edge can still be one fragment of it — and a
-  // fragment under 8 digits falls below the redaction floor. drop leading or
-  // trailing short digit runs when the text just outside the window continues
-  // digit-shaped: the whole phone is either fully inside (and redacts) or
-  // absent, never partial.
-  let sliceStart = start;
-  let sliceEnd = end;
-  const leadTok = text.slice(start, end).match(/^\d{1,7}(?=\s|$)/);
-  if (leadTok) {
-    const before = text.slice(Math.max(0, start - 12), start);
-    if (/[\d).+-]\s*$/.test(before) || /\d\s+$/.test(before)) sliceStart = start + leadTok[0].length + (text[start + leadTok[0].length] === ' ' ? 1 : 0);
+  // so a whitespace-aligned edge can still sit in the middle of one — and a
+  // fragment under the redaction floor leaks. EXTEND the window over any
+  // digit-shaped continuation so a phone is always whole inside the quote
+  // (and redacts) — dropping fragments instead could mangle a complete phone
+  // that merely starts at the boundary after sentence punctuation.
+  const phoneish = (ch) => ch !== undefined && /[\d\s().+-]/.test(ch);
+  const digitish = (s) => /\d/.test(s);
+  if (/^\d{1,7}(?=\s|$)/.test(text.slice(start, end)) && phoneish(text[start - 1])) {
+    let s = start;
+    const floor = Math.max(0, start - 24);
+    while (s > floor && phoneish(text[s - 1])) s--;
+    // only accept the extension when it actually captures digit context —
+    // otherwise the digit group genuinely starts here
+    if (digitish(text.slice(s, start))) start = s;
   }
-  const trailTok = text.slice(sliceStart, end).match(/(?<=^|\s)\d{1,7}$/);
-  if (trailTok) {
-    const after = text.slice(end, end + 12);
-    if (/^\s*[(+]?\d/.test(after)) sliceEnd = end - trailTok[0].length - (text[end - trailTok[0].length - 1] === ' ' ? 1 : 0);
+  if (/(?<=^|\s)\d{1,7}$/.test(text.slice(start, end)) && phoneish(text[end])) {
+    let e = end;
+    const ceil = Math.min(text.length, end + 24);
+    while (e < ceil && phoneish(text[e])) e++;
+    if (digitish(text.slice(end, e))) end = e;
   }
-  if (sliceEnd <= sliceStart) { sliceStart = start; sliceEnd = end; }
-  return `${sliceStart > 0 ? '…' : ''}${text.slice(sliceStart, sliceEnd)}${sliceEnd < text.length ? '…' : ''}`;
+  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
 }
 
 export function findEvidence(text, skill, aliases = [], limit = 3) {
