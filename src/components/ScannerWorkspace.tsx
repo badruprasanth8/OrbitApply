@@ -218,6 +218,12 @@ export function ScannerWorkspace({
   // so the interactive cards survive reloads and stay in sync with the server
   useEffect(() => {
     let cancelled = false;
+    // completion notifications: apply runs are the longest fire-and-wait loop
+    // in the product — users switch away and previously never learned the
+    // outcome. first hydration seeds the map silently (a run that finished
+    // yesterday is not news); transitions observed while polling notify.
+    const knownStatuses = new Map<string, string>();
+    let seeded = false;
     const rehydrate = async () => {
       const res = await fetchDurableWorkflows();
       if (cancelled || !res?.workflows) return;
@@ -226,6 +232,22 @@ export function ScannerWorkspace({
       const awaiting = res.workflows.filter((w) => w.status === 'awaiting_email_otp');
       setAwaitingWorkflows(awaiting);
       setAllWorkflows(res.workflows);
+      if (seeded) {
+        for (const wf of res.workflows) {
+          const prev = knownStatuses.get(wf.workflowId);
+          const now = wf.status;
+          if (prev && prev !== now && (now === 'completed' || now === 'failed')) {
+            const label = wf.jobTitle || 'application run';
+            void import('../lib/notify').then(({ notifyWhenHidden }) =>
+              notifyWhenHidden(
+                now === 'completed' ? 'Application run finished' : 'Application run failed',
+                `${label} — ${now === 'completed' ? 'submitted and recorded' : 'see the run log for what happened'}`,
+              ));
+          }
+        }
+      }
+      for (const wf of res.workflows) knownStatuses.set(wf.workflowId, wf.status);
+      seeded = true;
     };
     void rehydrate();
     const t = window.setInterval(() => void rehydrate(), 5000);

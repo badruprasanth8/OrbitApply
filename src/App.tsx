@@ -5,6 +5,7 @@ import type { AccountItem, ApplicationRecord, AutoApplyConfig, GuidedWorkflowId,
 import { DEFAULT_ACCOUNTS, DEFAULT_AUTO_APPLY_CONFIG, EMPTY_PROFILE, PROFILE_TAB_COLORS, buildPresetProfiles } from './data/defaults';
 import type { ProfileTabOps } from './components/ProfileStage';
 import { getState, saveStateFireAndForget, savesSuppressed } from './lib/api';
+import NotificationBell from './components/NotificationBell';
 import { deepLink } from './lib/deepLink';
 import type { Persona } from './lib/persona';
 import { WorkspaceSwitch } from './hiring/WorkspaceSwitch';
@@ -645,6 +646,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
               <FileCheck size={13} /> Applications ({realApplicationCount})
             </button>
             <HostedAccountMenu />
+            <NotificationBell />
             <button
               onClick={() => setMode('ailab')}
               data-testid="settings-gear"
