@@ -102,6 +102,14 @@ export function OnboardingWizard({
   const [extracted, setExtracted] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [openSection, setOpenSection] = useState('personal');
+  // Raw-text editing state for the skills field: parsing on every keystroke
+  // and re-deriving the input value from the parsed array eats the separators
+  // as you type ("alpha, beta" → "alphabeta" — the comma+space vanish into
+  // trim/filter), making manual entry impossible. Type freely in raw text;
+  // parse into the draft on each change but never re-derive the text except
+  // when extraction fills skills externally.
+  const [skillsText, setSkillsText] = useState(() => (initialProfile?.skills ?? []).join(', '));
+  const skillsSyncedFrom = useRef((initialProfile?.skills ?? []).join('|'));
   const fileRef = useRef<HTMLInputElement>(null);
 
   const completion = useMemo(() => profileCompletion(draft), [draft]);
@@ -293,11 +301,26 @@ export function OnboardingWizard({
             </Section>
 
             <Section title="Skills" open={openSection === 'skills'} onToggle={() => setOpenSection(openSection === 'skills' ? '' : 'skills')} needsReview={slotMissing('skills')}>
+              {(() => {
+                const serialized = draft.skills.join('|');
+                if (serialized !== skillsSyncedFrom.current) {
+                  // external fill (extraction) — adopt, and treat as the new sync point
+                  skillsSyncedFrom.current = serialized;
+                  const text = draft.skills.join(', ');
+                  if (text !== skillsText) setSkillsText(text);
+                }
+                return null;
+              })()}
               <Field
                 label={`Skills (${draft.skills.filter((s) => s.trim()).length}/3 minimum) — comma separated`}
-                value={draft.skills.join(', ')}
+                value={skillsText}
                 missing={slotMissing('skills')}
-                onChange={(v) => patch({ skills: v.split(',').map((s) => s.trim()).filter(Boolean) })}
+                onChange={(v) => {
+                  setSkillsText(v);
+                  const parsed = v.split(',').map((s) => s.trim()).filter(Boolean);
+                  skillsSyncedFrom.current = parsed.join('|');
+                  patch({ skills: parsed });
+                }}
                 placeholder="typescript, react, node.js"
               />
             </Section>
