@@ -178,6 +178,7 @@ export interface ScanRequest {
   preferredLocations: string[];
   minSalary: number;
   country?: string;
+  currency?: string;
 }
 
 export async function scanJobs(body: ScanRequest): Promise<ScanResponse> {
