@@ -595,12 +595,27 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
     return !(url.startsWith('/api/test-ats') || /\bexample\.(com|org|net)\b/.test(url) || /sandbox/i.test(String(app.jobTitle) + String(app.company)));
   }).length;
 
+  const [mobileBannerDismissed, setMobileBannerDismissed] = useState<boolean>(() => {
+    try { return window.localStorage.getItem('resume-scan-mobile-banner-dismissed') === '1'; } catch { return false; }
+  });
+
   return (
     <div className="h-screen w-screen overflow-hidden relative bg-[#F8FAFC] text-[#0F172A] font-sans rs-mobile-scroll">
       <UpdateReadyBanner />
-      <div className="rs-mobile-banner" role="status">
-        <span>resume-scan is desktop-first for now — everything works, but you may need to scroll horizontally. Full mobile support is being built.</span>
-      </div>
+      {!mobileBannerDismissed && (
+        <div className="rs-mobile-banner" role="status">
+          <span className="flex-1">Mobile support is in progress — navigation works, some dense screens are still desktop-first.</span>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            className="ml-2 shrink-0 text-[#94A3B8] hover:text-white font-bold px-1"
+            onClick={() => {
+              try { window.localStorage.setItem('resume-scan-mobile-banner-dismissed', '1'); } catch { /* private mode */ }
+              setMobileBannerDismissed(true);
+            }}
+          >✕</button>
+        </div>
+      )}
 
       <div className="relative z-10 flex flex-col h-full">
         {/* Slim 48px top bar — logo + profile switcher left, plain-English status right */}
@@ -689,7 +704,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
 
         <div className="flex-1 min-h-0 flex">
           {/* Fixed left vertical icon rail — 88px, flush */}
-          <nav className="w-[104px] shrink-0 bg-[#F1F5F9] flex flex-col items-stretch pt-1" aria-label="Workspace pillars">
+          <nav className="w-[104px] shrink-0 bg-[#F1F5F9] hidden md:flex flex-col items-stretch pt-1" aria-label="Workspace pillars">
             {RAIL_ITEMS.map((item, idx) => {
                             const locked = profileGateActive && (item.id === 'market' || item.id === 'autopilot');
               const active = mode === item.id;
@@ -740,8 +755,61 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
             })}
           </nav>
 
+          {/* Mobile bottom navigation — below md the side rail would eat a
+              third of a phone screen, so navigation moves to a thumb-reach
+              bottom bar with the same items, badges and lock states. */}
+          <nav
+            className="md:hidden fixed bottom-0 left-0 right-0 z-[60] bg-white border-t border-[#E2E8F0] flex items-stretch overflow-x-auto"
+            aria-label="Workspace pillars"
+            style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+          >
+            {RAIL_ITEMS.map((item) => {
+              const locked = profileGateActive && (item.id === 'market' || item.id === 'autopilot');
+              const active = mode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  data-testid={`rail-mobile-${item.id}`}
+                  onClick={() => {
+                    if (locked) {
+                      guardMode(item.id);
+                      return;
+                    }
+                    setMode(item.id);
+                  }}
+                  className={`flex-1 min-w-[54px] flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] ${
+                    locked
+                      ? 'text-[#0F172A]/30'
+                      : active
+                        ? 'text-[#0052CC]'
+                        : 'text-[#0F172A]/60'
+                  }`}
+                  title={locked ? `${item.label} — locked · add your name + email in Profiles to unlock` : item.label}
+                >
+                  <span className="relative">
+                    <RailIcon icon={item.icon} size={20} />
+                    {locked && (
+                      <span className="absolute -top-1 -right-2 w-3.5 h-3.5 rounded-full bg-[#E2E8F0] border border-[#CBD5E1] flex items-center justify-center" aria-hidden="true">
+                        <Lock size={8} className="text-[#64748B]" strokeWidth={2.4} />
+                      </span>
+                    )}
+                    {item.id === 'autopilot' && otpAwaitingCount > 0 && (
+                      <span
+                        data-testid="rail-mobile-otp-badge"
+                        className="absolute -top-1 -right-2 min-w-[14px] h-3.5 px-0.5 rounded-full bg-[#F59E0B] text-white text-[8px] font-bold font-mono flex items-center justify-center animate-pulse"
+                      >
+                        {otpAwaitingCount}
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-[9px] leading-tight">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
           {/* Mode workspace */}
-          <main className="flex-1 min-w-0 min-h-0 relative">
+          <main className="flex-1 min-w-0 min-h-0 relative pb-[60px] md:pb-0">
             <ScannerWorkspace
               mode={mode}
               onModeChange={setMode}

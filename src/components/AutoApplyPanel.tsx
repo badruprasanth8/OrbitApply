@@ -410,7 +410,7 @@ export function AutoApplyPanel({
               </div>
               <input type="range" min={1} max={25} value={config.maxApplications} onChange={(e) => onConfigChange({ ...config, maxApplications: Number(e.target.value) })} className="w-full orbit-slider" disabled={runState.running} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-mono text-[11px] tracking-widest text-[#475569] mb-1">TARGET ACCOUNT</label>
                 <select
@@ -512,7 +512,7 @@ export function AutoApplyPanel({
               <h3 className="font-display text-sm font-semibold text-[#0F172A]">Parallel Worker Lanes</h3>
               <span className="font-mono text-[11px] text-[#475569]">{lanes.filter((l) => l.status === 'running').length} active / {lanes.length} lanes</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2">
               {lanes.length === 0 && (
                 <div className="col-span-2 text-xs text-[#475569] py-4 text-center">
                   Lanes initialize when the engine starts — {effectiveLanes} workers will run concurrently

@@ -424,7 +424,7 @@ export function CustomizeStudio({
             );
           })}
         </div>
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="flex flex-col sm:grid sm:grid-cols-2 gap-2.5">
           {visibleTemplates.map((t) => {
             const active = t.id === d.templateId;
             return (
@@ -490,7 +490,7 @@ export function CustomizeStudio({
 
       {/* Layout */}
       <Card id="customize-layout" title="LAYOUT" open={openCustomizeGroup === 'layout'} onToggle={() => setOpenCustomizeGroup('layout')}>
-        <div className="grid grid-cols-2 gap-3 mb-3.5">
+        <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3 mb-3.5">
           <SegRow
             label="COLUMNS"
             value={d.columns}
