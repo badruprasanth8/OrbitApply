@@ -2344,6 +2344,10 @@ export function createApp() {
 
   app.post('/api/graph/evidence', async (req, res) => {
     try {
+      const answers = req.body?.answers;
+      if (answers != null && !Array.isArray(answers)) {
+        return res.status(400).json({ ok: false, error: 'answers must be an array of {question, answer} objects' });
+      }
       const result = await storeHumanInputAnswers(req.body ?? {}, { source: 'graph-evidence-endpoint' });
       if (!result.ok) return res.status(400).json(result);
       res.json({
