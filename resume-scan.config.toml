@@ -16,8 +16,8 @@ timeout_ms = 120000
 max_tokens = 2048
 
 [llm.local_model_server]
-base_url = "http://127.0.0.1:8000"
-model = "qwen2.5:1.5b"
+base_url = "http://127.0.0.1:11434"
+model = "qwen2.5:0.5b"
 api_key = ""
 
 [llm.azure_openai]
