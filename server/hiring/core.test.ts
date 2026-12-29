@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
 import { HIRING_SCHEMA_SQL, migrateHiringDb } from './schema.mjs';
-import { matchResume, findEvidence, evaluateGates } from './match.mjs';
+import { matchResume, findEvidence, evaluateGates, evidenceQuote } from './match.mjs';
 import { nameKey, extractContacts, decideIdentity, guessName } from './identity.mjs';
 
 const Database = createRequire(import.meta.url)('better-sqlite3');
@@ -164,5 +164,40 @@ describe('email token boundary correctness', () => {
     // clipped suffix-domain is never a real address
     const padded = 'user@ ' + 'x'.repeat(410) + 'example.com';
     expect(extractContacts(padded).email).toBeNull();
+  });
+});
+
+describe('evidenceQuote windows', () => {
+  it('centers on the boundary-matched term, not a substring decoy', () => {
+    const line = 'Skills: JavaScript, TypeScript, ' + 'x'.repeat(200) + ' Java, Kotlin, ' + 'y'.repeat(200);
+    const q = evidenceQuote(line, 'Java');
+    // the window must contain the standalone Java occurrence that earned the
+    // match — substring centering landed on 'JavaScript' and omitted it
+    expect(/(^|[^a-zA-Z])Java(,|\s|$)/.test(q.replace(/…/g, ' '))).toBe(true);
+  });
+
+  it('never drops the term when aligning to whitespace', () => {
+    // a long spaceless prefix used to make forward alignment jump past the term
+    const line = 'A'.repeat(200) + ' Python ' + 'B'.repeat(300);
+    expect(evidenceQuote(line, 'Python')).toContain('Python');
+  });
+
+  it('emits only whole tokens at the window edges', () => {
+    // a mid-token clip left email fragments that survived redaction — edges
+    // must align outward so redaction always sees complete shapes
+    const email = 'bob.smith@example.com';
+    const line = 'Z'.repeat(100) + ' ' + email + ' ' + 'W'.repeat(400) + ' Kubernetes ' + 'Q'.repeat(100);
+    const q = evidenceQuote(line, 'Kubernetes', 40);
+    const inner = q.replace(/^…/, '').replace(/…$/, '');
+    if (inner.includes('@')) expect(inner).toContain(email);
+    // no edge may be a fragment of a longer token
+    const first = inner.split(' ')[0];
+    const last = inner.split(' ').at(-1);
+    expect(line.includes(' ' + first + ' ') || line.startsWith(first + ' ')).toBe(true);
+    expect(line.includes(' ' + last + ' ') || line.endsWith(' ' + last)).toBe(true);
+  });
+
+  it('passes short lines through unchanged', () => {
+    expect(evidenceQuote('short line', 'line')).toBe('short line');
   });
 });

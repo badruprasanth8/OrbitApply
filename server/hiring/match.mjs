@@ -37,18 +37,31 @@ function lineHasTerm(line, term) {
 export function evidenceQuote(line, term, radius = 160) {
   const text = String(line ?? '').trim();
   if (text.length <= radius * 2) return text;
-  const at = text.toLowerCase().indexOf(String(term).toLowerCase());
-  const center = at === -1 ? Math.floor(text.length / 2) : at;
-  let start = Math.max(0, center - radius);
-  let end = Math.min(text.length, center + radius);
-  // align outward to whitespace so no token is ever cut in half
+  // position the window by the same boundary rules that matched the term — a
+  // plain substring search centers on 'java' inside 'JavaScript', and the
+  // quote then omits the standalone occurrence that actually earned the match
+  const t = String(term).toLowerCase();
+  let at = -1;
+  if (t) {
+    const rx = new RegExp(`(^|[^a-z0-9+#.])${escapeRe(t)}(?=$|[^a-z0-9+#])`, 'i');
+    const m = rx.exec(text);
+    at = m ? m.index + m[1].length : text.toLowerCase().indexOf(t);
+  }
+  if (at === -1) at = Math.floor(text.length / 2);
+  let start = Math.max(0, at - radius);
+  let end = Math.min(text.length, at + t.length + radius);
+  // align start BACKWARD to whitespace and end FORWARD: every emitted token
+  // is whole, so redaction always sees complete shapes (a mid-token clip of
+  // an email left an unrecognizable fragment that survived redaction), and
+  // backward alignment can never jump past the term — forward alignment did,
+  // dropping the very skill the quote evidenced on spaceless skills lines
   if (start > 0) {
-    const ws = text.indexOf(' ', start);
-    start = ws !== -1 && ws < end ? ws + 1 : start;
+    const ws = text.lastIndexOf(' ', start);
+    start = ws !== -1 ? ws + 1 : 0;
   }
   if (end < text.length) {
-    const ws = text.lastIndexOf(' ', end);
-    end = ws > start ? ws : end;
+    const ws = text.indexOf(' ', end);
+    end = ws !== -1 ? ws : text.length;
   }
   return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`;
 }
