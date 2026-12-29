@@ -178,8 +178,12 @@ function estimateSalary(title) {
   else if (/manager|director|head/.test(t)) base = 130000;
   if (/engineer|developer|architect|devops|sre/.test(t)) base += 15000;
   if (/machine learning|ai|data scien/.test(t)) base += 20000;
-  const jitter = Math.floor(Math.random() * 20000);
-  return { min: base + jitter, max: base + jitter + 35000 };
+  // deterministic per-title spread — random jitter made the same job show a
+  // different salary on every scan, which is indistinguishable from a live
+  // market signal it absolutely is not
+  let hash = 0;
+  for (const ch of t) hash = (hash * 31 + ch.charCodeAt(0)) % 20000;
+  return { min: base + hash, max: base + hash + 35000 };
 }
 
 function parseSalaryText(text) {
@@ -211,9 +215,17 @@ function parseSalaryText(text) {
   return null;
 }
 
-function formatSalary(min, max) {
-  if (min && max) return `$${Math.round(min / 1000)}k – $${Math.round(max / 1000)}k`;
-  if (min) return `$${Math.round(min / 1000)}k+`;
+function formatSalary(min, max, currency = 'USD') {
+  const sym = { USD: '$', INR: '₹', EUR: '€', GBP: '£' }[currency] ?? `${currency} `;
+  const fig = (v) => {
+    if (currency === 'INR' && v >= 100000) {
+      const lakh = v / 100000;
+      return `${sym}${lakh % 1 === 0 ? lakh : lakh.toFixed(1)}L`;
+    }
+    return `${sym}${Math.round(v / 1000)}k`;
+  };
+  if (min && max) return `${fig(min)} – ${fig(max)}`;
+  if (min) return `${fig(min)}+`;
   return 'Not disclosed';
 }
 
@@ -250,6 +262,9 @@ function normalizeJob(partial, source) {
   }
   let salaryMin = partial.salaryMin;
   let salaryMax = partial.salaryMax;
+  let estimatedSalaryMin;
+  let estimatedSalaryMax;
+  let salaryEstimated = false;
   if (!salaryMin) {
     const parsed = parseSalaryText(partial.salaryText || '');
     if (parsed) {
@@ -257,8 +272,9 @@ function normalizeJob(partial, source) {
       salaryMax = parsed.max;
     } else {
       const est = estimateSalary(partial.title);
-      salaryMin = est.min;
-      salaryMax = est.max;
+      estimatedSalaryMin = est.min;
+      estimatedSalaryMax = est.max;
+      salaryEstimated = true;
     }
   }
   return {
@@ -270,7 +286,12 @@ function normalizeJob(partial, source) {
     salaryMin,
     salaryMax,
     salaryCurrency: partial.salaryCurrency,
-    salaryLabel: formatSalary(salaryMin, salaryMax),
+    salaryEstimated,
+    estimatedSalaryMin,
+    estimatedSalaryMax,
+    salaryLabel: salaryMin !== undefined
+      ? formatSalary(salaryMin, salaryMax)
+      : `est. ${formatSalary(estimatedSalaryMin, estimatedSalaryMax)}`,
     source,
     dataOrigin: 'live-api',
     url: partial.url,
@@ -795,7 +816,11 @@ export function createApp() {
         salaryMin,
         salaryMax,
         salaryCurrency: targetCurrency,
-        salaryLabel: formatSalary(salaryMin, salaryMax),
+        estimatedSalaryMin: convertSalary(job.estimatedSalaryMin, from, targetCurrency),
+        estimatedSalaryMax: convertSalary(job.estimatedSalaryMax, from, targetCurrency),
+        salaryLabel: job.salaryEstimated
+          ? `est. ${formatSalary(convertSalary(job.estimatedSalaryMin, from, targetCurrency), convertSalary(job.estimatedSalaryMax, from, targetCurrency), targetCurrency)}`
+          : formatSalary(salaryMin, salaryMax, targetCurrency),
         // the unconverted figures stay visible for honesty in the inspector
         originalSalary: job.salaryMin !== undefined
           ? { min: job.salaryMin, max: job.salaryMax, currency: from }
