@@ -202,9 +202,9 @@ export function OnboardingWizard({
 
   /* ------- Steps 1-2: split layout ------- */
   return (
-    <div className="h-full flex gap-5 max-w-[1240px] mx-auto py-2" data-testid="onboarding-wizard">
+    <div className="h-full flex flex-col md:flex-row gap-5 max-w-[1240px] mx-auto py-2 px-2 md:px-0 overflow-y-auto md:overflow-visible" data-testid="onboarding-wizard">
       {/* Left column */}
-      <div className="flex-1 min-w-0 flex flex-col gap-4 overflow-y-auto pr-1 pb-4">
+      <div className="flex-1 min-w-0 flex flex-col gap-4 md:overflow-y-auto md:pr-1 pb-4">
         <div className="flex items-center gap-5">
           <DottedProgressRing pct={completion.pct} />
           <div>
@@ -383,8 +383,9 @@ export function OnboardingWizard({
         )}
       </div>
 
-      {/* Right column — live A4 preview */}
-      <div className="w-[420px] shrink-0 flex flex-col gap-2 overflow-hidden">
+      {/* Right column — live A4 preview; on phones it stacks below the form
+          at natural width instead of crushing the layout into side-scroll */}
+      <div className="w-full md:w-[420px] shrink-0 flex flex-col gap-2 overflow-hidden">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold text-[#0F172A]">Live Resume Preview</span>
           <span

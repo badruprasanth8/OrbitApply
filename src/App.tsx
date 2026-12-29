@@ -604,7 +604,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
 
       <div className="relative z-10 flex flex-col h-full">
         {/* Slim 48px top bar — logo + profile switcher left, plain-English status right */}
-        <header className="shrink-0 h-12 bg-white border-b border-[#E2E8F0] flex items-center gap-3 px-4 relative z-40">
+        <header className="shrink-0 h-12 bg-white border-b border-[#E2E8F0] flex items-center gap-3 px-4 relative z-40 overflow-x-auto md:overflow-visible">
           <div className="flex items-center gap-2 pl-4 shrink-0">
             <img src={resumeScanIcon} alt="resume-scan logo" className="w-8 h-8 rounded-lg object-contain shrink-0" />
             <span className="font-display text-sm font-bold tracking-tight text-[#0F172A] shrink-0">resume-scan</span>
