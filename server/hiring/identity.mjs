@@ -1,4 +1,9 @@
-export const nameKey = (name) => String(name ?? '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase()
+export const nameKey = (name) => String(name ?? '').normalize('NFKD')
+  // joiners are intra-word connectors in Persian/Arabic/Indic orthography —
+  // dropping them JOINS the word correctly, while the punctuation pass below
+  // would split it into false separate tokens and key the same person twice
+  .replace(/[\u200C\u200D]/g, '')
+  .replace(/\p{M}/gu, '').toLowerCase()
   .replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
 
 export function extractContacts(text) {
