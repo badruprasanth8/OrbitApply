@@ -667,8 +667,15 @@ const cleanRoleTitle = (role, company) => {
   return String(role ?? '');
 };
 
+const EDU_ROW_RE = /^(ausbildung|education|formation|formación|educación|educação|studium|qualification|academic)\s*[—–-]/i;
+
 export const reconcileExperienceSpine = (profile, text) => {
-  const rawExp = Array.isArray(profile.experience) ? profile.experience : [];
+  const rawExpAll = Array.isArray(profile.experience) ? profile.experience : [];
+  // education rows misfiled as experience — small models copy the section
+  // header into the role ('Ausbildung — Bachelor of...', verified on the
+  // german corpus). no genuine job title starts with an education keyword.
+  const filteredExp = rawExpAll.filter((e) => !EDU_ROW_RE.test(String(e?.role ?? '').trim()));
+  const rawExp = filteredExp.length === rawExpAll.length ? rawExpAll : filteredExp;
   let titlesMutated = false;
   const mappedExp = rawExp.map((e) => {
     const cleaned = cleanRoleTitle(e?.role, e?.company);

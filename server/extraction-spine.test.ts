@@ -63,4 +63,19 @@ MIT
     expect(out.rescued).toBe(false);
     expect(out.experience).toBe(goodLlm.experience);
   });
+
+  it('drops education rows misfiled as experience but keeps real education-sector titles', () => {
+    const mixed = {
+      experience: [
+        { role: 'Ausbildung — Bachelor of Arts Personalmanagement', company: 'Hochschule Berlin', duration: '2014 – 2017', highlights: [] },
+        { role: 'Education Program Manager', company: 'EdTech Corp', duration: '2020 – Present', highlights: [] },
+        { role: 'HR Generalist', company: 'Dell', duration: '2018 – 2020', highlights: [] },
+      ],
+    };
+    const out = reconcileExperienceSpine(mixed, SHANMATHI_LAYOUT);
+    const roles = out.experience.map((e) => e.role);
+    expect(roles).not.toContain('Ausbildung — Bachelor of Arts Personalmanagement');
+    expect(roles).toContain('Education Program Manager');
+    expect(roles).toContain('HR Generalist');
+  });
 });
