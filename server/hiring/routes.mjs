@@ -1415,7 +1415,11 @@ export function registerHiringRoutes(app) {
     res.status(201).json({
       ok: true,
       requisition: { ...created, requirements, gates: {} },
-      suggested: true,
+      // honesty: only claim suggestions when extraction actually produced
+      // some — the banner otherwise tells the recruiter requirements were
+      // suggested from their text while the list sits empty (testing-agent
+      // finding, dec-30).
+      suggested: requirements.length > 0,
       ...(matching ? { matching } : {}),
     });
   }));

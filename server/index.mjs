@@ -549,19 +549,76 @@ function rankJobsForUser(jobs, body) {
     const restriction = jobPlace.match(/\b([a-z]{2,10})\s*only\b/);
     if (restriction) {
       const restrictedTo = restriction[1];
-      const userMarket = [body.country ?? '', ...(body.preferredLocations ?? [])]
+      // iso-expansion on BOTH sides: the profile stores iso codes ('GB',
+      // 'IN', 'AE') but restriction text says 'uk only'/'india only' —
+      // unidirectional matching dropped eligible local jobs for exactly the
+      // users the feature exists for (devin-review, dec-30).
+      const countryAliases = {
+        us: ['us', 'usa', 'united states', 'america'],
+        gb: ['uk', 'gb', 'united kingdom', 'britain', 'england'],
+        uk: ['uk', 'gb', 'united kingdom', 'britain', 'england'],
+        in: ['in', 'india', 'bharat'],
+        ae: ['ae', 'uae', 'emirates'],
+        uae: ['ae', 'uae', 'emirates'],
+        ca: ['ca', 'canada'],
+        sg: ['sg', 'singapore'],
+        au: ['au', 'australia'],
+        de: ['de', 'germany', 'deutschland'],
+        fr: ['fr', 'france'],
+        nl: ['nl', 'netherlands', 'holland'],
+        ie: ['ie', 'ireland'],
+        jp: ['jp', 'japan'],
+        br: ['br', 'brazil', 'brasil'],
+      };
+      const rawUserText = [body.country ?? '', ...(body.preferredLocations ?? [])]
         .join(' ')
         .toLowerCase();
-      const aliases = { us: ['us', 'usa', 'united states', 'america'], uk: ['uk', 'united kingdom', 'britain', 'england'], uae: ['uae', 'emirates'] };
-      const tokens = aliases[restrictedTo] ?? [restrictedTo];
-      const userInMarket = tokens.some((t) => userMarket.includes(t));
+      // trailing comma-suffix iso codes in free text are country-position
+      // evidence ('london, uk') — users write locations that way constantly.
+      // residual ambiguity: us-city postal codes share the shape ('fort
+      // wayne, in') — accepted, since silent job loss for the common case
+      // is worse than a few extra listings in the rare one.
+      // us-state collisions: 'in'/'ca'/'de' are indiana/california/delaware
+      // in us addresses as often as they are india/canada/germany — trailing
+      // suffix evidence for those codes is meaningless and must be ignored.
+      const US_STATE_ISO_COLLISIONS = new Set(['in', 'ca', 'de']);
+      const trailingIso = (body.preferredLocations ?? [])
+        .map((loc) => String(loc).toLowerCase().match(/,\s*([a-z]{2})\s*$/)?.[1])
+        .filter((code) => code && !US_STATE_ISO_COLLISIONS.has(code));
+      // word-boundary matching against the ORIGINAL text — three failure
+      // modes in the naive version, all verified by devin-review: substring
+      // matching finds 'ae' inside 'israel' and 'us' inside 'austin';
+      // set-scrambling dedupes 'united' out of 'united kingdom'+'united
+      // states'; and free-text locations carry postal collisions ('fort
+      // wayne, in' is indiana, not india — iso expansion only applies to
+      // the controlled country field, never to free-text locations).
+      const isoEvidence = [String(body.country ?? '').trim().toLowerCase(), ...trailingIso];
+      const expandedText = [
+        rawUserText,
+        ...isoEvidence.flatMap((code) => countryAliases[code] ?? []),
+      ].join(' ');
+      // matching: long-form tokens use word-boundary regex against the
+      // expanded text; bare two-letter tokens match ONLY against the iso
+      // evidence (country field or trailing comma-suffix), never free text —
+      // kills the substring class ('israel' contains 'ae') and the worst of
+      // the postal collisions while 'london, uk' still matches uk-only.
+      const tokens = countryAliases[restrictedTo] ?? [restrictedTo];
+      const userInMarket = tokens.some((t) => {
+        if (t.length <= 2) return isoEvidence.includes(t) || isoEvidence.some((code) => (countryAliases[code] ?? []).includes(t));
+        return new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}\\b`).test(expandedText);
+      });
       // hard exclusion, not a penalty: a job the user legally cannot take is
       // not a worse match, it is no match at all — verified live that even
       // -40 left strong skill/title matches ranked positive (9 restricted
       // listings survived a software-engineer scan with plenty of open
       // inventory). users with no location preference keep everything — the
       // restriction only bites when they told us where they can work.
-      if (!userInMarket && placeTokens.length > 0) return { job, rank: -1000, restricted: true };
+      // country alone must activate this — verified live on production
+      // (dec-30): an india scan with country:'IN' but no preferredLocations
+      // kept 5 'us only' listings because placeTokens was empty. telling us
+      // your country IS telling us where you can work.
+      const userDeclaredMarket = placeTokens.length > 0 || Boolean(String(body.country ?? '').trim());
+      if (!userInMarket && userDeclaredMarket) return { job, rank: -1000, restricted: true };
     }
     return { job, rank };
   });
@@ -624,6 +681,12 @@ export const segmentExperienceSpine = (text) => {
   }));
 };
 
+// section headers must never become roles — verified in production (v1.1.28,
+// dec-30): 'EXPERIENCE' directly above a role line was picked as the role and
+// the real role line demoted to company. known-section vocabulary, matched
+// case-insensitively against the whole line (a bare header on its own line).
+const isSectionHeader = (x) => /^(?:(?:work|professional|employment)\s+)?(?:experience|history|career)(?:\s+(?:summary|history))?$/i.test(x) || /^(?:skills|summary|profile|objective|education|certifications?|projects?|achievements?|awards?|references?|languages?|interests?|erfahrung|berufserfahrung|ausbildung|studium|formation|formación|educación|educação|expérience|experiencia|compétences|habilidades|competenze|competências|kenntnisse|fähigkeiten)$/i.test(x);
+
 const spineRoleFromSegment = (lines, seg) => {
   // header = the anchor line's pre-date text plus up to 2 lines above it
   const anchorLine = (lines[seg.lineIndex] ?? '').trim();
@@ -638,9 +701,10 @@ const spineRoleFromSegment = (lines, seg) => {
     if (/[.;]$/.test(t)) continue; // sentences end in punctuation — headers don't
     if (/^[•\-*\u2022\u25CF\u00B7]/.test(t)) continue; // bullets are highlights
     if (k < 3) continue; // name/contact block
+    if (isSectionHeader(t)) continue; // section titles are not roles
     above.unshift(t);
   }
-  const candidates = [...above, inline].filter(Boolean);
+  const candidates = [...above, inline].filter((c) => c && !isSectionHeader(c));
   if (candidates.length === 0) return null;
   const durationMatch = anchorLine.match(SPINE_DATE_RE);
   const duration = durationMatch ? durationMatch[0].trim() : '';
@@ -652,7 +716,7 @@ const spineRoleFromSegment = (lines, seg) => {
     // single line — try the common "role — company" / "role, company" / "role at company" splits
     const single = candidates[0];
     const split = single.split(/\s[-–—|]\s|\s+at\s+|,\s*/).map((x) => x.trim()).filter(Boolean);
-    if (split.length >= 2) { role = split[0]; company = split.slice(1).join(' '); }
+    if (split.length >= 2) { role = split[0]; company = split.slice(1).join(', '); }
     else role = single;
   }
   if (!role && !company) return null;
@@ -693,8 +757,36 @@ export const reconcileExperienceSpine = (profile, text) => {
     titlesMutated = true;
     return { ...e, role: cleaned };
   });
-  const llmExp = titlesMutated ? mappedExp : rawExp;
+  const llmExpPre = titlesMutated ? mappedExp : rawExp;
   const segments = segmentExperienceSpine(text);
+  // rows whose 'role' is a bare section header are model noise — but the
+  // row often carries the real job in its other fields (production dec-30:
+  // role='EXPERIENCE', company='HR Operations Manager — Flipkart, Bengaluru').
+  // salvage before dropping: the company field holding an em-dash role line
+  // splits into the real role+company, and the row's highlights survive for
+  // grafting. only unsalvageable rows are dropped, and only when the spine
+  // has the anchors to rebuild — otherwise dirty data beats no data.
+  // rows whose 'role' is a bare section header are model noise, not jobs.
+  // no salvage heuristics: keyword classification is unbounded ('ticketmaster'
+  // contains 'master', 'information' contains 'formation', employers named
+  // 'Experience' exist) — every repair rule invents a new wrong answer. the
+  // deterministic spine is the authority: noise rows drop, the count gap
+  // lets the rebuild fire, and roles come back from the date-anchored text
+  // itself. rows the spine genuinely can't anchor (dateless jobs) never
+  // reach here — drops require segments >= 2 by construction.
+  let llmExp = llmExpPre;
+  if (segments.length >= 2) {
+    const dedupeKey = (e) => (String(e?.role ?? '') + '|' + String(e?.company ?? '') + '|' + String(e?.duration ?? '')).toLowerCase().replace(/\s+/g, ' ');
+    const seenRows = new Set();
+    const cleaned = llmExpPre.filter((e) => {
+      if (isSectionHeader(String(e?.role ?? '').trim())) return false;
+      const key = dedupeKey(e);
+      if (seenRows.has(key)) return false;
+      seenRows.add(key);
+      return true;
+    });
+    if (cleaned.length !== llmExpPre.length) llmExp = cleaned;
+  }
   if (segments.length < 2 || segments.length <= llmExp.length) {
     return { experience: llmExp, rescued: false };
   }
@@ -1102,10 +1194,24 @@ export function createApp() {
       };
     });
     const ranked = rankJobsForUser(normalizedJobs, body).slice(0, 60);
+    // activity depth: scan completion is a high-signal event the notification
+    // bell should show — the feed was extension-only, so server-side scans
+    // were invisible (testing-agent finding, dec-30). throttled so a user
+    // hammering rescan doesn't drown the feed.
+    try {
+      const { logActivityEvent } = await import('./services/activityEvents.mjs');
+      logActivityEvent('scan_completed', {
+        detail: `${ranked.length} matches from ${sourcesScanned.length} sources${body.targetRoles?.length ? ` — ${body.targetRoles.slice(0, 2).join(', ')}` : ''}`,
+        throttleMs: 60_000,
+      });
+    } catch { /* activity logging must never break scanning */ }
     res.json({
       ok: true,
       jobs: ranked,
-      totalScanned: ranked.length,
+      // everything gathered before ranking + the display cut — reporting
+      // ranked.length here capped 'scanned' at 60 and made the funnel read
+      // '60 scanned · 60 matched', a meaningless artifact.
+      totalScanned: normalizedJobs.length,
       liveApiCount,
       sourcesScanned,
       scannedAt: new Date().toISOString(),
@@ -2175,27 +2281,18 @@ export function createApp() {
     return { profile: guarded.profile, dropped: guarded.dropped, model: provider.model, spineRescued: reconciled.rescued };
   };
 
-  const startExtractionJob = (input, kind) => {
-    sweepExtractionJobs();
-    const id = `xj-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-    extractionJobs.set(id, { status: 'pending', createdAt: Date.now() });
+  // shared settle-and-store for both job-launch paths — the sync endpoint
+  // adopts its in-flight promise into a job when it outgrows the budget,
+  // so the work is never duplicated (devin-review: abandoned inference
+  // still bills paid providers).
+  const adoptExtractionPromise = (id, promise, extra) => {
     void (async () => {
       try {
-        const text = kind === 'file'
-          ? input.llmSafeText
-          : input;
-        const result = await runLlmExtraction(text);
+        const result = await promise;
         if (result.error) {
           extractionJobs.set(id, { status: 'error', error: result.error, createdAt: extractionJobs.get(id)?.createdAt ?? Date.now() });
           return;
         }
-        const extra = kind === 'file'
-          ? {
-              engine: input.engine ?? input.type, type: input.type,
-              injectionMarkers: input.injectionMarkers, ocrConfidence: input.ocrConfidence,
-              warnings: input.warnings ?? [],
-            }
-          : {};
         extractionJobs.set(id, {
           status: 'done', createdAt: extractionJobs.get(id)?.createdAt ?? Date.now(),
           result: {
@@ -2207,10 +2304,38 @@ export function createApp() {
             ],
           },
         });
+        try {
+          const { logActivityEvent } = await import('./services/activityEvents.mjs');
+          // no personal names in the audit record: the feed is durable and
+          // outlives the draft, so it logs counts only (devin-review sec
+          // finding — the name needn't persist where the resume itself
+          // never was saved).
+          logActivityEvent('extraction_completed', {
+            detail: `profile extraction complete${result.profile?.experience?.length ? ` — ${result.profile.experience.length} roles, ${(result.profile.skills || []).length} skills` : ''}`,
+            throttleMs: 30_000,
+          });
+        } catch { /* activity logging must never break extraction */ }
       } catch (err) {
         extractionJobs.set(id, { status: 'error', error: String(err?.message ?? err).slice(0, 200), createdAt: Date.now() });
       }
     })();
+  };
+
+  const newExtractionJobId = () => `xj-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+  const startExtractionJob = (input, kind) => {
+    sweepExtractionJobs();
+    const id = newExtractionJobId();
+    extractionJobs.set(id, { status: 'pending', createdAt: Date.now() });
+    const text = kind === 'file' ? input.llmSafeText : input;
+    const extra = kind === 'file'
+      ? {
+          engine: input.engine ?? input.type, type: input.type,
+          injectionMarkers: input.injectionMarkers, ocrConfidence: input.ocrConfidence,
+          warnings: input.warnings ?? [],
+        }
+      : {};
+    adoptExtractionPromise(id, runLlmExtraction(text), extra);
     return id;
   };
 
@@ -2240,64 +2365,40 @@ export function createApp() {
         const jobId = startExtractionJob(text, 'text');
         return res.status(202).json({ ok: true, async: true, jobId });
       }
-      const { chatCompletion } = await import('./ai/llmClient.mjs');
-      // injection-stripped copy for the model — verified live: imperative
-      // sentences embedded in pasted text corrupted extracted fields because
-      // the demanded values are literally present, defeating provenance.
-      const { scanInjectionMarkers, sanitizeRawText } = await import('./services/resumeFileExtractor.mjs');
-      const { cleanText } = scanInjectionMarkers(sanitizeRawText(text));
-      const llmText = (cleanText || text).slice(0, 6000);
-      const completion = await chatCompletion([
-        { role: 'system', content: 'You are a resume parser. Extract structured data from the resume text. Respond with JSON only: {"fullName":"","headline":"","email":"","phone":"","location":"","linkedInUrl":"","summary":"","skills":["..."],"experience":[{"role":"","company":"","duration":"","highlights":["..."]}],"education":""}. No commentary.' },
-        { role: 'user', content: llmText },
-      ], { jsonMode: true, maxTokens: 3500, timeoutMs: 110000, temperature: 0 });
-      if (!completion.ok) {
-        return res.status(502).json({ ok: false, error: 'model inference failed: ' + String(completion.error ?? '').slice(0, 120) });
+      // centralized: the sync path previously duplicated runLlmExtraction's
+      // entire prompt/parse/retry/guard/spine chain inline — the injection fix
+      // had to be applied in two places and the two paths already drifted
+      // once. one implementation now.
+      // sync deadline budget: two attempts can total 220s worst case, but
+      // hosted tenants sit behind a proxy that kills connections ~125s —
+      // the caller would see a bare timeout instead of a useful error.
+      // race the extraction against a budget and answer honestly in time.
+      const budgetMs = Math.max(5000, parseInt(process.env.SYNC_EXTRACT_BUDGET_MS ?? '100000', 10) || 100000);
+      const inflight = runLlmExtraction(text);
+      const outcome = await Promise.race([
+        inflight.then((r) => ({ settled: true, result: r })),
+        new Promise((resolve) => setTimeout(() => resolve({ settled: false }), budgetMs)),
+      ]);
+      if (!outcome.settled) {
+        // adopt rather than abandon: the inference is already paid for
+        // (cloud keys bill per call) — hand the caller a job over the SAME
+        // in-flight promise instead of a dead 504 and a duplicate retry.
+        sweepExtractionJobs();
+        const id = newExtractionJobId();
+        extractionJobs.set(id, { status: 'pending', createdAt: Date.now() });
+        adoptExtractionPromise(id, inflight, {});
+        return res.status(202).json({
+          ok: true, async: true, jobId: id,
+          note: 'extraction outgrew the synchronous time budget — poll the extraction-job endpoint for the result',
+        });
       }
-      const tryParse = (content) => {
-        try {
-          const cleaned = String(content ?? '').replace(/```(?:json)?/g, '').trim();
-          const si = cleaned.indexOf('{'); const ei = cleaned.lastIndexOf('}');
-          return JSON.parse(si >= 0 && ei > si ? cleaned.slice(0, ei + 1) : cleaned);
-        } catch { return null; }
-      };
-      let parsed = tryParse(completion.content);
-      if (!parsed || typeof parsed !== 'object') {
-        // corrective retry — small models intermittently emit prose or
-        // truncated json; a pointed correction recovers most failures
-        // (production incident dec-29: systematic invalid-json on qwen 0.5b).
-        const retry = await chatCompletion([
-          { role: 'system', content: 'You are a resume parser. Extract structured data from the resume text. Respond with JSON only: {"fullName":"","headline":"","email":"","phone":"","location":"","linkedInUrl":"","summary":"","skills":["..."],"experience":[{"role":"","company":"","duration":"","highlights":["..."]}],"education":""}. No commentary. Your previous reply was not valid JSON — reply with ONLY the corrected JSON object.' },
-          { role: 'user', content: llmText },
-        ], { jsonMode: true, maxTokens: 3500, timeoutMs: 110000, temperature: 0 });
-        if (retry.ok) parsed = tryParse(retry.content);
+      const result = outcome.result;
+      if (result.error) {
+        return res.status(502).json({ ok: false, error: result.error });
       }
-      if (!parsed || typeof parsed !== 'object') {
-        return res.status(502).json({ ok: false, error: 'model returned invalid JSON — try again or shorten the input' });
-      }
-      const profile = {
-        fullName: String(parsed.fullName ?? ''),
-        headline: String(parsed.headline ?? ''),
-        summary: String(parsed.summary ?? ''),
-        email: String(parsed.email ?? ''),
-        phone: String(parsed.phone ?? ''),
-        location: String(parsed.location ?? ''),
-        linkedInUrl: String(parsed.linkedInUrl ?? ''),
-        skills: Array.isArray(parsed.skills) ? parsed.skills.map(String).filter(Boolean).slice(0, 40) : [],
-        experience: (Array.isArray(parsed.experience) ? parsed.experience : []).slice(0, 12).map((e) => ({
-          role: String(e?.role ?? ''),
-          company: String(e?.company ?? ''),
-          duration: String(e?.duration ?? ''),
-          highlights: Array.isArray(e?.highlights) ? e.highlights.map(String).filter(Boolean).slice(0, 10) : [],
-        })),
-        education: String(parsed.education ?? ''),
-      };
-      const guarded = guardExtractedProfileFacts(profile, text.slice(0, 6000));
-      const reconciled = reconcileExperienceSpine(guarded.profile, text.slice(0, 6000));
-      guarded.profile.experience = reconciled.experience;
       res.json({
-        ok: true, engine: 'llm', model: provider.model, profile: guarded.profile, provenanceDropped: guarded.dropped,
-        warnings: reconciled.rescued ? ['role structure rebuilt deterministically — the model had merged distinct employers; review the experience section'] : [],
+        ok: true, engine: 'llm', model: result.model, profile: result.profile, provenanceDropped: result.dropped,
+        warnings: result.spineRescued ? ['role structure rebuilt deterministically — the model had merged distinct employers; review the experience section'] : [],
       });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err?.message ?? err) });

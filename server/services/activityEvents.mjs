@@ -51,7 +51,7 @@ const recentSigs = new Map(); // sig -> timestamp
  * Returns the logged event row.
  */
 export function logActivityEvent(type, { jobTitle = '', company = '', url = '', detail = '', throttleMs = 0 } = {}) {
-  const sig = `${type}|${url}|${jobTitle}`;
+  const sig = `${type}|${url}|${jobTitle}|${detail}`;
   if (throttleMs > 0) {
     const last = recentSigs.get(sig) ?? 0;
     if (Date.now() - last < throttleMs) return null;
