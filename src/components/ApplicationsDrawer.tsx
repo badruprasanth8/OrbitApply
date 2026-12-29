@@ -146,6 +146,16 @@ export function ApplicationsDrawer({
                               IN PROGRESS
                             </span>
                           ) : null}
+                          {app.status === 'submitted' ? (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-400/15 text-[#047857] text-[11px] font-mono" title="Application submitted">
+                              SUBMITTED
+                            </span>
+                          ) : null}
+                          {app.status === 'failed' ? (
+                            <span className="px-1.5 py-0.5 rounded bg-red-400/15 text-[#B91C1C] text-[11px] font-mono" title="The automation could not complete this application">
+                              FAILED
+                            </span>
+                          ) : null}
                           <span className="text-[11px] font-mono text-[#475569] tabular-nums" title={rel.exact}>{rel.label}</span>
                         </div>
                       </div>

@@ -4,7 +4,7 @@ import {
   ExternalLink, Zap, Save, SkipForward, RefreshCcw, Pencil, Search, Linkedin, X,
   LayoutGrid, Rows3, RotateCw,
 } from 'lucide-react';
-import type { JobListing, MarketInsights, ResumeProfile } from '../types';
+import type { ApplicationRecord, JobListing, MarketInsights, ResumeProfile } from '../types';
 import { generateTailoredCoverNote } from '../wasm/engine';
 import { formatRelativeDate, formatSalaryRange } from '../lib/format';
 import { analyzeJobSignals, LOW_FIT_THRESHOLD } from '../lib/jobSignals';
@@ -79,6 +79,7 @@ export function ResultsStage({
   onOpenAutoApply,
   onOpenInLinkedIn,
   onTailorResume,
+  applications = [],
   notify,
 }: {
   jobs: JobListing[];
@@ -92,6 +93,7 @@ export function ResultsStage({
   onOpenAutoApply: () => void;
   onOpenInLinkedIn: (url: string) => void;
   onTailorResume?: (job: JobListing) => void;
+  applications?: ApplicationRecord[];
   notify: (msg: string) => void;
 }) {
   const [query, setQuery] = useState('');
@@ -285,14 +287,35 @@ export function ResultsStage({
   );
 
   const actionButtons = (job: JobListing, compact = false) => {
-    const applied = job.status === 'applied';
+    // the application record is the source of truth once it exists — the job
+    // status mirrors it only loosely, and the sweep caught cards offering
+    // Apply Now on jobs already sitting in the tracker
+    const application = applications.find((a) => a.jobId === job.id);
+    const applied = job.status === 'applied' || application?.status === 'submitted';
+    const inProgress = !applied && (job.status === 'applying' || application?.status === 'opened');
     // low-fit jobs keep apply available (user autonomy) but demote the CTA —
     // a prominent blue Apply Now directly beside "Low Fit — Skip Recommended"
     // is the product contradicting itself
     const lowFit = typeof job.matchScore === 'number' && job.matchScore < LOW_FIT_THRESHOLD;
     return (
       <div className={`flex ${compact ? 'flex-row' : 'flex-col'} gap-1.5 shrink-0`}>
-        {!applied && (
+        {inProgress && (
+          <span
+            className="px-3 py-1.5 rounded-lg bg-amber-400/15 text-[#D97706] text-xs font-semibold text-center"
+            title="You opened this posting — finish applying, then mark it submitted in the tracker"
+          >
+            In progress
+          </span>
+        )}
+        {applied && (
+          <span
+            className="px-3 py-1.5 rounded-lg bg-emerald-400/15 text-[#047857] text-xs font-semibold text-center"
+            title="Application submitted — tracked in the applications drawer"
+          >
+            Applied ✓
+          </span>
+        )}
+        {!applied && !inProgress && (
           <button
             onClick={(e) => { e.stopPropagation(); onApplyNow(job); }}
             title="Open the posting in a new tab — tracked as in-progress"
@@ -312,7 +335,7 @@ export function ResultsStage({
             Customize resume
           </button>
         )}
-        {!applied && onAutoApplyNow && (
+        {!applied && !inProgress && onAutoApplyNow && (
           <button
             onClick={(e) => { e.stopPropagation(); onAutoApplyNow(job); }}
             title="Power feature — start the automation workflow (needs a configured account)"

@@ -1314,6 +1314,7 @@ export function ScannerWorkspace({
                     onOpenAutoApply={() => setMarketTab('queue')}
                     onOpenInLinkedIn={onOpenInLinkedIn}
                     onTailorResume={tailorResumeForJob}
+                    applications={applications}
                     notify={notify}
                   />
                 </div>

@@ -1816,7 +1816,7 @@ export function createApp() {
       ok: true,
       services: [
         { id: 'frontend', label: 'Frontend (React + WASM)', url: frontendUrl, port: 5173, status: frontend.ok ? 'online' : 'offline', detail: frontend.error ?? null },
-        { id: 'backend', label: 'Backend (API + KG + DBOS)', url: backendUrl, port: 4177, status: 'online', detail: 'self' },
+        { id: 'backend', label: 'Backend (API + KG + DBOS)', url: backendUrl, port: Number(process.env.PORT) || 4177, status: 'online', detail: 'self' },
         { id: 'model-server', label: 'Model Server (Ollama)', url: modelServerUrl, port: modelServerPort, status: modelServer.ok ? 'online' : 'offline', optional: true, detail: modelServer.error ?? null },
         { id: 'job-runner', label: 'Job Runner (Browser Workers)', url: null, port: null, status: config.services.job_runner_enabled ? 'online' : 'disabled', detail: 'in-process worker pool' },
       ],
