@@ -561,7 +561,12 @@ function rankJobsForUser(jobs, body) {
       // listings survived a software-engineer scan with plenty of open
       // inventory). users with no location preference keep everything — the
       // restriction only bites when they told us where they can work.
-      if (!userInMarket && placeTokens.length > 0) return { job, rank: -1000, restricted: true };
+      // country alone must activate this — verified live on production
+      // (dec-30): an india scan with country:'IN' but no preferredLocations
+      // kept 5 'us only' listings because placeTokens was empty. telling us
+      // your country IS telling us where you can work.
+      const userDeclaredMarket = placeTokens.length > 0 || Boolean(String(body.country ?? '').trim());
+      if (!userInMarket && userDeclaredMarket) return { job, rank: -1000, restricted: true };
     }
     return { job, rank };
   });
