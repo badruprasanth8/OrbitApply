@@ -709,44 +709,26 @@ export const reconcileExperienceSpine = (profile, text) => {
   // splits into the real role+company, and the row's highlights survive for
   // grafting. only unsalvageable rows are dropped, and only when the spine
   // has the anchors to rebuild — otherwise dirty data beats no data.
-  const salvageHeaderRow = (e) => {
-    const role = String(e?.role ?? '').trim();
-    if (!isSectionHeader(role)) return e;
-    const co = String(e?.company ?? '').trim();
-    // education content misfiled as a job (role='EDUCATION', company=
-    // 'B.Tech — University') is not salvageable as work experience — drop it.
-    // degree keywords only: 'university/college' alone is the EMPLOYER for
-    // plenty of real jobs ('IT Support Specialist — State University').
-    const DEGREE_RE = /bachelor|master'?s?\b|ph\.?d|b\.?tech|m\.?tech|diploma|degree|licenciatura|maestría|b\.?sc|m\.?sc|b\.?e\b/i;
-    if (DEGREE_RE.test(role + ' ' + co)) return null;
-    // only the explicit 'role — employer' shape salvages: without the
-    // separator the employer-alone guess corrupts the title field
-    const split = co.split(/\s[-–—|]\s|\s+at\s+/).map((x) => x.trim()).filter(Boolean);
-    if (split.length >= 2 && split[0].length >= 3 && !isSectionHeader(split[0])) {
-      return { ...e, role: split[0], company: split.slice(1).join(', ') };
-    }
-    return null;
-  };
+  // rows whose 'role' is a bare section header are model noise, not jobs.
+  // no salvage heuristics: keyword classification is unbounded ('ticketmaster'
+  // contains 'master', 'information' contains 'formation', employers named
+  // 'Experience' exist) — every repair rule invents a new wrong answer. the
+  // deterministic spine is the authority: noise rows drop, the count gap
+  // lets the rebuild fire, and roles come back from the date-anchored text
+  // itself. rows the spine genuinely can't anchor (dateless jobs) never
+  // reach here — drops require segments >= 2 by construction.
   let llmExp = llmExpPre;
   if (segments.length >= 2) {
-    // duration in the key: returning to the same employer for a second stint
-    // is real career history, not model duplication — only true copies collapse
     const dedupeKey = (e) => (String(e?.role ?? '') + '|' + String(e?.company ?? '') + '|' + String(e?.duration ?? '')).toLowerCase().replace(/\s+/g, ' ');
     const seenRows = new Set();
-    const salvaged = llmExpPre.map(salvageHeaderRow).filter(Boolean).filter((e) => {
-      // the model sometimes emits one job twice — once clean, once under a
-      // section header; after salvage both copies look identical and jointly
-      // suppress the spine rebuild. exact-normalized dupes collapse.
+    const cleaned = llmExpPre.filter((e) => {
+      if (isSectionHeader(String(e?.role ?? '').trim())) return false;
       const key = dedupeKey(e);
       if (seenRows.has(key)) return false;
       seenRows.add(key);
       return true;
     });
-    // identity preservation: the no-noise fast path must hand back the
-    // caller's original array — the reconcile contract depends on it
-    const unchanged = salvaged.length === llmExpPre.length
-      && salvaged.every((row, i) => row === llmExpPre[i]);
-    if (!unchanged) llmExp = salvaged;
+    if (cleaned.length !== llmExpPre.length) llmExp = cleaned;
   }
   if (segments.length < 2 || segments.length <= llmExp.length) {
     return { experience: llmExp, rescued: false };
@@ -1169,7 +1151,10 @@ export function createApp() {
     res.json({
       ok: true,
       jobs: ranked,
-      totalScanned: ranked.length,
+      // everything gathered before ranking + the display cut — reporting
+      // ranked.length here capped 'scanned' at 60 and made the funnel read
+      // '60 scanned · 60 matched', a meaningless artifact.
+      totalScanned: normalizedJobs.length,
       liveApiCount,
       sourcesScanned,
       scannedAt: new Date().toISOString(),
