@@ -713,19 +713,30 @@ export const reconcileExperienceSpine = (profile, text) => {
     const role = String(e?.role ?? '').trim();
     if (!isSectionHeader(role)) return e;
     const co = String(e?.company ?? '').trim();
+    // education content misfiled as a job (role='EDUCATION', company=
+    // 'B.Tech — University') is not salvageable as work experience — drop it
+    if (SPINE_EDU_RE.test(role + ' ' + co)) return null;
+    // only the explicit 'role — employer' shape salvages: without the
+    // separator the employer-alone guess corrupts the title field
     const split = co.split(/\s[-–—|]\s/).map((x) => x.trim()).filter(Boolean);
     if (split.length >= 2 && split[0].length >= 3 && !isSectionHeader(split[0])) {
       return { ...e, role: split[0], company: split.slice(1).join(', ') };
     }
-    if (co && !isSectionHeader(co)) {
-      // no separator — the company field alone is the best role guess we have
-      return { ...e, role: co, company: '' };
-    }
-    return null; // nothing salvageable — both fields are headers or empty
+    return null;
   };
   let llmExp = llmExpPre;
   if (segments.length >= 2) {
-    const salvaged = llmExpPre.map(salvageHeaderRow).filter(Boolean);
+    const dedupeKey = (e) => (String(e?.role ?? '') + '|' + String(e?.company ?? '')).toLowerCase().replace(/\s+/g, ' ');
+    const seenRows = new Set();
+    const salvaged = llmExpPre.map(salvageHeaderRow).filter(Boolean).filter((e) => {
+      // the model sometimes emits one job twice — once clean, once under a
+      // section header; after salvage both copies look identical and jointly
+      // suppress the spine rebuild. exact-normalized dupes collapse.
+      const key = dedupeKey(e);
+      if (seenRows.has(key)) return false;
+      seenRows.add(key);
+      return true;
+    });
     // identity preservation: the no-noise fast path must hand back the
     // caller's original array — the reconcile contract depends on it
     const unchanged = salvaged.length === llmExpPre.length
