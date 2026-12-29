@@ -28,11 +28,15 @@ export async function hybridExtractResume(
     const res = await fetch('/api/resume/extract', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, async: true }),
       signal: controller.signal,
     });
     clearTimeout(timeout);
-    const out = await res.json().catch(() => null);
+    let out = await res.json().catch(() => null);
+    if (res.status === 202 && out?.jobId) {
+      const { pollExtractionJob } = await import('./extractionJob');
+      out = await pollExtractionJob(String(out.jobId));
+    }
     if (!res.ok || !out?.ok || !out.profile) return { parsed, engine: 'deterministic' };
     const lp = out.profile;
     if (lp.fullName && !parsed.fullName) parsed.fullName = lp.fullName;
