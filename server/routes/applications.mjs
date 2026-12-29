@@ -2,7 +2,7 @@
 // file-size decomposition (#160). pure move, zero behavior change.
 
 import { loadState, saveState } from '../state/workspace.mjs';
-import { persistApplicationSnapshot } from '../state/store.mjs';
+import { persistApplicationSnapshot, getApplicationSnapshot, insertApplicationSync } from '../state/store.mjs';
 
 export function persistApplication({ job, profile, accountId, accountLabel, mode, tailoredCoverNote }) {
   const seed = `${job.id}|${accountId}`;

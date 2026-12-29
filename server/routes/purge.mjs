@@ -3,6 +3,8 @@
 
 import { loadState, saveState } from '../state/workspace.mjs';
 
+import { emitEvent } from '../services/eventBus.mjs';
+
 export function registerPurgeRoutes(app) {
 // ---- Self-service purge controls. Confirmation-guarded in the UI; these
 // endpoints are deliberately narrow so a mistaken click can never touch real

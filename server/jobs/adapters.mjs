@@ -12,6 +12,8 @@ async function fetchJson(url) {
   return res.json();
 }
 
+import { normalizeJob } from './normalize.mjs';
+
 export async function scanRemotive(targetRoles) {
   const role = (targetRoles ?? [])[0];
   const query = role ? '?search=' + encodeURIComponent(role) + '&limit=30' : '?limit=30';

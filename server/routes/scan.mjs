@@ -3,7 +3,7 @@
 
 import { rankJobsForUser } from '../jobs/ranking.mjs';
 import { scanRemotive, scanAdzuna, scanArbeitnow, scanJobicy, scanRemoteOk } from '../jobs/adapters.mjs';
-import { normalizeJob, convertSalary, extractSkills } from '../jobs/normalize.mjs';
+import { normalizeJob, convertSalary, extractSkills, detectSalaryCurrency, formatSalary } from '../jobs/normalize.mjs';
 import { loadState, saveState } from '../state/workspace.mjs';
 
 export function registerScanRoutes(app) {
