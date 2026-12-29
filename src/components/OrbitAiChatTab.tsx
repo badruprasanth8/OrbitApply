@@ -502,15 +502,15 @@ export function OrbitAiChatTab({
   const swarmVisible = thinking || sparkActive;
 
   return (
-    <div className="h-full min-h-0 flex gap-4" data-testid="orbit-ai-chat-tab">
+    <div className="h-full min-h-0 flex flex-col md:flex-row gap-4 overflow-y-auto md:overflow-visible" data-testid="orbit-ai-chat-tab">
       {/* ---- Left pane: chat (48%) ---- */}
-      <div className="w-[48%] min-w-0 flex flex-col rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden">
+      <div className="w-full md:w-[48%] min-h-[50vh] md:min-h-0 min-w-0 flex flex-col rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden shrink-0 md:shrink">
         {/* header */}
-        <div className="flex items-center gap-2 px-4 py-2.5 bg-white border-b border-[#E2E8F0] shrink-0">
-          <span className="w-6 h-6 rounded-lg bg-[#0052CC] text-white flex items-center justify-center">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-white border-b border-[#E2E8F0] shrink-0">
+          <span className="w-6 h-6 rounded-lg bg-[#0052CC] text-white flex items-center justify-center shrink-0">
             <Sparkles size={13} />
           </span>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[140px] flex-1">
             <div className="text-[13px] font-semibold text-[#0F172A]">AI Editor</div>
             <div className="text-[10px] text-[#64748B]">Edits stay in an unsaved draft until you choose to save them</div>
           </div>
@@ -596,7 +596,7 @@ export function OrbitAiChatTab({
         {dirty && (
           <div className="flex items-center gap-2 px-3 py-2 bg-[#FFFBEB] border-b border-[#FDE68A] shrink-0 flex-wrap" data-testid="draft-status-bar">
             <span className="w-1.5 h-1.5 rounded-full bg-[#F59E0B] shrink-0" />
-            <span className="text-[11px] font-medium text-[#92400E] flex-1 min-w-0">
+            <span className="text-[11px] font-medium text-[#92400E] flex-1 min-w-[150px]">
               Unsaved AI Draft{netEdits.current > 0 ? ` (${netEdits.current} change${netEdits.current === 1 ? '' : 's'})` : ''} — master profile untouched
             </span>
             <button
