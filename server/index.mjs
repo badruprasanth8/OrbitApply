@@ -561,16 +561,29 @@ function rankJobsForUser(jobs, body) {
         ae: ['ae', 'uae', 'emirates'],
         uae: ['ae', 'uae', 'emirates'],
       };
-      const rawUserBits = [body.country ?? '', ...(body.preferredLocations ?? [])]
+      const rawUserText = [body.country ?? '', ...(body.preferredLocations ?? [])]
         .join(' ')
         .toLowerCase();
-      const expanded = new Set(rawUserBits.split(/[\s,\/]+/).filter(Boolean));
-      for (const bit of [...expanded]) {
-        for (const alias of (countryAliases[bit] ?? [])) expanded.add(alias);
-      }
-      const userMarket = [...expanded].join(' ');
-      const tokens = countryAliases[restrictedTo] ?? [restrictedTo];
-      const userInMarket = tokens.some((t) => userMarket.includes(t));
+      // word-boundary matching against the ORIGINAL text — three failure
+      // modes in the naive version, all verified by devin-review: substring
+      // matching finds 'ae' inside 'israel' and 'us' inside 'austin';
+      // set-scrambling dedupes 'united' out of 'united kingdom'+'united
+      // states'; and free-text locations carry postal collisions ('fort
+      // wayne, in' is indiana, not india — iso expansion only applies to
+      // the controlled country field, never to free-text locations).
+      const expandedText = [
+        rawUserText,
+        ...(countryAliases[String(body.country ?? '').trim().toLowerCase()] ?? []),
+      ].join(' ');
+      // bare two-letter tokens never match on the user side: 'in' appears in
+      // 'fort wayne, in' (indiana), 'us' in free text. the country-field
+      // expansion already added the long forms for genuine residents, so
+      // dropping the short forms loses nothing and kills the postal
+      // collision class entirely.
+      const tokens = (countryAliases[restrictedTo] ?? [restrictedTo]).filter((t) => t.length > 2);
+      const userInMarket = tokens.length > 0 && tokens.some((t) =>
+        new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}\\b`).test(expandedText)
+      );
       // hard exclusion, not a penalty: a job the user legally cannot take is
       // not a worse match, it is no match at all — verified live that even
       // -40 left strong skill/title matches ranked positive (9 restricted
