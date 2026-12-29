@@ -37,6 +37,7 @@
     "archiver": "^7.0.1",
     "cors": "2.8.5",
     "docx": "^9.5.1",
+    "electron-updater": "^6.8.11",
     "express": "4.21.2",
     "framer-motion": "11.15.0",
     "graphology": "0.26.0",
@@ -75,7 +76,7 @@
     "vitest": "3.2.7",
     "wait-on": "8.0.3"
   },
-  "description": "Local-first job-search automation platform \u2014 tailored resumes, guided application workflow, zero data leaves your machine without approval.",
+  "description": "Local-first job-search automation platform — tailored resumes, guided application workflow, zero data leaves your machine without approval.",
   "author": "resume-scan",
   "overrides": {
     "onnxruntime-node": {

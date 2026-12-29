@@ -216,6 +216,18 @@ jobs:
           files: ${{ matrix.artifact }}
           fail_on_unmatched_files: true
 
+      # electron-updater resolves updates through these metadata files — without
+      # them on the release, installed desktops are stranded on their build
+      # version forever even though new installers exist
+      - name: Upload electron-updater metadata
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/latest.yml
+            release/latest-mac.yml
+            release/latest-linux.yml
+          fail_on_unmatched_files: false
+
   # ---- consolidated dist-release/ artifacts: bundle, extension, SBOM, checksums ----
   package:
     name: Package dist-release artifacts

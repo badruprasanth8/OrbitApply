@@ -17,6 +17,7 @@ import { ApplicationsDrawer } from './components/ApplicationsDrawer';
 import { SettingsPage } from './components/SettingsPage';
 import { PluginSetupModal } from './components/PluginSetupModal';
 import { NotificationBellCenter } from './components/NotificationBellCenter';
+import { UpdateReadyBanner } from './components/UpdateReadyBanner';
 import { ManagedQueueBanner } from './components/ManagedQueueBanner';
 import { ByokOnboarding } from './components/ByokOnboarding';
 import { CapHitBanner } from './components/CapHitBanner';
@@ -574,6 +575,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
 
   return (
     <div className="h-screen w-screen overflow-hidden relative bg-[#F8FAFC] text-[#0F172A] font-sans">
+      <UpdateReadyBanner />
 
       <div className="relative z-10 flex flex-col h-full">
         {/* Slim 48px top bar — logo + profile switcher left, plain-English status right */}
