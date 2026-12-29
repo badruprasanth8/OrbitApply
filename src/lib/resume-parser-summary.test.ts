@@ -51,3 +51,27 @@ describe('summary extraction', () => {
     expect(out.headline).toBe('Senior Frontend Engineer');
   });
 });
+
+describe('month-name date ranges', () => {
+  it('anchors experience extraction on jul-style month names', () => {
+    const text = [
+      'Aarav Sharma',
+      'Senior Frontend Engineer',
+      'aarav@example.com',
+      '',
+      'EXPERIENCE',
+      'Jul 2023 – Present',
+      'Staff Engineer — Acme Corp',
+      '• Led the component platform team across four product surfaces.',
+      '',
+      'Jun 2019 – Dec 2022',
+      'Senior Engineer — Globex',
+      '• Built the design system from scratch.',
+    ].join('\n');
+    const out = parseUploadedResumeText(text, blank);
+    expect(out.experience.length).toBe(2);
+    expect(out.experience[0].duration).toMatch(/Jul 2023/);
+    expect(out.experience[1].company ?? '').toMatch(/Globex/i);
+    expect(out.experience[1].highlights?.[0] ?? '').toMatch(/design system/i);
+  });
+});

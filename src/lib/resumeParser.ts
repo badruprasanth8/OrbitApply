@@ -22,7 +22,15 @@ const KNOWN_SKILLS = [
 
 
 /** Date-range anchored multi-role extraction � parses "07/2023 � Present / Bengaluru / HR Specialist II / Teva" blocks. */
-const DATE_RANGE_RE = /^(?:(\d{1,2}\/)?\d{4})\s*[\u2013\u2014-]\s*((\d{1,2}\/)?\d{4}|present|current)\s*$/i;
+// month-name forms ('Jul 2023 – Present', 'June 2019 - Dec 2022') are the most
+// common date style in professional resumes worldwide — numeric-only matching
+// sent every one of them to the single-blob fallback, collapsing multi-role
+// work history into one entry
+const MONTHS = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+const DATE_RANGE_RE = new RegExp(
+  `^(?:(?:\\d{1,2}\\/)?\\d{4}|(?:${MONTHS})\\.?\\s+\\d{4})\\s*[\\u2013\\u2014-]\\s*(?:(?:\\d{1,2}\\/)?\\d{4}|(?:${MONTHS})\\.?\\s+\\d{4}|present|current)\\s*$`,
+  'i',
+);
 const SECTION_RE = /^(education|core competencies|competencies|skills|certifications|projects|summary|references|languages|interests)/i;
 const BULLET_RE = /^[-*\u2022\u25AA\u25CF\u25E6\u2043]/;
 
@@ -32,7 +40,10 @@ export function extractExperienceEntries(lines: string[]): Array<{ id: string; r
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     if (DATE_RANGE_RE.test(line.trim()) && line.trim().length < 40) {
-      if (current && (current.role || current.highlights.length)) entries.push(current);
+      // the push condition must match the final flush below — mid-loop it
+      // dropped entries whose content sat in header lines rather than bullets,
+      // so plain-line resumes (no • markers) lost every role but the last
+      if (current && (current.role || current.highlights.length || current.header.length)) entries.push(current);
       current = { duration: line.trim(), header: [] as string[], highlights: [] as string[], role: '' };
       continue;
     }
@@ -65,7 +76,21 @@ export function extractExperienceEntries(lines: string[]): Array<{ id: string; r
       let role = "", company = "";
       const nonLoc = e.header.filter((h) => !/^(bengaluru|bangalore|mumbai|hyderabad|delhi|pune|chennai|india|remote|new york|london|singapore|dubai|berlin|,\s*)+$/i.test(h.replace(/[\s,]+/g, " ")));
       if (nonLoc.length >= 2) { role = nonLoc[0]; company = nonLoc.slice(1).join(" "); }
-      else if (nonLoc.length === 1) { role = nonLoc[0]; }
+      else if (nonLoc.length === 1) {
+        // the common single-line shape 'Role — Company' / 'Role at Company':
+        // without the split the company silently vanished for exactly the
+        // templates that put both on one line
+        const combined = nonLoc[0];
+        const dashSplit = combined.split(/\s+[—–]\s+|\s+-\s+/);
+        if (dashSplit.length >= 2) {
+          role = dashSplit[0].trim();
+          company = dashSplit.slice(1).join(' — ').trim();
+        } else {
+          const atMatch = combined.match(/^(.+?)\s+\bat\s+(.+)$/i);
+          if (atMatch) { role = atMatch[1].trim(); company = atMatch[2].trim(); }
+          else role = combined;
+        }
+      }
       return {
         id: "exp-extracted-" + idx,
         role,
