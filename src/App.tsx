@@ -573,7 +573,10 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
   }).length;
 
   return (
-    <div className="h-screen w-screen overflow-hidden relative bg-[#F8FAFC] text-[#0F172A] font-sans">
+    <div className="h-screen w-screen overflow-hidden relative bg-[#F8FAFC] text-[#0F172A] font-sans rs-mobile-scroll">
+      <div className="rs-mobile-banner" role="status">
+        <span>resume-scan is desktop-first for now — everything works, but you may need to scroll horizontally. Full mobile support is being built.</span>
+      </div>
 
       <div className="relative z-10 flex flex-col h-full">
         {/* Slim 48px top bar — logo + profile switcher left, plain-English status right */}
