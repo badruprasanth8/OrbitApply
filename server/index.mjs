@@ -540,6 +540,23 @@ function rankJobsForUser(jobs, body) {
     const jobPlace = `${job.location ?? ''}`.toLowerCase();
     if (placeTokens.some((t) => jobPlace.includes(t))) rank += 15;
     else if (job.remote && placeTokens.length > 0) rank += 4;
+    // restricted-market listings: "us only", "uk only", "usa only" are hard
+    // eligibility constraints, not preferences — a bengaluru user legally
+    // cannot take a us-only remote role, yet title matches ranked them above
+    // genuinely open worldwide inventory (verified live: every remoteok hit
+    // on an india scan was us-only). when the user's own market tokens don't
+    // intersect the restriction, the job is noise for them regardless of fit.
+    const restriction = jobPlace.match(/\b([a-z]{2,10})\s*only\b/);
+    if (restriction) {
+      const restrictedTo = restriction[1];
+      const userMarket = [body.country ?? '', ...(body.preferredLocations ?? [])]
+        .join(' ')
+        .toLowerCase();
+      const aliases = { us: ['us', 'usa', 'united states', 'america'], uk: ['uk', 'united kingdom', 'britain', 'england'], uae: ['uae', 'emirates'] };
+      const tokens = aliases[restrictedTo] ?? [restrictedTo];
+      const userInMarket = tokens.some((t) => userMarket.includes(t));
+      if (!userInMarket && placeTokens.length > 0) rank -= 40;
+    }
     return { job, rank };
   });
   scored.sort((a, b) => b.rank - a.rank);
