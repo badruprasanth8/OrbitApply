@@ -220,7 +220,7 @@ export interface ApplicationRecord {
   accountId: string;
   accountLabel: string;
   mode: 'auto' | 'manual' | 'desktop-assisted';
-  status: 'submitted' | 'queued' | 'failed';
+  status: 'opened' | 'submitted' | 'queued' | 'failed';
   appliedAt: string;
   confirmationCode: string;
   tailoredCoverNote: string;

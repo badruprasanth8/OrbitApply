@@ -73,6 +73,7 @@ export function ResultsStage({
   profile,
   onUpdateJob,
   onApplyNow,
+  onAutoApplyNow,
   onRescan,
   onEditResume,
   onOpenAutoApply,
@@ -85,6 +86,7 @@ export function ResultsStage({
   profile: ResumeProfile;
   onUpdateJob: (job: JobListing) => void;
   onApplyNow: (job: JobListing) => void;
+  onAutoApplyNow?: (job: JobListing) => void;
   onRescan: () => void;
   onEditResume: () => void;
   onOpenAutoApply: () => void;
@@ -293,11 +295,30 @@ export function ResultsStage({
         {!applied && (
           <button
             onClick={(e) => { e.stopPropagation(); onApplyNow(job); }}
+            title="Open the posting in a new tab — tracked as in-progress"
             className={lowFit
               ? "px-3 py-1.5 rounded-lg bg-[#F1F3F5] hover:bg-[#E2E8F0] text-[#475569] text-xs font-semibold transition-colors"
               : "px-3 py-1.5 rounded-lg bg-[#0052CC] hover:bg-[#0052CC]/90 text-white text-xs font-semibold transition-colors"}
           >
             Apply Now
+          </button>
+        )}
+        {!applied && onTailorResume && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onTailorResume(job); }}
+            title="One click — tailor your resume to this job's keywords"
+            className="px-3 py-1.5 rounded-lg bg-[#F1F3F5] hover:bg-[#E2E8F0] text-[#0F172A] text-xs font-semibold transition-colors border border-[#E2E8F0]"
+          >
+            Customize resume
+          </button>
+        )}
+        {!applied && onAutoApplyNow && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onAutoApplyNow(job); }}
+            title="Power feature — start the automation workflow (needs a configured account)"
+            className="px-2 py-1.5 rounded-lg text-[#94A3B8] hover:text-[#475569] text-[10px] font-mono transition-colors"
+          >
+            auto-apply
           </button>
         )}
         <div className="flex gap-1">

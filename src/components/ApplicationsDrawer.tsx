@@ -19,10 +19,12 @@ export function ApplicationsDrawer({
   applications,
   open,
   onClose,
+  onUpdateApplication,
 }: {
   applications: ApplicationRecord[];
   open: boolean;
   onClose: () => void;
+  onUpdateApplication?: (a: ApplicationRecord) => void;
 }) {
   const [query, setQuery] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -139,6 +141,11 @@ export function ApplicationsDrawer({
                           <span className={`px-1.5 py-0.5 rounded text-[11px] font-mono ${app.mode === 'auto' ? 'bg-[#EBF4FF] text-[#0052CC]' : 'bg-[#EBF4FF] text-[#0052CC]'}`}>
                             {app.mode.toUpperCase()}
                           </span>
+                          {app.status === 'opened' ? (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-400/15 text-[#D97706] text-[11px] font-mono" title="You opened the posting — finish applying, then mark it submitted">
+                              IN PROGRESS
+                            </span>
+                          ) : null}
                           <span className="text-[11px] font-mono text-[#475569] tabular-nums" title={rel.exact}>{rel.label}</span>
                         </div>
                       </div>
@@ -159,6 +166,14 @@ export function ApplicationsDrawer({
                           <a href={app.applyUrl} target="_blank" rel="noreferrer" className="inline-block mt-2 text-[11px] text-[#0052CC] hover:text-[#0052CC]">
                             Open original posting ↗
                           </a>
+                        )}
+                        {app.status === 'opened' && onUpdateApplication && (
+                          <button
+                            onClick={() => onUpdateApplication({ ...app, status: 'submitted', appliedAt: new Date().toISOString() })}
+                            className="mt-2 ml-0 block px-3 py-1.5 rounded-lg bg-[#0052CC] hover:bg-[#0052CC]/90 text-white text-xs font-semibold transition-colors"
+                          >
+                            Mark as submitted
+                          </button>
                         )}
                       </div>
                     )}
