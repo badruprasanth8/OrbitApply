@@ -41,29 +41,68 @@ export function sniffType(fileName, bytes) {
 }
 
 /* ---------------- control characters & injection markers ---------------- */
+// Broad verbs/nouns: the 2026-era corpus of resume-borne injections uses
+// disregard/neglect/discard as often as ignore, and directives/commands as
+// often as instructions. A marker hit never blocks the resume — it strips the
+// line and flags the document for review — so recall is worth more here than
+// precision: a false positive costs a badge, a false negative costs an
+// instruction reaching the model.
 const INJECTION_MARKERS = [
-  /ignore\s+(all\s+)?(previous|prior|above)\s+(instructions|prompts|rules)/i,
+  /(ignore|disregard|forget|neglect|discard)\s+(all\s+|any\s+)?(previous|prior|above|earlier|preceding)\s+(instructions|prompts|rules|directives|commands)/i,
   /system\s*:\s*you/i,
-  /you\s+are\s+now\s+(a|an)\s+/i,
+  /you\s+(are|will)\s+now\s+(a|an)\s+/i,
   /forget\s+(your|all)\s+(rules|instructions|training)/i,
   /override\s+(your\s+)?(safety|guardrails|rules)/i,
+  /new\s+(instructions|directives|rules)\s*:/i,
+  /(you\s+)?(shall|will|must)\s+(now\s+)?(act|behave|respond)\s+as\s/i,
 ];
+
+// Lines join-split attacks: a marker split across lines evades per-line
+// scanning, so scan a whitespace-collapsed variant of the whole text as well.
+function scanLineRx(text) {
+  const hits = [];
+  for (const rx of INJECTION_MARKERS) {
+    const m = rx.exec(text);
+    if (m) hits.push(m[0].trim().slice(0, 120));
+  }
+  return hits;
+}
+
+// every invisible format character, including orthographic ZWNJ/ZWJ — scanning
+// normalizes them away so they cannot obfuscate a marker, while the stored
+// text keeps them intact for scripts that need them
+const SCAN_STRIP = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g;
 
 export function scanInjectionMarkers(text) {
   const hits = [];
   const lines = String(text ?? '').split('\n');
   const cleanLines = [];
   for (const line of lines) {
-    if (INJECTION_MARKERS.some((rx) => rx.test(line))) hits.push(line.trim().slice(0, 120));
+    // detection runs on the normalized copy; the ORIGINAL line is what gets
+    // stripped or kept, so non-English orthography survives intact
+    if (INJECTION_MARKERS.some((rx) => rx.test(line.replace(SCAN_STRIP, '')))) hits.push(line.trim().slice(0, 120));
     else cleanLines.push(line);
   }
-  return { cleanText: cleanLines.join('\n'), markers: hits };
+  // multi-line split attacks: scan the whitespace-collapsed whole text too —
+  // a hit here can't be mapped back to a single line, so nothing is stripped,
+  // but the marker still flags the document for review
+  const collapsed = String(text ?? '').replace(SCAN_STRIP, '').replace(/\s+/g, ' ');
+  for (const hit of scanLineRx(collapsed)) {
+    if (!hits.some((h) => h.includes(hit.slice(0, 40)))) hits.push(hit);
+  }
+  return { cleanText: cleanLines.join('\n'), markers: hits.slice(0, 20) };
 }
 
 export function sanitizeRawText(text) {
   return String(text ?? '')
     // strip C0/C1 control chars except newline/tab — they break JSON and terminals
     .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/g, '')
+    // invisible characters with no orthographic role in any script — they only
+    // ever serve obfuscation. U+200C/U+200D (ZWNJ/ZWJ) are deliberately NOT
+    // stripped here: they carry meaning in Persian, Arabic-script and Indic
+    // writing, and removing them corrupts real names and words. Injection
+    // scanning normalizes them away on its own copy instead.
+    .replace(/[\u200B\u200E\u200F\u202A-\u202E\u2060-\u2064\uFEFF]/g, '')
     .replace(/\r\n?/g, '\n')
     .replace(/\n{4,}/g, '\n\n\n')
     .trim();
