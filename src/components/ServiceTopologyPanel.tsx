@@ -172,6 +172,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
             key={activeProvider}
             provider={providers.find((p) => p.id === activeProvider) ?? null}
             notify={notify}
+            hosted={hosted}
           />
         )}
         {activeProvider === 'byo_hbs_paste' && (
@@ -184,7 +185,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
   );
 }
 
-function ProviderConfigForm({ provider, notify }: { provider: ProviderInfo | null; notify: (msg: string) => void }) {
+function ProviderConfigForm({ provider, notify, hosted = false }: { provider: ProviderInfo | null; notify: (msg: string) => void; hosted?: boolean }) {
   const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? '');
   const [model, setModel] = useState(provider?.deployment || provider?.model || '');
   const [apiKey, setApiKey] = useState('');
@@ -194,6 +195,24 @@ function ProviderConfigForm({ provider, notify }: { provider: ProviderInfo | nul
 
   if (!provider) return null;
   const isAzure = provider.id === 'azure_openai';
+  // hosted is shared-tier-only for now: the key entry for external providers
+  // is a preview, not a live control — letting users save keys here implied a
+  // BYOK path the hosted service doesn't honor yet
+  const sharedProvisioned = ['local_model_server', 'lmstudio', 'ollama', 'docker'].some((x) => provider.id.includes(x));
+  if (hosted && provider.needsKey && !sharedProvisioned) {
+    return (
+      <div className="mt-3 rounded-lg border border-dashed border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3.5" data-testid="byok-coming-soon">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-[#0F172A]">Bring your own {provider.label} key</span>
+          <span className="px-1.5 py-0.5 rounded bg-[#EBF4FF] text-[#0052CC] text-[10px] font-mono font-semibold">COMING SOON</span>
+        </div>
+        <p className="text-[11px] text-[#64748B] leading-relaxed mt-1.5">
+          Hosted workspaces run on the shared free-tier model for now — your own provider keys aren't accepted yet.
+          Everything stays free within the daily cap while we finish the BYOK metering path.
+        </p>
+      </div>
+    );
+  }
 
   const save = async () => {
     setSaving(true);

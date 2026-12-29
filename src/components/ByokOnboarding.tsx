@@ -59,8 +59,7 @@ export function ByokOnboarding({ onOpenAiSettings }: { onOpenAiSettings: () => v
       <Zap size={15} className="shrink-0 mt-0.5" />
       <span className="flex-1">
         <strong>You're on the free shared AI</strong> — one small model serves everyone, first-in-first-out,
-        10 operations a day. Connect your own provider key (OpenAI, Claude, others) for unlimited use with no queue —
-        your key never leaves your workspace.
+        10 operations a day. Bringing your own provider key (unlimited, no queue) is coming soon to hosted workspaces.
       </span>
       <button
         data-testid="byok-connect-cta"
@@ -68,7 +67,7 @@ export function ByokOnboarding({ onOpenAiSettings }: { onOpenAiSettings: () => v
         className="flex items-center gap-1.5 rounded-md border border-[#3B82F6] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#1D4ED8] hover:bg-[#DBEAFE] transition-colors shrink-0"
       >
         <KeyRound size={12} />
-        Connect your key
+        Details
       </button>
       <button
         data-testid="byok-dismiss"
