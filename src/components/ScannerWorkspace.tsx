@@ -135,6 +135,8 @@ export function ScannerWorkspace({
   // refresh must not re-nag for the same unchanged set (sessionStorage holds
   // the surfaced signature). cold threads count too — they are the most
   // decayed, not a different category — and the oldest surface first.
+  const applicationsRef = useRef(applications);
+  applicationsRef.current = applications;
   useEffect(() => {
     const check = () => {
       try {
@@ -165,7 +167,7 @@ export function ScannerWorkspace({
         } catch {
           outcomeKeys = new Set();
         }
-        const agingNow = (applications ?? []).filter((a) => {
+        const agingNow = (applicationsRef.current ?? []).filter((a) => {
           if (!a || a.status !== 'submitted' || typeof a.appliedAt !== 'string') return false;
           if (outcomeKeys.has(a.id)) return false;
           const at = Date.parse(a.appliedAt);
