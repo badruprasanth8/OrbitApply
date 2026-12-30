@@ -472,17 +472,17 @@ export function ScannerWorkspace({
     const city = parts[0] ?? '';
     return { city: CITY_ALIASES[city] ?? city, region: canonRegion(parts[1] ?? '') };
   };
-  // multi-office listings ('bengaluru / pune', 'austin & denver') carry several
-  // candidate cities — the listing fits if ANY office does. 'or' is NOT a
-  // separator: it is also the Oregon state abbreviation, and stripping a
-  // trailing hybrid label leaves exactly 'portland, or '.
+  // multi-office listings ('bengaluru / pune', 'austin & denver', 'mumbai or
+  // pune') carry several candidate cities — the listing fits if ANY office
+  // does. 'or' is a separator ONLY when not comma-preceded: after a comma it
+  // is the Oregon state abbreviation ('portland, or'), not a conjunction.
   const splitLocation = (raw: string): Array<{ city: string; region: string }> => {
     const cleaned = raw
       .toLowerCase()
       .replace(/\((?:hybrid|onsite|on-site|remote)\)/gi, ' ')
       .replace(/[\s\u2013\u2014-]+(?:hybrid|onsite|on-site)\b/gi, ' ');
     return cleaned
-      .split(/\s*[\/|]\s*|\s*&\s*/)
+      .split(/\s*[\/|]\s*|(?<!,)\s+or\s+|\s*&\s*/)
       .map((s) => s.trim())
       .filter(Boolean)
       .map(splitOne);
@@ -576,7 +576,11 @@ export function ScannerWorkspace({
       // the confirm dialog can consume the user-gesture token — browsers may
       // then block the popup. a blocked window is NOT an opened application:
       // verify before tracking, or the tracker lies about reality.
-      const opened = window.open(job.url, '_blank', 'noopener');
+      // NO 'noopener' in the feature string: per spec window.open returns null
+      // when noopener is passed — the null check below would read every
+      // successful open as a blocked popup and the application would never
+      // track. modern browsers already imply noopener for target=_blank.
+      const opened = window.open(job.url, '_blank');
       if (!opened) {
         notify('The browser blocked the posting tab — allow popups for this site, or open the link from the job details');
         return;
