@@ -449,19 +449,56 @@ export function ScannerWorkspace({
     bangalore: 'bengaluru', bombay: 'mumbai', madras: 'chennai',
     calcutta: 'kolkata', gurgaon: 'gurugram', poona: 'pune',
   };
-  const canonCity = (raw: string): string => {
-    const c = raw.split(',')[0].trim().toLowerCase();
-    return CITY_ALIASES[c] ?? c;
+  const UNKNOWN_LOCATIONS = new Set(['unspecified', 'unknown', 'n/a', 'na', 'tbd', '-', '']);
+  // structured city/region parse: work-mode labels stripped, city aliased,
+  // region kept — bare containment merges different cities (london inside
+  // londonderry; portland oregon indistinguishable from portland maine
+  // without the region).
+  const splitLocation = (raw: string): { city: string; region: string } => {
+    const cleaned = raw
+      .toLowerCase()
+      .replace(/\((?:hybrid|onsite|on-site|remote)\)/gi, ' ')
+      .replace(/[\s\u2013\u2014-]+(?:hybrid|onsite|on-site)\b/gi, ' ');
+    const parts = cleaned.split(',').map((p) => p.trim()).filter(Boolean);
+    const city = parts[0] ?? '';
+    return { city: CITY_ALIASES[city] ?? city, region: parts[1] ?? '' };
+  };
+  const sameCity = (a: string, b: string): boolean => {
+    if (!a || !b) return false;
+    if (a === b) return true;
+    // word-boundary prefix only: 'bengaluru urban' matches 'bengaluru',
+    // 'londonderry' does not match 'london'.
+    const [short, long] = a.length < b.length ? [a, b] : [b, a];
+    return long.startsWith(short) && /^\s/.test(long.slice(short.length));
   };
   const geoMismatchReason = (job: JobListing): string => {
     const jobLoc = (job.location ?? '').toLowerCase();
     if (!jobLoc) return '';
     const jobRemote = job.remote || /\bremote\b|anywhere|work from home/.test(jobLoc);
     if (jobRemote) return '';
-    const locs = (profile.preferredLocations ?? []).map(canonCity).filter(Boolean);
-    if (!locs.length) return '';
-    const jobCity = canonCity(jobLoc);
-    const matches = locs.some((l) => jobCity.includes(l) || l.includes(jobCity) || jobLoc.includes(l));
+    const jobParts = splitLocation(jobLoc);
+    if (UNKNOWN_LOCATIONS.has(jobParts.city)) return '';
+    const prefs = (profile.preferredLocations ?? []).map(splitLocation).filter((p) => p.city);
+    if (!prefs.length) return '';
+    // regions are only comparable when both are the same kind — real postings
+    // mix granularity ('bengaluru, india' the country vs 'bengaluru urban,
+    // karnataka' the state). a country-named region carries no city-level
+    // information, so it never invalidates; two differing non-country regions
+    // mean genuinely different cities (portland, oregon vs portland, maine).
+    const COUNTRY_REGIONS = new Set([
+      'india', 'usa', 'united states', 'us', 'uk', 'united kingdom', 'germany',
+      'canada', 'australia', 'singapore', 'uae', 'united arab emirates',
+      'france', 'netherlands', 'ireland', 'japan', 'brazil', 'mexico',
+    ]);
+    const matches = prefs.some((pref) => {
+      if (!sameCity(pref.city, jobParts.city)) return false;
+      if (
+        pref.region && jobParts.region &&
+        pref.region !== jobParts.region &&
+        !COUNTRY_REGIONS.has(pref.region) && !COUNTRY_REGIONS.has(jobParts.region)
+      ) return false;
+      return true;
+    });
     return matches ? '' : (job.location ?? '');
   };
 
