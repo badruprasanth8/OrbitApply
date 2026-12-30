@@ -387,6 +387,7 @@ export function ScannerWorkspace({
         minSalary: profile.minSalary,
         country: profile.country && profile.country !== 'OTHER' ? profile.country : undefined,
         currency: profile.currency || undefined,
+        watchedIds: [...new Set((applicationsRef.current ?? []).map((a) => a.jobId).filter(Boolean))],
       });
 
       const { jobs: scored, computeTimeUs } = scoreJobsWithWasm(profile, response.jobs);
@@ -396,8 +397,10 @@ export function ScannerWorkspace({
         detectReposts(scored);
       } catch { /* repost detection is advisory */ }
       try {
-        const trackedIds = Object.keys(loadStageOverrides());
-        recordScanResults(scored, trackedIds);
+        // tracked ids are posting ids — the applications carry them; stage
+        // override keys are card/application ids and would track nothing.
+        const trackedIds = [...new Set((applicationsRef.current ?? []).map((a) => a.jobId).filter(Boolean))];
+        recordScanResults(scored, trackedIds, response.watchedPresent);
       } catch { /* absence tracking is advisory — never breaks a scan */ }
       const liveCount = scored.filter((j) => j.dataOrigin === 'live-api').length;
       setScanMeta({ liveApiCount: liveCount, total: scored.length });

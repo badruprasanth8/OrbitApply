@@ -33,6 +33,8 @@ export interface ScanResponse {
   liveApiCount: number;
   sourcesScanned: Array<{ name: string; count: number; status: 'live' | 'fallback' }>;
   scannedAt: string;
+  /** watchedIds verified present in the full inventory — the delisting ground truth */
+  watchedPresent?: string[];
 }
 
 // intentionally keeps the pre-rename key — renaming would orphan existing users' backups
@@ -243,6 +245,8 @@ export interface ScanRequest {
   minSalary: number;
   country?: string;
   currency?: string;
+  /** postings the client is watching (applied/queued) — presence is answered against pre-truncation inventory */
+  watchedIds?: string[];
 }
 
 export async function scanJobs(body: ScanRequest): Promise<ScanResponse> {

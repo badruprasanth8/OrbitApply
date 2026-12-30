@@ -37,10 +37,15 @@ function read(): AbsenceState {
  * ids worth watching (applied/queued tracker entries); a scan that never
  * tracked a job tells us nothing about it.
  */
-export function recordScanResults(scanJobs: Array<{ id: string; source?: string }>, trackedIds: string[]): void {
+export function recordScanResults(scanJobs: Array<{ id: string; source?: string }>, trackedIds: string[], watchedPresent?: string[]): void {
   try {
     const state = read();
-    const presentIds = new Set(scanJobs.map((j) => j.id));
+    // server-verified presence (pre-truncation inventory) outranks the
+    // ranked cut wherever available: a posting ranked out of the top 60 is
+    // still open.
+    const presentIds = watchedPresent
+      ? new Set([...scanJobs.map((j) => j.id), ...watchedPresent])
+      : new Set(scanJobs.map((j) => j.id));
     const coveredSources = new Set(scanJobs.map((j) => String(j.source ?? '')).filter(Boolean));
     for (const id of trackedIds) {
       if (presentIds.has(id)) {
