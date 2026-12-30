@@ -29,7 +29,8 @@ import { HumanInputBanner } from './HumanInputBanner';
 import { AppliedTracker } from './market/AppliedTracker';
 import type { MarketSubTab } from './market/marketTypes';
 import { detectReposts, isReposted, isNewestVersion } from '../lib/repost';
-import { loadStageOverrides } from './market/marketTypes';
+import { loadStageOverrides, loadScoreSnapshots } from './market/marketTypes';
+import { gateEvidence } from '../lib/responseRate';
 import { recordScanResults } from '../lib/delisting';
 import { RESUME_TEMPLATES, DEFAULT_RESUME_DESIGN, clampDesignConfig, estimateA4PageFillPct } from '../lib/resumeDesign';
 import { isProfileEmpty } from '../lib/onboarding';
@@ -555,8 +556,41 @@ export function ScannerWorkspace({
     const parts: string[] = [];
     if (lowFit) {
       const missing = (job.missingSkills ?? []).slice(0, 4).join(', ');
+      // the strongest possible evidence is the user's own funnel: once 3+
+      // outcomes in this fit bucket have resolved, the history speaks — small
+      // samples stay silent rather than pretend (#214 pattern learning)
+      const overrides = loadStageOverrides();
+      // two outcome-carriers: application records, AND job-cards the user
+      // tracks manually in the pipeline (queued → applied without an
+      // application record — outcomes live under job-<id> keys). both feed
+      // the evidence; job-card fit comes from the scan inventory that
+      // carries the posting.
+      // the score at recording time is the durable truth — inventory lookups
+      // mutate history (a rescan reprices or drops the posting). snapshots
+      // first; current inventory only backfills pre-snapshot-era outcomes.
+      const scoreSnapshots = loadScoreSnapshots();
+      const jobCardEvidence = Object.entries(overrides)
+        .filter(([k]) => k.startsWith('job-'))
+        .map(([k, stage]) => {
+          const snap = scoreSnapshots[k];
+          if (snap !== undefined) return { stage: String(stage), matchScore: snap };
+          const jobId = k.slice(4);
+          const j = (jobs ?? []).find((x) => x.id === jobId);
+          return j ? { stage: String(stage), matchScore: j.matchScore ?? 0 } : null;
+        })
+        .filter((x): x is { stage: string; matchScore: number } => x !== null);
+      const evidence = gateEvidence(
+        [
+          ...applications.map((a) => ({
+            stage: overrides[a.id] ?? (a.status === 'failed' ? 'queued' : 'applied'),
+            matchScore: a.matchScore ?? 0,
+          })),
+          ...jobCardEvidence,
+        ],
+        score
+      );
       parts.push(
-        `Low fit (${score}%) — applying here is very likely a rejection.${missing ? ` Missing at scan time: ${missing}.` : ''}`
+        `Low fit (${score}%) — applying here is very likely a rejection.${missing ? ` Missing at scan time: ${missing}.` : ''}${evidence ? ` ${evidence}` : ''}`
       );
     }
     if (stale && age !== null) {

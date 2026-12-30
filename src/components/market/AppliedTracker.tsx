@@ -10,6 +10,7 @@ import {
   PIPELINE_STAGES,
   loadStageOverrides,
   persistStageOverrides,
+  persistScoreSnapshot,
   type PipelineCard,
   type PipelineStage,
 } from './marketTypes';
@@ -109,6 +110,7 @@ export function AppliedTracker({
     if (idx >= PIPELINE_STAGES.length - 1) return;
     const next = PIPELINE_STAGES[idx + 1].key;
     const key = card.application?.id ?? card.id;
+    persistScoreSnapshot(key, card.matchScore);
     const updated = { ...loadStageOverrides(), [key]: next };
     if (!persistStageOverrides(updated)) {
       notify('Browser storage rejected the write — this move is not saved.');
@@ -127,6 +129,7 @@ export function AppliedTracker({
     const key = card.application?.id ?? card.id;
     // merge against live storage, not the render-time snapshot — a second
     // tab's outcomes must survive this write.
+    const snapshotSaved = persistScoreSnapshot(key, card.matchScore);
     const updated = { ...loadStageOverrides(), [key]: outcome };
     const persisted = persistStageOverrides(updated);
     if (!persisted) {
@@ -134,9 +137,10 @@ export function AppliedTracker({
       return;
     }
     setOverrides(updated);
-    notify(outcome === 'rejected'
+    notify((outcome === 'rejected'
       ? `Recorded — ${card.title} @ ${card.company} rejected. Outcome data is how the pattern learning layer will warn you earlier next time.`
-      : `Recorded — ${card.title} @ ${card.company} went silent. Honest data beats false hope.`);
+      : `Recorded — ${card.title} @ ${card.company} went silent. Honest data beats false hope.`)
+      + (snapshotSaved ? '' : ' Warning: the fit-score snapshot failed to save — pattern evidence for this outcome may degrade.'));
   };
 
   return (

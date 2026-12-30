@@ -76,6 +76,15 @@ export function DataPurgeControls({ notify }: { notify: (msg: string) => void })
       if (typeof data.snapshotsPurged === 'number' && data.snapshotsPurged > 0) parts.push(`${data.snapshotsPurged} timeline events`);
       if (typeof data.pdfsPurged === 'number' && data.pdfsPurged > 0) parts.push(`${data.pdfsPurged} cached PDFs`);
       if (typeof data.purged === 'number') parts.push(`${data.purged} saved answers`);
+      // application history is partly client-side: pipeline outcomes, score
+      // snapshots and absence tracking are application-derived memories that
+      // must die with the history they describe — a fresh start that keeps
+      // them isn't one (the fit gate would keep citing a deleted past).
+      if (action.id === 'applications') {
+        for (const key of ['orbit-pipeline-stages', 'orbit-pipeline-scores', 'resume-scan-scan-absence']) {
+          try { localStorage.removeItem(key); } catch { /* storage unavailable */ }
+        }
+      }
       notify(`${action.label} complete — removed ${parts.length > 0 ? parts.join(', ') : 'nothing (already clean)'}`);
     } catch {
       notify(`${action.label} failed — server unreachable`);

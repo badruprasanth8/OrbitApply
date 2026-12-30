@@ -123,49 +123,14 @@ function cacheKey(jdText, corpusRaw) {
   return crypto.createHash('sha256').update(inferenceId + '\u0000' + jdText + '\u0000' + corpusRaw).digest('hex');
 }
 
-export async function deepCheckJob(job, profile, { timeoutMs = 180000 } = {}) {
-  const corpus = resumeCorpus(profile);
-  const jdText = stripModelDirectives(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`).text.slice(0, 3500);
-  const key = cacheKey(jdText, corpus.raw);
-  const hit = checkCache.get(key);
-  if (hit) return { ...hit, cached: true };
-  const system = `You compare a resume against a job description. Output ONLY valid json, no commentary.
-The json shape is exactly like this example:
-${EXEMPLAR}
-Rules: verdict is one of met, partly-met, missing. importance is one of must-have, nice-to-have. For each requirement: FIRST find the single resume line that best matches it and copy a short distinctive phrase of 3 to 8 consecutive words from that line verbatim into evidence (the whole line when the line itself is short) — the phrase must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Keep each note under 12 words. Extract 4 to 8 requirements from the actual job description, most important first. Do not copy the example requirements — analyze the real inputs.`;
-  const resumeText = corpus.raw.slice(0, 3500);
-  const inputTruncated = corpus.raw.length > 3500 || `${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`.length > 3500;
-  const user = `JOB DESCRIPTION:\n${jdText}\n\nRESUME TEXT:\n${resumeText}`;
-  const out = await chatCompletion(
-    [
-      { role: 'system', content: system },
-      { role: 'user', content: user },
-    ],
-    { jsonMode: true, maxTokens: 800, timeoutMs, temperature: 0.1 },
-  );
-  if (!out?.ok) {
-    return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
-  }
-  let parsed;
-  try {
-    // small models drift shape in three observed ways: markdown fences, a bare
-    // array instead of the object, trailing prose after the json. normalize all.
-    let raw = typeof out.content === 'string' ? out.content : '';
-    raw = raw.replace(/```(?:json)?/g, '');
-    const objStart = raw.indexOf('{');
-    const arrStart = raw.indexOf('[');
-    const start = objStart >= 0 && (arrStart < 0 || objStart < arrStart) ? objStart : arrStart;
-    if (start < 0) return { ok: false, error: 'model returned no json', requirements: [] };
-    raw = raw.slice(start);
-    // trim trailing prose after the final closing bracket of the payload
-    const lastClose = Math.max(raw.lastIndexOf('}'), raw.lastIndexOf(']'));
-    parsed = JSON.parse(raw.slice(0, lastClose + 1));
-  } catch {
-    return { ok: false, error: 'model returned malformed json', requirements: [] };
-  }
-  const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
-  const skillsList = (profile.skills ?? []).map((s) => String(s)).filter(Boolean);
-  const requirements = rawReqs.slice(0, 12).map((r) => {
+// the enforcement layer — shared verbatim by the single-shot and batched
+// paths. it is the trust story: every evidence quote must really exist in
+// the resume, unverifiable evidence converts the verdict to missing, and
+// deterministic skills-rescue catches what small models miss. the two paths
+// must NEVER diverge here — a batched verdict is the same verdict.
+function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
+  return rawReqs.slice(0, cap).map((r) => {
+
     const evidence = typeof r.evidence === 'string' ? r.evidence.trim() : '';
     let verdict = ['met', 'partly-met', 'missing'].includes(r.verdict) ? r.verdict : 'missing';
     // enforcement layer: unverifiable evidence is no evidence. the model's
@@ -276,6 +241,51 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
       note,
     };
   });
+}
+
+export async function deepCheckJob(job, profile, { timeoutMs = 180000 } = {}) {
+  const corpus = resumeCorpus(profile);
+  const jdText = stripModelDirectives(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`).text.slice(0, 3500);
+  const key = cacheKey(jdText, corpus.raw);
+  const hit = checkCache.get(key);
+  if (hit) return { ...hit, cached: true };
+  const system = `You compare a resume against a job description. Output ONLY valid json, no commentary.
+The json shape is exactly like this example:
+${EXEMPLAR}
+Rules: verdict is one of met, partly-met, missing. importance is one of must-have, nice-to-have. For each requirement: FIRST find the single resume line that best matches it and copy a short distinctive phrase of 3 to 8 consecutive words from that line verbatim into evidence (the whole line when the line itself is short) — the phrase must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Keep each note under 12 words. Extract 4 to 8 requirements from the actual job description, most important first. Do not copy the example requirements — analyze the real inputs.`;
+  const resumeText = corpus.raw.slice(0, 3500);
+  const inputTruncated = corpus.raw.length > 3500 || `${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`.length > 3500;
+  const user = `JOB DESCRIPTION:\n${jdText}\n\nRESUME TEXT:\n${resumeText}`;
+  const out = await chatCompletion(
+    [
+      { role: 'system', content: system },
+      { role: 'user', content: user },
+    ],
+    { jsonMode: true, maxTokens: 800, timeoutMs, temperature: 0.1 },
+  );
+  if (!out?.ok) {
+    return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
+  }
+  let parsed;
+  try {
+    // small models drift shape in three observed ways: markdown fences, a bare
+    // array instead of the object, trailing prose after the json. normalize all.
+    let raw = typeof out.content === 'string' ? out.content : '';
+    raw = raw.replace(/```(?:json)?/g, '');
+    const objStart = raw.indexOf('{');
+    const arrStart = raw.indexOf('[');
+    const start = objStart >= 0 && (arrStart < 0 || objStart < arrStart) ? objStart : arrStart;
+    if (start < 0) return { ok: false, error: 'model returned no json', requirements: [] };
+    raw = raw.slice(start);
+    // trim trailing prose after the final closing bracket of the payload
+    const lastClose = Math.max(raw.lastIndexOf('}'), raw.lastIndexOf(']'));
+    parsed = JSON.parse(raw.slice(0, lastClose + 1));
+  } catch {
+    return { ok: false, error: 'model returned malformed json', requirements: [] };
+  }
+  const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
+  const skillsList = (profile.skills ?? []).map((s) => String(s)).filter(Boolean);
+  const requirements = enforceVerdicts(rawReqs, corpus, skillsList);
   const met = requirements.filter((r) => r.verdict === 'met').length;
   const partly = requirements.filter((r) => r.verdict === 'partly-met').length;
   const mustMissing = requirements.filter((r) => r.importance === 'must-have' && r.verdict === 'missing').length;
