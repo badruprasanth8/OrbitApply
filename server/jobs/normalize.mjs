@@ -64,13 +64,97 @@ export function parseSalaryText(text) {
     const hi = parseInt(inr[2], 10);
     if (lo >= 100000 && hi >= lo) return { min: lo, max: hi, currency: 'INR' };
   }
-  const m = flat.match(/\$?\s?(\d{2,3})k?[\s-–—]+(?:to)?\s*\$?\s?(\d{2,3})k/i);
+  const m = flat.match(/[\$€£]?\s?(\d{1,3}(?:\.\d+)?)k?[\s-–—]+(?:to)?\s*[\$€£]?\s?(\d{1,3}(?:\.\d+)?)k/i);
   if (m) {
-    let lo = parseInt(m[1], 10);
-    let hi = parseInt(m[2], 10);
-    if (lo < 1000) lo *= 1000;
-    if (hi < 1000) hi *= 1000;
-    if (lo > 1000 && hi >= lo) return { min: lo, max: hi };
+    let lo = Math.round(parseFloat(m[1]) * (parseFloat(m[1]) < 1000 ? 1000 : 1));
+    let hi = Math.round(parseFloat(m[2]) * (parseFloat(m[2]) < 1000 ? 1000 : 1));
+    // currency honesty: a € or £ range must not become dollars downstream —
+    // read the symbol in the matched span itself
+    const span = String(m[0]);
+    const currency = span.includes('€') ? 'EUR' : span.includes('£') ? 'GBP' : undefined;
+    // pay-period honesty — same clause discipline as the copilot offer
+    // parser: test only the range's own clause, never the whole posting, so
+    // a bonus's period ('plus monthly bonus', 'annual bonus') cannot distort
+    // base pay in either direction. postings state the period after the
+    // range; the window is the remainder of the clause.
+    const afterIdx = (m.index ?? 0) + span.length;
+    // comp-structure phrases — 'with monthly bonus', 'plus equity grants' —
+    // are a unit: [with|plus]? [cadence]* comp-noun. the cadence inside the
+    // phrase describes the comp, never the base salary, so the phrase must
+    // never leak into the pay-period windows. matched as a span because the
+    // cadence word PRECEDES the noun — cutting at the noun leaves the
+    // cadence behind (the round-6/7 bug class).
+    const COMP_NOUN = 'bonus|allowance|ote|otc|incentive|commission|equity|grants?|stipend|espp|rsus?|sign-?on';
+    const CADENCE = '(?:monthly|weekly|annually?|quarterly|bi-?\\s*weekly|yearly|fortnightly)';
+    const compRe = new RegExp('\\b(?:with|plus)\\b\\s+(?:[\\w-]+\\s+){0,2}(?:' + COMP_NOUN + ')\\b|(?:' + CADENCE + '\\s+)+(?:[\\w-]+\\s+){0,2}(?:' + COMP_NOUN + ')\\b|\\b(?:' + COMP_NOUN + ')\\b', 'i');
+    const after = flat.slice(afterIdx);
+    const hardStops = ['+', ';', '.', '\n'].map((ch) => after.indexOf(ch)).filter((i) => i >= 0);
+    // comp-structure words bound the clause too: 'plus monthly bonus',
+    // 'with annual bonus' — the bonus's period is not the base range's
+    // after-direction: everything from the comp-phrase start onward is comp
+    // tail — real period info precedes the introducer in well-formed postings
+    const cmA = compRe.exec(after);
+    const wordStop = cmA ? cmA.index : -1;
+    if (wordStop >= 0) hardStops.push(wordStop);
+    const clause = hardStops.length > 0 ? after.slice(0, Math.min(...hardStops)) : after;
+    const window = clause.slice(0, 40);
+    // the window extends before the range too — postings lead with the label
+    // ('monthly salary: €5k-6k'). the before-direction is clause-scoped BUT
+    // abbreviations are not sentence ends: 'approx.' or 'incl.' must not cut
+    // a label from its range. cut only at sentence-final periods — those
+    // followed by whitespace+capital/digit/currency or end-of-text
+    const beforeRaw = flat.slice(Math.max(0, (m.index ?? 0) - 45), m.index ?? 0);
+    const sentenceCut = (() => {
+      for (let i = beforeRaw.length - 1; i > 0; i--) {
+        const ch = beforeRaw[i];
+        if (ch === '+' || ch === ';' || ch === '\n') return i;
+        if (ch === '.') {
+          const rest = beforeRaw.slice(i + 1);
+          // abbreviation check: approx./incl./etc./vs. never end a clause here
+          const wordBefore = beforeRaw.slice(Math.max(0, i - 8), i).toLowerCase();
+          if (/(approx|incl|etc|vs|est|no)$/.test(wordBefore.trimEnd().replace(/\.$/, '')) || /\b(approx|incl|etc|vs|est)$/.test(wordBefore)) continue;
+          if (/^\s*$/.test(rest) || /^\s*[A-Z0-9$€£₹]/.test(rest)) return i;
+        }
+      }
+      return -1;
+    })();
+    // comp-structure words bound the before-direction too: 'monthly bonus
+    // plus base salary' — the bonus's period never reaches the base
+    const before0 = sentenceCut >= 0 ? beforeRaw.slice(sentenceCut + 1) : beforeRaw;
+    // before-direction: excise the comp phrase — what follows it (', base
+    // salary:') is the salary label, what precedes it is an earlier clause
+    const cmB = compRe.exec(before0);
+    const beforeFinal = cmB ? (before0.slice(0, cmB.index) + ' ' + before0.slice(cmB.index + cmB[0].length)) : before0;
+    // before and after test SEPARATELY — joining them manufactures phantom
+    // constructions: 'paid' before + 'monthly' after is not 'paid monthly'
+    // ('you will be paid €5k-6k monthly' is a monthly RATE, not a schedule).
+    // '-able' schedule forms strip too: 'payable monthly' is a schedule.
+    const stripPayday = (w) => w
+      // installment/payment schedules describe how the annual sum is
+      // disbursed, never the rate: 'paid in monthly installments'
+      .replace(/(?:paid|payable|disburs\w*|deposited)?\s*in\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly)\s+(?:installments?|payments?|tranches?)\b/gi, ' ')
+      .replace(/(?:paid|payable|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week)\b/gi, ' ');
+    const winBefore = stripPayday(beforeFinal);
+    const winAfter = stripPayday(window);
+    // 'annual' counts only as a salary-noun modifier — and not when the noun
+    // phrase is itself process prose: 'annual salary review' is HR process
+    const ANNUAL = /per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\.|annual\s+(?:base|salary|pay|rate|compensation)(?!\s+review)/i;
+    const MONTHLY = /per\s*month|monthly|\/\s*(?:mo|month)\b|\ba\s*month\b/i;
+    const BIWEEKLY = /bi-?\s*weekly|fortnightly/i;
+    const WEEKLY = /per\s*week|weekly|\/\s*(?:wk|week)\b|\ba\s*week\b/i;
+    const scale = (() => {
+      // after-direction wins: the period attached TO the figures is the
+      // strongest signal; the before-label fills in when after is silent
+      for (const w of [winAfter, winBefore]) {
+        if (ANNUAL.test(w)) return 1;
+        if (MONTHLY.test(w)) return 12;
+        if (BIWEEKLY.test(w)) return 26;  // before weekly — substring trap
+        if (WEEKLY.test(w)) return 52;
+      }
+      return 1;
+    })();
+    lo *= scale; hi *= scale;
+    if (lo > 1000 && hi >= lo) return { min: lo, max: hi, ...(currency ? { currency } : {}) };
   }
   return null;
 }
@@ -154,7 +238,7 @@ export function normalizeJob(partial, source) {
     estimatedSalaryMin,
     estimatedSalaryMax,
     salaryLabel: salaryMin !== undefined
-      ? formatSalary(salaryMin, salaryMax)
+      ? formatSalary(salaryMin, salaryMax, partial.salaryCurrency ?? parsedCurrency ?? 'USD')
       : `est. ${formatSalary(estimatedSalaryMin, estimatedSalaryMax)}`,
     source,
     dataOrigin: 'live-api',
