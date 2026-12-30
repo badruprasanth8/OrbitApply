@@ -474,8 +474,10 @@ export function ScannerWorkspace({
   };
   // multi-office listings ('bengaluru / pune', 'austin & denver', 'mumbai or
   // pune') carry several candidate cities — the listing fits if ANY office
-  // does. 'or' is a separator ONLY when not comma-preceded: after a comma it
-  // is the Oregon state abbreviation ('portland, or'), not a conjunction.
+  // does. conjunction-or is recognized by what FOLLOWS it: a city letter.
+  // 'portland, or' at the end of the segment is the Oregon abbreviation —
+  // nothing follows — while 'bengaluru, hybrid, or pune' has a city after
+  // the conjunction and must split.
   const splitLocation = (raw: string): Array<{ city: string; region: string }> => {
     const cleaned = raw
       .toLowerCase()
@@ -485,7 +487,7 @@ export function ScannerWorkspace({
       // matching at the second space and misread Oregon as a separator.
       .replace(/\s+/g, ' ');
     return cleaned
-      .split(/\s*[\/|]\s*|(?<!,)\s+or\s+|\s*&\s*/)
+      .split(/\s*[\/|]\s*|\s+or\s+(?=[a-z])|\s*&\s*/)
       .map((s) => s.trim())
       .filter(Boolean)
       .map(splitOne);
