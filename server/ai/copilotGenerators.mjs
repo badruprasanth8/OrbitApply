@@ -269,8 +269,16 @@ function parseOfferAmount(message) {
   // (unmarked large figures in offer context are conventionally annual).
   const annualize = (amount, text) => {
     if (/per\s*month|monthly|\/\s*(?:mo|month)\b/i.test(text)) return amount * 12;
+    // biweekly must test BEFORE weekly — 'weekly' is a substring of it
+    if (/bi-?\s*weekly|every\s*(?:two|2)\s*weeks|fortnightly/i.test(text)) return amount * 26;
     if (/per\s*week|weekly|\/\s*wk\b/i.test(text)) return amount * 52;
-    if (/per\s*hour|hourly|\/\s*hr\b/i.test(text)) return amount * 2080;
+    if (/per\s*hour|hourly|\/\s*hr\b/i.test(text)) {
+      // 2080 assumes full-time; a stated workweek ('20-hour workweek',
+      // '20 hours a week') is the honest multiplier — part-time offers
+      // benchmarked at full-time pay overstate by the exact inverse ratio
+      const hrs = text.match(/(\d{1,2})(?:\.5)?\s*(?:-\s*hour\s*workweek|hours?\s*(?:a|per)\s*week)/i);
+      return amount * (hrs ? Number(hrs[1]) * 52 : 2080);
+    }
     return amount;
   };
   for (const c of candidates) c.amount = annualize(c.amount, text);
