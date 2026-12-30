@@ -115,7 +115,6 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
         )}
         <button onClick={() => setState('idle')} className="ml-auto text-[10px] font-mono text-[#94A3B8] hover:text-[#475569]">close</button>
       </div>
-      {result.summary && <p className="text-xs text-[#475569] mb-2 italic">{result.summary}</p>}
       <div className="space-y-1.5">
         {result.requirements.map((r, i) => {
           const style = VERDICT_STYLE[r.verdict];

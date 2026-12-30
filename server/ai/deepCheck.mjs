@@ -113,14 +113,25 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     // enforcement layer: unverifiable evidence is no evidence. the model's
     // verdict is a claim; the quote either exists or the requirement is missing.
     const grounded = evidence.length >= 8 ? quoteIsGrounded(evidence, corpus.normalized) : false;
-    if (verdict !== 'missing' && !grounded) verdict = 'missing';
+    let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
+    let finalEvidence = grounded ? evidence : '';
+    let evidenceKind = 'quote';
+    // coherence under enforcement: when the verdict flips to missing, the
+    // model's note — written to justify the original verdict — becomes a
+    // contradiction ("missing" beside "resume shows 6 years in Go"). the
+    // downgrade reason replaces it: that the cited line is absent IS the
+    // trust story, and it is the only honest thing to say.
+    const flipped = verdict !== 'missing' && !grounded;
+    if (flipped) {
+      verdict = 'missing';
+      note = evidence
+        ? 'The AI cited a line for this — but that line is not in your resume, so the claim was voided.'
+        : 'No supporting line found in your resume.';
+    }
     // deterministic rescue: small models miss skills that are literally listed.
     // if the requirement names a skill the user has in their skills list, the
     // verdict is at least partly-met — the list is verbatim user data, no model
     // judgment needed. mirrors the scan scorer's deterministic philosophy.
-    let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
-    let finalEvidence = grounded ? evidence : '';
-    let evidenceKind = 'quote';
     if (verdict === 'missing') {
       const reqNorm = normalize(r.requirement ?? '');
       const hit = skillsList.find((skill) => {
