@@ -511,7 +511,12 @@ export function ScannerWorkspace({
       // dedupes can bin both copies. warn, never block: a reposted role or a
       // closed-out rejection are legitimate re-applies, and only the user
       // knows which this is.
-      const prior = applications.find((a) => a.jobId === job.id && a.status !== 'failed');
+      // match by job id AND by posting URL: copilot-confirmed submissions can
+      // carry a different job id for the same underlying posting, and an
+      // id-only check would wave the duplicate straight through.
+      const normUrl = (u: string) => String(u ?? '').trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[/?#\s]+$/, '');
+      const samePosting = (a: ApplicationRecord) => a.jobId === job.id || (a.applyUrl && job.url && normUrl(a.applyUrl) === normUrl(job.url));
+      const prior = applications.find((a) => samePosting(a) && a.status !== 'failed');
       if (prior) {
         const when = prior.appliedAt ? new Date(prior.appliedAt).toLocaleDateString() : 'earlier';
         if (!window.confirm(`You already have an application recorded for this exact posting (${when}). Applying twice rarely helps — dedupe logic can bin both copies. Proceed anyway?`)) {
@@ -541,6 +546,11 @@ export function ScannerWorkspace({
         return;
       }
       updateJob({ ...job, status: 'applying' });
+      if (prior) {
+        log(`  → APPLY REOPENED — ${job.company} · ${job.title} (existing tracker entry reused — one posting, one record)`, 'info');
+        notify(`Reopened ${job.company} — your existing tracker entry was reused`);
+        return;
+      }
       onApplicationSubmitted({
         id: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         jobId: job.id,

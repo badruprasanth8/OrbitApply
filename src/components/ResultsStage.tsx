@@ -311,6 +311,15 @@ export function ResultsStage({
             In progress
           </span>
         )}
+        {(inProgress || applied) && job.url && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onApplyNow(job); }}
+            title="Reopen the posting — routed through the tracker so duplicates stay warned and one posting keeps one record"
+            className="px-3 py-3 md:py-1.5 rounded-lg bg-transparent hover:bg-[#F1F3F5] text-[#64748B] text-xs font-medium transition-colors border border-[#E2E8F0]"
+          >
+            Open posting
+          </button>
+        )}
         {applied && (
           <span
             className="px-3 py-3 md:py-1.5 rounded-lg bg-emerald-400/15 text-[#047857] text-xs font-semibold text-center"
