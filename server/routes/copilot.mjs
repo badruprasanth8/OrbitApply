@@ -115,6 +115,7 @@ export function registerCopilotRoutes(app) {
             }
             const capabilityResult = await executeRoutedCapability(capabilityRoute, {
               message,
+              marketSalary: sanitizeMarketSalary(req.body?.marketSalary),
               profile: req.body?.profile ?? {},
               sessionId,
               profileId,
@@ -326,8 +327,8 @@ export function registerCopilotRoutes(app) {
           const { GENERATION_TOOLS } = await import('../ai/copilotGenerators.mjs');
           const planned = calls.filter((c) => c && c.tool);
           if (planned.length > 0 && planned.every((c) => GENERATION_TOOLS.has(c.tool))) {
-            const { runGenerationTool } = await import('../ai/copilotGenerators.mjs');
-            const texts = planned.slice(0, 4).map((c) => runGenerationTool(c.tool, req.body?.profile ?? {}, message, req.body?.marketSalary ?? null)).filter(Boolean);
+            const { runGenerationTool, sanitizeMarketSalary } = await import('../ai/copilotGenerators.mjs');
+            const texts = planned.slice(0, 4).map((c) => runGenerationTool(c.tool, req.body?.profile ?? {}, message, sanitizeMarketSalary(req.body?.marketSalary))).filter(Boolean);
             if (texts.length > 0) {
               steps.push({ label: 'Read-only draft — no edits applied', status: 'done' });
               return res.json({ ok: true, engine: 'ask-only-generation', results: [], steps, skills: mentionedSlugs, message: texts.join('\n\n---\n\n') });
@@ -349,9 +350,9 @@ export function registerCopilotRoutes(app) {
           // they are grounded deterministically in verified profile facts and
           // returned as chat text (noOp). tailor_to_jd gets its skill alignment
           // pre-computed against the real profile before validation.
-          const { GENERATION_TOOLS, runGenerationTool, computeTailorAlignment, extractAttachedJd } = await import('../ai/copilotGenerators.mjs');
+          const { GENERATION_TOOLS, runGenerationTool, computeTailorAlignment, extractAttachedJd, sanitizeMarketSalary } = await import('../ai/copilotGenerators.mjs');
           if (GENERATION_TOOLS.has(call.tool)) {
-            const text = runGenerationTool(call.tool, req.body?.profile ?? {}, message, req.body?.marketSalary ?? null);
+            const text = runGenerationTool(call.tool, req.body?.profile ?? {}, message, sanitizeMarketSalary(req.body?.marketSalary));
             // structured insight payload powers the interactive card in chat —
             // same verified facts, UI-shaped
             const { interviewPrepInsight } = await import('../ai/copilotGenerators.mjs');

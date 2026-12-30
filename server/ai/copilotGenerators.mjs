@@ -227,6 +227,50 @@ export function generateInterviewPrep(profile, jdText) {
 }
 
 /** Offer/CTC analysis — honest comparison against the user's own expectations. */
+// market salary signals arrive from the client — unchecked input must never
+// become negotiation gospel. validate structure, ordering sanity, and currency
+// shape; anything malformed degrades to no-signal rather than bad benchmarks.
+export function sanitizeMarketSalary(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const count = Number(raw.count);
+  const median = Number(raw.median);
+  const low = Number(raw.low);
+  const high = Number(raw.high);
+  const currency = typeof raw.currency === 'string' ? raw.currency.trim().toUpperCase() : '';
+  if (!Number.isFinite(count) || count < 1) return null;
+  if (![median, low, high].every((n) => Number.isFinite(n) && n >= 0)) return null;
+  if (!(low <= median && median <= high)) return null;
+  if (currency && !/^[A-Z]{3}$/.test(currency)) return null;
+  return { count, median, low, high, currency };
+}
+
+// parse offer amounts with unit awareness: '18 LPA'/'18 lakh' -> 1800000 INR,
+// '$120k'/'120k USD' -> 120000 USD. returns the best single figure or null.
+function parseOfferAmount(message) {
+  const text = String(message ?? '');
+  const candidates = [];
+  const scan = (rx, currency, multiplier) => {
+    for (const m of text.matchAll(rx)) {
+      const n = Number(String(m[1]).replace(/,/g, ''));
+      if (Number.isFinite(n) && n > 0) candidates.push({ amount: n * multiplier, currency });
+    }
+  };
+  scan(/(\d[\d,.]*)\s*(?:lpa|lakh(?:s)?\s*(?:per\s*annum)?)/gi, 'INR', 100000);
+  scan(/(?:inr|rs\.?|₹)\s*(\d[\d,.]*)(?!\s*(?:lpa|lakh))/gi, 'INR', 1);
+  scan(/\$\s*(\d[\d,.]*)\s*k\b/gi, 'USD', 1000);
+  scan(/(\d[\d,.]*)\s*k\s*(?:usd|dollars?)/gi, 'USD', 1000);
+  scan(/(?:usd)\s*(\d[\d,.]{4,})/gi, 'USD', 1);
+  scan(/(\d[\d,.]*)\s*(?:eur|euros?)\b/gi, 'EUR', 1);
+  scan(/€\s*(\d[\d,.]*)\s*k\b/gi, 'EUR', 1000);
+  scan(/(\d[\d,.]*)\s*(?:gbp|pounds?)\b/gi, 'GBP', 1);
+  const seen = new Set();
+  const unique = candidates.filter((c) => { const k = `${c.currency}:${c.amount}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  if (unique.length === 0) return null;
+  // the largest figure is almost always the headline CTC, not a component
+  unique.sort((a, b) => b.amount - a.amount);
+  return unique[0];
+}
+
 export function analyzeOfferCtc(profile, message, marketSalary = null) {
   const numbers = String(message ?? '').match(/\d[\d,.]*\s*(lpa|lakh|k|per annum|pa)?/gi) ?? [];
   const lines = [];
@@ -241,9 +285,22 @@ export function analyzeOfferCtc(profile, message, marketSalary = null) {
   // inventory, currency-grouped, labeled as what it is — a self-selected
   // sample. negotiation without a market reference is guessing; inventing
   // one would be fabrication.
-  const ms = marketSalary ?? {};
-  if (ms.count >= 3 && Number.isFinite(ms.median) && ms.median > 0) {
-    lines.push(`Market signal from YOUR scan inventory (n=${ms.count} salary-carrying postings — a self-selected sample, not a survey): median ${fmtSalary(ms.median, ms.currency)}, middle half ${fmtSalary(ms.low, ms.currency)}–${fmtSalary(ms.high, ms.currency)}. An offer below the lower quartile is objectively weak for your market; one inside the middle half is fair ground; above the upper quartile, negotiate hard only if you have real leverage — and never invent competing offers you do not hold.`);
+  const ms = sanitizeMarketSalary(marketSalary);
+  const offer = parseOfferAmount(message);
+  if (ms && ms.count >= 3 && ms.median > 0) {
+    lines.push(`Market signal from YOUR scan inventory (n=${ms.count} salary-carrying postings — a self-selected sample, not a survey): median ${fmtSalary(ms.median, ms.currency)}, middle half ${fmtSalary(ms.low, ms.currency)}–${fmtSalary(ms.high, ms.currency)}.`);
+    if (offer && offer.currency && ms.currency && offer.currency !== ms.currency) {
+      // never benchmark across currencies — exchange-rate guesses are not evidence
+      lines.push(`Your offer is in ${offer.currency} but your scan market is ${ms.currency} — I will not compare across currencies. Benchmark the ${offer.currency} figure against ${offer.currency}-market data.`);
+    } else if (offer) {
+      if (offer.amount < ms.low) {
+        lines.push(`${fmtSalary(offer.amount, offer.currency || ms.currency)} sits BELOW your market's lower quartile (${fmtSalary(ms.low, ms.currency)}) — objectively weak for your market. A counter anchored at the median (${fmtSalary(ms.median, ms.currency)}) is evidence-backed, not greedy.`);
+      } else if (offer.amount <= ms.high) {
+        lines.push(`${fmtSalary(offer.amount, offer.currency || ms.currency)} sits inside your market's middle half (${fmtSalary(ms.low, ms.currency)}–${fmtSalary(ms.high, ms.currency)})${offer.amount < ms.median ? `, below the median ${fmtSalary(ms.median, ms.currency)}` : ''} — fair ground. Negotiate toward the median with your verified impact bullets, and never invent competing offers you do not hold.`);
+      } else {
+        lines.push(`${fmtSalary(offer.amount, offer.currency || ms.currency)} sits ABOVE your market's upper quartile (${fmtSalary(ms.high, ms.currency)}) — strong for your market. Push further only with real leverage, and never invent competing offers you do not hold.`);
+      }
+    }
   }
   if (expected > 0) {
     lines.push(`Your stated minimum expectation is ${expected} — compare any fixed component against that floor, and weigh variable pay at a discount (typically 70–80% realization).`);
