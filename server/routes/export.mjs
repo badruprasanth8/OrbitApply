@@ -32,6 +32,15 @@ const validateExportProfile = (profile) => {
   }
   // education is free text in this product's shape, not an entry list
   if (profile.education != null && typeof profile.education !== 'string') return 'education must be a string';
+  // exclusion fields: wrong-typed values would 500 deep in the renderers
+  if (Array.isArray(profile.experience)) {
+    for (const e of profile.experience) {
+      if (!e || typeof e !== 'object') continue;
+      if (e.excludedHighlights != null && (!Array.isArray(e.excludedHighlights) || e.excludedHighlights.some((x) => typeof x !== 'number'))) {
+        return 'experience.excludedHighlights must be an array of numbers';
+      }
+    }
+  }
   return null;
 };
 

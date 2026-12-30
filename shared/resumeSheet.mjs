@@ -258,7 +258,7 @@ function entryBlockHtml(entry, c, widthMm, kind, ink = null) {
   const titleInk = accentOn(c, 'entryTitle') ? accentTextColor(c) : bodyInk;
   const rawBody = kind === 'extra'
     ? (entry.description ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:${t.lineHeight};color:${bodyInk};margin-top:${sp(c, 0.9)}mm;">${richText(entry.description)}</div>` : '')
-    : bulletsHtml((entry.highlights ?? []).filter((_, hi) => !(entry.excludedHighlights ?? []).includes(hi)), c, ink);
+    : bulletsHtml((entry.highlights ?? []).filter((_, hi) => !(Array.isArray(entry.excludedHighlights) ? entry.excludedHighlights : []).includes(hi)), c, ink);
   const bodyIndent = Number(st.entryBodyIndentMm ?? 0);
   const body = bodyIndent > 0 && rawBody ? `<div style="margin-left:${bodyIndent}mm;">${rawBody}</div>` : rawBody;
   const secondaryHtml = secondary ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:1.25;color:${bodyInk};font-style:${st.entrySubtitleStyle === 'italic' ? 'italic' : 'normal'};font-weight:${st.entrySubtitleStyle === 'bold' ? '650' : '400'};">${secondary}</div>` : '';
