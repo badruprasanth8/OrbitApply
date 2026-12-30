@@ -130,6 +130,11 @@ jobs:
     name: Build ${{ matrix.name }} installer
     needs: create-release
     runs-on: ${{ matrix.os }}
+    # cold-cache x64 cross-builds on the arm runner occasionally hang in the
+    # native-rebuild step; without an explicit timeout the lane dies in an
+    # opaque cancellation at exactly 15min with no failing step in the log.
+    # fail loud at 30 instead — a real build finishes in 3-7.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
