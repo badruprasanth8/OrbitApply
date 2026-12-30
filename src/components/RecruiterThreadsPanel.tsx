@@ -20,6 +20,7 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
   // before writing — logging time is not event time, and a backfilled reply
   // stamped at logging time would delay silence reminders already due.
   const [pendingAction, setPendingAction] = useState<{ id: string; kind: 'replied' | 'inbound' } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [pendingDate, setPendingDate] = useState('');
 
   const sorted = useMemo(
@@ -108,18 +109,17 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
     if (pendingAction.kind === 'replied') {
       const clamped = clampAfter(t?.lastInboundAt, when);
       if (clamped === null) {
-        notify?.('That date is before the recruiter message it answers — check the date; nothing was saved');
-        setPendingAction(null);
-        setPendingDate('');
+        // inline, not a toast: the drawer does not always pass notify, and a
+        // silent close would read as a successful save. the editor stays open
+        // so the user corrects the date instead of re-clicking everything.
+        setActionError('That date is before the recruiter message it answers — check the date; nothing was saved');
         return;
       }
       save(threads.map((x) => (x.id === pendingAction.id ? { ...x, lastReplyAt: clamped, updatedAt: now } : x)));
     } else {
       const clamped = clampAfter(t?.lastReplyAt, when);
       if (clamped === null) {
-        notify?.('That date is before your own reply — check the date; nothing was saved');
-        setPendingAction(null);
-        setPendingDate('');
+        setActionError('That date is before your own reply — check the date; nothing was saved');
         return;
       }
       save(threads.map((x) => (x.id === pendingAction.id ? { ...x, lastInboundAt: clamped, lastReplyAt: null, updatedAt: now } : x)));
@@ -127,6 +127,7 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
     }
     setPendingAction(null);
     setPendingDate('');
+    setActionError(null);
   };
 
   const markReplied = (t: RecruiterThread) => {
@@ -291,8 +292,11 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
                 >
                   {pendingDate ? 'save' : 'just now'}
                 </button>
-                <button onClick={() => setPendingAction(null)} className="text-[#475569] text-[10px] px-1">cancel</button>
+                <button onClick={() => { setPendingAction(null); setActionError(null); }} className="text-[#475569] text-[10px] px-1">cancel</button>
               </div>
+            )}
+            {pendingAction?.id === t.id && actionError && (
+              <div className="w-full mt-1 rounded bg-red-400/10 px-2 py-1 text-[10px] text-[#B91C1C]">{actionError}</div>
             )}
           </div>
         );
