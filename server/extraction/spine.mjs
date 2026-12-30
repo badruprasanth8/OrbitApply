@@ -15,7 +15,7 @@ const SPINE_PRESENT_RE = '(?:present|current|now|today|heute|présent|actuel|pre
 // numeric months constrained to 01-12: unconstrained, the us full-date form
 // '05/15/2020' scans a false anchor at '15/2020' — an impossible month.
 const SPINE_NUM_MONTH = '(?:1[0-2]|0?[1-9])';
-const SPINE_MONTH_PREFIX = `(?:${SPINE_MONTH_STEM}[a-zà-ü]*\\.?\\s+|${SPINE_NUM_MONTH}[\\/\\.])`;
+const SPINE_MONTH_PREFIX = `(?:${SPINE_MONTH_STEM}[a-zà-ü]*\\.?\\s+|(?<![\\d\\/.])${SPINE_NUM_MONTH}[\\/\\.])`;
 // year-first numeric (2021/03, 2021.03) is the standard ordering across east
 // asia — the trailing month digits glue onto the year, so allow them after it.
 const SPINE_YEAR = `(?:19|20)\\d{2}(?:[\\/\\.]${SPINE_NUM_MONTH})?`;
@@ -161,7 +161,7 @@ export const reconcileExperienceSpine = (profile, text) => {
   const seen = new Set();
   const spineRoles = segments.map((seg) => spineRoleFromSegment(lines, seg)).filter(Boolean)
     .filter((sr) => {
-      const key = (sr.role + '|' + sr.company).toLowerCase();
+      const key = (sr.role + '|' + sr.company + '|' + sr.duration).toLowerCase();
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
@@ -184,12 +184,13 @@ export const reconcileExperienceSpine = (profile, text) => {
     const repairedExp = llmExp.map((le) => {
       const dur = String(le?.duration ?? '');
       if (/(19|20)\d{2}/.test(dur)) return le;
-      let best = null; let bestScore = 0;
+      let best = null; let bestScore = 0; let tied = false;
       for (const sr of spineRoles) {
         const score = tokenOverlap(sr.role + ' ' + sr.company, String(le?.role ?? '') + ' ' + String(le?.company ?? ''));
-        if (score > bestScore) { bestScore = score; best = sr; }
+        if (score > bestScore) { bestScore = score; best = sr; tied = false; }
+        else if (score === bestScore && score > 0) tied = true;
       }
-      if (!best || bestScore < 2 || !/(19|20)\d{2}/.test(String(best.duration ?? ''))) return le;
+      if (!best || bestScore < 2 || tied || !/(19|20)\d{2}/.test(String(best.duration ?? ''))) return le;
       repaired = true;
       return { ...le, duration: best.duration };
     });

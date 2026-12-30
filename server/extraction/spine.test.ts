@@ -79,6 +79,32 @@ describe('spine date anchoring', () => {
     expect(out.experience[0].duration).toBe('Present');
   });
 
+  it('does not scan a day as a month inside us full dates — mm/dd/yyyy', () => {
+    // '05/11/2020 - Present' — the day digits 11 are a valid month, so the
+    // impossible-month guard passes while the anchor is still wrong (start
+    // reads as november instead of may). numeric months inside full dates
+    // must be invisible to the spine entirely.
+    const text = header + 'Dev — Acme\n05/11/2020 – Present\n• shipped x' + edu;
+    const out = reconcileExperienceSpine({ experience: [{ role: 'Dev', company: 'Acme', duration: 'Present', highlights: [] }] }, text);
+    expect(out.experience[0].duration).not.toContain('11/2020');
+  });
+
+  it('does not repair when spine roles tie on overlap — ambiguous pairing', () => {
+    // identical titles at different employers: a yearless model row that
+    // can't be told apart inherits whichever segment scanned first.
+    const text = header + 'Software Engineer — Acme Corp\nJanuary 2021 - Present\n• x\nSoftware Engineer — Beta Inc\n2018 - 2020\n• y' + edu;
+    const out = reconcileExperienceSpine({ experience: [{ role: 'Software Engineer', company: '', duration: 'Present', highlights: [] }, { role: 'Software Engineer', company: 'Beta Inc', duration: '2018 - 2020', highlights: [] }] }, text);
+    expect(out.experience[0].duration).toBe('Present');
+  });
+
+  it('does not repair repeat stints with the earlier stint dates', () => {
+    // same employer twice: both spine roles overlap the model row identically
+    // — ambiguous, so no repair, even though both carry years.
+    const text = header + 'Dev — Acme Corp\nJanuary 2022 - Present\n• x\nDev — Acme Corp\n2017 - 2019\n• y' + edu;
+    const out = reconcileExperienceSpine({ experience: [{ role: 'Dev', company: 'Acme Corp', duration: 'January 2022 - Present', highlights: [] }, { role: 'Dev', company: 'Acme Corp', duration: 'Present', highlights: [] }] }, text);
+    expect(out.experience[1].duration).toBe('Present');
+  });
+
   it('does not anchor education date rows', () => {
     const text = header + 'Dev — Acme\nJan 2021 – Present\n• x\nEducation\nBS Computer Science\n2013 - 2017';
     expect(segmentExperienceSpine(text).length).toBe(1);
