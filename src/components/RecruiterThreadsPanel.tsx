@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { MessageSquarePlus, Trash2, ClipboardCheck } from 'lucide-react';
 import type { ResumeProfile, JobListing } from '../types';
 import { DeepCheckPanel } from './DeepCheckPanel';
-import { loadThreads, persistThreads, threadUrgency, unansweredHours, postReplySilenceHours, type RecruiterThread } from '../lib/recruiterThreads';
+import { loadThreads, persistThreads, threadUrgency, unansweredHours, postReplySilenceHours, medianResponseHours, type RecruiterThread } from '../lib/recruiterThreads';
 import { formatRelativeDate } from '../lib/format';
 
 /**
@@ -158,6 +158,18 @@ export function RecruiterThreadsPanel({ profile, notify }: { profile?: ResumePro
     <div className="mb-3 rounded-md bg-[#F1F3F5] p-3">
       <div className="flex items-center justify-between">
         <div className="font-mono text-[11px] tracking-widest text-[#475569]">RECRUITER THREADS — ANTI-GHOSTING</div>
+        {(() => {
+          const median = medianResponseHours(threads);
+          if (median === null) return null;
+          const fast = median < 24;
+          return (
+            <div className="mt-1 text-[10px] text-[#475569]" data-testid="reply-speed-insight">
+              your median response time: <strong>{median < 1 ? '<1' : Math.round(median)}h</strong> across {threads.filter((t) => t.lastReplyAt).length} answered threads —{' '}
+              {fast ? 'inside the 24h window where replies convert' : 'outside the 24h window — recruiters batch-process roughly daily; faster is the single cheapest conversion fix'}
+              {' '}(most recent cycle per thread)
+            </div>
+          );
+        })()}
         <div className="flex items-center gap-3">
           <button
             onClick={() => setTriaging((v) => !v)}
