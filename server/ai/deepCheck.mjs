@@ -120,6 +120,7 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     // judgment needed. mirrors the scan scorer's deterministic philosophy.
     let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
     let finalEvidence = grounded ? evidence : '';
+    let evidenceKind = 'quote';
     if (verdict === 'missing') {
       const reqNorm = normalize(r.requirement ?? '');
       const hit = skillsList.find((skill) => {
@@ -129,6 +130,7 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
       if (hit) {
         verdict = 'partly-met';
         finalEvidence = `Listed in skills: ${hit}`;
+        evidenceKind = 'skills-list';
         // the model's note was written for a missing verdict — it contradicts
         // the rescue evidence ("resume does not mention kubernetes" beside a
         // skills-list citation). replace, don't append.
@@ -140,6 +142,7 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
       importance: r.importance === 'must-have' ? 'must-have' : 'nice-to-have',
       verdict,
       evidence: finalEvidence,
+      evidenceKind,
       note,
     };
   });
