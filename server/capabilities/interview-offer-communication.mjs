@@ -531,6 +531,10 @@ export const handlers = {
       // interviewing' means the interview HAPPENED — strip the response
       // clause itself out of the way first so the interview survives.
       .replace(/(?:no|haven'?t received any|never got|without any)\s+(?:response|reply|answer|word|news)\w*\s+(?:after|since|from)\b/g, ' after ')
+      // 'haven't heard back' IS a response-negation — hearing is the
+      // response channel. without this the interview dies in the generic
+      // event-negation strip below.
+      .replace(/(?:haven'?t|didn'?t|have not|did not|never)\s+heard\s+(?:back|anything|a word|from \w+)?\s*(?:after|since)\b/g, ' after ')
       .replace(/(?:haven'?t|have not|had no|no|not yet|never|without)(?:\s+\w+){0,2}\s+(?:interview\w*|phone screen\w*|screening call)/g, ' ');
     // 'thanks' as a closing is not interview evidence — only a reference to
     // the conversation itself is. bare thank-yous appear in every polite
@@ -544,7 +548,11 @@ export const handlers = {
     // past-tense. explicit future markers veto even when past markers appear.
     const interviewVocab = /\binterview\w*\b|\bphone screen\w*\b|\bscreening call\b|\bhiring manager call\b|\bcall\w*\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer|team)|\bmet\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer)/i;
     const pastOriented = new RegExp('(?:after|following|post[- ]|completed|finished|had|was|went|last week|yesterday|earlier)[\\s\\w-]{0,40}' + interviewVocab.source + '|' + interviewVocab.source + '[\\s\\w-]{0,30}(?:ago|last week|yesterday|earlier today|this morning)', 'i');
-    const futureVeto = /(?:interview\w*|call\w*|phone screen\w*)[\s\w-]{0,30}(?:tomorrow|next week|upcoming|is scheduled|is planned|hasn'?t happened|not happened yet)|(?:tomorrow|next week|upcoming|scheduled for)[\s\w-]{0,25}(?:interview\w*|call\w*)/i;
+    const futureVetoPattern = /(?:interview\w*|call\w*|phone screen\w*)[\s\w-]{0,30}(?:tomorrow|next week|upcoming|is scheduled|is planned|hasn'?t happened|not happened yet)|(?:tomorrow|next week|upcoming|scheduled for)[\s\w-]{0,25}(?:interview\w*|call\w*)/i;
+    // proximity cannot cross clause boundaries: 'i interviewed yesterday —
+    // next week they'll decide' dates the DECISION, not the interview. the
+    // veto only fires when the marker shares a clause with the event.
+    const futureVetoInClause = (text) => text.split(/[.!?;]\s+|\s+-\s+/).some((clause) => futureVetoPattern.test(clause));
     // cancellation is anti-evidence: 'interviewing was postponed' means the
     // conversation never happened — 'after' + vocab is not enough when the
     // event was cancelled, rescheduled or never held.
@@ -567,7 +575,7 @@ export const handlers = {
     const completedScreen = /(?:finished|completed|had|went well)\s+(?:the\s+|my\s+)?(?:phone\s+)?screen(?:ing)?\s+call(?!\w)/i;
     const pastEvidence = interviewVocab.test(negStripped) && pastOriented.test(negStripped) && !cancellationVeto.test(negStripped);
     const completed = explicitCompletion.test(completionStripped) || completedScreen.test(completionStripped);
-    const hasInterview = completed || (pastEvidence && (!futureVeto.test(negStripped) || completed))
+    const hasInterview = completed || (pastEvidence && (!futureVetoInClause(negStripped) || completed))
       || /\bmet\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer)/.test(negStripped)
       || /thank\w*\s+(?:you\s+)?(?:for\s+)?(?:the\s+)?(?:interview|conversation|call|chat|meeting)/.test(negStripped);
     const hasApplicationLanguage = /\bapplication\b|\bapplied\b|\bapplying\b|\bresume\b|\bcv\b/.test(msgLower);
