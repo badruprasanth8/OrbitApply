@@ -399,3 +399,51 @@ describe('judge rows without verdicts are unjudged, never false-missing', async 
   });
 });
 
+describe('heuristic extraction — the decisive fix', async () => {
+  const { heuristicExtractRequirements, extractJobRequirements: extractLive } = await import('./deepCheck.mjs');
+  const realisticJd = `Senior Backend Engineer at TestCo
+
+About us: we are a fast-paced team building the future of payments.
+
+Requirements:
+- 5+ years of Go experience in production systems
+- Kubernetes in production
+- Strong PostgreSQL skills, including replication and tuning
+- Experience with payment systems or financial data
+- BS in Computer Science or equivalent experience
+
+Nice-to-haves:
+- Experience with gRPC services
+- Familiarity with PCI-DSS compliance
+
+What you'll do:
+- Build payment pipelines
+- Mentor junior engineers`;
+
+  it('extracts sectioned requirements with correct importance in milliseconds', () => {
+    const out = heuristicExtractRequirements(realisticJd);
+    expect(out.length).toBe(7);
+    expect(out.filter((r) => r.importance === 'must-have')).toHaveLength(5);
+    expect(out.filter((r) => r.importance === 'nice-to-have')).toHaveLength(2);
+    // responsibilities never leak into requirements
+    expect(out.some((r) => r.requirement.includes('Mentor'))).toBe(false);
+    // filler never leaks
+    expect(out.some((r) => r.requirement.includes('fast-paced'))).toBe(false);
+  });
+
+  it('the fast path serves sectioned JDs without any model call', async () => {
+    // completions empty — any model use would return malformed and fail
+    const out = await extractLive({ title: 'x', company: 'y', description: realisticJd });
+    expect(out.ok).toBe(true);
+    expect(out.extractionMethod).toBe('heuristic');
+    expect(out.requirements.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('unstructured JDs fall through to the model honestly', async () => {
+    completions.push(JSON.stringify({ requirements: [{ requirement: 'Go experience', importance: 'must-have' }] }));
+    const out = await extractLive({ title: 'x', company: 'y', description: 'We need someone great. You know who you are. Ping us.' });
+    expect(out.ok).toBe(true);
+    expect(out.extractionMethod).toBe('llm');
+  });
+});
+

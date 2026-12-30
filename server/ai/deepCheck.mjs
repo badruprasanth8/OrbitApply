@@ -364,12 +364,93 @@ export { quoteIsGrounded, corpusHasVerbatim, normalize as normalizeForCheck };
 // same enforcement layer, same verdicts — the batching changes WHEN results
 // arrive, never WHAT they mean.
 
+
+// ——— heuristic extraction — the decisive fix from three rounds of browser
+// e2e evidence: extraction-as-an-LLM-call costs 43-150s+ on CPU inference
+// (generation-length-dominated) for output that is nearly verbatim JD
+// sentences. deterministic extraction of requirement-shaped lines costs
+// milliseconds and never times out. the LLM remains the fallback for JDs
+// too unstructured for the heuristic — the feature now lives everywhere,
+// with model quality as a bonus rather than a lifeline.
+
+const REQUIREMENT_SECTION = /^\s*(requirements|qualifications|what (we're|we are) looking for|must[- ]haves?|required skills|minimum qualifications|preferred qualifications|nice[- ]to[- ]haves?|the ideal candidate|you (have|bring|are))\s*:?\s*$/i;
+const NONREQ_SECTION = /^\s*(responsibilities|what you'll do|about (us|the role|the company)|benefits|perks|compensation|what we offer|the role|the team|equal opportunity)\s*:?\s*$/i;
+const REQUIREMENT_PATTERNS = [
+  /\b\d+\+?\s*(years?|yrs?)\b/i,
+  /\b(experience|experienced)\s+(with|in|of|building|designing|working)\b/i,
+  /\b(proficien[ct]|expertise|deep|strong|solid)\b.{0,30}\b(knowledge|understanding|experience|skills?|with|in)\b/i,
+  /\b(knowledge|familiarity|understanding)\s+of\b/i,
+  /\b(bachelor|master|phd|degree|certification|certified)\b/i,
+  /\b(fluent|fluency|native)\s+in\b/i,
+  /\b(must|required|nice[- ]to[- ]have|preferred|plus)\s*:/i,
+  /\btrack record\b/i,
+  /\bproven (ability|experience|track)\b/i,
+];
+const FILLER_PATTERNS = [
+  /team player|fast[- ]paced|passionate|dynamic (team|environment)|exciting opportunity/i,
+  /competitive salary|we offer|benefits package|equal opportunity|diversity/i,
+  /apply now|join us|why (us|join)/i,
+];
+const NICE_HINT = /\b(nice[- ]to[- ]have|preferred|plus|bonus|ideally|a plus)\b/i;
+
+export function heuristicExtractRequirements(jdText) {
+  const lines = String(jdText ?? '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+  const out = [];
+  const seen = new Set();
+  let inReqSection = false;
+  let sectionNice = false;
+  let inNonReqSection = false;
+  for (const rawLine of lines) {
+    if (REQUIREMENT_SECTION.test(rawLine)) {
+      inReqSection = true;
+      inNonReqSection = false;
+      sectionNice = /nice|preferred/i.test(rawLine);
+      continue;
+    }
+    if (NONREQ_SECTION.test(rawLine)) {
+      inReqSection = false;
+      inNonReqSection = true;
+      continue;
+    }
+    // strip bullet markers and leading enumeration
+    const line = rawLine.replace(/^[-*•▪·○►▸‣⁃]\s*/, '').replace(/^\d+[.)]\s*/, '').trim();
+    if (line.length < 15 || line.length > 300) continue;
+    if (FILLER_PATTERNS.some((p) => p.test(line))) continue;
+    const requirementShaped = REQUIREMENT_PATTERNS.some((p) => p.test(line));
+    // inside a requirements section every bullet is a candidate; outside one,
+    // the line must look requirement-shaped on its own — and never inside
+    // responsibilities/about sections where the same shapes describe the job
+    // rather than the candidate.
+    if (inNonReqSection) continue;
+    if (!inReqSection && !requirementShaped) continue;
+    // requirement-shaped lines inside requirement sections always count;
+    // unshaped bullets in requirement sections count too (they are the list)
+    const nice = sectionNice || NICE_HINT.test(line);
+    const cleaned = line.replace(/\s*\(?(nice[- ]to[- ]have|preferred|a plus|bonus)\)?\s*$/i, '').trim();
+    if (cleaned.length < 15) continue;
+    const key = normalize(cleaned);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ requirement: cleaned.slice(0, 200), importance: nice ? 'nice-to-have' : 'must-have' });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
 const EXTRACT_SYSTEM = `You extract requirements from a job description. Output ONLY valid json, no commentary.
 The json shape is exactly: {"requirements":[{"requirement":"5+ years of Go experience","importance":"must-have"},{"requirement":"Kubernetes in production","importance":"nice-to-have"}]}
 Rules: importance is one of must-have, nice-to-have. Extract 4 to 8 concrete, checkable requirements from the actual job description, most important first — skills, experience, qualifications. Skip generic filler (team player, fast-paced environment). Do not copy the examples — analyze the real input.`;
 
 export async function extractJobRequirements(job, { timeoutMs = 150000 } = {}) {
   const jdText = stripModelDirectives(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`).text.slice(0, 3500);
+  // heuristic-first: requirement lines are usually literal JD sentences, and
+  // the deterministic pass costs milliseconds. the LLM is the fallback for
+  // unstructured JDs — three rounds of browser e2e proved extraction-as-an-
+  // LLM-call is the feature's single point of death on CPU inference.
+  const heuristic = heuristicExtractRequirements(jdText);
+  if (heuristic.length >= 3) {
+    return { ok: true, requirements: heuristic, extractionPartial: false, extractionMethod: 'heuristic' };
+  }
   const out = await chatCompletion(
     [
       { role: 'system', content: EXTRACT_SYSTEM },
@@ -377,7 +458,14 @@ export async function extractJobRequirements(job, { timeoutMs = 150000 } = {}) {
     ],
     { jsonMode: true, maxTokens: 350, timeoutMs, temperature: 0.1 },
   );
-  if (!out?.ok) return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
+  if (!out?.ok) {
+    // the model being down must never kill requirements the heuristic DID
+    // find — partial deterministic truth beats total failure
+    if (heuristic.length > 0) {
+      return { ok: true, requirements: heuristic, extractionPartial: true, extractionMethod: 'heuristic-partial' };
+    }
+    return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
+  }
   const parsed = parseModelJson(out.content);
   if (!parsed) return { ok: false, error: 'model returned malformed json', requirements: [] };
   const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
@@ -390,7 +478,7 @@ export async function extractJobRequirements(job, { timeoutMs = 150000 } = {}) {
   // salvaged extractions are recovered, never complete — the client must be
   // able to say so honestly rather than implying the omitted requirements
   // don't exist.
-  return { ok: true, requirements, extractionPartial: parsed.salvagedPartial === true };
+  return { ok: true, requirements, extractionPartial: parsed.salvagedPartial === true, extractionMethod: 'llm' };
 }
 
 function parseModelJson(content) {
