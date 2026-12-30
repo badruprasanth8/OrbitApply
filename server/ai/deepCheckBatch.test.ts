@@ -121,4 +121,32 @@ describe('judgeRequirementBatch alignment (#269)', () => {
     const out = await judgeRequirementBatch(job, prof, [{ requirement: 'AI/ML pipeline experience', importance: 'must-have' }]);
     expect(out.requirements[0].verdict).not.toBe('met');
   });
+
+  it("rest/restful stem-matches — len>=4 inflections pass", async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'RESTful API experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+    ] }));
+    const prof = mkProfile();
+    prof.experience[0].highlights.push('Built REST endpoints for billing');
+    completions.length = 0;
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'RESTful API experience', verdict: 'met', evidence: 'Built REST endpoints for billing', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, prof, [{ requirement: 'RESTful API experience', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).toBe('met');
+  });
+
+  it("java never grounds javascript — confusables beat length", async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Java backend experience', verdict: 'met', evidence: 'Built javascript frontends for 4 years', note: 'x' },
+    ] }));
+    const prof = mkProfile();
+    prof.experience[0].highlights.push('Built javascript frontends for 4 years');
+    completions.length = 0;
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Java backend experience', verdict: 'met', evidence: 'Built javascript frontends for 4 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, prof, [{ requirement: 'Java backend experience', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).not.toBe('met');
+  });
 });
