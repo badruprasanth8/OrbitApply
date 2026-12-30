@@ -227,7 +227,7 @@ export function generateInterviewPrep(profile, jdText) {
 }
 
 /** Offer/CTC analysis — honest comparison against the user's own expectations. */
-export function analyzeOfferCtc(profile, message) {
+export function analyzeOfferCtc(profile, message, marketSalary = null) {
   const numbers = String(message ?? '').match(/\d[\d,.]*\s*(lpa|lakh|k|per annum|pa)?/gi) ?? [];
   const lines = [];
   const expected = Number(profile?.minSalary ?? 0);
@@ -236,6 +236,14 @@ export function analyzeOfferCtc(profile, message) {
     lines.push('Paste the offer details (CTC, fixed/variable split, benefits) into the chat and I will compare them against your expectations.');
   } else {
     lines.push(`Numbers spotted in your message: ${numbers.slice(0, 6).join(', ')}.`);
+  }
+  // the market signal is the honest anchor (#238): the user's own scan
+  // inventory, currency-grouped, labeled as what it is — a self-selected
+  // sample. negotiation without a market reference is guessing; inventing
+  // one would be fabrication.
+  const ms = marketSalary ?? {};
+  if (ms.count >= 3 && Number.isFinite(ms.median) && ms.median > 0) {
+    lines.push(`Market signal from YOUR scan inventory (n=${ms.count} salary-carrying postings — a self-selected sample, not a survey): median ${fmtSalary(ms.median, ms.currency)}, middle half ${fmtSalary(ms.low, ms.currency)}–${fmtSalary(ms.high, ms.currency)}. An offer below the lower quartile is objectively weak for your market; one inside the middle half is fair ground; above the upper quartile, negotiate hard only if you have real leverage — and never invent competing offers you do not hold.`);
   }
   if (expected > 0) {
     lines.push(`Your stated minimum expectation is ${expected} — compare any fixed component against that floor, and weigh variable pay at a discount (typically 70–80% realization).`);
@@ -301,7 +309,7 @@ export function runGenerationTool(tool, profile, message, marketSalary = null) {
     case 'generate_cover_note': return generateCoverNote(profile, jdText);
     case 'draft_recruiter_outreach': return generateRecruiterOutreach(profile, jdText);
     case 'generate_interview_prep': return generateInterviewPrep(profile, jdText);
-    case 'analyze_offer_ctc': return analyzeOfferCtc(profile, message);
+    case 'analyze_offer_ctc': return analyzeOfferCtc(profile, message, marketSalary);
     case 'draft_screening_reply': return draftScreeningReply(profile, message, marketSalary);
     case 'draft_followup_note': return generateFollowupNote(profile);
     case 'draft_application_followup': return generateApplicationFollowup(profile);
