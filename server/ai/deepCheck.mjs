@@ -8,7 +8,10 @@ import { chatCompletion } from './llmClient.mjs';
 import { activeLlmProvider } from '../config/platformConfig.mjs';
 import crypto from 'node:crypto';
 
-const normalize = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+// unicode-aware (letters+numbers+combining marks): hindi/cjk/accented resumes must
+// ground too — ascii-only stripping erased non-latin quotes entirely, silently
+// voiding every verdict for multilingual users.
+const normalize = (s) => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 function resumeCorpus(profile) {
   const parts = [
