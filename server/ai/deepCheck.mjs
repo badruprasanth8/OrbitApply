@@ -221,10 +221,19 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
       if (!evidence) {
         note = 'No supporting line found in your resume.';
       } else {
-        const present = corpusHasVerbatim(corpus.normalized, normalize(evidence));
-        note = present
+        // three distinct failure modes, three honest notes. a quote can fail
+        // per-line grounding because it is absent entirely, because it exists
+        // but only split across separate lines (the citation contract is one
+        // continuous line — a composite of adjacent lines is not a citation),
+        // or because it is too short to verify. blame length only when length
+        // is actually the cause.
+        const inLine = linesNorm.some((ln) => (` ${ln} `).includes(` ${evNorm} `));
+        const inCorpus = corpusHasVerbatim(corpus.normalized, evNorm);
+        note = inLine
           ? 'The AI cited a line too short to verify — evidence must be a substantial verbatim resume line.'
-          : 'The AI cited a line for this — but that line is not in your resume, so the claim was voided.';
+          : inCorpus
+            ? 'The cited words exist in your resume, but not as one continuous line — the claim was voided.'
+            : 'The AI cited a line for this — but that line is not in your resume, so the claim was voided.';
       }
     }
     // deterministic rescue: small models miss skills that are literally listed.
