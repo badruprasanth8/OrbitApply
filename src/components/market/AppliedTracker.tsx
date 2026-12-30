@@ -242,6 +242,22 @@ export function AppliedTracker({
         if (outcomes.length === 0) return null;
         const rejected = outcomes.filter((c) => c.stage === 'rejected').length;
         const ghosted = outcomes.length - rejected;
+        // rejection-pattern learning (#214): the recurring scan-time gaps in
+        // what died. honest arithmetic on the user's own outcomes — disclosed
+        // as correlation, never causation, and only once the sample is more
+        // than noise (3+ outcomes and a gap recurring at least twice).
+        const gapCount = new Map<string, number>();
+        let withGaps = 0;
+        for (const c of outcomes) {
+          // tracked applications don't carry the listing inline — join back
+          // by jobId, or their gaps never reach the pattern report. and gaps
+          // are counted in full: truncation before ranking silently drops
+          // exactly the shared recurring skills the report exists to find.
+          const missing = c.job?.missingSkills ?? jobs.find((j) => j.id === c.jobId)?.missingSkills ?? [];
+          if (missing.length > 0) withGaps += 1;
+          for (const s of missing) gapCount.set(s, (gapCount.get(s) ?? 0) + 1);
+        }
+        const topGaps = [...gapCount.entries()].sort((a, b) => b[1] - a[1]).filter(([, n]) => n >= 2).slice(0, 3);
         return (
           <div className="mt-4 rounded-md bg-[#F1F3F5] px-4 py-3">
             <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-1.5">RECORDED OUTCOMES</div>
@@ -252,9 +268,20 @@ export function AppliedTracker({
               {' — '}{outcomes.map((c) => c.company).filter((v, i, a) => a.indexOf(v) === i).slice(0, 5).join(', ')}
               {outcomes.length > 5 ? '…' : ''}
             </div>
-            <div className="text-[11px] text-[#94A3B8] mt-1">
-              honest outcome data is the raw material — as it accumulates, the analytics layer surfaces which requirement-classes correlate with rejection for your profile.
-            </div>
+            {outcomes.length >= 3 && topGaps.length > 0 ? (
+              <div className="text-[11px] text-[#0F172A] mt-1.5">
+                <span className="font-medium">Pattern in your outcomes:</span> {topGaps.map(([s, n]) => `${s} (${n}×)`).join(', ')} recurred as scan-time gaps in what died.
+                Closing these — or filtering jobs that require them before applying — is the highest-leverage anti-rejection move.
+                <span className="text-[#94A3B8]"> Correlation, not causation — small samples lie; this sharpens as outcomes accumulate.</span>
+              </div>
+            ) : (
+              <div className="text-[11px] text-[#94A3B8] mt-1">
+                honest outcome data is the raw material — as it accumulates, the pattern layer surfaces which scan-time gaps correlate with rejection for your profile.
+              </div>
+            )}
+            {withGaps === 0 && outcomes.length >= 3 && (
+              <div className="text-[11px] text-[#94A3B8] mt-1">no scan-time gap data on these outcomes — deep-checked applications feed this layer.</div>
+            )}
           </div>
         );
       })()}
