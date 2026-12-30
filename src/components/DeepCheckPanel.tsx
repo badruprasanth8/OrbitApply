@@ -19,6 +19,7 @@ type DeepCheckResult = {
   requirements: RequirementVerdict[];
   summary: string;
   counts: { met: number; partly: number; missing: number; mustMissing: number; total: number };
+  inputTruncated?: boolean;
   error?: string;
 };
 
@@ -108,6 +109,11 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
           <span className="text-[#94A3B8]"> · </span>
           <span className="text-rose-500">{counts.missing} missing</span>
         </span>
+        {result.inputTruncated && (
+          <span className="text-[10px] text-amber-600" title="Your resume or the job description exceeded the check's input budget — evidence past the cutoff was not visible, so some verdicts may be falsely missing">
+            partial input — long resume truncated
+          </span>
+        )}
         {counts.mustMissing > 0 && (
           <span className="px-1.5 py-0.5 rounded bg-rose-400/15 text-rose-600 text-[10px] font-mono">
             {counts.mustMissing} must-have missing
