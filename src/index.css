@@ -239,23 +239,4 @@ h1, h2, h3, .font-display {
   .rs-mobile-scroll {
     overflow: auto !important;
     min-width: 360px;
-  }
-  .rs-mobile-banner {
-    display: flex !important;
-  }
-}
-.rs-mobile-banner {
-  display: none;
-  position: fixed;
-  bottom: 52px;
-  left: 0;
-  right: 0;
-  z-index: 9999;
-  background: #1E293B;
-  color: #E2E8F0;
-  font-size: 12px;
-  padding: 8px 14px;
-  align-items: center;
-  gap: 8px;
-  line-height: 1.4;
-}
+  }}

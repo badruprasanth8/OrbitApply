@@ -74,7 +74,7 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
           <button
             onClick={run}
             data-testid="deep-check-run"
-            className="flex items-center gap-1.5 px-3 py-2.5 md:py-1.5 rounded-lg bg-[#EEEDFE] hover:bg-[#EEEDFE]/70 text-[#0052CC] text-xs font-semibold transition-colors"
+            className="flex items-center gap-1.5 px-3 py-3 md:py-1.5 rounded-lg bg-[#EEEDFE] hover:bg-[#EEEDFE]/70 text-[#0052CC] text-xs font-semibold transition-colors"
             title="AI checks each job requirement against your resume — every verdict must cite a real resume line"
           >
             <ShieldCheck size={13} /> Deep check requirements

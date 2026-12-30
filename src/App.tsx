@@ -595,27 +595,9 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
     return !(url.startsWith('/api/test-ats') || /\bexample\.(com|org|net)\b/.test(url) || /sandbox/i.test(String(app.jobTitle) + String(app.company)));
   }).length;
 
-  const [mobileBannerDismissed, setMobileBannerDismissed] = useState<boolean>(() => {
-    try { return window.localStorage.getItem('resume-scan-mobile-banner-dismissed') === '1'; } catch { return false; }
-  });
-
   return (
     <div className="h-screen w-screen overflow-hidden relative bg-[#F8FAFC] text-[#0F172A] font-sans rs-mobile-scroll">
       <UpdateReadyBanner />
-      {!mobileBannerDismissed && (
-        <div className="rs-mobile-banner" role="status">
-          <span className="flex-1">Mobile support is in progress — navigation works, some dense screens are still desktop-first.</span>
-          <button
-            type="button"
-            aria-label="Dismiss"
-            className="ml-2 shrink-0 text-[#94A3B8] hover:text-white font-bold px-1"
-            onClick={() => {
-              try { window.localStorage.setItem('resume-scan-mobile-banner-dismissed', '1'); } catch { /* private mode */ }
-              setMobileBannerDismissed(true);
-            }}
-          >✕</button>
-        </div>
-      )}
 
       <div className="relative z-10 flex flex-col h-full">
         {/* Slim 48px top bar — logo + profile switcher left, plain-English status right */}
