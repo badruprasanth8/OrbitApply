@@ -55,14 +55,14 @@ export function parseSalaryText(text) {
   if (lpa) {
     const lo = Math.round(parseFloat(lpa[1]) * 100000);
     const hi = Math.round(parseFloat(lpa[2]) * 100000);
-    if (lo >= 100000 && hi >= lo) return { min: lo, max: hi };
+    if (lo >= 100000 && hi >= lo) return { min: lo, max: hi, currency: 'INR' };
   }
   // absolute rupee figures: ₹6,00,000 – ₹9,00,000 (commas already stripped)
   const inr = flat.match(/[₹]\s?(\d{5,7})[\s-–—]+(?:to\s*)?[₹]?\s?(\d{5,7})/);
   if (inr) {
     const lo = parseInt(inr[1], 10);
     const hi = parseInt(inr[2], 10);
-    if (lo >= 100000 && hi >= lo) return { min: lo, max: hi };
+    if (lo >= 100000 && hi >= lo) return { min: lo, max: hi, currency: 'INR' };
   }
   const m = flat.match(/\$?\s?(\d{2,3})k?[\s-–—]+(?:to)?\s*\$?\s?(\d{2,3})k/i);
   if (m) {
@@ -125,11 +125,13 @@ export function normalizeJob(partial, source) {
   let estimatedSalaryMin;
   let estimatedSalaryMax;
   let salaryEstimated = false;
+  let parsedCurrency;
   if (!salaryMin) {
     const parsed = parseSalaryText(partial.salaryText || '');
     if (parsed) {
       salaryMin = parsed.min;
       salaryMax = parsed.max;
+      parsedCurrency = parsed.currency;
     } else {
       const est = estimateSalary(partial.title);
       estimatedSalaryMin = est.min;
@@ -145,7 +147,9 @@ export function normalizeJob(partial, source) {
     remote: Boolean(partial.remote),
     salaryMin,
     salaryMax,
-    salaryCurrency: partial.salaryCurrency,
+    // adapter currency wins; the salary text's own signals (₹, LPA) are the
+    // fallback — without this a remotive rupee row reads as USD downstream.
+    salaryCurrency: partial.salaryCurrency ?? parsedCurrency,
     salaryEstimated,
     estimatedSalaryMin,
     estimatedSalaryMax,

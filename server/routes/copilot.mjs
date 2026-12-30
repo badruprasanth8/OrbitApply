@@ -327,7 +327,7 @@ export function registerCopilotRoutes(app) {
           const planned = calls.filter((c) => c && c.tool);
           if (planned.length > 0 && planned.every((c) => GENERATION_TOOLS.has(c.tool))) {
             const { runGenerationTool } = await import('../ai/copilotGenerators.mjs');
-            const texts = planned.slice(0, 4).map((c) => runGenerationTool(c.tool, req.body?.profile ?? {}, message)).filter(Boolean);
+            const texts = planned.slice(0, 4).map((c) => runGenerationTool(c.tool, req.body?.profile ?? {}, message, req.body?.marketSalary ?? null)).filter(Boolean);
             if (texts.length > 0) {
               steps.push({ label: 'Read-only draft — no edits applied', status: 'done' });
               return res.json({ ok: true, engine: 'ask-only-generation', results: [], steps, skills: mentionedSlugs, message: texts.join('\n\n---\n\n') });
@@ -351,7 +351,7 @@ export function registerCopilotRoutes(app) {
           // pre-computed against the real profile before validation.
           const { GENERATION_TOOLS, runGenerationTool, computeTailorAlignment, extractAttachedJd } = await import('../ai/copilotGenerators.mjs');
           if (GENERATION_TOOLS.has(call.tool)) {
-            const text = runGenerationTool(call.tool, req.body?.profile ?? {}, message);
+            const text = runGenerationTool(call.tool, req.body?.profile ?? {}, message, req.body?.marketSalary ?? null);
             // structured insight payload powers the interactive card in chat —
             // same verified facts, UI-shaped
             const { interviewPrepInsight } = await import('../ai/copilotGenerators.mjs');
