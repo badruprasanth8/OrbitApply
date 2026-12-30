@@ -403,7 +403,7 @@ export function heuristicExtractRequirements(jdText) {
   const lines = [];
   for (const rl of rawLines) {
     if (rl.length <= 300) { lines.push(rl); continue; }
-    const segments = rl.split(/(?<=[.!?])\s+(?=[A-Z0-9•\-*])|\s+[•▪·]\s+|\s+-\s+(?=[A-Z0-9])/).map((s) => s.trim()).filter((s) => s.length > 0);
+    const segments = rl.split(/(?<![A-Z])(?<=[.!?])\s+(?=[A-Z0-9•\-*])|\s+[•▪·]\s+|\s+-\s+(?=[A-Z0-9])/).map((s) => s.trim()).filter((s) => s.length > 0);
     lines.push(...segments);
   }
   const out = [];
@@ -434,6 +434,7 @@ export function heuristicExtractRequirements(jdText) {
     // responsibilities/about sections where the same shapes describe the job
     // rather than the candidate.
     if (inNonReqSection) continue;
+    if (/^[-—–_*=#\s.]+$/.test(line)) continue;
     if (!inReqSection && !requirementShaped) continue;
     // requirement-shaped lines inside requirement sections always count;
     // unshaped bullets in requirement sections count too (they are the list)

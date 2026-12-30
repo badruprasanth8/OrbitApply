@@ -481,5 +481,25 @@ Requirements:
     expect(out.some((r) => r.requirement === 'SQL')).toBe(true);
     expect(out.some((r) => r.requirement === 'CPA license')).toBe(true);
   });
+
+  it('dotted abbreviations like U.S. never fragment qualifications', () => {
+    const flat = 'Role at X Requirements: 5+ years of Go experience in production systems. Experience with U.S. Federal acquisition regulations required. Strong PostgreSQL skills including replication. Kubernetes in production preferred.';
+    const out = heuristicExtractRequirements(flat);
+    expect(out.some((r) => r.requirement.includes('U.S. Federal'))).toBe(true);
+    expect(out.some((r) => r.requirement === 'U.S.' || /^U\.S\.?$/.test(r.requirement))).toBe(false);
+  });
+
+  it('markdown dividers are never requirements — even inside requirement sections', () => {
+    const jd = `Role at X
+
+Requirements:
+- 5+ years of Go experience in production systems
+- Kubernetes in production
+- Strong PostgreSQL skills with replication
+---`;
+    const out = heuristicExtractRequirements(jd);
+    expect(out.every((r) => !/^[-—–_*=#\s.]+$/.test(r.requirement))).toBe(true);
+    expect(out.length).toBe(3);
+  });
 });
 
