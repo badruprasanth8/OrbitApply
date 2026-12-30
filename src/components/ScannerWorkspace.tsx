@@ -196,7 +196,7 @@ export function ScannerWorkspace({
             const h = Math.floor((now - Date.parse(t.lastInboundAt)) / 3_600_000);
             return `${t.recruiterName}${t.company ? ` (${t.company})` : ''} ${h >= 24 ? `${Math.floor(h / 24)}d` : `${h}h`} unanswered`;
           }).join(', ');
-          parts.push(`${decaying.length} recruiter thread${decaying.length === 1 ? '' : 's'} unanswered 24h+ — ${names}. Reply rates collapse as threads age; the screening-reply drafter is in the AI editor.`);
+          parts.push(`${decaying.length} recruiter thread${decaying.length === 1 ? '' : 's'} unanswered 24h+ — ${names}. Reply rates collapse as threads age; in the AI editor, paste the recruiter's message and ask to answer the recruiter's screening questions.`);
         }
         if (!threadsSeen && silent.length > 0) {
           const names = silent.slice(0, 2).map((t) => {
@@ -216,7 +216,7 @@ export function ScannerWorkspace({
             const d = Math.floor((now - Date.parse(a.appliedAt)) / 86_400_000);
             return `${a.company} ${d}d`;
           }).join(', ');
-          parts.push(`${aging.length} application${aging.length === 1 ? '' : 's'} silent 7d+ — ${names}. One short follow-up now is the single highest-leverage anti-ghosting move; the follow-up drafter is in the AI editor.`);
+          parts.push(`${aging.length} application${aging.length === 1 ? '' : 's'} silent 7d+ — ${names}. One short follow-up now is the single highest-leverage anti-ghosting move; in the AI editor, ask to draft a follow-up for your application.`);
         }
         if (parts.length === 0) return;
         notify(parts.join(' '));

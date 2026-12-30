@@ -58,7 +58,14 @@ export const handlers = {
   },
 
   'answer-screening-question': async ({ capability, ctx }) => {
-    const q = String(ctx.services?.question ?? ctx.message ?? '').replace(/^(answer|draft|screening)\s*/i, '').slice(0, 500);
+    const rawMessage = String(ctx.services?.question ?? ctx.message ?? '');
+    const questionMarks = (rawMessage.match(/\?/g) ?? []).length;
+    // imperative-counting was removed after 10 review rounds — see commit history.
+const threadlike = questionMarks >= 2 || /(?:recruiter|hiring manager|hr)(?:\s+\w+){0,2}\s+(?:reached out|asked|emailed|messaged|contacted|sent)|reached out to me/i.test(rawMessage);
+    if (threadlike) {
+      return capabilityText(capability, 'This looks like a recruiter thread with multiple questions — not a single portal field. Ask to answer the recruiter\'s screening questions instead: each answer drafts grounded in your verified profile facts, with honest gaps flagged.', { data: { action: 'redirect-conversational-screening' } });
+    }
+    const q = rawMessage.replace(/^(answer|draft|screening)\s*/i, '').slice(0, 500);
     const facts = [ctx.profile?.summary, ...(ctx.profile?.experience ?? []).flatMap((e) => e.highlights ?? [])].filter(Boolean).slice(0, 5);
     if (!q.trim() || !facts.length) return capabilityText(capability, 'I need the exact screening question and verified profile evidence before drafting an answer.', { data: { action: 'evidence-required' } });
     const answer = `${facts[0]}`.slice(0, 450);
