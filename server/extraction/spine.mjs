@@ -223,6 +223,18 @@ export const reconcileExperienceSpine = (profile, text) => {
     if (!a || !b) return true; // unknown never excludes
     return a[0] <= b[1] && b[0] <= a[1];
   };
+  // how much of the model's interval sits inside the spine's, 0..1 — the
+  // pairing discriminator when token overlap ties across same-title stints.
+  // contiguous stints share boundary years, so a binary overlap check can't
+  // rank them; an exact date match must beat a boundary-touching neighbor.
+  const CURRENT_YEAR = new Date().getFullYear() + 1;
+  const overlapCoverage = (spine, model) => {
+    if (!spine || !model) return 0;
+    const sHi = Math.min(spine[1], CURRENT_YEAR); const mHi = Math.min(model[1], CURRENT_YEAR);
+    const overlap = Math.max(0, Math.min(sHi, mHi) - Math.max(spine[0], model[0]) + 1);
+    const modelLen = Math.max(1, mHi - model[0] + 1);
+    return overlap / modelLen;
+  };
   const pairs = [];
   spineRoles.forEach((sr, si) => {
     llmExp.forEach((le, li) => {
@@ -234,8 +246,7 @@ export const reconcileExperienceSpine = (profile, text) => {
       // years were borrowed from the spine contribute no evidence either way.
       const lr = borrowedYears.has(li) ? null : yearRange(le?.duration);
       if (!rangesOverlap(yearRange(sr.duration), lr)) return;
-      const corroborated = lr && yearRange(sr.duration) ? 1 : 0;
-      pairs.push({ si, li, score, years: corroborated });
+      pairs.push({ si, li, score, years: overlapCoverage(yearRange(sr.duration), lr) });
     });
   });
   pairs.sort((a, b) => b.score - a.score || b.years - a.years);

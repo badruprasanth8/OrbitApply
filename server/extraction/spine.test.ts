@@ -173,6 +173,20 @@ describe('spine date anchoring', () => {
     expect(first.company).not.toBe('Beta Inc');
   });
 
+  it('exact date match beats boundary-touching neighbor for same-title stints', () => {
+    // contiguous stints share the boundary year 2021 — binary overlap can't
+    // rank them. coverage must put the model row on the exact-match stint.
+    const text = header + 'Dev — Acme Corp\n2018 - 2021\n• x\nDev — Acme Corp\n2021 - Present\n• y\nIntern — Gamma\n2017 - 2017\n• z' + edu;
+    const out = reconcileExperienceSpine({ experience: [
+      { role: 'Dev', company: 'Acme Corp', duration: 'January 2021 - Present', highlights: ['current work'] },
+    ] }, text);
+    expect(out.rescued).toBe(true);
+    const current = out.experience.find((e) => /present/i.test(e.duration));
+    const older = out.experience.find((e) => e.duration === '2018 - 2021');
+    expect(current.highlights).toEqual(['current work']);
+    expect(older.highlights).toEqual([]);
+  });
+
   it('does not anchor education date rows', () => {
     const text = header + 'Dev — Acme\nJan 2021 – Present\n• x\nEducation\nBS Computer Science\n2013 - 2017';
     expect(segmentExperienceSpine(text).length).toBe(1);
