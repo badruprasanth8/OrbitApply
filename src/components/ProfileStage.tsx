@@ -419,6 +419,28 @@ export function ProfileStage({
           />
         </div>
         <div>
+          <label className={labelCls}>Notice period — recruiters ask this in screening; the reply drafter grounds in it</label>
+          <input
+            className={inputCls}
+            data-testid="notice-period-input"
+            type="text"
+            value={profile.noticePeriod ?? ''}
+            onChange={(e) => set({ noticePeriod: e.target.value })}
+            placeholder="e.g. 30 days / immediate / 2 months"
+          />
+        </div>
+        <div>
+          <label className={labelCls}>Work authorization — e.g. citizenship, visa status, sponsorship needs</label>
+          <input
+            className={inputCls}
+            data-testid="work-auth-input"
+            type="text"
+            value={profile.workAuthorization ?? ''}
+            onChange={(e) => set({ workAuthorization: e.target.value })}
+            placeholder="e.g. Indian citizen / H1B, needs sponsorship"
+          />
+        </div>
+        <div>
           <label className={labelCls}>Language — stored for upcoming localized UI + parsing</label>
           <select className={inputCls} data-testid="language-select" value={profile.language ?? ''} onChange={(e) => set({ language: e.target.value })}>
             <option value="">English (current UI)</option>

@@ -429,7 +429,7 @@ const SCREENING_PROBES = [
   { type: 'location', rx: /(?:based in|located in|current location|are you (?:currently )?in|relocation|relocate|onsite|on-site|hybrid|office \d+ days|work from (?:the )?office)/i },
   { type: 'salary', rx: /(?:salary|ctc|compensation|pay)\s+(?:expectation|range)s?|expectation(?:s)?\s+(?:for|around)|(?:current|expected)\s+(?:ctc|salary|compensation)/i },
   { type: 'notice', rx: /notice period|how soon can you (?:join|start)|joining (?:date|time)|when can you start/i },
-  { type: 'workauth', rx: /work authori[sz]ation|visa (?:status|sponsorship)|sponsorship|right to work/i },
+  { type: 'workauth', rx: /work authori[sz]ation|authori[sz]ed to work|visa (?:status|sponsorship)|sponsorship|right to work/i },
   { type: 'availability', rx: /(?:brief|quick|introductory)?\s*call|time slots?|your availability|when are you (?:free|available)|connect (?:this|next) week/i },
 ];
 
@@ -471,8 +471,12 @@ export function draftScreeningReply(profile, message, marketSalary = null) {
   const gaps = [];
   const asked = [];
 
+  // declarative sponsorship statements are not questions: 'we cannot offer
+  // sponsorship' informs — it does not ask. stripped before probe matching so
+  // the drafter never volunteers an answer to a question nobody posed.
+  const probeText = text.replace(/(?:we|the company|the organization|this role|this position|they)\s+(?:\w+\s+){0,2}(?:cannot|can'?t|are unable|do not|don't|won't|will not)\s+(?:offer|provide)\w*\s+(?:visa\s+)?sponsor\w*[^.!?,\n]*/gi, ' ');
   for (const probe of SCREENING_PROBES) {
-    if (!probe.rx.test(text)) continue;
+    if (!probe.rx.test(probeText)) continue;
     asked.push(probe.type);
     if (probe.type === 'location') {
       const loc = String(profile?.location ?? '').trim();
@@ -513,9 +517,35 @@ export function draftScreeningReply(profile, message, marketSalary = null) {
         gaps.push({ type: probe.type, note: 'no salary expectation in your profile — set one in Profiles, and never inflate your current CTC: background checks verify it.' + marketNote });
       }
     } else if (probe.type === 'notice' || probe.type === 'workauth' || probe.type === 'availability') {
-      // facts only the user knows — bracketed placeholder, never guessed
-      const ph = { notice: '[your notice period — e.g. 30 days]', workauth: '[your work-authorization status]', availability: '[2-3 time slots this week]' }[probe.type];
-      answers.push({ type: probe.type, answer: null, placeholder: ph, status: 'fill-in' });
+      // ground in the profile when the user has told us — these are exactly
+      // the screening questions recruiters ask first. availability stays a
+      // bracketed fill-in always: no profile field can know your calendar.
+      const field = { notice: 'noticePeriod', workauth: 'workAuthorization' }[probe.type];
+      const saved = field ? String(profile?.[field] ?? '').trim() : '';
+      if (saved) {
+        // a country named in the ask that the saved authorization doesn't
+        // mention is a partial answer at best — 'authorized in the US?' is
+        // not answered by 'indian citizen'. the draft carries both the fact
+        // and the explicit open question rather than implying coverage.
+        const COUNTRIES = ['united states', 'usa', 'us', 'uk', 'united kingdom', 'germany', 'canada', 'india', 'singapore', 'australia', 'france', 'netherlands', 'ireland', 'uae', 'japan'];
+        const askedCountry = probe.type === 'workauth'
+          ? COUNTRIES.find((c) => new RegExp(`\\b${c}\\b`, 'i').test(text) && !new RegExp(`\\b${c}\\b`, 'i').test(saved))
+          : null;
+        if (askedCountry) {
+          answers.push({ type: probe.type, answer: `${saved} — [confirm explicitly whether this covers ${askedCountry}]`, placeholder: null, status: 'fill-in', note: `the ask names ${askedCountry} and your saved authorization doesn't mention it` });
+        } else {
+          const sentence = probe.type === 'notice'
+            ? `My notice period is ${saved}.`
+            : `My work authorization: ${saved}.`;
+          answers.push({ type: probe.type, answer: sentence, groundedIn: `profile ${field}`, status: 'grounded' });
+        }
+      } else {
+        const ph = { notice: '[your notice period — e.g. 30 days]', workauth: '[your work-authorization status]', availability: '[2-3 time slots this week]' }[probe.type];
+        answers.push({ type: probe.type, answer: null, placeholder: ph, status: 'fill-in' });
+        if (probe.type !== 'availability') {
+          gaps.push({ type: probe.type, note: `set your ${probe.type === 'notice' ? 'notice period' : 'work authorization'} in Profiles — this answer then drafts itself` });
+        }
+      }
     }
   }
 
@@ -548,7 +578,7 @@ export function draftScreeningReply(profile, message, marketSalary = null) {
   lines.push('');
   lines.push('Hi, thank you for reaching out — this opportunity sounds interesting.');
   for (const a of groundedAnswers) lines.push(a.answer);
-  for (const a of fillIns) lines.push(a.placeholder);
+  for (const a of fillIns) lines.push(a.answer ?? a.placeholder);
   lines.push('Looking forward to hearing more.');
   if (gaps.length > 0) {
     lines.push('');

@@ -158,6 +158,9 @@ export interface ResumeProfile {
   /** multi-select work-mode combinations from the location workflow */
   workModes?: string[];
   minSalary: number;
+  /** screening-question answers recruiters ask — grounding the inbound reply drafter */
+  noticePeriod?: string;
+  workAuthorization?: string;
   /** locale preferences — drive salary formatting/parsing and (future) UI language */
   country?: string;
   currency?: string;
