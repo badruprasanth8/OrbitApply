@@ -124,9 +124,19 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     const flipped = verdict !== 'missing' && !grounded;
     if (flipped) {
       verdict = 'missing';
-      note = evidence
-        ? 'The AI cited a line for this — but that line is not in your resume, so the claim was voided.'
-        : 'No supporting line found in your resume.';
+      // the note must never lie about why: a quote can fail grounding two
+      // ways — absent from the resume, or present but too short to verify
+      // (the length floor rejects sub-8-char quotes before containment is
+      // even checked). check actual containment so each case says the true
+      // thing.
+      if (!evidence) {
+        note = 'No supporting line found in your resume.';
+      } else {
+        const present = corpus.normalized.includes(normalize(evidence));
+        note = present
+          ? 'The AI cited a line too short to verify — evidence must be a substantial verbatim resume line.'
+          : 'The AI cited a line for this — but that line is not in your resume, so the claim was voided.';
+      }
     }
     // deterministic rescue: small models miss skills that are literally listed.
     // if the requirement names a skill the user has in their skills list, the
