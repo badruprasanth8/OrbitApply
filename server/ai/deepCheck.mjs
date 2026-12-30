@@ -286,6 +286,7 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
   const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
   const skillsList = (profile.skills ?? []).map((s) => String(s)).filter(Boolean);
   const requirements = enforceVerdicts(rawReqs, corpus, skillsList);
+
   const met = requirements.filter((r) => r.verdict === 'met').length;
   const partly = requirements.filter((r) => r.verdict === 'partly-met').length;
   const mustMissing = requirements.filter((r) => r.importance === 'must-have' && r.verdict === 'missing').length;
@@ -310,3 +311,118 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
 }
 
 export { quoteIsGrounded, corpusHasVerbatim, normalize as normalizeForCheck };
+
+// ——— two-phase batched check (#245) ———
+// the single-shot path carries the whole job in one inference: extraction +
+// judgment + evidence quotes in one output, on CPU inference that is the
+// timeout wall for real-size profiles. the batched path splits it:
+//   phase 1 — extraction: JD only (no resume), small output, fast even on
+//             the 0.5b model. the requirement skeleton renders immediately.
+//   phase 2 — judgment: batches of 2-3 requirements at a time against the
+//             resume. each batch inference is small enough to finish well
+//             inside the budget, and rows fill in progressively.
+// same enforcement layer, same verdicts — the batching changes WHEN results
+// arrive, never WHAT they mean.
+
+const EXTRACT_SYSTEM = `You extract requirements from a job description. Output ONLY valid json, no commentary.
+The json shape is exactly: {"requirements":[{"requirement":"5+ years of Go experience","importance":"must-have"},{"requirement":"Kubernetes in production","importance":"nice-to-have"}]}
+Rules: importance is one of must-have, nice-to-have. Extract 4 to 8 concrete, checkable requirements from the actual job description, most important first — skills, experience, qualifications. Skip generic filler (team player, fast-paced environment). Do not copy the examples — analyze the real input.`;
+
+export async function extractJobRequirements(job, { timeoutMs = 90000 } = {}) {
+  const jdText = stripModelDirectives(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`).text.slice(0, 3500);
+  const out = await chatCompletion(
+    [
+      { role: 'system', content: EXTRACT_SYSTEM },
+      { role: 'user', content: `JOB DESCRIPTION:\n${jdText}` },
+    ],
+    { jsonMode: true, maxTokens: 500, timeoutMs, temperature: 0.1 },
+  );
+  if (!out?.ok) return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
+  const parsed = parseModelJson(out.content);
+  if (!parsed) return { ok: false, error: 'model returned malformed json', requirements: [] };
+  const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
+  const requirements = rawReqs.slice(0, 10)
+    .map((r) => ({
+      requirement: String(r.requirement ?? '').slice(0, 200).trim(),
+      importance: r.importance === 'must-have' ? 'must-have' : 'nice-to-have',
+    }))
+    .filter((r) => r.requirement.length > 3);
+  return { ok: true, requirements };
+}
+
+function parseModelJson(content) {
+  try {
+    let raw = typeof content === 'string' ? content : '';
+    raw = raw.replace(/```(?:json)?/g, '');
+    const objStart = raw.indexOf('{');
+    const arrStart = raw.indexOf('[');
+    const start = objStart >= 0 && (arrStart < 0 || objStart < arrStart) ? objStart : arrStart;
+    if (start < 0) return null;
+    raw = raw.slice(start);
+    const lastClose = Math.max(raw.lastIndexOf('}'), raw.lastIndexOf(']'));
+    return JSON.parse(raw.slice(0, lastClose + 1));
+  } catch {
+    return null;
+  }
+}
+
+const JUDGE_SYSTEM = `You compare a resume against specific job requirements. Output ONLY valid json, no commentary.
+The json shape is exactly like this example:
+${EXEMPLAR}
+Rules: verdict is one of met, partly-met, missing. Judge ONLY the requirements given below — no others, no reordering. For each requirement: FIRST find the single resume line that best matches it and copy a short distinctive phrase of 3 to 8 consecutive words from that line verbatim into evidence (the whole line when the line itself is short) — the phrase must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Keep each note under 12 words.`;
+
+const batchCache = new Map();
+const BATCH_CACHE_MAX = 200;
+
+export async function judgeRequirementBatch(job, profile, batch, { timeoutMs = 120000 } = {}) {
+  if (!Array.isArray(batch) || batch.length === 0) {
+    return { ok: false, error: 'no requirements to judge', requirements: [] };
+  }
+  const corpus = resumeCorpus(profile);
+  const batchKey = crypto.createHash('sha256')
+    .update(JSON.stringify(batch.map((b) => b.requirement)) + '|' + corpus.raw)
+    .digest('hex');
+  const hit = batchCache.get(batchKey);
+  if (hit) return { ...hit, cached: true };
+  const reqList = batch.slice(0, 3).map((r, i) => `${i + 1}. [${r.importance ?? 'nice-to-have'}] ${r.requirement}`).join('\n');
+  const resumeText = corpus.raw.slice(0, 3500);
+  const inputTruncated = corpus.raw.length > 3500;
+  const user = `REQUIREMENTS TO JUDGE:\n${reqList}\n\nRESUME TEXT:\n${resumeText}`;
+  const out = await chatCompletion(
+    [
+      { role: 'system', content: JUDGE_SYSTEM },
+      { role: 'user', content: user },
+    ],
+    { jsonMode: true, maxTokens: 600, timeoutMs, temperature: 0.1 },
+  );
+  if (!out?.ok) return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
+  const parsed = parseModelJson(out.content);
+  if (!parsed) return { ok: false, error: 'model returned malformed json', requirements: [] };
+  const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
+  const skillsList = (profile.skills ?? []).map((s) => String(s)).filter(Boolean);
+  // THE SAME enforcement layer as the single-shot path — verdicts mean the
+  // same thing however they were produced.
+  const enforced = enforceVerdicts(rawReqs, corpus, skillsList, 3);
+  // alignment: the model judges by position, but small models drift. pin the
+  // enforced verdicts back onto the REQUESTED requirements by order — the
+  // requirement text the user sees is the one extraction produced, never a
+  // paraphrase the judge invented.
+  const requirements = batch.slice(0, 3).map((req, i) => {
+    const e = enforced[i];
+    if (!e) {
+      return {
+        requirement: req.requirement,
+        importance: req.importance === 'must-have' ? 'must-have' : 'nice-to-have',
+        verdict: 'missing',
+        evidence: '',
+        evidenceKind: 'none',
+        note: 'The model did not return a verdict for this requirement.',
+      };
+    }
+    return { ...e, requirement: req.requirement, importance: req.importance === 'must-have' ? 'must-have' : 'nice-to-have' };
+  });
+  const result = { ok: true, requirements, inputTruncated };
+  if (batchCache.size >= BATCH_CACHE_MAX) batchCache.delete(batchCache.keys().next().value);
+  batchCache.set(batchKey, result);
+  return result;
+}

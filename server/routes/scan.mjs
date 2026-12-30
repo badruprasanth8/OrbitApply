@@ -5,7 +5,7 @@ import { rankJobsForUser } from '../jobs/ranking.mjs';
 import { scanRemotive, scanAdzuna, scanArbeitnow, scanJobicy, scanRemoteOk } from '../jobs/adapters.mjs';
 import { normalizeJob, convertSalary, extractSkills, detectSalaryCurrency, formatSalary } from '../jobs/normalize.mjs';
 import { loadState, saveState } from '../state/workspace.mjs';
-import { deepCheckJob } from '../ai/deepCheck.mjs';
+import { deepCheckJob, extractJobRequirements, judgeRequirementBatch } from '../ai/deepCheck.mjs';
 
 export function registerScanRoutes(app) {
 app.post('/api/jobs/scan', async (req, res) => {
@@ -159,6 +159,20 @@ app.post('/api/jobs/deep-check', async (req, res) => {
     const hasContent = (profile.experience ?? []).length > 0 || (profile.summary ?? '').trim().length > 0;
     if (!hasContent) {
       return res.status(400).json({ ok: false, code: 'invalid', error: 'profile has no content to check — extract or write your resume first' });
+    }
+    // two-phase batched mode (#245): extraction and judgment are separate
+    // small inferences so rows render progressively instead of one inference
+    // hitting the CPU timeout wall. default stays the legacy single-shot.
+    if (body.mode === 'extract') {
+      const extraction = await extractJobRequirements(job);
+      if (!extraction.ok) return res.status(502).json({ ok: false, error: extraction.error });
+      return res.json(extraction);
+    }
+    if (body.mode === 'judge') {
+      const batch = Array.isArray(body.requirements) ? body.requirements.slice(0, 3) : [];
+      const judged = await judgeRequirementBatch(job, profile, batch);
+      if (!judged.ok) return res.status(502).json({ ok: false, error: judged.error });
+      return res.json(judged);
     }
     const result = await deepCheckJob(job, profile);
     if (!result.ok) {
