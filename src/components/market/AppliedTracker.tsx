@@ -100,25 +100,39 @@ export function AppliedTracker({
       });
     }
 
-    return out.map((c) => ({ ...c, stage: overrides[c.id] ?? c.stage }));
+    return out.map((c) => ({ ...c, stage: overrides[c.application?.id ?? c.id] ?? c.stage }));
   }, [applications, jobs, overrides, activeProfileName]);
 
   const advance = (card: PipelineCard) => {
     const idx = stageIndex(card.stage);
     if (idx >= PIPELINE_STAGES.length - 1) return;
     const next = PIPELINE_STAGES[idx + 1].key;
-    const updated = { ...overrides, [card.id]: next };
+    const key = card.application?.id ?? card.id;
+    const updated = { ...loadStageOverrides(), ...overrides, [key]: next };
+    if (!persistStageOverrides(updated)) {
+      notify('Browser storage rejected the write — this move is not saved.');
+      return;
+    }
     setOverrides(updated);
-    persistStageOverrides(updated);
     notify(`${card.title} @ ${card.company} → ${PIPELINE_STAGES[idx + 1].label}`);
   };
 
   // outcomes are recorded, not advanced into — rejection and ghosting data
   // is the raw material pattern learning (#214) mines. capture first.
   const recordOutcome = (card: PipelineCard, outcome: 'rejected' | 'ghosted') => {
-    const updated = { ...overrides, [card.id]: outcome };
+    // key stability: a job-card id is scan-ephemeral — a rescan that drops the
+    // listing orphans the outcome. the application record id survives because
+    // the application itself is the durable truth the outcome belongs to.
+    const key = card.application?.id ?? card.id;
+    // merge against live storage, not the render-time snapshot — a second
+    // tab's outcomes must survive this write.
+    const updated = { ...loadStageOverrides(), ...overrides, [key]: outcome };
+    const persisted = persistStageOverrides(updated);
+    if (!persisted) {
+      notify('Browser storage rejected the write — this outcome is not saved. Free up storage or export your data first.');
+      return;
+    }
     setOverrides(updated);
-    persistStageOverrides(updated);
     notify(outcome === 'rejected'
       ? `Recorded — ${card.title} @ ${card.company} rejected. Outcome data is how the pattern learning layer will warn you earlier next time.`
       : `Recorded — ${card.title} @ ${card.company} went silent. Honest data beats false hope.`);

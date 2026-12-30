@@ -72,11 +72,18 @@ export function loadStageOverrides(): Record<string, PipelineStage> {
   }
 }
 
-export function persistStageOverrides(map: Record<string, PipelineStage>): void {
+/**
+ * Merge-write, never blind-replace: two tabs holding pre-write snapshots must
+ * not erase each other's outcomes. Returns false when storage rejects the
+ * write — swallowing that failure reports success for data that evaporates.
+ */
+export function persistStageOverrides(map: Record<string, PipelineStage>): boolean {
   try {
-    localStorage.setItem(STAGES_KEY, JSON.stringify(map));
+    const merged = { ...loadStageOverrides(), ...map };
+    localStorage.setItem(STAGES_KEY, JSON.stringify(merged));
+    return true;
   } catch {
-    /* ignore */
+    return false;
   }
 }
 
