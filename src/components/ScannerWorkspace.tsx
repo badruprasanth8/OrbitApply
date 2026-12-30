@@ -406,6 +406,21 @@ export function ScannerWorkspace({
         notify('This listing has no apply URL — it may be an index entry without a live posting');
         return;
       }
+      // anti-rejection gate (#214): applying blind to a low-fit job is how
+      // rejection statistics accumulate. the user can still proceed — it is
+      // their call — but never unknowingly.
+      const score = job.matchScore ?? 0;
+      if (score > 0 && score < 40) {
+        const missing = (job.missingSkills ?? []).slice(0, 4).join(', ');
+        const proceed = window.confirm(
+          `Low fit (${score}%) — applying here is very likely a rejection.${missing ? ` Missing: ${missing}.` : ''}\n\n` +
+          'Stronger move: tailor the gaps first or deep-check the requirements. Apply anyway?'
+        );
+        if (!proceed) {
+          log(`  ⏸ APPLY DEFERRED — ${job.company} · ${job.title} (low fit ${score}% — user chose not to apply blind)`, 'info');
+          return;
+        }
+      }
       window.open(job.url, '_blank', 'noopener');
       updateJob({ ...job, status: 'applying' });
       onApplicationSubmitted({
