@@ -89,6 +89,41 @@ function renderWithMentions(text: string, knownSlugs: Set<string>) {
   });
 }
 
+/**
+ * Median salary signal from the scan inventory for the copilot's screening
+ * replies. Honestly bounded: requires n>=3 salary-carrying jobs, reports the
+ * sample size, and never pretends the self-selected scan inventory is a
+ * market survey. Returns null when there's nothing honest to say.
+ */
+function computeMarketSalarySummary(): { count: number; median: number; low: number; high: number } | null {
+  try {
+    const raw = localStorage.getItem('orbit-market-jobs');
+    if (!raw) return null;
+    const jobs = JSON.parse(raw) as Array<{ salaryMin?: number; salaryMax?: number }>;
+    const points = jobs
+      .map((j) => {
+        const min = Number(j.salaryMin ?? 0);
+        const max = Number(j.salaryMax ?? 0);
+        if (min > 0 && max > 0) return (min + max) / 2;
+        if (min > 0) return min;
+        if (max > 0) return max;
+        return 0;
+      })
+      .filter((n) => n > 0)
+      .sort((a, b) => a - b);
+    if (points.length < 3) return null;
+    const median = points[Math.floor(points.length / 2)];
+    return {
+      count: points.length,
+      median: Math.round(median),
+      low: Math.round(points[Math.floor(points.length * 0.25)]),
+      high: Math.round(points[Math.floor(points.length * 0.75)]),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function OrbitAiChatTab({
   profile,
   profileId,
@@ -264,6 +299,10 @@ export function OrbitAiChatTab({
           mode,
           category,
           profile,
+          // market salary context for grounded screening-reply guidance —
+          // computed here because scan inventory lives client-side. compact
+          // percentiles only; the server never sees raw job data.
+          marketSalary: computeMarketSalarySummary(),
           ...(withRevision && revisionRef.current !== null ? { expectedRevision: revisionRef.current } : {}),
         }),
       });

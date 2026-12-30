@@ -295,14 +295,14 @@ export function generateApplicationFollowup(profile) {
  * Execute a read-only generation tool against the verified profile.
  * Returns the generated text, or null when the tool is not generative.
  */
-export function runGenerationTool(tool, profile, message) {
+export function runGenerationTool(tool, profile, message, marketSalary = null) {
   const jdText = extractAttachedJd(message);
   switch (tool) {
     case 'generate_cover_note': return generateCoverNote(profile, jdText);
     case 'draft_recruiter_outreach': return generateRecruiterOutreach(profile, jdText);
     case 'generate_interview_prep': return generateInterviewPrep(profile, jdText);
     case 'analyze_offer_ctc': return analyzeOfferCtc(profile, message);
-    case 'draft_screening_reply': return draftScreeningReply(profile, message);
+    case 'draft_screening_reply': return draftScreeningReply(profile, message, marketSalary);
     case 'draft_followup_note': return generateFollowupNote(profile);
     case 'draft_application_followup': return generateApplicationFollowup(profile);
     default: return null;
@@ -344,7 +344,14 @@ function evidenceForDomain(profile, domain) {
   return null;
 }
 
-export function draftScreeningReply(profile, message) {
+function fmtSalary(n) {
+  const v = Number(n ?? 0);
+  if (!(v > 0)) return '';
+  // india-scale values read naturally in LPA; anything smaller stays a plain number
+  return v >= 100000 ? `${(v / 100000).toFixed(v % 100000 === 0 ? 0 : 1)} LPA` : v.toLocaleString();
+}
+
+export function draftScreeningReply(profile, message, marketSalary = null) {
   const text = String(message ?? '');
   const name = String(profile?.fullName ?? profile?.name ?? '').trim();
   const answers = [];
@@ -376,7 +383,11 @@ export function draftScreeningReply(profile, message) {
           : `${currency ? currency + ' ' : ''}${min.toLocaleString()}`;
         answers.push({ type: probe.type, answer: `I'm expecting around ${pretty} or above, though I'm open to discussing this based on the overall scope and compensation package.`, groundedIn: 'your stated minimum expectation', status: 'grounded' });
       } else {
-        gaps.push({ type: probe.type, note: 'no salary expectation in your profile — set one in Profiles, and never inflate your current CTC: background checks verify it' });
+        const market = marketSalary && Number(marketSalary.count) >= 3 && Number(marketSalary.median) > 0 ? marketSalary : null;
+        const marketNote = market
+          ? ` Market signal from YOUR scan inventory (n=${market.count} salary-carrying postings — a self-selected sample, not a survey): median ${fmtSalary(market.median)}, middle half ${fmtSalary(market.low)}–${fmtSalary(market.high)}. Use it as one input, not gospel.`
+          : '';
+        gaps.push({ type: probe.type, note: 'no salary expectation in your profile — set one in Profiles, and never inflate your current CTC: background checks verify it.' + marketNote });
       }
     } else if (probe.type === 'notice' || probe.type === 'workauth' || probe.type === 'availability') {
       // facts only the user knows — bracketed placeholder, never guessed
