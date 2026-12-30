@@ -370,7 +370,7 @@ export async function extractJobRequirements(job, { timeoutMs = 90000 } = {}) {
       { role: 'system', content: EXTRACT_SYSTEM },
       { role: 'user', content: `JOB DESCRIPTION:\n${jdText}` },
     ],
-    { jsonMode: true, maxTokens: 500, timeoutMs, temperature: 0.1 },
+    { jsonMode: true, maxTokens: 350, timeoutMs, temperature: 0.1 },
   );
   if (!out?.ok) return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
   const parsed = parseModelJson(out.content);
@@ -567,14 +567,20 @@ export async function generateInterviewPrep(job, profile, verdicts, { timeoutMs 
     const probe = quoteCheck(String(row?.probe ?? '').slice(0, 400));
     const framing = quoteCheck(String(row?.honestFraming ?? '').slice(0, 500));
     const star = quoteCheck(String(row?.starMaterial ?? '').slice(0, 500));
+    // first-person scripting is the unquotable fabrication shape: 'Yes, I
+    // deployed it in a microservices architecture' prescribes claims the
+    // enforcement layer cannot verify. framings must be guidance-form —
+    // rows opening with first-person scripted answers are dropped.
+    const firstPersonScript = /^\s*(yes,?|absolutely,?|sure,?|of course,?)?\s*(i\s+(have|had|am|was|deployed|built|ran|led|managed|scaled|worked|used|designed|implemented|created)|i've|i'm)\b/i.test(framing.scrubbed);
     return {
       requirement: String(row?.requirement ?? '').slice(0, 300),
       probe: probe.scrubbed,
       honestFraming: framing.scrubbed,
       starMaterial: star.scrubbed,
-      trustworthy: probe.trustworthy && framing.trustworthy && star.trustworthy,
+      trustworthy: probe.trustworthy && framing.trustworthy && star.trustworthy && !firstPersonScript,
     };
   };
+
   // verdict coherence: the model classifies rows itself, and nothing stops
   // it listing a missing skill as a strength. enforcement cross-checks every
   // row against the input verdicts by requirement text — a row contradicting
@@ -608,10 +614,16 @@ export async function generateInterviewPrep(job, profile, verdicts, { timeoutMs 
     if (!v) return false;
     return wantGap ? (v.verdict !== 'met') : (v.verdict === 'met');
   };
+  // the row label displayed to the user is ALWAYS the input requirement text,
+  // never the model's rephrase: an expanded label ('Go and Kubernetes
+  // experience') would display unverified content as a verified strength.
+  const canonicalLabel = (row) => verdictFor(row.requirement)?.requirement ?? row.requirement;
   const gaps = (Array.isArray(parsed.gaps) ? parsed.gaps : []).slice(0, 4).map(cleanRow)
-    .filter((g) => g.requirement && (g.probe || g.honestFraming) && g.trustworthy && coherent(g, true));
+    .filter((g) => g.requirement && (g.probe || g.honestFraming) && g.trustworthy && coherent(g, true))
+    .map((g) => ({ ...g, requirement: canonicalLabel(g) }));
   const strengths = (Array.isArray(parsed.strengths) ? parsed.strengths : []).slice(0, 4).map(cleanRow)
-    .filter((s) => s.requirement && s.starMaterial && s.trustworthy && coherent(s, false));
+    .filter((s) => s.requirement && s.starMaterial && s.trustworthy && coherent(s, false))
+    .map((s) => ({ ...s, requirement: canonicalLabel(s) }));
   const prep = {
     gaps: gaps.map(({ requirement, probe, honestFraming }) => ({ requirement, probe, honestFraming })),
     strengths: strengths.map(({ requirement, starMaterial }) => ({ requirement, starMaterial })),

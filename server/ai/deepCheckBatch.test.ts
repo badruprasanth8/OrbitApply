@@ -302,5 +302,44 @@ describe('generateInterviewPrep (#273)', async () => {
     expect(out.ok).toBe(true);
     expect(out.prep.overallRead).toContain('strong backend');
   });
+
+  it("expanded labels never render — rows carry the input requirement text", async () => {
+    completions.push(JSON.stringify({
+      gaps: [],
+      strengths: [{ requirement: 'Go experience with production services', starMaterial: 'Open with "Built payment pipeline in Go for 6 years"' }],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+      { requirement: 'Kubernetes in production', verdict: 'missing', evidence: '' },
+    ]);
+    expect(out.prep.strengths).toHaveLength(1);
+    // the label is the enforced input text — the model's expansion never renders
+    expect(out.prep.strengths[0].requirement).toBe('Go experience');
+  });
+
+  it("first-person scripted framings are the unquotable fabrication shape — dropped", async () => {
+    completions.push(JSON.stringify({
+      gaps: [{ requirement: 'Kubernetes in production', probe: 'How have you used Kubernetes?', honestFraming: "Yes, I deployed it in a microservices architecture at scale" }],
+      strengths: [],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Kubernetes in production', verdict: 'missing', evidence: '' },
+    ]);
+    expect(out.prep.gaps).toHaveLength(0);
+  });
+
+  it('guidance-form framings survive — enforcement targets scripting, not honesty', async () => {
+    completions.push(JSON.stringify({
+      gaps: [{ requirement: 'Kubernetes in production', probe: 'How have you used Kubernetes?', honestFraming: 'Pivot to your containerization depth and present a concrete ramp-up plan' }],
+      strengths: [],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Kubernetes in production', verdict: 'missing', evidence: '' },
+    ]);
+    expect(out.prep.gaps).toHaveLength(1);
+  });
 });
 
