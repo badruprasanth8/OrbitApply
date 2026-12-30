@@ -258,7 +258,7 @@ function entryBlockHtml(entry, c, widthMm, kind, ink = null) {
   const titleInk = accentOn(c, 'entryTitle') ? accentTextColor(c) : bodyInk;
   const rawBody = kind === 'extra'
     ? (entry.description ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:${t.lineHeight};color:${bodyInk};margin-top:${sp(c, 0.9)}mm;">${richText(entry.description)}</div>` : '')
-    : bulletsHtml(entry.highlights ?? [], c, ink);
+    : bulletsHtml((entry.highlights ?? []).filter((_, hi) => !(entry.excludedHighlights ?? []).includes(hi)), c, ink);
   const bodyIndent = Number(st.entryBodyIndentMm ?? 0);
   const body = bodyIndent > 0 && rawBody ? `<div style="margin-left:${bodyIndent}mm;">${rawBody}</div>` : rawBody;
   const secondaryHtml = secondary ? `<div style="font-family:${fontStack(t.bodyFont)};font-size:${size}px;line-height:1.25;color:${bodyInk};font-style:${st.entrySubtitleStyle === 'italic' ? 'italic' : 'normal'};font-weight:${st.entrySubtitleStyle === 'bold' ? '650' : '400'};">${secondary}</div>` : '';
@@ -570,7 +570,9 @@ function sectionBlocks(key, profile, c, widthMm, zone = 'main') {
     blocks.push(paragraphBlockHtml(profile.summary, c, widthMm, 'para', ink));
   } else if (key === 'experience' && (profile.experience ?? []).length) {
     blocks.push(headingBlockHtml(title, c, widthMm, key, zone));
-    for (const e of profile.experience) blocks.push(entryBlockHtml(e, c, widthMm, 'exp', ink));
+    for (const e of profile.experience) {
+      if (!e.excluded) blocks.push(entryBlockHtml(e, c, widthMm, 'exp', ink));
+    }
   } else if (key === 'skills' && (profile.skills ?? []).length) {
     blocks.push(headingBlockHtml(title, c, widthMm, key, zone));
     blocks.push(skillsBlockHtml(profile.skills, c, widthMm, ink));
@@ -585,7 +587,9 @@ function sectionBlocks(key, profile, c, widthMm, zone = 'main') {
         const singular = key === 'languages' ? 'language' : key === 'certificates' ? 'certificate' : 'interest';
         blocks.push(simpleDisplayBlockHtml(extra, singular, profile, c, widthMm, ink));
       } else {
-        for (const it of extra.items) blocks.push(entryBlockHtml(it, c, widthMm, 'extra', ink));
+        for (const it of extra.items) {
+          if (!it.excluded) blocks.push(entryBlockHtml(it, c, widthMm, 'extra', ink));
+        }
       }
     }
   }

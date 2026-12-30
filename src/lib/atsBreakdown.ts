@@ -123,7 +123,7 @@ export function computeAtsBreakdown(
 
   // 5 — date consistency & structure
   const entries = [
-    ...(profile.experience ?? []).map((e) => e.duration ?? ''),
+    ...(profile.experience ?? []).filter((e) => !e.excluded).map((e) => e.duration ?? ''),
     ...(profile.extraSections ?? []).flatMap((s) => s.items.map((i) => i.date ?? '')),
   ];
   const dated = entries.filter((d) => DATE_RE.test(d));
@@ -147,7 +147,7 @@ export function computeAtsBreakdown(
 
   // 6 — quantified impact bullets
   const bullets = experienceVisible
-    ? (profile.experience ?? []).flatMap((e) => (Array.isArray(e.highlights) ? e.highlights : [])).filter((b) => b.trim())
+    ? (profile.experience ?? []).filter((e) => !e.excluded).flatMap((e) => (Array.isArray(e.highlights) ? e.highlights : []).filter((_, hi) => !(e.excludedHighlights ?? []).includes(hi))).filter((b) => b.trim())
     : [];
   const metricBullets = bullets.filter((b) => METRIC_RE.test(b));
   const metricPct = bullets.length ? Math.round((metricBullets.length / bullets.length) * 100) : 0;

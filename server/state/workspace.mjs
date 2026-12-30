@@ -59,6 +59,22 @@ export function loadState() {
           else delete state[key];
         }
       }
+      // experience entries written before ids existed have no id at all —
+      // every per-entry editor operation (delete, rename, include/exclude)
+      // then matches `undefined === undefined` and hits ALL entries at once.
+      // Assign stable ids once here; the next state write persists them.
+      const ensureEntryIds = (prof) => {
+        if (!prof || typeof prof !== 'object' || !Array.isArray(prof.experience)) return;
+        for (const e of prof.experience) {
+          if (e && typeof e === 'object' && (typeof e.id !== 'string' || !e.id)) {
+            e.id = `exp-${crypto.randomUUID()}`;
+          }
+        }
+      };
+      ensureEntryIds(state.profile);
+      if (Array.isArray(state.profiles)) {
+        for (const entry of state.profiles) ensureEntryIds(entry?.profile);
+      }
       return state;
     }
   } catch {
