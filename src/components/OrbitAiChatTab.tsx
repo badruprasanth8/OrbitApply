@@ -95,29 +95,39 @@ function renderWithMentions(text: string, knownSlugs: Set<string>) {
  * sample size, and never pretends the self-selected scan inventory is a
  * market survey. Returns null when there's nothing honest to say.
  */
-function computeMarketSalarySummary(): { count: number; median: number; low: number; high: number } | null {
+function computeMarketSalarySummary(): { count: number; median: number; low: number; high: number; currency: string } | null {
   try {
     const raw = localStorage.getItem('orbit-market-jobs');
     if (!raw) return null;
-    const jobs = JSON.parse(raw) as Array<{ salaryMin?: number; salaryMax?: number }>;
-    const points = jobs
-      .map((j) => {
-        const min = Number(j.salaryMin ?? 0);
-        const max = Number(j.salaryMax ?? 0);
-        if (min > 0 && max > 0) return (min + max) / 2;
-        if (min > 0) return min;
-        if (max > 0) return max;
-        return 0;
-      })
-      .filter((n) => n > 0)
-      .sort((a, b) => a - b);
-    if (points.length < 3) return null;
-    const median = points[Math.floor(points.length / 2)];
+    const jobs = JSON.parse(raw) as Array<{ salaryMin?: number; salaryMax?: number; salaryCurrency?: string }>;
+    // salaries only compare within one currency — a median across mixed
+    // USD/EUR/INR rows is a meaningless number. group, take the dominant
+    // currency, require the sample inside it.
+    const byCurrency = new Map<string, number[]>();
+    for (const j of jobs) {
+      const min = Number(j.salaryMin ?? 0);
+      const max = Number(j.salaryMax ?? 0);
+      const point = min > 0 && max > 0 ? (min + max) / 2 : min > 0 ? min : max > 0 ? max : 0;
+      if (!(point > 0)) continue;
+      const cur = String(j.salaryCurrency ?? 'USD').toUpperCase();
+      if (!byCurrency.has(cur)) byCurrency.set(cur, []);
+      byCurrency.get(cur)!.push(point);
+    }
+    let best: { cur: string; points: number[] } | null = null;
+    for (const [cur, points] of byCurrency) {
+      if (!best || points.length > best.points.length) best = { cur, points };
+    }
+    if (!best || best.points.length < 3) return null;
+    const sorted = [...best.points].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    // even samples average the two middles — taking the higher one overstates
+    const median = sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
     return {
-      count: points.length,
+      count: sorted.length,
       median: Math.round(median),
-      low: Math.round(points[Math.floor(points.length * 0.25)]),
-      high: Math.round(points[Math.floor(points.length * 0.75)]),
+      low: Math.round(sorted[Math.floor(sorted.length * 0.25)]),
+      high: Math.round(sorted[Math.floor(sorted.length * 0.75)]),
+      currency: best.cur,
     };
   } catch {
     return null;

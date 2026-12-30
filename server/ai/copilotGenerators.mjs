@@ -344,11 +344,14 @@ function evidenceForDomain(profile, domain) {
   return null;
 }
 
-function fmtSalary(n) {
+function fmtSalary(n, currency = '') {
   const v = Number(n ?? 0);
   if (!(v > 0)) return '';
-  // india-scale values read naturally in LPA; anything smaller stays a plain number
-  return v >= 100000 ? `${(v / 100000).toFixed(v % 100000 === 0 ? 0 : 1)} LPA` : v.toLocaleString();
+  // LPA is india-market vocabulary — correct ONLY for INR-denominated
+  // figures. anything else carries its currency code so the applicant
+  // never benchmarks themselves against an unlabeled number.
+  if (currency === 'INR' && v >= 100000) return `${(v / 100000).toFixed(v % 100000 === 0 ? 0 : 1)} LPA`;
+  return `${currency ? currency + ' ' : ''}${v.toLocaleString()}`;
 }
 
 export function draftScreeningReply(profile, message, marketSalary = null) {
@@ -383,9 +386,19 @@ export function draftScreeningReply(profile, message, marketSalary = null) {
           : `${currency ? currency + ' ' : ''}${min.toLocaleString()}`;
         answers.push({ type: probe.type, answer: `I'm expecting around ${pretty} or above, though I'm open to discussing this based on the overall scope and compensation package.`, groundedIn: 'your stated minimum expectation', status: 'grounded' });
       } else {
-        const market = marketSalary && Number(marketSalary.count) >= 3 && Number(marketSalary.median) > 0 ? marketSalary : null;
+        // every field validated: the object is client-computed and could
+        // carry anything — an inconsistent range (low > median > high) or
+        // non-numeric junk must suppress the whole signal rather than
+        // present invented numbers as scan data.
+        const ms = marketSalary ?? {};
+        const nums = ['count', 'median', 'low', 'high'].map((k) => Number(ms[k]));
+        const market = (
+          Number.isFinite(nums[0]) && nums[0] >= 3 &&
+          nums.slice(1).every((v) => Number.isFinite(v) && v > 0) &&
+          nums[2] <= nums[1] && nums[1] <= nums[3]
+        ) ? { count: nums[0], median: nums[1], low: nums[2], high: nums[3], currency: String(ms.currency ?? '').toUpperCase() } : null;
         const marketNote = market
-          ? ` Market signal from YOUR scan inventory (n=${market.count} salary-carrying postings — a self-selected sample, not a survey): median ${fmtSalary(market.median)}, middle half ${fmtSalary(market.low)}–${fmtSalary(market.high)}. Use it as one input, not gospel.`
+          ? ` Market signal from YOUR scan inventory (n=${market.count} salary-carrying postings — a self-selected sample, not a survey): median ${fmtSalary(market.median, market.currency)}, middle half ${fmtSalary(market.low, market.currency)}–${fmtSalary(market.high, market.currency)}. Use it as one input, not gospel.`
           : '';
         gaps.push({ type: probe.type, note: 'no salary expectation in your profile — set one in Profiles, and never inflate your current CTC: background checks verify it.' + marketNote });
       }
