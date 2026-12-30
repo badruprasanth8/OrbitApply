@@ -523,12 +523,22 @@ export const handlers = {
     // inside a pasted job description must not flip an explicit post-interview
     // request into an application receipt check.
     const msgLower = cleanMessageWithoutJd(String(ctx.message ?? '')).toLowerCase();
-    const hasInterview = /\binterview\w*\b|\bphone screen\w*\b|\bscreening call\b|\bhiring manager call\b|\bthank/.test(msgLower);
-    const hasApplicationOnly = /\bapplication\b|\bapplied\b|\bapplying\b/.test(msgLower) && !hasInterview;
-    // when both appear ('after my interview for the role I applied for') the
-    // interview wins: the conversation is the more recent event, and the
-    // follow-up must reference what actually happened last.
-    const interviewContext = hasInterview || !hasApplicationOnly;
+    // negated interviews are not interviews: 'i haven't interviewed yet' must
+    // never read as evidence of a completed conversation.
+    const negStripped = msgLower.replace(/(?:haven'?t|have not|had no|no|not yet|never|without)(?:\s+\w+){0,2}\s+(?:interview\w*|phone screen\w*|screening call)/g, ' ');
+    // 'thanks' as a closing is not interview evidence — only a reference to
+    // the conversation itself is. bare thank-yous appear in every polite
+    // message, including application follow-ups.
+    const hasInterview = /\binterview\w*\b|\bphone screen\w*\b|\bscreening call\b|\bhiring manager call\b/.test(negStripped)
+      || /thank\w*\s+(?:you\s+)?(?:for\s+)?(?:the\s+)?(?:interview|conversation|call|chat|meeting)/.test(negStripped);
+    const hasApplicationLanguage = /\bapplication\b|\bapplied\b|\bapplying\b|\bresume\b|\bcv\b/.test(msgLower);
+    // when both appear the interview wins — the conversation is the more
+    // recent event. when NEITHER appears the default is the application
+    // variant: its premise (you applied) is verifiably true for users of a
+    // job-application tracker, while the interview variant thanks them for a
+    // conversation that may never have happened — the false-premise failure
+    // this product exists to prevent.
+    const interviewContext = hasInterview;
     let body = interviewContext ? generateFollowupNote(ctx.profile) : generateApplicationFollowup(ctx.profile);
     if (recipient) {
       body = body.replace(/^Hi,/, `Hi ${recipient},`);
