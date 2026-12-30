@@ -38,6 +38,10 @@ const allowed = [
   'Add a skills section — I dont have one',
   'Mention that I shortened 2-year contract cycles for Customers',
   'Write about my work for Clients in the summary',
+  // round-3 precision — these were blocked before the code-validated rewrite:
+  'Add a skills summary since I dont have one',
+  'Write that I worked with clientele across three regions',
+  'Add a skills  section — I dont have one',
 ];
 
 describe('trust shield fabrication recall', () => {
