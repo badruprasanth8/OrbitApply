@@ -114,3 +114,31 @@ export function postReplySilenceHours(t: RecruiterThread, now = Date.now()): num
   if (reply < inbound) return 0;
   return Math.max(0, (now - reply) / 3_600_000);
 }
+
+/**
+ * Reply speed — the stat that predicts whether a thread converts (#255).
+ * Hours between the recruiter's last inbound and the reply that closed that
+ * loop. null when the loop is still open. Honest approximation: only the
+ * latest inbound/reply pair survives in the data model, so multi-cycle
+ * threads measure the most recent cycle — stated, not hidden.
+ */
+export function responseHours(t: RecruiterThread): number | null {
+  if (!t.lastReplyAt) return null;
+  const reply = Date.parse(t.lastReplyAt);
+  const inbound = Date.parse(t.lastInboundAt);
+  if (Number.isNaN(reply) || Number.isNaN(inbound) || reply < inbound) return null;
+  const synthetic = (iso: string) => /T12:00:00(?:\.000)?Z?$/.test(iso);
+  if (synthetic(t.lastInboundAt) || synthetic(t.lastReplyAt)) {
+    const DAY = 86_400_000;
+    return (Math.floor(reply / DAY) - Math.floor(inbound / DAY)) * 24;
+  }
+  return (reply - inbound) / 3_600_000;
+}
+
+/** median response hours across closed loops — null under 2 samples */
+export function medianResponseHours(threads: RecruiterThread[]): number | null {
+  const samples = threads.filter((t) => !t.deleted).map(responseHours).filter((h): h is number => h !== null).sort((a, b) => a - b);
+  if (samples.length < 2) return null;
+  const mid = Math.floor(samples.length / 2);
+  return samples.length % 2 ? samples[mid] : (samples[mid - 1] + samples[mid]) / 2;
+}
