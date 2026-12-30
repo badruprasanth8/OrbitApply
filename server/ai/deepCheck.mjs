@@ -157,9 +157,42 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
       : evNorm.length >= 8
         ? linesNorm.some((ln) => (` ${ln} `).includes(` ${evNorm} `))
         : linesNorm.some((ln) => ln === evNorm);
+    // topicality enforcement: a verbatim quote from the WRONG line is still a
+    // wrong citation — observed live: the PostgreSQL verdict citing the
+    // Kubernetes line. the citation contract already requires the phrase to
+    // mention the requirement topic, so enforcement is aligned with the
+    // contract, not stricter than it. conservative: any shared content token
+    // passes; stopwords (experience/years/skills…) don't count as topic.
+    const TOPIC_STOP = new Set(['years', 'year', 'experience', 'experienced', 'strong', 'skill', 'skills', 'knowledge', 'plus', 'familiarity', 'familiar', 'understanding', 'ability', 'work', 'working', 'team', 'teams', 'production', 'senior', 'junior', 'good', 'great', 'solid', 'proven', 'deep', 'expertise', 'expert', 'proficiency', 'proficient', 'least', 'minimum', 'required', 'requirements', 'nice', 'have', 'must', 'with', 'and', 'the', 'for', 'you', 'our', 'are', 'in', 'of', 'to', 'at', 'on', 'we', 'is', 'it', 'be', 'or', 'an', 'as', 'by', 'us', 'using', 'use', 'used', 'etc']);
+    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t));
+    const reqTopics = topicTokens(r.requirement ?? '');
+    const evTokens = new Set(topicTokens(evidence));
+    // plural-and-version-only stemming — the endgame after 8 adversarial
+    // review rounds: every richer inflection set produced a false-positive
+    // in the danger direction (rest+ful admitted rest/restaurant-shaped
+    // claims in spirit; 'd' for manage/managed read system/systemd as the
+    // same technology). false-negatives are the honesty-safe direction —
+    // a voided quote downgrades where skills-rescue can recover — while a
+    // false-positive inflates a verdict and breaks the feature's premise.
+    // plurals and version digits are the only extension classes with no
+    // known cross-technology collision.
+    const INFLECTIONS = /^(s|es|ies|\d+(\.\d+)*)$/;
+    const stemMatch = (t) => {
+      if (t.length < 4) return false;
+      return [...evTokens].some((e) => {
+        if (e.length < 4 || e === t) return false;
+        const [shorter, longer] = t.length <= e.length ? [t, e] : [e, t];
+        if (!longer.startsWith(shorter)) return false;
+        return INFLECTIONS.test(longer.slice(shorter.length));
+      });
+    };
+    const topical = reqTopics.length === 0 || reqTopics.some((t) => evTokens.has(t) || stemMatch(t));
+    // reqTopics empty means the requirement itself carries no topic vocabulary
+    // (pure filler like 'strong experience') — nothing to enforce against.
+    const topicalGrounded = grounded && topical;
     let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
-    let finalEvidence = grounded ? evidence : '';
-    if (grounded) {
+    let finalEvidence = topicalGrounded ? evidence : '';
+    if (topicalGrounded) {
       // the model is instructed to anchor short; expand the anchor to its
       // full source line for display. ONLY when exactly one line contains it:
       // an anchor repeated across lines cannot be honestly attributed to one
@@ -175,7 +208,7 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // contradiction ("missing" beside "resume shows 6 years in Go"). the
     // downgrade reason replaces it: that the cited line is absent IS the
     // trust story, and it is the only honest thing to say.
-    const flipped = verdict !== 'missing' && !grounded;
+    const flipped = verdict !== 'missing' && !topicalGrounded;
     if (flipped) {
       verdict = 'missing';
       // the note must never lie about why: a quote can fail grounding two
@@ -185,6 +218,8 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
       // thing.
       if (!evidence) {
         note = 'No supporting line found in your resume.';
+      } else if (grounded && !topical) {
+        note = 'The AI cited a real resume line — but the checker could not verify that the line is about this requirement (it may use different wording), so the claim was voided rather than trusted';
       } else {
         // three distinct failure modes, three honest notes. a quote can fail
         // per-line grounding because it is absent entirely, because it exists
@@ -286,6 +321,7 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
   const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
   const skillsList = (profile.skills ?? []).map((s) => String(s)).filter(Boolean);
   const requirements = enforceVerdicts(rawReqs, corpus, skillsList);
+
   const met = requirements.filter((r) => r.verdict === 'met').length;
   const partly = requirements.filter((r) => r.verdict === 'partly-met').length;
   const mustMissing = requirements.filter((r) => r.importance === 'must-have' && r.verdict === 'missing').length;
@@ -310,3 +346,159 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
 }
 
 export { quoteIsGrounded, corpusHasVerbatim, normalize as normalizeForCheck };
+
+// ——— two-phase batched check (#245) ———
+// the single-shot path carries the whole job in one inference: extraction +
+// judgment + evidence quotes in one output, on CPU inference that is the
+// timeout wall for real-size profiles. the batched path splits it:
+//   phase 1 — extraction: JD only (no resume), small output, fast even on
+//             the 0.5b model. the requirement skeleton renders immediately.
+//   phase 2 — judgment: batches of 2-3 requirements at a time against the
+//             resume. each batch inference is small enough to finish well
+//             inside the budget, and rows fill in progressively.
+// same enforcement layer, same verdicts — the batching changes WHEN results
+// arrive, never WHAT they mean.
+
+const EXTRACT_SYSTEM = `You extract requirements from a job description. Output ONLY valid json, no commentary.
+The json shape is exactly: {"requirements":[{"requirement":"5+ years of Go experience","importance":"must-have"},{"requirement":"Kubernetes in production","importance":"nice-to-have"}]}
+Rules: importance is one of must-have, nice-to-have. Extract 4 to 8 concrete, checkable requirements from the actual job description, most important first — skills, experience, qualifications. Skip generic filler (team player, fast-paced environment). Do not copy the examples — analyze the real input.`;
+
+export async function extractJobRequirements(job, { timeoutMs = 90000 } = {}) {
+  const jdText = stripModelDirectives(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`).text.slice(0, 3500);
+  const out = await chatCompletion(
+    [
+      { role: 'system', content: EXTRACT_SYSTEM },
+      { role: 'user', content: `JOB DESCRIPTION:\n${jdText}` },
+    ],
+    { jsonMode: true, maxTokens: 500, timeoutMs, temperature: 0.1 },
+  );
+  if (!out?.ok) return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
+  const parsed = parseModelJson(out.content);
+  if (!parsed) return { ok: false, error: 'model returned malformed json', requirements: [] };
+  const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
+  const requirements = rawReqs.slice(0, 10)
+    .map((r) => ({
+      requirement: String(r.requirement ?? '').slice(0, 200).trim(),
+      importance: r.importance === 'must-have' ? 'must-have' : 'nice-to-have',
+    }))
+    .filter((r) => r.requirement.length > 3);
+  return { ok: true, requirements };
+}
+
+function parseModelJson(content) {
+  try {
+    let raw = typeof content === 'string' ? content : '';
+    raw = raw.replace(/```(?:json)?/g, '');
+    const objStart = raw.indexOf('{');
+    const arrStart = raw.indexOf('[');
+    const start = objStart >= 0 && (arrStart < 0 || objStart < arrStart) ? objStart : arrStart;
+    if (start < 0) return null;
+    raw = raw.slice(start);
+    const lastClose = Math.max(raw.lastIndexOf('}'), raw.lastIndexOf(']'));
+    return JSON.parse(raw.slice(0, lastClose + 1));
+  } catch {
+    return null;
+  }
+}
+
+const JUDGE_SYSTEM = `You compare a resume against specific job requirements. Output ONLY valid json, no commentary.
+The json shape is exactly like this example:
+${EXEMPLAR}
+Rules: verdict is one of met, partly-met, missing. Judge ONLY the requirements given below — no others, no reordering. For each requirement: FIRST find the single resume line that best matches it and copy a short distinctive phrase of 3 to 8 consecutive words from that line verbatim into evidence (the whole line when the line itself is short) — the phrase must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Keep each note under 12 words.`;
+
+const batchCache = new Map();
+const BATCH_CACHE_MAX = 200;
+
+export async function judgeRequirementBatch(job, profile, batch, { timeoutMs = 120000 } = {}) {
+  if (!Array.isArray(batch) || batch.length === 0) {
+    return { ok: false, error: 'no requirements to judge', requirements: [] };
+  }
+  // caller-supplied requirement text is inference input — unbounded text is a
+  // resource-amplification hole on the model service. cap each item at the
+  // same scale extraction itself produces.
+  const items = batch.slice(0, 3).map((r) => ({
+    requirement: String(r.requirement ?? '').slice(0, 300).trim(),
+    importance: r.importance === 'must-have' ? 'must-have' : 'nice-to-have',
+  })).filter((r) => r.requirement.length > 0);
+  if (items.length === 0) return { ok: false, error: 'no requirements to judge', requirements: [] };
+
+  const corpus = resumeCorpus(profile);
+  // cache identity = inference identity (provider+model+logic, same as the
+  // single-shot path) + corpus + the requirement/importance PAIRS — a priority
+  // change is a different judgment, and a provider switch must never inherit
+  // the previous model's verdicts.
+  const provider = activeLlmProvider();
+  const inferenceId = `${provider?.id ?? 'unknown'}:${provider?.model ?? ''}:${LOGIC_VERSION}`;
+  const batchKey = crypto.createHash('sha256')
+    .update(inferenceId + '\u0000' + JSON.stringify(items) + '\u0000' + corpus.raw)
+    .digest('hex');
+  const hit = batchCache.get(batchKey);
+  if (hit) return { ...hit, cached: true };
+
+  const reqList = items.map((r, i) => `${i + 1}. [${r.importance}] ${r.requirement}`).join('\n');
+  const resumeText = corpus.raw.slice(0, 3500);
+  const inputTruncated = corpus.raw.length > 3500;
+  const user = `REQUIREMENTS TO JUDGE:\n${reqList}\n\nRESUME TEXT:\n${resumeText}`;
+  const out = await chatCompletion(
+    [
+      { role: 'system', content: JUDGE_SYSTEM },
+      { role: 'user', content: user },
+    ],
+    { jsonMode: true, maxTokens: 600, timeoutMs, temperature: 0.1 },
+  );
+  if (!out?.ok) return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
+  const parsed = parseModelJson(out.content);
+  if (!parsed) return { ok: false, error: 'model returned malformed json', requirements: [] };
+  const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
+  const skillsList = (profile.skills ?? []).map((s) => String(s)).filter(Boolean);
+  // THE SAME enforcement layer as the single-shot path — verdicts mean the
+  // same thing however they were produced.
+  const enforced = enforceVerdicts(rawReqs, corpus, skillsList, 3);
+
+  // alignment is by REQUIREMENT TEXT, never position: small models skip and
+  // reorder rows, and a positional read would pin a verified Go quote onto
+  // the Kubernetes row. a batch item no verdict text-matches is UNJUDGED —
+  // omitted from the response so the client keeps it pending, never recorded
+  // as a false missing (and never cached as one: incomplete batches are not
+  // cached at all).
+  const used = new Set();
+  const matchVerdict = (reqText) => {
+    const want = normalize(reqText);
+    let best = -1;
+    let bestScore = 0;
+    enforced.forEach((e, idx) => {
+      if (used.has(idx)) return;
+      const got = normalize(e.requirement ?? '');
+      if (!got) return;
+      let score = 0;
+      if (got === want) score = 100;
+      else if (want.includes(got) || got.includes(want)) score = 60 + Math.min(got.length, want.length) / 100;
+      else {
+        // token overlap as a weak last resort — small models lightly rephrase
+        const wt = new Set(want.split(' ').filter((t) => t.length > 2));
+        const gt = new Set(got.split(' ').filter((t) => t.length > 2));
+        const overlap = [...wt].filter((t) => gt.has(t)).length;
+        if (wt.size > 0 && overlap / wt.size >= 0.6) score = 30 + overlap;
+      }
+      if (score > bestScore) { bestScore = score; best = idx; }
+    });
+    if (best >= 0 && bestScore >= 30) { used.add(best); return enforced[best]; }
+    return null;
+  };
+
+  const requirements = [];
+  let unjudged = 0;
+  for (const req of items) {
+    const e = matchVerdict(req.requirement);
+    if (!e) { unjudged += 1; continue; }
+    requirements.push({ ...e, requirement: req.requirement, importance: req.importance });
+  }
+  const result = { ok: true, requirements, inputTruncated, unjudged };
+  // only COMPLETE batches cache — a partial result cached would freeze the
+  // unjudged rows out of every retry.
+  if (unjudged === 0 && requirements.length > 0) {
+    if (batchCache.size >= BATCH_CACHE_MAX) batchCache.delete(batchCache.keys().next().value);
+    batchCache.set(batchKey, result);
+  }
+  return result;
+}

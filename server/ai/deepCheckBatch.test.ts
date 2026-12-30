@@ -1,0 +1,195 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+
+// inference is mocked — these tests lock the ALIGNMENT and ENFORCEMENT logic,
+// not model behavior (live-model verification is the smoke harness's job)
+const completions: string[] = [];
+vi.mock('./llmClient.mjs', () => ({
+  chatCompletion: vi.fn(async () => ({ ok: true, content: completions.shift() ?? '{}' })),
+}));
+vi.mock('../config/platformConfig.mjs', () => ({
+  activeLlmProvider: () => ({ id: 'test', model: 'mock' }),
+}));
+
+// @ts-expect-error no types for the .mjs module
+import { judgeRequirementBatch } from './deepCheck.mjs';
+
+let salt = 0;
+const mkProfile = () => ({
+  summary: 'Backend engineer salt' + (++salt),
+  experience: [{ role: 'Senior Engineer', company: 'PayCorp', highlights: ['Built payment pipeline in Go for 6 years', 'Ran Kubernetes clusters in production for 3 years'] }],
+  skills: ['Go', 'Kubernetes', 'PostgreSQL'],
+  education: '',
+});
+const job = { title: 'Senior Backend Engineer', company: 'TestCo', description: 'x' };
+
+const batch = [
+  { requirement: '5+ years of Go experience', importance: 'must-have' },
+  { requirement: 'Kubernetes in production', importance: 'nice-to-have' },
+  { requirement: 'Strong PostgreSQL skills', importance: 'must-have' },
+];
+
+beforeEach(() => { completions.length = 0; });
+
+describe('judgeRequirementBatch alignment (#269)', () => {
+  it('pins verdicts by requirement text even when the model reorders rows', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Kubernetes in production', verdict: 'met', evidence: 'Ran Kubernetes clusters in production for 3 years', note: 'x' },
+      { requirement: '5+ years of Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+      { requirement: 'Strong PostgreSQL skills', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'wrong line on purpose' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), batch);
+    expect(out.ok).toBe(true);
+    const go = out.requirements.find((r: { requirement: string }) => r.requirement === '5+ years of Go experience');
+    const kube = out.requirements.find((r: { requirement: string }) => r.requirement === 'Kubernetes in production');
+    expect(go?.verdict).toBe('met');
+    expect(go?.evidence).toContain('Go');
+    expect(kube?.verdict).toBe('met');
+    expect(kube?.evidence).toContain('Kubernetes');
+  });
+
+  it('omits rows the model did not judge — never fabricates missing', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: '5+ years of Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), batch);
+    expect(out.requirements.length).toBe(1);
+    expect(out.unjudged).toBe(2);
+    expect(out.requirements[0].requirement).toBe('5+ years of Go experience');
+  });
+
+  it('topicality: a verbatim but wrong-line citation is voided, skills-rescue recovers', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Strong PostgreSQL skills', verdict: 'met', evidence: 'Ran Kubernetes clusters in production for 3 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), batch);
+    const pg = out.requirements[0];
+    expect(pg.verdict).toBe('partly-met');
+    expect(pg.evidence).toBe('Listed in skills: PostgreSQL');
+  });
+
+  it('topicality: correct citations pass unchanged', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: '5+ years of Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), batch);
+    expect(out.requirements[0].verdict).toBe('met');
+    expect(out.requirements[0].evidence).toContain('Go');
+  });
+
+  it('oversized requirement text is capped at the inference boundary', async () => {
+    completions.push(JSON.stringify({ requirements: [] }));
+    const huge = [{ requirement: 'x'.repeat(5000), importance: 'must-have' }];
+    const out = await judgeRequirementBatch(job, mkProfile(), huge);
+    expect(out.ok).toBe(true); // did not crash or pass unbounded text — the cap is inside
+  });
+
+  it('two-letter tech tokens count as topics — Go is not dropped', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Go programming experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), [{ requirement: 'Go programming experience', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).toBe('met');
+  });
+
+  it('a voided atopic citation never re-expands into display', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Strong PostgreSQL skills', verdict: 'met', evidence: 'clusters in production', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), [{ requirement: 'Strong PostgreSQL skills', importance: 'must-have' }]);
+    const row = out.requirements[0];
+    // skills-rescue recovers the verdict — but the display evidence must be
+    // the skills-list line, NEVER the voided citation or its expansion
+    expect(row.evidence).not.toContain('Kubernetes');
+    expect(row.evidence).not.toContain('clusters');
+  });
+
+  it("'in' is not a topic — function words can't ground a citation", async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Kubernetes in production', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), [{ requirement: 'Kubernetes in production', importance: 'nice-to-have' }]);
+    // the Go line shares only 'in' with the requirement — voided, then
+    // skills-rescue recovers kubernetes correctly
+    expect(out.requirements[0].evidence).not.toContain('Go');
+  });
+
+  it("'ai' never grounds 'airflow' — prefix stemming requires length", async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'AI/ML pipeline experience', verdict: 'met', evidence: 'Ran Kubernetes clusters in production for 3 years', note: 'x' },
+    ] }));
+    const prof = mkProfile();
+    const out = await judgeRequirementBatch(job, prof, [{ requirement: 'AI/ML pipeline experience', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).not.toBe('met');
+  });
+
+  it("rest/restful no longer stem-matches — the honest false-negative is by design", async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'RESTful API experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+    ] }));
+    const prof = mkProfile();
+    prof.experience[0].highlights.push('Built REST endpoints for billing');
+    completions.length = 0;
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'RESTful API experience', verdict: 'met', evidence: 'Built REST endpoints for billing', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, prof, [{ requirement: 'RESTful API experience', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).not.toBe('met');
+  });
+
+  it("java never grounds javascript — confusables beat length", async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Java backend experience', verdict: 'met', evidence: 'Built javascript frontends for 4 years', note: 'x' },
+    ] }));
+    const prof = mkProfile();
+    prof.experience[0].highlights.push('Built javascript frontends for 4 years');
+    completions.length = 0;
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Java backend experience', verdict: 'met', evidence: 'Built javascript frontends for 4 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, prof, [{ requirement: 'Java backend experience', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).not.toBe('met');
+  });
+
+  it("restaurant never grounds REST — only inflections extend", async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'REST API experience', verdict: 'met', evidence: 'Managed restaurant operations for 5 years', note: 'x' },
+    ] }));
+    const prof = mkProfile();
+    prof.experience[0].highlights.push('Managed restaurant operations for 5 years');
+    completions.length = 0;
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'REST API experience', verdict: 'met', evidence: 'Managed restaurant operations for 5 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, prof, [{ requirement: 'REST API experience', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).not.toBe('met');
+  });
+
+  it("cplusplus version digits stem-match — C++17 is still C++", async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'C++ systems programming', verdict: 'met', evidence: 'Built cplusplus17 rendering engine', note: 'x' },
+    ] }));
+    const prof = mkProfile();
+    prof.experience[0].highlights.push('Built cplusplus17 rendering engine');
+    completions.length = 0;
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'C++ systems programming', verdict: 'met', evidence: 'Built cplusplus17 rendering engine', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, prof, [{ requirement: 'C++ systems programming', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).toBe('met');
+  });
+
+
+  it("system never grounds systemd — false-positives break the premise", async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'systemd service management', verdict: 'met', evidence: 'Managed system upgrades for 3 years', note: 'x' },
+    ] }));
+    const prof = mkProfile();
+    prof.experience[0].highlights.push('Managed system upgrades for 3 years');
+    completions.length = 0;
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'systemd service management', verdict: 'met', evidence: 'Managed system upgrades for 3 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, prof, [{ requirement: 'systemd service management', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).not.toBe('met');
+  });
+});
