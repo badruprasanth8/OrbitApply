@@ -399,3 +399,107 @@ describe('judge rows without verdicts are unjudged, never false-missing', async 
   });
 });
 
+describe('heuristic extraction — the decisive fix', async () => {
+  const { heuristicExtractRequirements, extractJobRequirements: extractLive } = await import('./deepCheck.mjs');
+  const realisticJd = `Senior Backend Engineer at TestCo
+
+About us: we are a fast-paced team building the future of payments.
+
+Requirements:
+- 5+ years of Go experience in production systems
+- Kubernetes in production
+- Strong PostgreSQL skills, including replication and tuning
+- Experience with payment systems or financial data
+- BS in Computer Science or equivalent experience
+
+Nice-to-haves:
+- Experience with gRPC services
+- Familiarity with PCI-DSS compliance
+
+What you'll do:
+- Build payment pipelines
+- Mentor junior engineers`;
+
+  it('extracts sectioned requirements with correct importance in milliseconds', () => {
+    const out = heuristicExtractRequirements(realisticJd);
+    expect(out.length).toBe(7);
+    expect(out.filter((r) => r.importance === 'must-have')).toHaveLength(5);
+    expect(out.filter((r) => r.importance === 'nice-to-have')).toHaveLength(2);
+    // responsibilities never leak into requirements
+    expect(out.some((r) => r.requirement.includes('Mentor'))).toBe(false);
+    // filler never leaks
+    expect(out.some((r) => r.requirement.includes('fast-paced'))).toBe(false);
+  });
+
+  it('the fast path serves sectioned JDs without any model call', async () => {
+    // completions empty — any model use would return malformed and fail
+    const out = await extractLive({ title: 'x', company: 'y', description: realisticJd });
+    expect(out.ok).toBe(true);
+    expect(out.extractionMethod).toBe('heuristic');
+    expect(out.requirements.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('unstructured JDs fall through to the model honestly', async () => {
+    completions.push(JSON.stringify({ requirements: [{ requirement: 'Go experience', importance: 'must-have' }] }));
+    const out = await extractLive({ title: 'x', company: 'y', description: 'We need someone great. You know who you are. Ping us.' });
+    expect(out.ok).toBe(true);
+    expect(out.extractionMethod).toBe('llm');
+  });
+
+  it('flattened scan-pipeline descriptions segment into sentences — no silent LLM fallback', () => {
+    const flat = 'Senior Backend Engineer at TestCo We are hiring. Requirements: 5+ years of Go experience in production systems. Kubernetes in production strongly preferred. Strong PostgreSQL skills including replication. Experience with payment systems or financial data. BS in Computer Science or equivalent experience.';
+    const out = heuristicExtractRequirements(flat);
+    expect(out.length).toBeGreaterThanOrEqual(3);
+    expect(out.some((r) => r.requirement.includes('Go'))).toBe(true);
+  });
+
+  it('curly-apostrophe duty sections stay excluded and Required Qualifications headers count', () => {
+    const jd = `Role at X
+
+Required Qualifications
+- 5+ years of Go experience in production systems
+- Kubernetes in production
+- Strong PostgreSQL skills with replication
+
+What you’ll do
+- Build payment pipelines for customers`;
+    const out = heuristicExtractRequirements(jd);
+    expect(out.length).toBe(3);
+    expect(out.some((r) => r.requirement.includes('Build payment pipelines'))).toBe(false);
+  });
+
+  it('short section entries like SQL and CPA license count — membership is the evidence', () => {
+    const jd = `Role at X
+
+Requirements:
+- 5+ years of Go experience in production systems
+- Kubernetes in production
+- Strong PostgreSQL skills with replication
+- SQL
+- CPA license`;
+    const out = heuristicExtractRequirements(jd);
+    expect(out.some((r) => r.requirement === 'SQL')).toBe(true);
+    expect(out.some((r) => r.requirement === 'CPA license')).toBe(true);
+  });
+
+  it('dotted abbreviations like U.S. never fragment qualifications', () => {
+    const flat = 'Role at X Requirements: 5+ years of Go experience in production systems. Experience with U.S. Federal acquisition regulations required. Strong PostgreSQL skills including replication. Kubernetes in production preferred.';
+    const out = heuristicExtractRequirements(flat);
+    expect(out.some((r) => r.requirement.includes('U.S. Federal'))).toBe(true);
+    expect(out.some((r) => r.requirement === 'U.S.' || /^U\.S\.?$/.test(r.requirement))).toBe(false);
+  });
+
+  it('markdown dividers are never requirements — even inside requirement sections', () => {
+    const jd = `Role at X
+
+Requirements:
+- 5+ years of Go experience in production systems
+- Kubernetes in production
+- Strong PostgreSQL skills with replication
+---`;
+    const out = heuristicExtractRequirements(jd);
+    expect(out.every((r) => !/^[-—–_*=#\s.]+$/.test(r.requirement))).toBe(true);
+    expect(out.length).toBe(3);
+  });
+});
+
