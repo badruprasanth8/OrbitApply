@@ -145,7 +145,35 @@ function SourceEffectiveness({ applications, overrides }: { applications: Applic
         </tbody>
       </table>
       </div>
+      <SourceInsight rows={rows} />
     </div>
+  );
+}
+
+// the table shows numbers; the insight says what they mean — but only when
+// the data can honestly support a claim. minimum cohort sizes, self-selected
+// sample framing, and never a recommendation beyond what the delta shows.
+function SourceInsight({ rows }: { rows: { source: string; total: number; interviewing: number; interviewRate: number }[] }) {
+  const insight = useMemo(() => {
+    const significant = rows.filter((r) => r.total >= 5);
+    if (significant.length < 2) return null;
+    const best = [...significant].sort((a, b) => b.interviewRate - a.interviewRate)[0];
+    const worst = [...significant].sort((a, b) => a.interviewRate - b.interviewRate)[0];
+    if (best.source === worst.source) return null;
+    const delta = best.interviewRate - worst.interviewRate;
+    if (delta < 15) return null;
+    // zero-interview worst sources are the anti-ghosting signal: applications
+    // there are going into a hole. name it honestly, with the sample caveat.
+    if (worst.interviewing === 0) {
+      return `Your ${worst.source} applications (n=${worst.total}) produced zero interviews so far, while ${best.source} converts at ${best.interviewRate}% — small self-selected sample, but the channel mix may be where your time goes to die.`;
+    }
+    return `${best.source} converts at ${best.interviewRate}% vs ${worst.source} at ${worst.interviewRate}% (n=${best.total}/${worst.total} — self-selected sample). Worth weighing when choosing where the next application goes.`;
+  }, [rows]);
+  if (!insight) return null;
+  return (
+    <p className="mt-2 text-[10.5px] leading-relaxed text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-2.5 py-1.5" data-testid="source-insight">
+      {insight}
+    </p>
   );
 }
 
