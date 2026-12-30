@@ -14,7 +14,7 @@ const SPINE_PRESENT_RE = '(?:present|current|now|today|heute|présent|actuel|pre
 // needs the trailing space ('jun 2017'); numeric form is glued ('03/2022').
 // numeric months constrained to 01-12: unconstrained, the us full-date form
 // '05/15/2020' scans a false anchor at '15/2020' — an impossible month.
-const SPINE_NUM_MONTH = '(?:0?[1-9]|1[0-2])';
+const SPINE_NUM_MONTH = '(?:1[0-2]|0?[1-9])';
 const SPINE_MONTH_PREFIX = `(?:${SPINE_MONTH_STEM}[a-zà-ü]*\\.?\\s+|${SPINE_NUM_MONTH}[\\/\\.])`;
 // year-first numeric (2021/03, 2021.03) is the standard ordering across east
 // asia — the trailing month digits glue onto the year, so allow them after it.
