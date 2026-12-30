@@ -107,6 +107,9 @@ export function OrbitAiChatTab({
   /* ---- session + history ---- */
   const sessionId = useMemo(() => crypto.randomUUID(), []);
   const [history, setHistory] = useState(() => createHistoryStack(profile));
+  // mobile-first: below md the chat and preview panes are mutually exclusive
+  // full-height surfaces behind a segmented toggle, instead of a scroll-hunt.
+  const [mobilePane, setMobilePane] = useState<'chat' | 'preview'>('chat');
   const activeRef = useRef(profileId);
   useEffect(() => {
     if (activeRef.current !== profileId) {
@@ -479,8 +482,25 @@ export function OrbitAiChatTab({
 
   return (
     <div className="h-full min-h-0 flex flex-col md:flex-row gap-4 overflow-y-auto md:overflow-visible" data-testid="orbit-ai-chat-tab">
+      {/* mobile pane toggle — phones show one surface at a time; the md:flex-row
+          layout above md is unchanged. both panes stay mounted (css-hidden) so
+          draft state, scroll positions and the preview zoom survive switching */}
+      <div className="md:hidden flex rounded-lg border border-[#E2E8F0] bg-white p-0.5 shrink-0" data-testid="mobile-pane-toggle">
+        {(['chat', 'preview'] as const).map((pane) => (
+          <button
+            key={pane}
+            onClick={() => setMobilePane(pane)}
+            data-testid={`mobile-pane-${pane}`}
+            className={`flex-1 min-h-[40px] rounded-md text-[12px] font-semibold transition-colors ${
+              mobilePane === pane ? 'bg-[#0052CC] text-white' : 'text-[#475569]'
+            }`}
+          >
+            {pane === 'chat' ? 'Chat' : 'Preview'}
+          </button>
+        ))}
+      </div>
       {/* ---- Left pane: chat (48%) ---- */}
-      <div className="w-full md:w-[48%] min-h-[50vh] md:min-h-0 min-w-0 flex flex-col rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden shrink-0 md:shrink">
+      <div className={`w-full md:w-[48%] ${mobilePane === 'chat' ? 'min-h-[50vh]' : ''} md:min-h-0 min-w-0 ${mobilePane === 'chat' ? 'flex' : 'hidden md:flex'} flex-col rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden shrink-0 md:shrink`}>
         {/* header */}
         <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 bg-white border-b border-[#E2E8F0] shrink-0">
           <span className="w-6 h-6 rounded-lg bg-[#0052CC] text-white flex items-center justify-center shrink-0">
@@ -1132,7 +1152,7 @@ export function OrbitAiChatTab({
       </div>
 
       {/* ---- Right pane: live A4 canvas — clean paper desk (52%) ---- */}
-      <div className="flex-1 min-w-0 relative" ref={rightPaneRef}>
+      <div className={`flex-1 min-w-0 relative ${mobilePane === 'preview' ? '' : 'hidden md:block'}`} ref={rightPaneRef}>
         {/* processing-only luminescent border shimmer — cobalt→indigo, strictly
             while the agent executes tools, fading out on completion */}
         <AnimatePresence>
