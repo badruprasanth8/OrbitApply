@@ -11,13 +11,22 @@ export interface SavedSearch {
   portal: string | null;
 }
 
-export type PipelineStage = 'queued' | 'applied' | 'interviewing' | 'offer';
+export type PipelineStage = 'queued' | 'applied' | 'interviewing' | 'offer' | 'rejected' | 'ghosted';
 
 export const PIPELINE_STAGES: Array<{ key: PipelineStage; label: string }> = [
   { key: 'queued', label: 'Queued / Drafted' },
   { key: 'applied', label: 'Applied' },
   { key: 'interviewing', label: 'Interviewing' },
   { key: 'offer', label: 'Offer / Closed' },
+];
+
+// terminal outcome stages — deliberately outside the forward-advance chain:
+// outcomes are recorded, not advanced into. rejection and ghosting data is
+// the raw material rejection-pattern learning (#214) will mine — capture
+// comes first, honestly labeled.
+export const OUTCOME_STAGES: Array<{ key: PipelineStage; label: string }> = [
+  { key: 'rejected', label: 'Rejected' },
+  { key: 'ghosted', label: 'Ghosted' },
 ];
 
 export interface PipelineCard {
@@ -63,11 +72,18 @@ export function loadStageOverrides(): Record<string, PipelineStage> {
   }
 }
 
-export function persistStageOverrides(map: Record<string, PipelineStage>): void {
+/**
+ * Merge-write, never blind-replace: two tabs holding pre-write snapshots must
+ * not erase each other's outcomes. Returns false when storage rejects the
+ * write — swallowing that failure reports success for data that evaporates.
+ */
+export function persistStageOverrides(map: Record<string, PipelineStage>): boolean {
   try {
-    localStorage.setItem(STAGES_KEY, JSON.stringify(map));
+    const merged = { ...loadStageOverrides(), ...map };
+    localStorage.setItem(STAGES_KEY, JSON.stringify(merged));
+    return true;
   } catch {
-    /* ignore */
+    return false;
   }
 }
 

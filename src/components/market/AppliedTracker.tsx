@@ -100,17 +100,42 @@ export function AppliedTracker({
       });
     }
 
-    return out.map((c) => ({ ...c, stage: overrides[c.id] ?? c.stage }));
+    return out.map((c) => ({ ...c, stage: overrides[c.application?.id ?? c.id] ?? c.stage }));
   }, [applications, jobs, overrides, activeProfileName]);
 
   const advance = (card: PipelineCard) => {
     const idx = stageIndex(card.stage);
     if (idx >= PIPELINE_STAGES.length - 1) return;
     const next = PIPELINE_STAGES[idx + 1].key;
-    const updated = { ...overrides, [card.id]: next };
+    const key = card.application?.id ?? card.id;
+    const updated = { ...loadStageOverrides(), [key]: next };
+    if (!persistStageOverrides(updated)) {
+      notify('Browser storage rejected the write — this move is not saved.');
+      return;
+    }
     setOverrides(updated);
-    persistStageOverrides(updated);
     notify(`${card.title} @ ${card.company} → ${PIPELINE_STAGES[idx + 1].label}`);
+  };
+
+  // outcomes are recorded, not advanced into — rejection and ghosting data
+  // is the raw material pattern learning (#214) mines. capture first.
+  const recordOutcome = (card: PipelineCard, outcome: 'rejected' | 'ghosted') => {
+    // key stability: a job-card id is scan-ephemeral — a rescan that drops the
+    // listing orphans the outcome. the application record id survives because
+    // the application itself is the durable truth the outcome belongs to.
+    const key = card.application?.id ?? card.id;
+    // merge against live storage, not the render-time snapshot — a second
+    // tab's outcomes must survive this write.
+    const updated = { ...loadStageOverrides(), [key]: outcome };
+    const persisted = persistStageOverrides(updated);
+    if (!persisted) {
+      notify('Browser storage rejected the write — this outcome is not saved. Free up storage or export your data first.');
+      return;
+    }
+    setOverrides(updated);
+    notify(outcome === 'rejected'
+      ? `Recorded — ${card.title} @ ${card.company} rejected. Outcome data is how the pattern learning layer will warn you earlier next time.`
+      : `Recorded — ${card.title} @ ${card.company} went silent. Honest data beats false hope.`);
   };
 
   return (
@@ -118,7 +143,7 @@ export function AppliedTracker({
       <AnimatePresence>{prepBrief && <InterviewPrepModal brief={prepBrief} onClose={() => setPrepBrief(null)} />}</AnimatePresence>
       <div className="grid grid-cols-1 md:grid-cols-2 min-[1400px]:grid-cols-4 gap-4">
       {PIPELINE_STAGES.map((stage) => {
-        const stageCards = cards.filter((c) => c.stage === stage.key);
+        const stageCards = cards.filter((c) => c.stage === stage.key && c.stage !== 'rejected' && c.stage !== 'ghosted');
         return (
           <div key={stage.key} className="min-w-0">
             <div className="flex items-center justify-between px-1 mb-3">
@@ -174,6 +199,24 @@ export function AppliedTracker({
                         {card.application.confirmationCode}
                       </div>
                     )}
+                    {(card.stage === 'applied' || card.stage === 'interviewing') && (
+                      <div className="mt-1.5 flex items-center gap-2">
+                        <button
+                          onClick={() => recordOutcome(card, 'rejected')}
+                          className="text-[10px] text-[#94A3B8] hover:text-[#B91C1C] font-medium"
+                          title="Record a rejection — honest outcome data is what pattern learning mines"
+                        >
+                          mark rejected
+                        </button>
+                        <button
+                          onClick={() => recordOutcome(card, 'ghosted')}
+                          className="text-[10px] text-[#94A3B8] hover:text-[#B45309] font-medium"
+                          title="Record ghosting — silence is data too"
+                        >
+                          mark ghosted
+                        </button>
+                      </div>
+                    )}
                     {card.application && profile && (
                       <button
                         data-testid={`prep-interview-${card.id}`}
@@ -194,6 +237,27 @@ export function AppliedTracker({
         );
       })}
       </div>
+      {(() => {
+        const outcomes = cards.filter((c) => c.stage === 'rejected' || c.stage === 'ghosted');
+        if (outcomes.length === 0) return null;
+        const rejected = outcomes.filter((c) => c.stage === 'rejected').length;
+        const ghosted = outcomes.length - rejected;
+        return (
+          <div className="mt-4 rounded-md bg-[#F1F3F5] px-4 py-3">
+            <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-1.5">RECORDED OUTCOMES</div>
+            <div className="text-xs text-[#475569]">
+              {rejected > 0 && <span className="text-[#B91C1C] font-medium">{rejected} rejected</span>}
+              {rejected > 0 && ghosted > 0 && ' · '}
+              {ghosted > 0 && <span className="text-[#B45309] font-medium">{ghosted} ghosted</span>}
+              {' — '}{outcomes.map((c) => c.company).filter((v, i, a) => a.indexOf(v) === i).slice(0, 5).join(', ')}
+              {outcomes.length > 5 ? '…' : ''}
+            </div>
+            <div className="text-[11px] text-[#94A3B8] mt-1">
+              honest outcome data is the raw material — as it accumulates, the analytics layer surfaces which requirement-classes correlate with rejection for your profile.
+            </div>
+          </div>
+        );
+      })()}
     </>
   );
 }
