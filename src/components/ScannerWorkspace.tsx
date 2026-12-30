@@ -157,7 +157,7 @@ export function ScannerWorkspace({
           return (now - reply) / 3_600_000 >= 72;
         });
         if (decaying.length === 0 && silent.length === 0) return;
-        const signature = decaying.map((t) => t.id).join(',') + '|' + silent.map((t) => t.id).join(',');
+        const signature = decaying.concat(silent).map((t) => `${t.id}:${t.lastInboundAt}:${t.lastReplyAt ?? ''}`).join('|');
         if (sessionStorage.getItem('resume-scan-decay-surfaced') === signature) return;
         sessionStorage.setItem('resume-scan-decay-surfaced', signature);
         const parts: string[] = [];

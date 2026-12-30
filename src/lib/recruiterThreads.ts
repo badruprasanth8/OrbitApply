@@ -58,6 +58,10 @@ export function persistThreads(local: RecruiterThread[]): boolean {
     for (const t of stored) byId.set(t.id, t);
     for (const t of local) {
       const prev = byId.get(t.id);
+      // a tombstone always wins: there is no un-delete in the product, so a
+      // newer non-deleted copy can only come from a tab that never saw the
+      // deletion — letting it win would resurrect what the user removed.
+      if (prev?.deleted) continue;
       if (!prev || String(t.updatedAt ?? '') >= String(prev.updatedAt ?? '')) {
         byId.set(t.id, t);
       }

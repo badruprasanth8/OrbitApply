@@ -16,6 +16,11 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
   const [channel, setChannel] = useState('linkedin');
   const [arrivedAt, setArrivedAt] = useState('');
   const [persistFailed, setPersistFailed] = useState(false);
+  // when the user clicks mark-replied / they-replied, we ask WHEN it happened
+  // before writing — logging time is not event time, and a backfilled reply
+  // stamped at logging time would delay silence reminders already due.
+  const [pendingAction, setPendingAction] = useState<{ id: string; kind: 'replied' | 'inbound' } | null>(null);
+  const [pendingDate, setPendingDate] = useState('');
 
   const sorted = useMemo(
     () => [...threads].filter((t) => !t.deleted).sort((a, b) =>
@@ -68,17 +73,37 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
     notify?.('Thread logged — reply within 24h while the interest is warm; the screening-reply drafter is in the AI editor');
   };
 
-  const markReplied = (t: RecruiterThread) => {
+  const eventTime = (dateStr: string): string => {
+    const parsed = dateStr ? new Date(dateStr + 'T12:00:00').getTime() : NaN;
+    // same honesty rule as thread creation: clamp future/unparseable to now
+    return Number.isFinite(parsed) && parsed <= Date.now() ? new Date(parsed).toISOString() : new Date().toISOString();
+  };
+
+  const confirmAction = () => {
+    if (!pendingAction) return;
+    const when = eventTime(pendingDate);
     const now = new Date().toISOString();
-    save(threads.map((x) => (x.id === t.id ? { ...x, lastReplyAt: now, updatedAt: now } : x)));
+    if (pendingAction.kind === 'replied') {
+      save(threads.map((x) => (x.id === pendingAction.id ? { ...x, lastReplyAt: when, updatedAt: now } : x)));
+    } else {
+      save(threads.map((x) => (x.id === pendingAction.id ? { ...x, lastInboundAt: when, lastReplyAt: null, updatedAt: now } : x)));
+      const t = threads.find((x) => x.id === pendingAction.id);
+      notify?.(`Inbound logged for ${t?.recruiterName ?? 'thread'} — reply within 24h while it is warm`);
+    }
+    setPendingAction(null);
+    setPendingDate('');
+  };
+
+  const markReplied = (t: RecruiterThread) => {
+    setPendingAction({ id: t.id, kind: 'replied' });
+    setPendingDate('');
   };
 
   const logNewInbound = (t: RecruiterThread) => {
-    // the recruiter wrote back — the exchange is alive again. the inbound
-    // clock bumps to now; the reply state resets so decay tracking resumes.
-    const now = new Date().toISOString();
-    save(threads.map((x) => (x.id === t.id ? { ...x, lastInboundAt: now, lastReplyAt: null, updatedAt: now } : x)));
-    notify?.(`Inbound logged for ${t.recruiterName} — reply within 24h while it is warm`);
+    // the recruiter wrote back — ask when, since backfilled logging must not
+    // restart a decay clock that is already running.
+    setPendingAction({ id: t.id, kind: 'inbound' });
+    setPendingDate('');
   };
 
   const removeThread = (t: RecruiterThread) => {
@@ -216,6 +241,24 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
                 <Trash2 size={12} />
               </button>
             </div>
+            {pendingAction?.id === t.id && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <input
+                  type="date"
+                  value={pendingDate}
+                  onChange={(e) => setPendingDate(e.target.value)}
+                  title={pendingAction.kind === 'replied' ? 'When did you actually reply? Blank means just now' : 'When did their message actually arrive? Blank means just now'}
+                  className="px-1.5 py-1 rounded border border-[#E2E8F0] text-[10px] bg-white"
+                />
+                <button
+                  onClick={confirmAction}
+                  className="px-2 py-1 rounded bg-[#0052CC] text-white text-[10px] font-semibold"
+                >
+                  {pendingDate ? 'save' : 'just now'}
+                </button>
+                <button onClick={() => setPendingAction(null)} className="text-[#475569] text-[10px] px-1">cancel</button>
+              </div>
+            )}
           </div>
         );
       })}
