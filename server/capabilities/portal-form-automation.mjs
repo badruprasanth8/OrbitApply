@@ -60,7 +60,23 @@ export const handlers = {
   'answer-screening-question': async ({ capability, ctx }) => {
     const rawMessage = String(ctx.services?.question ?? ctx.message ?? '');
     const questionMarks = (rawMessage.match(/\?/g) ?? []).length;
-    const imperativeRequests = (rawMessage.match(/(?:^|[.!?;]\s+|\n)\s*(?:[-*•]|\d+[.)])?\s*(?:please\s+)?(?:tell me|confirm|share|let me know|describe|explain|list|outline|specify|state|indicate)\b/gim) ?? []).length;
+    const imperativeVerbs = '(?:tell me|confirm|share|let me know|describe|explain|list|outline|specify|state|indicate)';
+const clauseInitial = (rawMessage.match(new RegExp('(?:^|[.!?;]\\s+|\\n)\\s*(?:[-*•]|\\d+[.)])?\\s*(?:please\\s+)?' + imperativeVerbs + '\\b', 'gim')) ?? []).length;
+const coordinated = (rawMessage.match(new RegExp('\\b(?:and|also)\\s+(?:please\\s+)?' + imperativeVerbs + '\\b', 'gi')) ?? []).length;
+// post-colon imperatives count only when the pre-colon segment is a bare
+// heading: 'answer these: tell me X' — the colon introduces the list. in
+// 'describe your approach: explain how' the pre-colon clause carries its own
+// request imperative, so the post-colon verb is content, not a new request.
+const postColon = (rawMessage.match(/:[^\n:]*/g) ?? []).reduce((n, seg) => {
+  const [head, tail] = [seg.slice(0, 0), seg.slice(1)];
+  void head;
+  const before = rawMessage.slice(0, rawMessage.indexOf(seg));
+  const lineHead = before.slice(before.lastIndexOf('\n') + 1);
+  const headHasRequest = new RegExp(imperativeVerbs, 'i').test(lineHead);
+  const tailHas = new RegExp('^\\s*(?:please\\s+)?' + imperativeVerbs + '\\b', 'i').test(tail);
+  return n + (!headHasRequest && tailHas ? 1 : 0);
+}, 0);
+const imperativeRequests = clauseInitial + coordinated + postColon;
 const threadlike = questionMarks >= 2 || imperativeRequests >= 2 || /(?:recruiter|hiring manager|hr)(?:\s+\w+){0,2}\s+(?:reached out|asked|emailed|messaged|contacted|sent)|reached out to me/i.test(rawMessage);
     if (threadlike) {
       return capabilityText(capability, 'This looks like a recruiter thread with multiple questions — not a single portal field. Ask to answer the recruiter\'s screening questions instead: each answer drafts grounded in your verified profile facts, with honest gaps flagged.', { data: { action: 'redirect-conversational-screening' } });
