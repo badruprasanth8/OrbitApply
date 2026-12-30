@@ -175,18 +175,30 @@ export function ScannerWorkspace({
           const days = (now - at) / 86_400_000;
           return days >= 7 && days < 30;
         });
-        const signature = decaying.concat(silent).map((t) => `${t.id}:${t.lastInboundAt}:${t.lastReplyAt ?? ''}`).join('|') + '#' + agingNow.map((a) => a.id).join(',');
-        if (sessionStorage.getItem('resume-scan-decay-surfaced') === signature) return;
-        sessionStorage.setItem('resume-scan-decay-surfaced', signature);
+        // per-part signatures: thread state is readable synchronously on
+        // first render, but applications restore asynchronously — an empty
+        // first-render list must neither suppress nor overwrite the aging
+        // signature, or every refresh re-nags for the same applications.
+        // each part writes only when its inputs are actually known.
+        const threadSig = decaying.concat(silent).map((t) => `${t.id}:${t.lastInboundAt}:${t.lastReplyAt ?? ''}`).join('|');
+        const appsLoaded = (applicationsRef.current ?? []).length > 0;
+        const agingSig = agingNow.map((a) => a.id).join(',');
+        const threadKey = 'resume-scan-decay-surfaced';
+        const agingKey = 'resume-scan-aging-surfaced';
+        const threadsSeen = sessionStorage.getItem(threadKey) === threadSig;
+        const agingSeen = appsLoaded && sessionStorage.getItem(agingKey) === agingSig;
+        if (threadsSeen && agingSeen) return;
+        sessionStorage.setItem(threadKey, threadSig);
+        if (appsLoaded) sessionStorage.setItem(agingKey, agingSig);
         const parts: string[] = [];
-        if (decaying.length > 0) {
+        if (!threadsSeen && decaying.length > 0) {
           const names = decaying.slice(0, 2).map((t) => {
             const h = Math.floor((now - Date.parse(t.lastInboundAt)) / 3_600_000);
             return `${t.recruiterName}${t.company ? ` (${t.company})` : ''} ${h >= 24 ? `${Math.floor(h / 24)}d` : `${h}h`} unanswered`;
           }).join(', ');
           parts.push(`${decaying.length} recruiter thread${decaying.length === 1 ? '' : 's'} unanswered 24h+ — ${names}. Reply rates collapse as threads age; the screening-reply drafter is in the AI editor.`);
         }
-        if (silent.length > 0) {
+        if (!threadsSeen && silent.length > 0) {
           const names = silent.slice(0, 2).map((t) => {
             const d = Math.floor((now - Date.parse(t.lastReplyAt)) / 86_400_000);
             return `${t.recruiterName}${t.company ? ` (${t.company})` : ''} silent ${d}d`;
@@ -199,7 +211,7 @@ export function ScannerWorkspace({
         // outcomes recorded as rejected/ghosted close the loop and silence
         // the nudge — surfacing them again would be noise.
         const aging = agingNow;
-        if (aging.length > 0) {
+        if (appsLoaded && !agingSeen && aging.length > 0) {
           const names = aging.slice(0, 2).map((a) => {
             const d = Math.floor((now - Date.parse(a.appliedAt)) / 86_400_000);
             return `${a.company} ${d}d`;
