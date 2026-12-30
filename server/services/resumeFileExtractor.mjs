@@ -8,8 +8,10 @@
  *   PDF    vector text via pdfjs-dist legacy build (same lib as the client)
  *   DOCX   ZIP container scan of word/document.xml (deflate-raw via zlib)
  *   IMAGE  png/jpg/webp via tesseract.js OCR — fully local, nothing uploaded
- *   RASTER PDF  zero text layer → honest needsOcr signal, never a silent
- *               empty profile (the user is told exactly what happened)
+ *   RASTER PDF  zero text layer → pages rasterized locally via mupdf wasm
+ *               (no native deps) and OCRed — a scanned resume just works.
+ *               If rasterization itself fails the honest needsOcr signal
+ *               still surfaces, never a silent empty profile.
  *
  * Security posture: magic-byte type verification (a renamed .exe is not a
  * PDF no matter its extension), size guards, control-character stripping,
@@ -268,6 +270,35 @@ function extractDocxText(bytes) {
   return { ok: false, error: 'not a valid Word document — word/document.xml missing', code: 'corrupt' };
 }
 
+/* ---------------- raster PDF rasterization (mupdf wasm — no native deps) ---------------- */
+// pdfjs+canvas segfaults in node (verified with both node-canvas and
+// @napi-rs/canvas — the crash is in the native font/raster path, not the
+// wrapper). mupdf's official wasm build renders pages with zero native code.
+const RASTER_MAX_PAGES = 5;  // resumes rarely exceed this; bounds OCR cost
+const RASTER_SCALE = 2;      // ~144dpi — enough for tesseract accuracy
+
+export async function rasterizePdfPages(bytes, maxPages = RASTER_MAX_PAGES) {
+  const mupdf = await import('mupdf');
+  const doc = mupdf.Document.openDocument(Buffer.from(bytes), 'application/pdf');
+  try {
+    const count = Math.min(doc.countPages(), maxPages);
+    const pages = [];
+    for (let i = 0; i < count; i++) {
+      const page = doc.loadPage(i);
+      const pixmap = page.toPixmap(
+        [RASTER_SCALE, 0, 0, RASTER_SCALE, 0, 0],
+        mupdf.ColorSpace.DeviceRGB,
+        false,
+        true,
+      );
+      pages.push(Buffer.from(pixmap.asPNG()));
+    }
+    return { ok: true, pages, totalPages: doc.countPages(), rasterizedPages: count };
+  } finally {
+    void doc.destroy();
+  }
+}
+
 /* ---------------- image OCR (tesseract.js — fully local) ---------------- */
 const OCR_INIT_TIMEOUT_MS = 30000;
 let ocrWorker = null;
@@ -422,6 +453,60 @@ async function ocrImage(bytes) {
 }
 
 /**
+ * OCR a raster/scanned PDF: rasterize pages locally, OCR each, concatenate.
+ * Falls back to the honest needsOcr signal when rasterization itself fails —
+ * the user is never silently empty either way.
+ */
+async function ocrRasterPdf(bytes) {
+  let raster;
+  try {
+    raster = await rasterizePdfPages(bytes);
+  } catch (err) {
+    return {
+      ok: false,
+      needsOcr: true,
+      code: 'no-text-layer',
+      error: 'no selectable text found — this looks like a scanned image, and automatic page rasterization failed (' + String(err?.message ?? err).slice(0, 80) + '). Upload a screenshot/photo of each page and OCR will read it.',
+    };
+  }
+  if (!raster.ok || !raster.pages.length) {
+    return { ok: false, needsOcr: true, code: 'no-text-layer', error: 'no selectable text found and no pages could be rasterized — upload a screenshot/photo of each page instead.' };
+  }
+  try {
+    const { createWorker } = await import('tesseract.js');
+    if (!ocrWorker) {
+      ocrWorker = await createOcrWorkerWithTimeout(() => createWorker('eng', 1, { cacheMethod: 'write', errorHandler: () => {} }));
+    }
+    const pageTexts = [];
+    const confidences = [];
+    for (const png of raster.pages) {
+      const { text, confidence } = await recognizeImageText(ocrWorker, png);
+      if (text) pageTexts.push(text);
+      if (confidence) confidences.push(confidence);
+    }
+    const combined = pageTexts.join('\n\n').trim();
+    const avgConfidence = confidences.length ? confidences.reduce((a, b) => a + b, 0) / confidences.length : 0;
+    const quality = assessOcrQuality(combined, avgConfidence);
+    if (!quality.ok) return quality;
+    const warnings = [...(quality.warnings ?? [])];
+    if (raster.totalPages > raster.rasterizedPages) {
+      warnings.push({
+        code: 'ocr-pages-capped',
+        message: `only the first ${raster.rasterizedPages} of ${raster.totalPages} pages were OCRed — split the file or upload photos of the remaining pages if they carry content`,
+      });
+    }
+    warnings.push({
+      code: 'ocr-from-scan',
+      message: 'this PDF had no text layer — content was read by OCR from page images; review extracted fields carefully',
+    });
+    return { ok: true, text: combined, engine: 'tesseract-ocr-mupdf', ocrConfidence: quality.ocrConfidence, warnings };
+  } catch (err) {
+    const detail = String(err?.message ?? err);
+    return { ok: false, error: 'scanned-PDF OCR failed: ' + detail.slice(0, 140), code: 'ocr-failed' };
+  }
+}
+
+/**
  * Extract honest text from resume file bytes.
  * Returns { ok, text?, error?, code?, needsOcr?, injectionMarkers?, type }.
  * Never throws — adversarial input is the entire point.
@@ -444,7 +529,11 @@ export async function extractTextFromFile({ fileName, bytes }) {
 
     let result;
     switch (sniff.type) {
-      case 'pdf': result = await extractPdfText(bytes); break;
+      case 'pdf': {
+        result = await extractPdfText(bytes);
+        if (!result.ok && result.needsOcr) result = await ocrRasterPdf(bytes);
+        break;
+      }
       case 'docx': result = extractDocxText(bytes); break;
       case 'text': {
         const text = Buffer.from(bytes).toString('utf8');
