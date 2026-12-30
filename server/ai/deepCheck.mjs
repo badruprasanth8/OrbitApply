@@ -28,7 +28,7 @@ function resumeCorpus(profile) {
     profile.education ?? '',
     ...(profile.extraSections ?? []).flatMap((s) => (s.items ?? []).flatMap((it) => [it.heading, it.subheading, it.description].filter(Boolean))),
   ];
-  return { raw: parts.filter(Boolean).join('\n'), normalized: normalize(parts.join(' ')) };
+  return { raw: parts.filter(Boolean).join('\n'), normalized: normalize(parts.join(' ')), lines: parts.filter(Boolean) };
 }
 
 /** quote verification: the evidence line must exist in the resume corpus.
@@ -83,7 +83,7 @@ const CACHE_MAX = 200;
 // the verdict set is also a function of the enforcement logic itself: cached
 // entries computed before an enforcement fix would otherwise keep serving the
 // old flawed verdicts forever. bump when grounding/rescue/coherence change.
-const LOGIC_VERSION = '2';
+const LOGIC_VERSION = '3';
 
 // publisher-controlled text reaches the model — lines that address the
 // model rather than describe the job are stripped before inference (#198).
@@ -131,7 +131,7 @@ export async function deepCheckJob(job, profile, { timeoutMs = 180000 } = {}) {
   const system = `You compare a resume against a job description. Output ONLY valid json, no commentary.
 The json shape is exactly like this example:
 ${EXEMPLAR}
-Rules: verdict is one of met, partly-met, missing. importance is one of must-have, nice-to-have. For each requirement: FIRST find the single resume line that best matches it and copy that line verbatim into evidence — the line must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Extract 4 to 10 requirements from the actual job description, most important first. Do not copy the example requirements — analyze the real inputs.`;
+Rules: verdict is one of met, partly-met, missing. importance is one of must-have, nice-to-have. For each requirement: FIRST find the single resume line that best matches it and copy a short distinctive phrase of 4 to 8 consecutive words from that line verbatim into evidence — the phrase must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Keep each note under 12 words. Extract 4 to 8 requirements from the actual job description, most important first. Do not copy the example requirements — analyze the real inputs.`;
   const resumeText = corpus.raw.slice(0, 3500);
   const inputTruncated = corpus.raw.length > 3500 || `${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`.length > 3500;
   const user = `JOB DESCRIPTION:\n${jdText}\n\nRESUME TEXT:\n${resumeText}`;
@@ -140,7 +140,7 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
       { role: 'system', content: system },
       { role: 'user', content: user },
     ],
-    { jsonMode: true, maxTokens: 1100, timeoutMs, temperature: 0.1 },
+    { jsonMode: true, maxTokens: 800, timeoutMs, temperature: 0.1 },
   );
   if (!out?.ok) {
     return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
@@ -172,6 +172,14 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     const grounded = evidence.length >= 8 ? quoteIsGrounded(evidence, corpus.normalized) : false;
     let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
     let finalEvidence = grounded ? evidence : '';
+    if (grounded) {
+      // the model is instructed to anchor short; expand the anchor to its
+      // full source line for display. matching runs on the raw corpus lines
+      // so the expansion shows the user's own formatting.
+      const anchorNorm = normalize(evidence);
+      const line = corpus.lines?.find((l) => corpusHasVerbatim(normalize(l), anchorNorm));
+      if (line && normalize(line) !== anchorNorm) finalEvidence = line.trim();
+    }
     let evidenceKind = 'quote';
     // coherence under enforcement: when the verdict flips to missing, the
     // model's note — written to justify the original verdict — becomes a
