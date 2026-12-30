@@ -190,6 +190,7 @@ export function createApp() {
   // box banned and breaks scan for everyone. 10/min is generous for honest
   // use (a scan takes seconds and users scan a handful of times per session).
   app.use('/api/jobs/scan', rateLimit('jobs-scan', 10, 60_000));
+  app.use('/api/jobs/deep-check', rateLimit('jobs-deep-check', 10, 60_000));
   registerHiringRoutes(app);
 
   // Workflow resume/apply lanes touch durable journal rows written by older
