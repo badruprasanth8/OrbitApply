@@ -10,6 +10,7 @@ type RequirementVerdict = {
   importance: 'must-have' | 'nice-to-have';
   verdict: 'met' | 'partly-met' | 'missing';
   evidence: string;
+  evidenceKind?: 'quote' | 'skills-list';
   note: string;
 };
 
@@ -128,7 +129,7 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
                     {r.requirement}
                     {r.importance === 'must-have' && <span className="ml-1.5 text-[9px] font-mono text-rose-500 align-middle">MUST</span>}
                   </div>
-                  {r.evidence && (r.evidence.startsWith('Listed in skills:') ? (
+                  {r.evidence && (r.evidenceKind === 'skills-list' ? (
                     // skills-rescue evidence is derived, not a resume quote —
                     // rendering it in quote styling would imply verbatim text
                     // the resume doesn't contain. the honesty layer extends to
