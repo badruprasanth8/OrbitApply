@@ -22,17 +22,37 @@ function resumeCorpus(profile) {
 /** quote verification: the evidence line must exist in the resume corpus.
  * exact-substring on normalized text; a generous containment threshold for
  * minor whitespace/punctuation drift — but a fabricated line never passes. */
+function longestCommonSubstringLen(a, b) {
+  // row-based LCS length, memory-bounded — inputs are short (one resume line
+  // vs the corpus), but cap the corpus scan window to keep this O(n*m) cost
+  // predictable on large resumes.
+  if (!a.length || !b.length) return 0;
+  let prev = new Array(a.length + 1).fill(0);
+  let best = 0;
+  for (let i = 1; i <= b.length; i++) {
+    const curr = new Array(a.length + 1).fill(0);
+    for (let j = 1; j <= a.length; j++) {
+      if (b[i - 1] === a[j - 1]) {
+        curr[j] = prev[j - 1] + 1;
+        if (curr[j] > best) best = curr[j];
+      }
+    }
+    prev = curr;
+  }
+  return best;
+}
+
 function quoteIsGrounded(quote, corpusNormalized) {
   const q = normalize(quote);
   if (q.length < 8) return false;
   if (corpusNormalized.includes(q)) return true;
-  // token-containment fallback: 90% of the quote's tokens in order-free
-  // presence still counts as grounded — small models paraphrase punctuation
-  // more often than they invent content.
-  const tokens = q.split(' ').filter((t) => t.length > 2);
-  if (!tokens.length) return false;
-  const hits = tokens.filter((t) => corpusNormalized.includes(t)).length;
-  return hits / tokens.length >= 0.9;
+  // contiguity, not token presence: unordered token containment accepted
+  // negation-flipped fabrications ("with Kubernetes" vs a resume saying
+  // "without Kubernetes" — one token differs). the longest contiguous run
+  // the quote shares with the corpus must cover most of the quote, which
+  // punctuation drift survives and inserted/dropped words do not.
+  const lcs = longestCommonSubstringLen(q, corpusNormalized);
+  return lcs / q.length >= 0.85;
 }
 
 // few-shot exemplar, not schema-with-enums: small models copy enum strings
@@ -126,3 +146,5 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     counts: { met, partly, missing: requirements.length - met - partly, mustMissing, total: requirements.length },
   };
 }
+
+export { quoteIsGrounded, normalize as normalizeForCheck };
