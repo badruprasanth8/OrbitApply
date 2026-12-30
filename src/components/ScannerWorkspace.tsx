@@ -196,7 +196,7 @@ export function ScannerWorkspace({
             const h = Math.floor((now - Date.parse(t.lastInboundAt)) / 3_600_000);
             return `${t.recruiterName}${t.company ? ` (${t.company})` : ''} ${h >= 24 ? `${Math.floor(h / 24)}d` : `${h}h`} unanswered`;
           }).join(', ');
-          parts.push(`${decaying.length} recruiter thread${decaying.length === 1 ? '' : 's'} unanswered 24h+ — ${names}. Reply rates collapse as threads age; in the AI editor, paste the recruiter's message and ask to answer the screening questions.`);
+          parts.push(`${decaying.length} recruiter thread${decaying.length === 1 ? '' : 's'} unanswered 24h+ — ${names}. Reply rates collapse as threads age; in the AI editor, paste the recruiter's message and ask to answer the recruiter's screening questions.`);
         }
         if (!threadsSeen && silent.length > 0) {
           const names = silent.slice(0, 2).map((t) => {
