@@ -27,7 +27,11 @@ export const segmentExperienceSpine = (text) => {
   // two lines. roles in compact resumes sit 2 lines apart, so the threshold
   // must be exactly 1: anything further is a distinct role, not a wrap.
   const deduped = anchors.filter((a, idx) => idx === 0 || a - anchors[idx - 1] > 1);
-  if (deduped.length < 2) return [];
+  // a single anchor is a valid spine: thin resumes with one job produce exactly
+  // one, and when the model omits the experience key entirely (#154) that one
+  // segment is the deterministic evidence the role existed. callers that need
+  // count corroboration (noise-row dropping) test >= 2 explicitly.
+  if (deduped.length < 1) return [];
   return deduped.map((lineIndex, idx) => ({
     lineIndex,
     endLine: idx + 1 < deduped.length ? deduped[idx + 1] : lines.length,
@@ -140,7 +144,7 @@ export const reconcileExperienceSpine = (profile, text) => {
     });
     if (cleaned.length !== llmExpPre.length) llmExp = cleaned;
   }
-  if (segments.length < 2 || segments.length <= llmExp.length) {
+  if (segments.length === 0 || segments.length <= llmExp.length) {
     return { experience: llmExp, rescued: false };
   }
   const lines = String(text).split(/\r?\n/);

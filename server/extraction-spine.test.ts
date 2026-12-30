@@ -79,6 +79,30 @@ MIT
     expect(roles).toContain('HR Generalist');
   });
 
+it('thin single-role resumes rescue from one spine anchor when the model omits experience (#154)', () => {
+  // exact corpus failure: qwen-class models omit the experience key entirely
+  // on sparse input — schema-compliance failure, nothing to reconcile. one
+  // date anchor is enough deterministic evidence to rebuild the role.
+  const thin = [
+    'John Smith',
+    'john@test.com',
+    'EXPERIENCE',
+    'HR Generalist — Dell Technologies',
+    'Jan 2022 - Present',
+    '- Benefits administration',
+  ].join('\n');
+  expect(segmentExperienceSpine(thin).length).toBe(1);
+  const out = reconcileExperienceSpine({}, thin);
+  expect(out.rescued).toBe(true);
+  expect(out.experience.length).toBe(1);
+  expect(out.experience[0].role).toBe('HR Generalist');
+  expect(out.experience[0].company).toBe('Dell Technologies');
+  // correct model output is never overwritten by the single-anchor rescue
+  const good = { experience: [{ role: 'HR Generalist', company: 'Dell Technologies', duration: 'Jan 2022 - Present', highlights: [] }] };
+  const untouched = reconcileExperienceSpine(good, thin);
+  expect(untouched.experience).toBe(good.experience);
+});
+
 it('section headers never become roles — production regression dec-30', () => {
   // production v1.1.28: 'EXPERIENCE' directly above the role line was picked
   // as the role; the real role line demoted into the company field.
