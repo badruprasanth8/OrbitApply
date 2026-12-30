@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import type { ApplicationRecord, JobListing, MarketInsights, ResumeProfile } from '../types';
 import { generateTailoredCoverNote } from '../wasm/engine';
+import { DeepCheckPanel } from './DeepCheckPanel';
 import { formatRelativeDate, formatSalaryRange, normalizeCurrency } from '../lib/format';
 import { analyzeJobSignals, LOW_FIT_THRESHOLD } from '../lib/jobSignals';
 import { RotatingChevron } from './ProcessIcon';
@@ -282,6 +283,9 @@ export function ResultsStage({
           placeholder="Cover note will be generated when applying…"
           onChange={(e) => onUpdateJob({ ...job, tailoredCoverNote: e.target.value })}
         />
+      </div>
+      <div className="lg:col-span-2">
+        <DeepCheckPanel job={job} profile={profile} />
       </div>
     </div>
   );

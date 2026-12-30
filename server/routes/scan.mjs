@@ -5,6 +5,7 @@ import { rankJobsForUser } from '../jobs/ranking.mjs';
 import { scanRemotive, scanAdzuna, scanArbeitnow, scanJobicy, scanRemoteOk } from '../jobs/adapters.mjs';
 import { normalizeJob, convertSalary, extractSkills, detectSalaryCurrency, formatSalary } from '../jobs/normalize.mjs';
 import { loadState, saveState } from '../state/workspace.mjs';
+import { deepCheckJob } from '../ai/deepCheck.mjs';
 
 export function registerScanRoutes(app) {
 app.post('/api/jobs/scan', async (req, res) => {
@@ -117,6 +118,47 @@ app.post('/api/jobs/scan', async (req, res) => {
     console.error('[api] jobs/scan failed:', err instanceof Error ? err.stack ?? err.message : err);
     if (!res.headersSent) {
       res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'scan failed' });
+    }
+  }
+});
+
+// deep-check: per-requirement verdicts for one job — the free counter to
+// pay-per-check scanners. one focused inference, then code enforces that
+// every evidence quote really exists in the resume: no line, no claim.
+app.post('/api/jobs/deep-check', async (req, res) => {
+  try {
+    const body = req.body ?? {};
+    if (typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'request must be a json object' });
+    }
+    const job = body.job;
+    if (!job || typeof job !== 'object' || typeof job.title !== 'string' || !job.title.trim()) {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'job.title is required' });
+    }
+    const profile = body.profile;
+    if (!profile || typeof profile !== 'object') {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'profile object is required' });
+    }
+    const hasContent = (profile.experience ?? []).length > 0 || (profile.summary ?? '').trim().length > 0;
+    if (!hasContent) {
+      return res.status(400).json({ ok: false, code: 'invalid', error: 'profile has no content to check — extract or write your resume first' });
+    }
+    const result = await deepCheckJob(job, profile);
+    if (!result.ok) {
+      return res.status(502).json({ ok: false, error: result.error });
+    }
+    try {
+      const { logActivityEvent } = await import('../services/activityEvents.mjs');
+      logActivityEvent('deep_check_completed', {
+        detail: `${result.counts.met}/${result.counts.total} requirements met — ${job.title}${job.company ? ` at ${job.company}` : ''}`,
+        throttleMs: 30_000,
+      });
+    } catch { /* activity logging must never break the check */ }
+    res.json(result);
+  } catch (err) {
+    console.error('[api] jobs/deep-check failed:', err instanceof Error ? err.stack ?? err.message : err);
+    if (!res.headersSent) {
+      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'deep check failed' });
     }
   }
 });

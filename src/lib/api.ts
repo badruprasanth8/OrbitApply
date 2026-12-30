@@ -212,7 +212,7 @@ export async function putScanJobs(jobs: JobListing[]): Promise<void> {
   try {
     const trimmed = jobs.slice(0, 120).map((j) => ({
       ...j,
-      description: typeof j.description === 'string' ? j.description.slice(0, 1500) : j.description,
+      description: typeof j.description === 'string' ? j.description.slice(0, 6000) : j.description,
     }));
     await req('/api/state', { method: 'PUT', body: JSON.stringify({ scanJobs: trimmed }) });
   } catch { /* mirror failure is non-fatal */ }

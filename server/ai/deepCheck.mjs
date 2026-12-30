@@ -1,0 +1,138 @@
+// deep-check — per-requirement verdicts for one job against one profile.
+// the free counter to pay-per-check scanners: one focused inference produces
+// met/partly/missing verdicts with resume-line evidence quotes, then code —
+// not the model — enforces that every quoted line really is in the resume.
+// a quote that is not there converts the verdict to missing: no line, no claim.
+
+import { chatCompletion } from './llmClient.mjs';
+
+const normalize = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+
+function resumeCorpus(profile) {
+  const parts = [
+    profile.summary ?? '',
+    ...(profile.experience ?? []).flatMap((e) => [e.role, e.company, ...(e.highlights ?? [])]),
+    ...(profile.skills ?? []),
+    profile.education ?? '',
+    ...(profile.extraSections ?? []).flatMap((s) => (s.items ?? []).flatMap((it) => [it.heading, it.subheading, it.description].filter(Boolean))),
+  ];
+  return { raw: parts.filter(Boolean).join('\n'), normalized: normalize(parts.join(' ')) };
+}
+
+/** quote verification: the evidence line must exist in the resume corpus.
+ * exact-substring on normalized text; a generous containment threshold for
+ * minor whitespace/punctuation drift — but a fabricated line never passes. */
+/** quote verification: the evidence line must exist in the resume corpus.
+ * exact contiguous substring after normalization — nothing looser.
+ *
+ * normalization already absorbs case, punctuation and whitespace drift, so
+ * any remaining mismatch is a word-level difference: a model that inserts,
+ * drops or swaps a word has not quoted the resume. looser rules were tried
+ * and each failed open in review: unordered token containment passed
+ * negation flips ("with" vs "without kubernetes"); 85% lcs coverage passed
+ * quotes with an invented skill appended to a real line. in an honesty
+ * layer the only correct failure direction is closed — a true positive
+ * demoted to missing costs little, an invented line backing "met" costs
+ * the product's premise. exact matching is also the fast path: native
+ * includes() instead of a synchronous o(n*m) scan that blocked the event
+ * loop on large resumes.
+ */
+function quoteIsGrounded(quote, corpusNormalized) {
+  const q = normalize(quote);
+  if (q.length < 8) return false;
+  return corpusNormalized.includes(q);
+}
+
+// few-shot exemplar, not schema-with-enums: small models copy enum strings
+// like "met|partly-met|missing" verbatim as values (verified on qwen2.5:0.5b).
+// a filled example anchors the shape far better at small parameter counts.
+// field order matters: evidence BEFORE verdict. small models condition on
+// their own output — forcing the quote first makes the verdict a judgment
+// about that quote instead of a free-floating guess.
+const EXEMPLAR = `{"requirements":[{"requirement":"5+ years of Go experience","importance":"must-have","evidence":"Built payment pipeline in Go for 6 years","verdict":"met","note":"resume shows 6 years in Go"},{"requirement":"Kubernetes in production","importance":"nice-to-have","evidence":"","verdict":"missing","note":"resume does not mention kubernetes"}],"overallFit":"strong match on core requirements"}`;
+
+export async function deepCheckJob(job, profile, { timeoutMs = 90000 } = {}) {
+  const corpus = resumeCorpus(profile);
+  const jdText = `${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`.slice(0, 6000);
+  const system = `You compare a resume against a job description. Output ONLY valid json, no commentary.
+The json shape is exactly like this example:
+${EXEMPLAR}
+Rules: verdict is one of met, partly-met, missing. importance is one of must-have, nice-to-have. For each requirement: FIRST find the single resume line that best matches it and copy that line verbatim into evidence — the line must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Extract 4 to 10 requirements from the actual job description, most important first. Do not copy the example requirements — analyze the real inputs.`;
+  const user = `JOB DESCRIPTION:\n${jdText}\n\nRESUME TEXT:\n${corpus.raw.slice(0, 6000)}`;
+  const out = await chatCompletion(
+    [
+      { role: 'system', content: system },
+      { role: 'user', content: user },
+    ],
+    { jsonMode: true, maxTokens: 1800, timeoutMs, temperature: 0.1 },
+  );
+  if (!out?.ok) {
+    return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
+  }
+  let parsed;
+  try {
+    // small models drift shape in three observed ways: markdown fences, a bare
+    // array instead of the object, trailing prose after the json. normalize all.
+    let raw = typeof out.content === 'string' ? out.content : '';
+    raw = raw.replace(/```(?:json)?/g, '');
+    const objStart = raw.indexOf('{');
+    const arrStart = raw.indexOf('[');
+    const start = objStart >= 0 && (arrStart < 0 || objStart < arrStart) ? objStart : arrStart;
+    if (start < 0) return { ok: false, error: 'model returned no json', requirements: [] };
+    raw = raw.slice(start);
+    // trim trailing prose after the final closing bracket of the payload
+    const lastClose = Math.max(raw.lastIndexOf('}'), raw.lastIndexOf(']'));
+    parsed = JSON.parse(raw.slice(0, lastClose + 1));
+  } catch {
+    return { ok: false, error: 'model returned malformed json', requirements: [] };
+  }
+  const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
+  const skillsList = (profile.skills ?? []).map((s) => String(s)).filter(Boolean);
+  const requirements = rawReqs.slice(0, 12).map((r) => {
+    const evidence = typeof r.evidence === 'string' ? r.evidence.trim() : '';
+    let verdict = ['met', 'partly-met', 'missing'].includes(r.verdict) ? r.verdict : 'missing';
+    // enforcement layer: unverifiable evidence is no evidence. the model's
+    // verdict is a claim; the quote either exists or the requirement is missing.
+    const grounded = evidence.length >= 8 ? quoteIsGrounded(evidence, corpus.normalized) : false;
+    if (verdict !== 'missing' && !grounded) verdict = 'missing';
+    // deterministic rescue: small models miss skills that are literally listed.
+    // if the requirement names a skill the user has in their skills list, the
+    // verdict is at least partly-met — the list is verbatim user data, no model
+    // judgment needed. mirrors the scan scorer's deterministic philosophy.
+    let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
+    let finalEvidence = grounded ? evidence : '';
+    if (verdict === 'missing') {
+      const reqNorm = normalize(r.requirement ?? '');
+      const hit = skillsList.find((skill) => {
+        const sk = normalize(skill);
+        return sk.length > 2 && reqNorm.includes(sk);
+      });
+      if (hit) {
+        verdict = 'partly-met';
+        finalEvidence = `Listed in skills: ${hit}`;
+        // the model's note was written for a missing verdict — it contradicts
+        // the rescue evidence ("resume does not mention kubernetes" beside a
+        // skills-list citation). replace, don't append.
+        note = `${hit} appears in your skills list but not in experience bullets — consider evidencing it.`;
+      }
+    }
+    return {
+      requirement: String(r.requirement ?? '').slice(0, 200),
+      importance: r.importance === 'must-have' ? 'must-have' : 'nice-to-have',
+      verdict,
+      evidence: finalEvidence,
+      note,
+    };
+  });
+  const met = requirements.filter((r) => r.verdict === 'met').length;
+  const partly = requirements.filter((r) => r.verdict === 'partly-met').length;
+  const mustMissing = requirements.filter((r) => r.importance === 'must-have' && r.verdict === 'missing').length;
+  return {
+    ok: true,
+    requirements,
+    summary: typeof parsed.overallFit === 'string' ? parsed.overallFit.slice(0, 300) : '',
+    counts: { met, partly, missing: requirements.length - met - partly, mustMissing, total: requirements.length },
+  };
+}
+
+export { quoteIsGrounded, normalize as normalizeForCheck };
