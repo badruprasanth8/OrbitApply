@@ -480,7 +480,10 @@ export function ScannerWorkspace({
     const cleaned = raw
       .toLowerCase()
       .replace(/\((?:hybrid|onsite|on-site|remote)\)/gi, ' ')
-      .replace(/[\s\u2013\u2014-]+(?:hybrid|onsite|on-site)\b/gi, ' ');
+      .replace(/[\s\u2013\u2014-]+(?:hybrid|onsite|on-site)\b/gi, ' ')
+      // collapse repeats: ',  or' would let the conjunction lookbehind start
+      // matching at the second space and misread Oregon as a separator.
+      .replace(/\s+/g, ' ');
     return cleaned
       .split(/\s*[\/|]\s*|(?<!,)\s+or\s+|\s*&\s*/)
       .map((s) => s.trim())
@@ -579,8 +582,11 @@ export function ScannerWorkspace({
       // NO 'noopener' in the feature string: per spec window.open returns null
       // when noopener is passed — the null check below would read every
       // successful open as a blocked popup and the application would never
-      // track. modern browsers already imply noopener for target=_blank.
+      // track. instead the opener is cut imperatively on the line below:
+      // same-event-loop, so the posting page never gets a window in which
+      // it could redirect this tab (reverse tabnabbing).
       const opened = window.open(job.url, '_blank');
+      if (opened) opened.opener = null;
       if (!opened) {
         notify('The browser blocked the posting tab — allow popups for this site, or open the link from the job details');
         return;
