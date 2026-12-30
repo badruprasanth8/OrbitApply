@@ -3,26 +3,33 @@
 // fragments ("PDF-.", "%����") instead of content. This module uses pdfjs-dist
 // for PDFs and a ZIP/XML scan for DOCX.
 
-import * as pdfjs from 'pdfjs-dist';
-
-let workerConfigured = false;
-function ensureWorker() {
-  if (workerConfigured) return;
-  workerConfigured = true;
-  try {
-    // rspack/vite asset-module pattern — resolves to a served URL at build time
-    pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-      'pdfjs-dist/build/pdf.worker.min.mjs',
-      import.meta.url
-    ).toString();
-  } catch {
-    // pdfjs falls back to a main-thread fake worker — extraction still works
+// lazy-loaded: pdfjs-dist is 542 KB raw / 155 KB gzipped and only needed the
+// moment a user actually uploads a PDF — a static import puts it on the
+// critical path of every page load (#162). the dynamic import splits it into
+// an async chunk fetched on first use.
+type PdfjsModule = typeof import('pdfjs-dist');
+let pdfjsPromise: Promise<PdfjsModule> | null = null;
+function loadPdfjs(): Promise<PdfjsModule> {
+  if (!pdfjsPromise) {
+    pdfjsPromise = import('pdfjs-dist').then((mod) => {
+      try {
+        // rspack/vite asset-module pattern — resolves to a served URL at build time
+        mod.GlobalWorkerOptions.workerSrc = new URL(
+          'pdfjs-dist/build/pdf.worker.min.mjs',
+          import.meta.url
+        ).toString();
+      } catch {
+        // pdfjs falls back to a main-thread fake worker — extraction still works
+      }
+      return mod;
+    });
   }
+  return pdfjsPromise;
 }
 
 /** Extract position-aware plain text from a PDF file (lines reconstructed from glyph coordinates). */
 export async function extractPdfText(file: File): Promise<string> {
-  ensureWorker();
+  const pdfjs = await loadPdfjs();
   const data = await file.arrayBuffer();
   const doc = await pdfjs.getDocument({ data, isEvalSupported: false }).promise;
   const lines: string[] = [];
