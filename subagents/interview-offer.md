@@ -14,6 +14,14 @@ routeKeywords:
   - salary
   - compensation
   - negotiate
+  - recruiter
+  - screening
+  - notice period
+  - expectations
+  - availability
+  - reached out
+  - hiring manager
+  - introductory call
   - follow up
   - prep
   - mock question
