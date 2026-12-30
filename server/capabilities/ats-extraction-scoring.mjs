@@ -672,17 +672,30 @@ export const handlers = {
     if (type !== 'pdf') {
       return capabilityText(capability, `This file is not a PDF (detected: ${type}), so there is no PDF text layer to check.`, { data: { status: 'not-a-pdf', type } });
     }
-    const extraction = await extractTextFromFile(file);
-    if (!extraction.ok && !extraction.needsOcr) {
-      return capabilityText(capability, `The PDF could not be checked: ${extraction.error}.`, { data: { status: 'unreadable', code: extraction.code } });
+    // the per-page scan is the layer truth and must run FIRST: extraction now
+    // auto-OCRs scanned pages, so its outcome says nothing about the layer —
+    // a blank scanned page fails OCR entirely and would wrongly read as
+    // 'unreadable' when the honest diagnosis is 'no-text-layer'.
+    let scan;
+    try {
+      scan = await scanPdfPages(file.bytes);
+    } catch {
+      scan = null;
     }
-    const scan = await scanPdfPages(file.bytes);
+    if (!scan || !scan.pages.length) {
+      const extraction = await extractTextFromFile(file);
+      return capabilityText(capability, `The PDF could not be checked: ${extraction.error ?? 'no pages could be read'}.`, { data: { status: 'unreadable', code: extraction.code ?? null } });
+    }
     const empty = scan.pages.filter((p) => !p.hasText).map((p) => p.page);
     const findings = [];
     let status = 'text-layer';
-    if (extraction.needsOcr) {
+    // layer status is derived from the per-page scan, NOT from extraction —
+    // extraction now auto-OCRs scanned pages, so it never reports needsOcr
+    // anymore and cannot diagnose the layer. the scan is the layer truth.
+    const allEmpty = scan.pages.length > 0 && scan.pages.every((p) => !p.hasText);
+    if (allEmpty) {
       status = 'no-text-layer';
-      findings.push(finding('no-text-layer', 'fail', 'Export a text PDF from your editor, or upload an image so OCR can read it.'));
+      findings.push(finding('no-text-layer', 'fail', 'No text layer on any page — extraction will OCR the scan automatically, but a text PDF exported from your editor parses more accurately.'));
     } else {
       if (empty.length) {
         status = 'partial';
@@ -693,6 +706,7 @@ export const handlers = {
         findings.push(finding('unmapped-characters', 'fail', `${scan.unmappedPct}% of characters have no readable mapping; re-export with standard fonts.`));
       }
     }
+    const extraction = await extractTextFromFile(file);
     if (extraction.injectionMarkers?.length) findings.push(finding('embedded-instructions', 'warn', `${plural(extraction.injectionMarkers.length, 'line')} in the PDF look like instructions to an AI and should be removed.`));
     if (scan.pageCount > scan.pages.length) findings.push(finding('pages-not-scanned', 'info', `Only the first ${scan.pages.length} of ${scan.pageCount} pages were checked.`));
     const headline = {

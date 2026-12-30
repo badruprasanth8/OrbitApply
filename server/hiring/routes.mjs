@@ -592,6 +592,10 @@ export function registerHiringRoutes(app) {
       ...(alreadySubmitted ? { alreadySubmitted: true } : {}),
       matchedRequisitions,
       injectionMarkers: extraction.injectionMarkers ?? [],
+      // OCR scan warnings (pages capped/empty/skipped, ocr-sourced content) —
+      // staff must know when the stored record is partial, not discover it
+      // downstream as a mysteriously thin candidate profile.
+      warnings: extraction.warnings ?? [],
     });
   }));
 

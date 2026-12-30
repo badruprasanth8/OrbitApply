@@ -277,23 +277,37 @@ function extractDocxText(bytes) {
 const RASTER_MAX_PAGES = 5;  // resumes rarely exceed this; bounds OCR cost
 const RASTER_SCALE = 2;      // ~144dpi — enough for tesseract accuracy
 
+// a PDF page declares its own dimensions in points and the upload byte cap
+// says nothing about them — a 20000pt page at scale 2 is a gigapixel pixmap
+// allocation that stalls the API synchronously. scale adaptively so pixels
+// stay bounded, and skip pages too large even at the floor scale.
+const RASTER_MAX_PIXELS = 9_000_000;   // ~3000x3000 — generous for a resume page
+const RASTER_MIN_SCALE = 0.5;
+
 export async function rasterizePdfPages(bytes, maxPages = RASTER_MAX_PAGES) {
   const mupdf = await import('mupdf');
   const doc = mupdf.Document.openDocument(Buffer.from(bytes), 'application/pdf');
   try {
     const count = Math.min(doc.countPages(), maxPages);
     const pages = [];
+    const skipped = [];
     for (let i = 0; i < count; i++) {
       const page = doc.loadPage(i);
+      const bounds = page.getBounds();
+      const wPt = Math.abs(bounds[2] - bounds[0]);
+      const hPt = Math.abs(bounds[3] - bounds[1]);
+      if (!(wPt > 0) || !(hPt > 0)) { skipped.push(i + 1); continue; }
+      const scale = Math.min(RASTER_SCALE, Math.sqrt(RASTER_MAX_PIXELS / (wPt * hPt)));
+      if (scale < RASTER_MIN_SCALE) { skipped.push(i + 1); continue; }
       const pixmap = page.toPixmap(
-        [RASTER_SCALE, 0, 0, RASTER_SCALE, 0, 0],
+        [scale, 0, 0, scale, 0, 0],
         mupdf.ColorSpace.DeviceRGB,
         false,
         true,
       );
-      pages.push(Buffer.from(pixmap.asPNG()));
+      pages.push({ png: Buffer.from(pixmap.asPNG()), pageNumber: i + 1 });
     }
-    return { ok: true, pages, totalPages: doc.countPages(), rasterizedPages: count };
+    return { ok: true, pages, totalPages: doc.countPages(), rasterizedPages: count, skipped };
   } finally {
     void doc.destroy();
   }
@@ -479,9 +493,11 @@ async function ocrRasterPdf(bytes) {
     }
     const pageTexts = [];
     const confidences = [];
-    for (const png of raster.pages) {
+    const emptyPages = [];
+    for (const { png, pageNumber } of raster.pages) {
       const { text, confidence } = await recognizeImageText(ocrWorker, png);
       if (text) pageTexts.push(text);
+      else emptyPages.push(pageNumber);
       if (confidence) confidences.push(confidence);
     }
     const combined = pageTexts.join('\n\n').trim();
@@ -493,6 +509,18 @@ async function ocrRasterPdf(bytes) {
       warnings.push({
         code: 'ocr-pages-capped',
         message: `only the first ${raster.rasterizedPages} of ${raster.totalPages} pages were OCRed — split the file or upload photos of the remaining pages if they carry content`,
+      });
+    }
+    if (emptyPages.length) {
+      warnings.push({
+        code: 'ocr-empty-pages',
+        message: `page${emptyPages.length === 1 ? '' : 's'} ${emptyPages.join(', ')} produced no readable text — if they carry content, upload sharper photos of them`,
+      });
+    }
+    if (raster.skipped?.length) {
+      warnings.push({
+        code: 'ocr-pages-skipped',
+        message: `page${raster.skipped.length === 1 ? '' : 's'} ${raster.skipped.join(', ')} skipped — dimensions too large to rasterize safely`,
       });
     }
     warnings.push({
