@@ -18,10 +18,7 @@ const normalize = (s) => String(s ?? '').normalize('NFC').toLowerCase()
   // and become indistinguishable — a quote substituting one for the other
   // would falsely ground. canonicalize the confusable pair before stripping.
   .replace(/c\+\+/g, 'cplusplus').replace(/c#/g, 'csharp')
-  .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').replace(/\s+/g, ' ').trim()
-  // version spacing: 'c++17' and 'c++ 17' both mean the same language —
-  // collapse the canonicalized token onto its version digits.
-  .replace(/\b(cplusplus|csharp) (\d)/g, '$1$2');
+  .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 function resumeCorpus(profile) {
   const parts = [
@@ -176,7 +173,13 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
         // boundary-aware: substring matching finds テスト inside コンテスト
         // (cjk has no spaces, so false negatives are possible — but a rescue
         // that doesn't fire is safe; a rescue that fires wrongly is not).
-        return sk.length > 2 && corpusHasVerbatim(reqNorm, sk);
+        if (sk.length <= 2) return false;
+        if (corpusHasVerbatim(reqNorm, sk)) return true;
+        // version-glued forms: requirement 'c++17' normalizes to the single
+        // token 'cplusplus17'. a versioned dialect of a listed skill IS the
+        // skill — match the token with optional trailing version digits.
+        // safe direction: evidence is the user's own verbatim skills list.
+        return new RegExp(`(?:^| )${sk}\\d+(?: |$)`).test(` ${reqNorm} `);
       });
       if (hit) {
         verdict = 'partly-met';
