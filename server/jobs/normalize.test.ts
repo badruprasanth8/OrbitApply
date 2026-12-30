@@ -103,6 +103,11 @@ describe('parseSalaryText pay-period honesty (locked matrix)', () => {
     expect(parseSalaryText('€5k-6k per month plus annual bonus')).toEqual({ min: 60000, max: 72000, currency: 'EUR' });
   });
 
+  it('installment schedules are payday prose, never pay periods', () => {
+    expect(parseSalaryText('Paid in monthly installments (plus bonus), $80k-95k')).toEqual({ min: 80000, max: 95000 });
+    expect(parseSalaryText('$80k-95k, payable in monthly installments')).toEqual({ min: 80000, max: 95000 });
+  });
+
   it('LPA path untouched — indian conventions read first', () => {
     const r = parseSalaryText('12-18 LPA');
     expect(r?.min).toBe(1200000);

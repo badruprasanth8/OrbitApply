@@ -129,7 +129,11 @@ export function parseSalaryText(text) {
     // constructions: 'paid' before + 'monthly' after is not 'paid monthly'
     // ('you will be paid €5k-6k monthly' is a monthly RATE, not a schedule).
     // '-able' schedule forms strip too: 'payable monthly' is a schedule.
-    const stripPayday = (w) => w.replace(/(?:paid|payable|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week)\b/gi, ' ');
+    const stripPayday = (w) => w
+      // installment/payment schedules describe how the annual sum is
+      // disbursed, never the rate: 'paid in monthly installments'
+      .replace(/(?:paid|payable|disburs\w*|deposited)?\s*in\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly)\s+(?:installments?|payments?|tranches?)\b/gi, ' ')
+      .replace(/(?:paid|payable|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week)\b/gi, ' ');
     const winBefore = stripPayday(beforeFinal);
     const winAfter = stripPayday(window);
     // 'annual' counts only as a salary-noun modifier — and not when the noun
