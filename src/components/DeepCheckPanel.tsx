@@ -1,7 +1,7 @@
 // deep-check panel — per-requirement verdicts for one job. the free counter
 // to pay-per-check scanners: every verdict carries resume-line evidence that
 // the server verified is actually in the resume. no line, no claim.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, AlertCircle, XCircle, Loader2, ShieldCheck } from 'lucide-react';
 import type { JobListing, ResumeProfile } from '../types';
 
@@ -29,6 +29,18 @@ const VERDICT_STYLE = {
 
 export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: ResumeProfile }) {
   const [state, setState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
+  // verdicts are judgments about one specific resume — a profile switch
+  // leaves the panel mounted for the same job and would keep showing the
+  // previous resume's verdicts. reset on identity change.
+  const profileRef = useRef(profile);
+  useEffect(() => {
+    if (profileRef.current !== profile) {
+      profileRef.current = profile;
+      setState('idle');
+      setResult(null);
+      setErrorMsg('');
+    }
+  }, [profile]);
   const [result, setResult] = useState<DeepCheckResult | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
 
