@@ -11,13 +11,22 @@ export interface SavedSearch {
   portal: string | null;
 }
 
-export type PipelineStage = 'queued' | 'applied' | 'interviewing' | 'offer';
+export type PipelineStage = 'queued' | 'applied' | 'interviewing' | 'offer' | 'rejected' | 'ghosted';
 
 export const PIPELINE_STAGES: Array<{ key: PipelineStage; label: string }> = [
   { key: 'queued', label: 'Queued / Drafted' },
   { key: 'applied', label: 'Applied' },
   { key: 'interviewing', label: 'Interviewing' },
   { key: 'offer', label: 'Offer / Closed' },
+];
+
+// terminal outcome stages — deliberately outside the forward-advance chain:
+// outcomes are recorded, not advanced into. rejection and ghosting data is
+// the raw material rejection-pattern learning (#214) will mine — capture
+// comes first, honestly labeled.
+export const OUTCOME_STAGES: Array<{ key: PipelineStage; label: string }> = [
+  { key: 'rejected', label: 'Rejected' },
+  { key: 'ghosted', label: 'Ghosted' },
 ];
 
 export interface PipelineCard {
