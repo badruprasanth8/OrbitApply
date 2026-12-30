@@ -139,12 +139,19 @@
       "generate_interview_prep",
       "analyze_offer_ctc",
       "draft_followup_note",
-      "draft_screening_reply"
+      "draft_screening_reply",
+      "draft_application_followup"
     ],
     "chips": [
       {
         "label": "Reply to a recruiter message",
         "prompt": "reply to recruiter: [paste the recruiter message here]",
+        "behavior": "compose",
+        "guide": "screening-reply"
+      },
+      {
+        "label": "Nudge an unanswered application",
+        "prompt": "no response to my application — draft a follow-up nudge",
         "behavior": "compose",
         "guide": "screening-reply"
       },

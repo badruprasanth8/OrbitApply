@@ -319,6 +319,21 @@ export function registerCopilotRoutes(app) {
 
       if (mode === 'ask') {
         // Ask Only — the agent may read and advise but never mutates the resume.
+        // Read-only generation tools are compatible with that contract: they
+        // produce grounded text without touching the resume, so they run even
+        // here when they are the whole plan.
+        try {
+          const { GENERATION_TOOLS } = await import('../ai/copilotGenerators.mjs');
+          const planned = calls.filter((c) => c && c.tool);
+          if (planned.length > 0 && planned.every((c) => GENERATION_TOOLS.has(c.tool))) {
+            const { runGenerationTool } = await import('../ai/copilotGenerators.mjs');
+            const texts = planned.slice(0, 4).map((c) => runGenerationTool(c.tool, req.body?.profile ?? {}, message)).filter(Boolean);
+            if (texts.length > 0) {
+              steps.push({ label: 'Read-only draft — no edits applied', status: 'done' });
+              return res.json({ ok: true, engine: 'ask-only-generation', results: [], steps, skills: mentionedSlugs, message: texts.join('\n\n---\n\n') });
+            }
+          }
+        } catch { /* fall through to the ask-only advisory */ }
         const advice = mentionedSkills.length > 0
           ? 'Loaded ' + mentionedSkills.map((s) => '@' + s.slug).join(', ') + '. Here is how I would approach it: ' + mentionedSkills.map((s) => s.instructions.slice(0, 180)).join(' ') + ' — switch to Allow Resume Edits and I will apply it.'
           : 'Ask-only mode: I can describe what I would change, but I will not edit your resume. Tell me what outcome you want — or switch to Allow Resume Edits.';

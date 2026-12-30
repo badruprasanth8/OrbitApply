@@ -10,6 +10,7 @@
  * silently clobbering newer edits.
  */
 import { z } from 'zod';
+import { GENERATION_TOOLS, runGenerationTool } from '../ai/copilotGenerators.mjs';
 
 // ---------- argument schemas ----------
 
@@ -299,6 +300,12 @@ export const TOOL_DEFS = [
     schema: generationArgs,
     inputSchema: { type: 'object', properties: { focus: { type: 'string' } } },
   },
+  {
+    name: 'draft_application_followup',
+    description: 'Draft a status-check nudge for an unanswered application — no invented conversation. Read-only generation.',
+    schema: generationArgs,
+    inputSchema: { type: 'object', properties: { focus: { type: 'string' } } },
+  },
 ];
 
 const toolByName = new Map(TOOL_DEFS.map((t) => [t.name, t]));
@@ -316,7 +323,7 @@ export const CATEGORY_TOOLS = {
   content: ['polish_bullets_grounded', 'rewrite_bullets', 'update_summary', 'reorder_highlights'],
   profile: ['add_or_edit_experience', 'add_skill_with_evidence', 'update_identity', 'update_education'],
   tailor: ['tailor_to_jd', 'generate_cover_note', 'draft_recruiter_outreach', 'rewrite_bullets', 'polish_bullets_grounded'],
-  interview: ['generate_interview_prep', 'analyze_offer_ctc', 'draft_followup_note', 'draft_screening_reply'],
+  interview: ['generate_interview_prep', 'analyze_offer_ctc', 'draft_followup_note', 'draft_screening_reply', 'draft_application_followup'],
 };
 
 const ALWAYS_TOOLS = ['undo_last_change', 'redo_last_change'];
@@ -498,6 +505,14 @@ export function executeTool({ sessionId, profileId, expectedRevision, tool, args
     return { revision: session.revision, patch: entry.patch, inversePatch: entry.inversePatch, summary: `Redid: ${entry.summary}` };
   }
 
+  // read-only generation tools produce grounded text, never patches — they
+  // must not enter the mutation machinery (no undo entries, no revision
+  // advance, no redo clobbering).
+  if (GENERATION_TOOLS.has(tool)) {
+    const text = runGenerationTool(tool, args.profile ?? {}, args.message ?? args.focus ?? '');
+    return { revision: session.revision, patch: {}, inversePatch: {}, summary: text ?? 'Nothing to draft', noOp: true };
+  }
+
   const { patch, summary } = computePatch(tool, parsed.data);
 
   // Inverse patch: the server cannot know current values (client owns state),
@@ -617,6 +632,8 @@ export function routeLocalCommand(message) {
   // profile facts server-side; never routed through the mutation machinery
   if (/cover (letter|note)|cover letter/.test(m)) calls.push({ tool: 'generate_cover_note', args: {} });
   else if (/screening|(?:reply|respond|answer|get back) to (?:the |this |her |him |them )?recruiter|recruiter (?:messaged|reached out|wrote|asked|sent)/.test(m)) calls.push({ tool: 'draft_screening_reply', args: {} });
+  else if (/interview/i.test(m) && /follow.?up|thank/.test(m)) calls.push({ tool: 'draft_followup_note', args: {} });
+  else if (/follow.?up|nudge|no response|haven'?t heard|ghost(ed|ing)?/i.test(m) && /application|applied|submission|status/i.test(m)) calls.push({ tool: 'draft_application_followup', args: {} });
   else if (/recruiter|outreach/.test(m)) calls.push({ tool: 'draft_recruiter_outreach', args: {} });
   else if (/star|interview (prep|stories|questions)|prep.*interview/.test(m)) calls.push({ tool: 'generate_interview_prep', args: {} });
   else if (/offer|ctc|compensation|salary review|expected (ctc|salary)/.test(m)) calls.push({ tool: 'analyze_offer_ctc', args: {} });

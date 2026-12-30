@@ -269,6 +269,29 @@ export function generateFollowupNote(profile) {
 }
 
 /**
+ * Anti-ghosting nudge — a status check for an application that never got a
+ * response. Deliberately distinct from the post-interview thank-you: there
+ * was no conversation, so the note must not reference one.
+ */
+export function generateApplicationFollowup(profile) {
+  const cur = currentRole(profile);
+  const name = profile?.fullName?.trim() || 'Candidate';
+  const lines = [];
+  lines.push('Hi,');
+  lines.push('');
+  lines.push(`I applied for the role recently and wanted to confirm it reached you — I remain very interested${cur ? `, particularly given my experience as ${cur.role}${cur.company ? ` at ${cur.company}` : ''}` : ''}.`);
+  const evidence = (cur?.highlights ?? [])[0];
+  if (evidence) {
+    lines.push(`One concrete point from my background: ${evidence.replace(/\.$/, '').slice(0, 120)}.`);
+  }
+  lines.push('If the position is still open, I would welcome the chance to discuss it — and if the team has moved forward, a quick note either way is genuinely appreciated.');
+  lines.push('');
+  lines.push('Best regards,');
+  lines.push(name);
+  return lines.join('\n');
+}
+
+/**
  * Execute a read-only generation tool against the verified profile.
  * Returns the generated text, or null when the tool is not generative.
  */
@@ -281,6 +304,7 @@ export function runGenerationTool(tool, profile, message) {
     case 'analyze_offer_ctc': return analyzeOfferCtc(profile, message);
     case 'draft_screening_reply': return draftScreeningReply(profile, message);
     case 'draft_followup_note': return generateFollowupNote(profile);
+    case 'draft_application_followup': return generateApplicationFollowup(profile);
     default: return null;
   }
 }
@@ -403,5 +427,5 @@ export function draftScreeningReply(profile, message) {
 }
 
 export const GENERATION_TOOLS = new Set([
-  'generate_cover_note', 'draft_recruiter_outreach', 'generate_interview_prep', 'analyze_offer_ctc', 'draft_followup_note', 'draft_screening_reply',
+  'generate_cover_note', 'draft_recruiter_outreach', 'generate_interview_prep', 'analyze_offer_ctc', 'draft_followup_note', 'draft_screening_reply', 'draft_application_followup',
 ]);

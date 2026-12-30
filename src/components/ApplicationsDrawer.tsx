@@ -15,6 +15,27 @@ function download(filename: string, content: string, mime: string) {
   URL.revokeObjectURL(url);
 }
 
+// the pipeline tracker stores progression (interviewing/offer) as per-id
+// overrides in localStorage — an application that advanced is not being
+// ghosted, and the badge must respect that truth.
+function pipelineProgressed(id: string): boolean {
+  try {
+    const raw = localStorage.getItem('orbit-pipeline-stages');
+    if (!raw) return false;
+    const map = JSON.parse(raw) as Record<string, string>;
+    const stage = map[id];
+    return stage === 'interviewing' || stage === 'offer';
+  } catch {
+    return false;
+  }
+}
+
+function daysSince(iso: string): number {
+  const t = Date.parse(iso ?? '');
+  if (Number.isNaN(t)) return 0;
+  return Math.floor((Date.now() - t) / 86_400_000);
+}
+
 export function ApplicationsDrawer({
   applications,
   open,
@@ -160,6 +181,14 @@ export function ApplicationsDrawer({
                             </span>
                           ) : null}
                           <span className="text-[11px] font-mono text-[#475569] tabular-nums" title={rel.exact}>{rel.label}</span>
+                          {app.status === 'submitted' && !pipelineProgressed(app.id) && daysSince(app.appliedAt) >= 7 && (
+                            <span
+                              className="px-1.5 py-0.5 rounded bg-amber-400/15 text-[#B45309] text-[11px] font-mono"
+                              title="No response in 7+ days. Threads die silently — a short status-check nudge revives more of them than waiting does. Draft one in the AI editor: interview tab → 'Nudge an unanswered application'."
+                            >
+                              FOLLOW UP?
+                            </span>
+                          )}
                         </div>
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
