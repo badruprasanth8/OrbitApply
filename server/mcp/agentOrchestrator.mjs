@@ -25,9 +25,37 @@ function keywordHits(message, keyword) {
   return String(message ?? '').toLowerCase().match(new RegExp(bounded, 'gi'))?.length ?? 0;
 }
 
+// lanes whose allowedActions never mutate the resume are read-only analysis
+// lanes. routing an EDIT-intent message to one guarantees failure: the model
+// is asked to change the summary but the lane carries no edit tools. topic
+// keywords inside the edit request ('add my notice period to my summary')
+// must not override the intent — intent is the stronger signal.
+const EDIT_INTENT = /\b(?:add|update|change|rewrite|edit|remove|fix|reword|shorten|lengthen|tweak)\b[\s\S]{0,60}\b(?:resume|summary|experience|skills?|section|bullet|objective|headline|layout|theme|template)\b|\b(?:resume|summary|experience|skills?|section|bullet|objective|headline)\b[\s\S]{0,40}\b(?:add|update|change|rewrite|edit|remove|fix)\b/i;
+const MUTATION_ACTION = /^(?:set|update|toggle|autofit|apply|insert|remove|tailor|write|rewrite)_/;
+
+function laneCanMutate(agent) {
+  return (agent.allowedActions ?? []).some((a) => MUTATION_ACTION.test(String(a)));
+}
+
+// negated edit verbs are not edit intent: 'help me practice for the
+// interview — don't change my summary' is an interview request that
+// mentions editing only to forbid it. strip the negations before testing.
+const NEGATED_EDIT = /(?:don'?t|do not|never|without|no need to)\s+(?:add|update|change|rewrite|edit|remove|fix|reword|shorten|lengthen|tweak)\w*(?:\s+(?:it|them|this|anything|the\s+\w+))?/gi;
+// a negation with an exception clause is a scoped edit request, not a
+// refusal: 'don\'t change the summary except to add my notice period' asks
+// for exactly one edit — stripping the negation removes the target noun and
+// the request routes away from the editing lanes entirely. the rescue reads
+// the ORIGINAL message: exception + edit verb + any resume-section noun.
+const EXCEPTION_EDIT = /except\s+(?:to\s+)?(?:add|update|change|rewrite|edit|remove|fix|reword|shorten|lengthen|tweak)\b/i;
+const RESUME_NOUN = /\b(?:resume|summary|experience|skills?|section|bullet|objective|headline)\b/i;
+
 export function routeSubagent(message) {
+  const raw = String(message ?? '');
+  const cleaned = raw.replace(NEGATED_EDIT, ' ');
+  const editIntent = EDIT_INTENT.test(cleaned) || (EXCEPTION_EDIT.test(raw) && RESUME_NOUN.test(raw) && /\b(?:add|update|change|rewrite|edit|remove|fix|reword|shorten|lengthen|tweak)\b/i.test(raw));
   const scores = [];
   for (const agent of listSubagents().filter((a) => a.enabled)) {
+    if (editIntent && !laneCanMutate(agent)) continue;
     const hits = (agent.routeKeywords ?? []).reduce((total, keyword) => total + keywordHits(message, keyword), 0);
     if (hits > 0) scores.push({ slug: agent.slug, hits, priority: agent.routePriority ?? 0 });
   }
