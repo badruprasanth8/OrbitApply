@@ -80,3 +80,10 @@ export function detectReposts(
 export function isReposted(title: string, company: string): boolean {
   return Boolean(read().surfaced[normalizeSignature(title, company)]);
 }
+
+/** is this job the NEWEST version of its role? the repost welcome applies
+ * only to the fresh posting — the older listing is never a fresh queue */
+export function isNewestVersion(jobId: string, title: string, company: string): boolean {
+  const entry = read().seen[normalizeSignature(title, company)];
+  return Boolean(entry && entry.jobId === jobId);
+}

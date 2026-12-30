@@ -28,7 +28,7 @@ import { AutoApplyPanel, type AutoApplyRunState } from './AutoApplyPanel';
 import { HumanInputBanner } from './HumanInputBanner';
 import { AppliedTracker } from './market/AppliedTracker';
 import type { MarketSubTab } from './market/marketTypes';
-import { detectReposts, isReposted } from '../lib/repost';
+import { detectReposts, isReposted, isNewestVersion } from '../lib/repost';
 import { loadStageOverrides } from './market/marketTypes';
 import { RESUME_TEMPLATES, DEFAULT_RESUME_DESIGN, clampDesignConfig, estimateA4PageFillPct } from '../lib/resumeDesign';
 import { isProfileEmpty } from '../lib/onboarding';
@@ -602,7 +602,7 @@ export function ScannerWorkspace({
         if (!window.confirm(`You already have an application recorded for this exact posting (${when}). Applying twice rarely helps — dedupe logic can bin both copies. Proceed anyway?`)) {
           return;
         }
-      } else if (isReposted(job.title, job.company)) {
+      } else if (isReposted(job.title, job.company) && isNewestVersion(job.id, job.title, job.company)) {
         // no exact prior — but the role was reposted, so an earlier-version
         // application exists in the user's history. this is the one
         // legitimate re-apply: fresh posting, fresh queue. welcome, don't warn.
