@@ -293,7 +293,7 @@ export function classifyApplication(app: ApplicationRecord, overrides: Record<st
   // analytics state, but collapsing it to 'applied' erases the interview
   // from every rate that feeds on this classification — including the
   // zero-interview claims source-insight makes.
-  if (override.includes('offer') || override.includes('hired') || override.includes('closed')) return 'interviewing';
+  if (override === 'offer') return 'interviewing';
   if (app.status === 'failed' || override.includes('reject')) return 'failed';
   if (override.includes('otp') || override.includes('input') || app.status === 'queued') return 'awaiting';
   return 'applied';
