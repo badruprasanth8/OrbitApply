@@ -126,6 +126,48 @@ export function ScannerWorkspace({
     return () => window.clearTimeout(t);
   }, [jobs]);
 
+  // anti-ghosting surfacing (#214): decaying recruiter threads are invisible
+  // inside a closed drawer — surface them when the decaying set CHANGES, not
+  // on a mount-count heuristic: the workspace stays mounted across persona
+  // switches (a ref-once misses threads logged after the first check) and a
+  // refresh must not re-nag for the same unchanged set (sessionStorage holds
+  // the surfaced signature). cold threads count too — they are the most
+  // decayed, not a different category — and the oldest surface first.
+  useEffect(() => {
+    const check = () => {
+      try {
+        const raw = localStorage.getItem('resume-scan-recruiter-threads');
+        const threads = raw ? JSON.parse(raw) : [];
+        if (!Array.isArray(threads)) return;
+        const now = Date.now();
+        const decaying = threads
+          .filter((t) => {
+            if (!t || t.deleted || typeof t.lastInboundAt !== 'string') return false;
+            const inbound = Date.parse(t.lastInboundAt);
+            if (Number.isNaN(inbound)) return false;
+            if (t.lastReplyAt && Date.parse(t.lastReplyAt) >= inbound) return false;
+            return (now - inbound) / 3_600_000 >= 24;
+          })
+          .sort((a, b) => Date.parse(a.lastInboundAt) - Date.parse(b.lastInboundAt));
+        if (decaying.length === 0) return;
+        const signature = decaying.map((t) => t.id).join(',');
+        if (sessionStorage.getItem('resume-scan-decay-surfaced') === signature) return;
+        sessionStorage.setItem('resume-scan-decay-surfaced', signature);
+        const names = decaying.slice(0, 2).map((t) => {
+          const h = Math.floor((now - Date.parse(t.lastInboundAt)) / 3_600_000);
+          return `${t.recruiterName}${t.company ? ` (${t.company})` : ''} ${h >= 24 ? `${Math.floor(h / 24)}d` : `${h}h`} unanswered`;
+        }).join(', ');
+        notify(`${decaying.length} recruiter thread${decaying.length === 1 ? '' : 's'} unanswered 24h+ — ${names}. Reply rates collapse as threads age; the screening-reply drafter is in the AI editor.`);
+      } catch { /* malformed storage — nothing to surface */ }
+    };
+    check();
+    // re-check when the drawer closes or threads change — the listener is
+    // cheap and catches threads logged after the entry check ran.
+    const interval = window.setInterval(check, 5 * 60 * 1000);
+    return () => window.clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Device-switch restore: localStorage is empty on a new device, so hydrate
   // from the server mirror when it has scan results and the local cache does not
   useEffect(() => {
