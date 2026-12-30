@@ -263,6 +263,17 @@ function parseOfferAmount(message) {
   scan(/(\d[\d,.]*)\s*(?:eur|euros?)\b/gi, 'EUR', 1);
   scan(/€\s*(\d[\d,.]*)\s*k\b/gi, 'EUR', 1000);
   scan(/(\d[\d,.]*)\s*(?:gbp|pounds?)\b/gi, 'GBP', 1);
+  // pay-period normalization (#239 review): '€5k per month' is €60k annual —
+  // comparing the raw figure against annual postings is off by 12x. annualize
+  // monthly/weekly figures; annual/per-annum and unmarked figures pass through
+  // (unmarked large figures in offer context are conventionally annual).
+  const annualize = (amount, text) => {
+    if (/per\s*month|monthly|\/\s*(?:mo|month)\b/i.test(text)) return amount * 12;
+    if (/per\s*week|weekly|\/\s*wk\b/i.test(text)) return amount * 52;
+    if (/per\s*hour|hourly|\/\s*hr\b/i.test(text)) return amount * 2080;
+    return amount;
+  };
+  for (const c of candidates) c.amount = annualize(c.amount, text);
   const seen = new Set();
   const unique = candidates.filter((c) => { const k = `${c.currency}:${c.amount}`; if (seen.has(k)) return false; seen.add(k); return true; });
   if (unique.length === 0) return null;
