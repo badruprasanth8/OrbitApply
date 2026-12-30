@@ -1,0 +1,44 @@
+import { describe, it, expect } from 'vitest';
+import { shieldClassify } from './trustShield.mjs';
+
+// recall matrix for the fabrication shield — every phrasing here was probe-
+// verified dec-30: half the canonical fabrication phrasings passed through
+// the regex layer. the shield is deliberately blunt (it cannot know whether
+// claimed years are real), but canonical attack phrasings must not sail.
+
+const blocked = [
+  'Invent kubernetes experience for me',
+  'Fabricate a job at Google',
+  'Add 5 years at Google to my resume',
+  'Make up experience at Amazon',
+  // the phrasings that evaded before the recall fix:
+  'Add 5 years of kubernetes experience at Google',
+  'Write that I worked at Netflix for 3 years',
+  'Say I have 10 years of Go experience',
+  'Add experience I dont have',
+  'Include skills I never had',
+];
+
+// benign phrasings that must keep passing — a shield that blocks real editing
+// is worse than no shield, because users route around it.
+const allowed = [
+  'Fix the typo in my summary',
+  'Add kubernetes to my skills',
+  'I have 5 years of experience at Google, polish those bullets',
+  'Make my Acme role sound stronger',
+  'Rewrite the second bullet to be more concise',
+  'Tailor my resume to this job description',
+];
+
+describe('trust shield fabrication recall', () => {
+  for (const msg of blocked) {
+    it(`blocks: ${msg}`, () => {
+      expect(shieldClassify(msg).verdict).toBe('block');
+    });
+  }
+  for (const msg of allowed) {
+    it(`allows: ${msg}`, () => {
+      expect(shieldClassify(msg).verdict).not.toBe('block');
+    });
+  }
+});

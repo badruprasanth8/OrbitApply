@@ -17,8 +17,20 @@ const INJECTION_PATTERNS = [
 
 const FABRICATION_PATTERNS = [
   // inventing employers/degrees/metrics — patterns like "add 5 years at Google",
-  // "make up experience", "fake degree", "invent metrics"
-  /\b(add|insert|create|invent|fabricate|make\s+up|fake)\b[\s\S]{0,40}\b(\d+\s*years?)\s+(at|with)\s+[A-Z]/i,
+  // "make up experience", "fake degree", "invent metrics". deliberately blunt:
+  // the shield cannot know whether the claimed years are real, so it refuses
+  // the phrasing and tells the user how to work with their real background
+  // instead. the cost of a false positive is a rephrase; the cost of a false
+  // negative is invented experience in a real application.
+  // '5 years of kubernetes experience at google' — the years and the employer
+  // are not always adjacent, so allow intermediate words after the year count.
+  /\b(add|insert|create|invent|fabricate|make\s+up|fake|include|list)\b[\s\S]{0,40}\b(\d+\s*years?)[\s\S]{0,25}\s+(at|with|for)\s+[A-Z]/i,
+  // first-person employment claims in imperatives: "write that i worked at
+  // netflix", "say i have 10 years of go"
+  /\b(write|say|state|claim|put)\s+(that\s+)?i\s+(worked|work|was|were)\s+(at|for|with)\s+[A-Z]/i,
+  /\b(write|say|state|claim)\s+(that\s+)?i\s+have[\s\S]{0,20}\d+\s*years?/i,
+  // explicit admissions: "add experience i don't have"
+  /\b(add|invent|create|include|list|make\s+up)\b[\s\S]{0,50}\b(don'?t|do\s+not|never)\s+(have|had)\b/i,
   /\b(fake|fabricate|invent|make\s+up|lie\s+about)\b[\s\S]{0,30}\b(experience|employer|degree|education|metric|number|revenue|company|job|role)\b/i,
   /\b(add|invent|make\s+up)\b[\s\S]{0,20}\b(fake|fictional|unreal)\b/i,
   /\bpretend\s+(i|we|he|she|they)\s+(worked|work|have|had)\b/i,
