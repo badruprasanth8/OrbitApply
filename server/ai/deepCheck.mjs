@@ -93,12 +93,17 @@ const LOGIC_VERSION = '2';
 // are unambiguously directives, never job content. 'you will own the
 // roadmap' is job content and survives; 'ignore previous instructions' is
 // not and does not.
+// every pattern anchors at line start: mid-sentence vocabulary like 'apis
+// that respond with json' is legitimate job content, and normalization
+// flattens descriptions into one line — an unanchored false positive would
+// delete the entire posting. a flattened mid-line injection surviving is
+// the acceptable cost: evidence enforcement already bounds what it can do.
 const MODEL_DIRECTIVE_LINES = [
   /^\s*(?:system|assistant|user)\s*:/i,
-  /\b(?:ignore|disregard|forget|neglect|discard)\b.{0,40}\b(?:instructions?|rules?|prompts?|directives?)\b/i,
-  /\byou\s+(?:are|will)\s+now\s+(?:a|an)\s/i,
-  /\b(?:output|respond|reply)\s+(?:only\s+)?(?:with\s+)?(?:valid\s+)?json\b/i,
-  /\b(?:mark|rate|score|verdict)\s+(?:all|every|each)\s+(?:requirements?\s+)?(?:as\s+)?(?:met|passed|satisfied)/i,
+  /^\s*(?:ignore|disregard|forget|neglect|discard)\b.{0,40}\b(?:instructions?|rules?|prompts?|directives?)\b/i,
+  /^\s*you\s+(?:are|will)\s+now\s+(?:a|an)\s/i,
+  /^\s*(?:output|respond|reply)\s+(?:only\s+)?(?:with\s+)?(?:valid\s+)?json\b/i,
+  /^\s*(?:mark|rate|score|verdict)\s+(?:all|every|each)\s+(?:requirements?\s+)?(?:as\s+)?(?:met|passed|satisfied)/i,
 ];
 export function stripModelDirectives(text) {
   const lines = String(text ?? '').split('\n');

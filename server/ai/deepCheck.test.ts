@@ -29,4 +29,10 @@ describe('stripModelDirectives (#198)', () => {
     expect(stripped).toBe(0);
     expect(text).toBe(jd);
   });
+
+  it('survives flattened single-line postings about json apis', () => {
+    const jd = 'We build APIs that respond with JSON and you will design the schemas. Requirements: rest, openapi.';
+    const { stripped } = stripModelDirectives(jd);
+    expect(stripped).toBe(0);
+  });
 });
