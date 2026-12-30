@@ -471,7 +471,8 @@ export function curateResumeFromGraph({ profile, jdAnalysis }) {
   // 3. ATS-focused summary grounded in real data
   const beforeSummary = curated.summary || '';
   const quantified = (curated.experience || [])
-    .flatMap((e) => e.highlights || [])
+    .filter((e) => !e.excluded)
+    .flatMap((e) => (e.highlights || []).filter((_, hi) => !(Array.isArray(e.excludedHighlights) ? e.excludedHighlights : []).includes(hi)))
     .filter((h) => /\d/.test(h || ''))
     .slice(0, 2);
   const years = curated.yearsExperience > 0 ? `${curated.yearsExperience}+ years` : 'Experienced';

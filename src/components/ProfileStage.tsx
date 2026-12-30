@@ -531,9 +531,17 @@ export function ProfileStage({
       <div className="space-y-3">
         {profile.experience.map((exp) => (
           <div key={exp.id} className="rounded-md bg-[#F1F3F5] p-3 space-y-2">
-            <div className="flex gap-2">
-              <input className={inputCls + ' bg-white'} value={exp.role} placeholder="Role" onChange={(e) => updateExp(exp.id, { role: e.target.value })} />
-              <input className={inputCls + ' bg-white'} value={exp.company} placeholder="Company" onChange={(e) => updateExp(exp.id, { company: e.target.value })} />
+            <div className="flex gap-2 items-center">
+              <input
+                type="checkbox"
+                checked={!exp.excluded}
+                onChange={() => updateExp(exp.id, { excluded: !exp.excluded })}
+                className="h-4 w-4 shrink-0 accent-[#0052CC]"
+                title={exp.excluded ? 'Include this role in the resume' : 'Exclude this role from the resume (keeps it in your profile)'}
+                data-testid={`exp-include-${exp.id}`}
+              />
+              <input className={inputCls + ' bg-white' + (exp.excluded ? ' opacity-50' : '')} value={exp.role} placeholder="Role" onChange={(e) => updateExp(exp.id, { role: e.target.value })} />
+              <input className={inputCls + ' bg-white' + (exp.excluded ? ' opacity-50' : '')} value={exp.company} placeholder="Company" onChange={(e) => updateExp(exp.id, { company: e.target.value })} />
               <button
                 onClick={() => set({ experience: profile.experience.filter((x) => x.id !== exp.id) })}
                 className="px-2 text-[#475569] hover:text-[#BE123C]"
@@ -544,9 +552,22 @@ export function ProfileStage({
             <input className={inputCls + ' bg-white'} value={exp.duration} placeholder="Duration (e.g. 2021 — Present)" onChange={(e) => updateExp(exp.id, { duration: e.target.value })} />
             {exp.highlights.map((h, i) => (
               <div key={i} className="space-y-1">
-                <div className="flex gap-2">
+                <div className="flex gap-2 items-center">
+                  <input
+                    type="checkbox"
+                    checked={!(exp.excludedHighlights ?? []).includes(i)}
+                    onChange={() => {
+                      const cur = new Set(exp.excludedHighlights ?? []);
+                      if (cur.has(i)) cur.delete(i);
+                      else cur.add(i);
+                      updateExp(exp.id, { excludedHighlights: Array.from(cur).sort((a, b) => a - b) });
+                    }}
+                    className="h-3.5 w-3.5 shrink-0 accent-[#0052CC]"
+                    title="Include/exclude this bullet from the rendered resume"
+                    data-testid={`bullet-include-${exp.id}-${i}`}
+                  />
                   <RichInput
-                    className={inputCls + ' bg-white'}
+                    className={inputCls + ' bg-white' + ((exp.excludedHighlights ?? []).includes(i) ? ' opacity-50' : '')}
                     value={h}
                     placeholder="Quantified achievement bullet…"
                     testId={`bullet-input-${exp.id}-${i}`}
@@ -555,7 +576,19 @@ export function ProfileStage({
                     }
                   />
                   <button
-                    onClick={() => updateExp(exp.id, { highlights: exp.highlights.filter((_, xi) => xi !== i) })}
+                    onClick={() => {
+                      // remap exclusion indices: positions after the deleted bullet shift down by one
+                      const cur = new Set(exp.excludedHighlights ?? []);
+                      const remapped = [];
+                      for (const x of cur) {
+                        if (x === i) continue; // exclusion on the deleted bullet goes with it
+                        remapped.push(x > i ? x - 1 : x);
+                      }
+                      updateExp(exp.id, {
+                        highlights: exp.highlights.filter((_, xi) => xi !== i),
+                        excludedHighlights: remapped,
+                      });
+                    }}
                     className="px-1 text-[#475569] hover:text-[#BE123C]"
                   >
                     <X size={12} />

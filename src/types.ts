@@ -26,6 +26,10 @@ export interface ExperienceItem {
   company: string;
   duration: string;
   highlights: string[];
+  /** tailoring-time include/exclude — excluded entries stay in the profile but never render */
+  excluded?: boolean;
+  /** indices into highlights that are excluded from rendering */
+  excludedHighlights?: number[];
 }
 
 export type ResumeTemplateId = (typeof GENERATED_TEMPLATE_IDS)[number];
