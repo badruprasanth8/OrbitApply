@@ -95,6 +95,14 @@ describe('parseSalaryText pay-period honesty (locked matrix)', () => {
     expect(parseSalaryText('€50k-60k plus monthly bonus')).toEqual({ min: 50000, max: 60000, currency: 'EUR' });
   });
 
+  it('comp phrases are excised as a unit — cadence never bleeds into base pay', () => {
+    expect(parseSalaryText('With monthly bonus, base salary: $80k-$95k')).toEqual({ min: 80000, max: 95000 });
+    expect(parseSalaryText('$80k-$95k annual plus monthly equity grants')).toEqual({ min: 80000, max: 95000 });
+    expect(parseSalaryText('monthly stipend plus base salary $80k-95k')).toEqual({ min: 80000, max: 95000 });
+    expect(parseSalaryText('$80k-$95k monthly bonus with commission')).toEqual({ min: 80000, max: 95000 });
+    expect(parseSalaryText('€5k-6k per month plus annual bonus')).toEqual({ min: 60000, max: 72000, currency: 'EUR' });
+  });
+
   it('LPA path untouched — indian conventions read first', () => {
     const r = parseSalaryText('12-18 LPA');
     expect(r?.min).toBe(1200000);

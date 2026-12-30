@@ -78,13 +78,23 @@ export function parseSalaryText(text) {
     // base pay in either direction. postings state the period after the
     // range; the window is the remainder of the clause.
     const afterIdx = (m.index ?? 0) + span.length;
+    // comp-structure phrases — 'with monthly bonus', 'plus equity grants' —
+    // are a unit: [with|plus]? [cadence]* comp-noun. the cadence inside the
+    // phrase describes the comp, never the base salary, so the phrase must
+    // never leak into the pay-period windows. matched as a span because the
+    // cadence word PRECEDES the noun — cutting at the noun leaves the
+    // cadence behind (the round-6/7 bug class).
+    const COMP_NOUN = 'bonus|allowance|ote|otc|incentive|commission|equity|grants?|stipend|espp|rsus?|sign-?on';
+    const CADENCE = '(?:monthly|weekly|annually?|quarterly|bi-?\\s*weekly|yearly|fortnightly)';
+    const compRe = new RegExp('\\b(?:with|plus)\\b\\s+(?:[\\w-]+\\s+){0,2}(?:' + COMP_NOUN + ')\\b|(?:' + CADENCE + '\\s+)+(?:[\\w-]+\\s+){0,2}(?:' + COMP_NOUN + ')\\b|\\b(?:' + COMP_NOUN + ')\\b', 'i');
     const after = flat.slice(afterIdx);
     const hardStops = ['+', ';', '.', '\n'].map((ch) => after.indexOf(ch)).filter((i) => i >= 0);
     // comp-structure words bound the clause too: 'plus monthly bonus',
     // 'with annual bonus' — the bonus's period is not the base range's
-    const compStart = after.search(/\b(?:with|plus)\b(?=[\s\S]{0,40}\b(?:bonus|allowance|ote|otc|incentive|commission)\b)/i);
-    const nounOnly = after.search(/\b(?:bonus|allowance|ote|otc|incentive|commission)\b/i);
-    const wordStop = compStart >= 0 ? compStart : nounOnly;
+    // after-direction: everything from the comp-phrase start onward is comp
+    // tail — real period info precedes the introducer in well-formed postings
+    const cmA = compRe.exec(after);
+    const wordStop = cmA ? cmA.index : -1;
     if (wordStop >= 0) hardStops.push(wordStop);
     const clause = hardStops.length > 0 ? after.slice(0, Math.min(...hardStops)) : after;
     const window = clause.slice(0, 40);
@@ -111,11 +121,10 @@ export function parseSalaryText(text) {
     // comp-structure words bound the before-direction too: 'monthly bonus
     // plus base salary' — the bonus's period never reaches the base
     const before0 = sentenceCut >= 0 ? beforeRaw.slice(sentenceCut + 1) : beforeRaw;
-    const compStartB = before0.search(/\b(?:with|plus)\b(?=[\s\S]{0,40}\b(?:bonus|allowance|ote|otc|incentive|commission)\b)/i);
-    const nounOnlyB = before0.search(/\b(?:bonus|allowance|ote|otc|incentive|commission)\b/i);
-    const ws = compStartB >= 0 ? compStartB : nounOnlyB;
-    // cut AT the comp-structure word, keep only what follows it
-    const beforeFinal = ws >= 0 ? before0.slice(ws).replace(/^\S+\s*/, '') : before0;
+    // before-direction: excise the comp phrase — what follows it (', base
+    // salary:') is the salary label, what precedes it is an earlier clause
+    const cmB = compRe.exec(before0);
+    const beforeFinal = cmB ? (before0.slice(0, cmB.index) + ' ' + before0.slice(cmB.index + cmB[0].length)) : before0;
     // before and after test SEPARATELY — joining them manufactures phantom
     // constructions: 'paid' before + 'monthly' after is not 'paid monthly'
     // ('you will be paid €5k-6k monthly' is a monthly RATE, not a schedule).
