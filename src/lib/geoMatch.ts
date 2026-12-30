@@ -79,11 +79,16 @@ export const splitLocation = (raw: string): Place[] => {
     let rest = piece;
     let cursor = 0;
     const parts: string[] = [];
-    const re = /\s+or\s+(?=[a-z])/g;
+    // trailing whitespace must NOT be consumed: in 'or or' the first match's
+    // trailing space is the second or's leading one — a lookahead keeps it available
+    const re = /\s+or(?=\s+[a-z])/g;
     let m: RegExpExecArray | null;
     while ((m = re.exec(rest)) !== null) {
       const after = rest.slice(m.index + m[0].length).trim();
       if (after === '' || REGION_TAIL.test(after)) continue; // oregon — not a separator
+      // 'portland, or or seattle': the first or is the state and the second
+      // the conjunction — a conjunction cannot immediately precede another.
+      if (/^or\s/i.test(after)) continue;
       parts.push(rest.slice(cursor, m.index));
       cursor = m.index + m[0].length;
     }
