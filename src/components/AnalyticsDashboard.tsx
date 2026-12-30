@@ -105,6 +105,7 @@ function SourceEffectiveness({ applications, overrides }: { applications: Applic
         total: r.total,
         interviewing: r.interviewing,
         failed: r.failed,
+        rawRate: (r.interviewing / r.total) * 100,
         interviewRate: Math.round((r.interviewing / r.total) * 100),
         avgMatch: r.scores.length ? Math.round(r.scores.reduce((x, y) => x + y, 0) / r.scores.length) : null,
       }))
@@ -153,18 +154,26 @@ function SourceEffectiveness({ applications, overrides }: { applications: Applic
 // the table shows numbers; the insight says what they mean — but only when
 // the data can honestly support a claim. minimum cohort sizes, self-selected
 // sample framing, and never a recommendation beyond what the delta shows.
-function SourceInsight({ rows }: { rows: { source: string; total: number; interviewing: number; interviewRate: number }[] }) {
+function SourceInsight({ rows }: { rows: { source: string; total: number; interviewing: number; failed: number; rawRate: number; interviewRate: number }[] }) {
   const insight = useMemo(() => {
     const significant = rows.filter((r) => r.total >= 5);
     if (significant.length < 2) return null;
-    const best = [...significant].sort((a, b) => b.interviewRate - a.interviewRate)[0];
-    const worst = [...significant].sort((a, b) => a.interviewRate - b.interviewRate)[0];
+    // compare RAW rates — rounding first manufactures significance: 2/7 vs
+    // 1/7 is a 14.3-point gap that rounds into a passing 15.
+    const best = [...significant].sort((a, b) => b.rawRate - a.rawRate)[0];
+    const worst = [...significant].sort((a, b) => a.rawRate - b.rawRate)[0];
     if (best.source === worst.source) return null;
-    const delta = best.interviewRate - worst.interviewRate;
+    const delta = best.rawRate - worst.rawRate;
     if (delta < 15) return null;
-    // zero-interview worst sources are the anti-ghosting signal: applications
-    // there are going into a hole. name it honestly, with the sample caveat.
+    // zero-interview worst sources are the anti-ghosting signal — but only
+    // when no failed outcomes could be hiding post-interview rejections.
+    // outcome overrides hold one value per application: a rejection recorded
+    // after an interview erases the interview from view, and claiming zero
+    // interviews then is a lie about the data.
     if (worst.interviewing === 0) {
+      if (worst.failed > 0) {
+        return `Your ${worst.source} applications (n=${worst.total}) show no recorded interviews — note ${worst.failed} outcome${worst.failed === 1 ? '' : 's'} recorded there may include post-interview rejections the tracker cannot distinguish. ${best.source} converts at ${best.interviewRate}% for comparison (self-selected sample).`;
+      }
       return `Your ${worst.source} applications (n=${worst.total}) produced zero interviews so far, while ${best.source} converts at ${best.interviewRate}% — small self-selected sample, but the channel mix may be where your time goes to die.`;
     }
     return `${best.source} converts at ${best.interviewRate}% vs ${worst.source} at ${worst.interviewRate}% (n=${best.total}/${worst.total} — self-selected sample). Worth weighing when choosing where the next application goes.`;
