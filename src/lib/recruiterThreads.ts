@@ -127,12 +127,15 @@ export function responseHours(t: RecruiterThread): number | null {
   const reply = Date.parse(t.lastReplyAt);
   const inbound = Date.parse(t.lastInboundAt);
   if (Number.isNaN(reply) || Number.isNaN(inbound) || reply < inbound) return null;
-  return (reply - inbound) / 3_600_000;
+  const DAY = 86_400_000;
+  const replyDay = Math.floor(reply / DAY);
+  const inboundDay = Math.floor(inbound / DAY);
+  return (replyDay - inboundDay) * 24;
 }
 
 /** median response hours across closed loops — null under 2 samples */
 export function medianResponseHours(threads: RecruiterThread[]): number | null {
-  const samples = threads.map(responseHours).filter((h): h is number => h !== null).sort((a, b) => a - b);
+  const samples = threads.filter((t) => !t.deleted).map(responseHours).filter((h): h is number => h !== null).sort((a, b) => a - b);
   if (samples.length < 2) return null;
   const mid = Math.floor(samples.length / 2);
   return samples.length % 2 ? samples[mid] : (samples[mid - 1] + samples[mid]) / 2;

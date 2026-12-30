@@ -161,10 +161,10 @@ export function RecruiterThreadsPanel({ profile, notify }: { profile?: ResumePro
         {(() => {
           const median = medianResponseHours(threads);
           if (median === null) return null;
-          const fast = median < 24;
+          const fast = median <= 24;
           return (
             <div className="mt-1 text-[10px] text-[#475569]" data-testid="reply-speed-insight">
-              your median response time: <strong>{median < 1 ? '<1' : Math.round(median)}h</strong> across {threads.filter((t) => t.lastReplyAt).length} answered threads —{' '}
+              your median response time: <strong>{median === 0 ? 'same day' : median <= 24 ? 'next day' : `${Math.round(median / 24)} days`}</strong> across {threads.filter((t) => t.lastReplyAt).length} answered threads —{' '}
               {fast ? 'inside the 24h window where replies convert' : 'outside the 24h window — recruiters batch-process roughly daily; faster is the single cheapest conversion fix'}
               {' '}(most recent cycle per thread)
             </div>
