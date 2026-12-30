@@ -560,11 +560,27 @@ export function ScannerWorkspace({
       // outcomes in this fit bucket have resolved, the history speaks — small
       // samples stay silent rather than pretend (#214 pattern learning)
       const overrides = loadStageOverrides();
+      // two outcome-carriers: application records, AND job-cards the user
+      // tracks manually in the pipeline (queued → applied without an
+      // application record — outcomes live under job-<id> keys). both feed
+      // the evidence; job-card fit comes from the scan inventory that
+      // carries the posting.
+      const jobCardEvidence = Object.entries(overrides)
+        .filter(([k]) => k.startsWith('job-'))
+        .map(([k, stage]) => {
+          const jobId = k.slice(4);
+          const j = (jobs ?? []).find((x) => x.id === jobId);
+          return j ? { stage: String(stage), matchScore: j.matchScore ?? 0 } : null;
+        })
+        .filter((x): x is { stage: string; matchScore: number } => x !== null);
       const evidence = gateEvidence(
-        applications.map((a) => ({
-          stage: overrides[a.id] ?? (a.status === 'failed' ? 'queued' : 'applied'),
-          matchScore: a.matchScore ?? 0,
-        })),
+        [
+          ...applications.map((a) => ({
+            stage: overrides[a.id] ?? (a.status === 'failed' ? 'queued' : 'applied'),
+            matchScore: a.matchScore ?? 0,
+          })),
+          ...jobCardEvidence,
+        ],
         score
       );
       parts.push(
