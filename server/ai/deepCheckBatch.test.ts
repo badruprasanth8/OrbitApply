@@ -272,5 +272,35 @@ describe('generateInterviewPrep (#273)', async () => {
     expect(out.ok).toBe(false);
     expect(out.error).toContain('no verdicts');
   });
+
+  it("rephrased requirement labels still align — wording drift isn't fabrication", async () => {
+    completions.push(JSON.stringify({
+      gaps: [],
+      strengths: [{ requirement: 'Go experience — 5+ years', starMaterial: 'Open with "Built payment pipeline in Go for 6 years" then expand' }],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+    ]);
+    expect(out.prep.strengths).toHaveLength(1);
+  });
+
+  it('an empty validated prep is an honest failure, never a hollow success', async () => {
+    completions.push(JSON.stringify({ gaps: [], strengths: [], overallRead: '' }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+    ]);
+    expect(out.ok).toBe(false);
+    expect(out.error).toContain('validation');
+  });
+
+  it('overallRead alone carries the prep when rows all validate away', async () => {
+    completions.push(JSON.stringify({ gaps: [], strengths: [], overallRead: 'A strong backend candidacy overall' }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+    ]);
+    expect(out.ok).toBe(true);
+    expect(out.prep.overallRead).toContain('strong backend');
+  });
 });
 

@@ -511,7 +511,7 @@ export async function judgeRequirementBatch(job, profile, batch, { timeoutMs = 1
 
 const PREP_SYSTEM = `You prepare a candidate for an interview using only verified evidence. Output ONLY valid json, no commentary.
 The json shape is exactly: {"gaps":[{"requirement":"...","probe":"...","honestFraming":"..."}],"strengths":[{"requirement":"...","starMaterial":"..."}],"overallRead":"..."}
-Rules: you receive the job's requirements with enforced verdicts. For each partly-met or missing requirement (at most 4): write the probe question the interviewer will most likely ask about it, and an honestFraming that pivots to adjacent verified evidence or a concrete ramp-up plan — NEVER script an answer claiming experience the evidence does not show; an honest adjacent answer outperforms a fabricated yes. For each met requirement that has evidence (at most 4): starMaterial turns the verbatim evidence line into STAR-story raw material the candidate can expand aloud. overallRead is one sentence on how the candidacy honestly shapes up. Keep every field under 40 words.`;
+Rules: you receive the job's requirements with enforced verdicts. Copy the requirement text verbatim from the input into each row's requirement field. For each partly-met or missing requirement (at most 4): write the probe question the interviewer will most likely ask about it, and an honestFraming that pivots to adjacent verified evidence or a concrete ramp-up plan — NEVER script an answer claiming experience the evidence does not show; an honest adjacent answer outperforms a fabricated yes. For each met requirement that has evidence (at most 4): starMaterial turns the verbatim evidence line into STAR-story raw material the candidate can expand aloud. overallRead is one sentence on how the candidacy honestly shapes up. Keep every field under 40 words. NEVER use quotation marks anywhere except when citing a verified evidence line verbatim — sample answers and framings must be written as indirect guidance, not quoted scripts.`;
 
 export async function generateInterviewPrep(job, profile, verdicts, { timeoutMs = 120000 } = {}) {
   if (!Array.isArray(verdicts) || verdicts.length === 0) {
@@ -579,9 +579,32 @@ export async function generateInterviewPrep(job, profile, verdicts, { timeoutMs 
   // it listing a missing skill as a strength. enforcement cross-checks every
   // row against the input verdicts by requirement text — a row contradicting
   // its enforced verdict (or naming no known requirement) is dropped.
-  const verdictByReq = new Map(items.map((v) => [normalize(v.requirement), v]));
+  // rows align to input requirements by TEXT with the same tolerance the
+  // judge alignment uses — the model legitimately rephrases labels, and an
+  // exact-match demand would drop coherent advice. the prompt additionally
+  // asks for verbatim copying, so looseness here only ever absorbs wording
+  // drift, never fabrication (the verdict coherence check still governs).
+  const verdictFor = (reqText) => {
+    const want = normalize(reqText);
+    let best = null;
+    let bestScore = 0;
+    for (const v of items) {
+      const have = normalize(v.requirement);
+      let score = 0;
+      if (have === want) score = 100;
+      else if (have.length > 0 && (have.includes(want) || want.includes(have))) score = 60 + Math.min(have.length, want.length) / Math.max(have.length, want.length);
+      else {
+        const wt = new Set(want.split(' ').filter((x) => x.length > 2));
+        const ht = new Set(have.split(' ').filter((x) => x.length > 2));
+        const overlap = [...wt].filter((x) => ht.has(x)).length;
+        if (wt.size > 0 && overlap / wt.size >= 0.6) score = 30 + overlap;
+      }
+      if (score > bestScore) { bestScore = score; best = v; }
+    }
+    return bestScore >= 30 ? best : null;
+  };
   const coherent = (row, wantGap) => {
-    const v = verdictByReq.get(normalize(row.requirement));
+    const v = verdictFor(row.requirement);
     if (!v) return false;
     return wantGap ? (v.verdict !== 'met') : (v.verdict === 'met');
   };
@@ -594,6 +617,12 @@ export async function generateInterviewPrep(job, profile, verdicts, { timeoutMs 
     strengths: strengths.map(({ requirement, starMaterial }) => ({ requirement, starMaterial })),
     overallRead: quoteCheck(String(parsed.overallRead ?? '').slice(0, 300)).scrubbed,
   };
+  if (prep.gaps.length === 0 && prep.strengths.length === 0 && !prep.overallRead) {
+    // validation removed every row and the model gave no summary — reporting
+    // success would render the prep heading over empty space. honest failure
+    // with a retry affordance beats a hollow panel.
+    return { ok: false, error: 'the prep output did not survive evidence validation — retry', prep: null };
+  }
   return { ok: true, prep };
 }
 
