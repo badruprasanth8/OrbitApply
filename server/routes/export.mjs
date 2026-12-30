@@ -114,6 +114,10 @@ app.post('/api/export/pdf', express.json({ limit: '2mb' }), async (req, res) => 
         // compact json, header-safe (latin-1, single line, capped)
         const compact = JSON.stringify({ pass: ats.pass, failed: ats.checks.filter((c) => !c.pass).map((c) => c.id), details: ats.checks.filter((c) => !c.pass).map((c) => c.detail.slice(0, 120)) }).replace(/[^\x20-\x7E]/g, '-');
         res.setHeader('X-Resume-Ats-Check', compact.slice(0, 800));
+      } else {
+        // silence is never honest here: a pdf with no extractable text layer
+        // is exactly the silent-rejection case this check exists to catch.
+        res.setHeader('X-Resume-Ats-Check', JSON.stringify({ pass: false, failed: ['text-layer'], details: ['no extractable text layer in the produced pdf — an ats would read this as blank'] }));
       }
     } catch { /* the pre-flight is advisory — export must never fail because of it */ }
     res.setHeader('Access-Control-Expose-Headers', 'X-Resume-Page-Count, X-Resume-Rendered-Pages, X-Resume-Page-Parity, X-Resume-Ats-Check');

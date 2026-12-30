@@ -10,8 +10,17 @@
 const DATE_RANGE_RE = /\b(?:\d{1,2}\/)?(?:19|20)\d{2}\s*[-–—]\s*(?:(?:\d{1,2}\/)?(?:19|20)\d{2}|present|current)\b/gi;
 
 export function runAtsChecks(profile, text) {
+  // wrapping is layout, not content: the pdf text layer breaks lines wherever
+  // the renderer wrapped them, and a real parser reassembles phrases across
+  // those breaks. whitespace-normalized comparison is the correct semantic —
+  // comparing raw would report intact wrapped phrases as lost.
+  const normalized = text.replace(/\s+/g, ' ').toLowerCase();
   const lower = text.toLowerCase();
   const checks = [];
+  const includes = (needle) => {
+    const n = needle.replace(/\s+/g, ' ').toLowerCase();
+    return normalized.includes(n);
+  };
 
   // 1. every non-excluded role survives VERBATIM — role + company must both
   // appear, and the entry's date anchors must survive. counting spine
@@ -23,19 +32,25 @@ export function runAtsChecks(profile, text) {
     const missing = entries.filter((e) => {
       const role = String(e?.role ?? '').trim().toLowerCase();
       const company = String(e?.company ?? '').trim().toLowerCase();
-      if (role && !lower.includes(role)) return true;
-      if (company && !lower.includes(company)) return true;
-      // date anchor: at least one 4-digit year from the duration survives
-      const years = String(e?.duration ?? '').match(/(?:19|20)\d{2}/g) ?? [];
+      if (role && !includes(role)) return true;
+      if (company && !includes(company)) return true;
+      // date anchor: an entry with no duration cannot pass a check that
+      // claims anchors survived — dates are load-bearing parse fields and
+      // their absence is exactly what the user must be told about.
+      const durationRaw = String(e?.duration ?? '').trim();
+      if (!durationRaw) return true;
+      const years = durationRaw.match(/(?:19|20)\d{2}/g) ?? [];
       if (years.length > 0 && !years.some((y) => text.includes(y))) return true;
       return false;
     });
+    const undated = entries.filter((e) => !String(e?.duration ?? '').trim());
+    const undatedNote = undated.length > 0 ? ` (${undated.length} entr${undated.length === 1 ? 'y has' : 'ies have'} no dates at all — ats recency parsing depends on them)` : '';
     checks.push({
       id: 'roles-parse',
       pass: missing.length === 0,
       detail: missing.length === 0
-        ? `${entries.length}/${entries.length} roles survive verbatim with date anchors`
-        : `${entries.length - missing.length}/${entries.length} roles survive — lost: ${missing.slice(0, 2).map((e) => String(e?.role ?? '?')).join(', ')}`,
+        ? `${entries.length}/${entries.length} roles survive verbatim with date anchors${undatedNote}`
+        : `${entries.length - missing.length}/${entries.length} roles survive — lost or undated: ${missing.slice(0, 2).map((e) => String(e?.role ?? '?')).join(', ')}`,
     });
   }
 
@@ -59,7 +74,7 @@ export function runAtsChecks(profile, text) {
 
   // 3. skills survive verbatim
   const skills = (Array.isArray(profile.skills) ? profile.skills : []).map((s) => String(typeof s === 'string' ? s : s?.name ?? '').toLowerCase()).filter((s) => s.length > 1);
-  const missingSkills = skills.filter((s) => !lower.includes(s));
+  const missingSkills = skills.filter((s) => !includes(s));
   checks.push({
     id: 'skills-parse',
     pass: skills.length === 0 || missingSkills.length === 0,
