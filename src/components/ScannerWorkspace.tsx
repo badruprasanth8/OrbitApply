@@ -473,14 +473,16 @@ export function ScannerWorkspace({
     return { city: CITY_ALIASES[city] ?? city, region: canonRegion(parts[1] ?? '') };
   };
   // multi-office listings ('bengaluru / pune', 'austin & denver') carry several
-  // candidate cities — the listing fits if ANY office does.
+  // candidate cities — the listing fits if ANY office does. 'or' is NOT a
+  // separator: it is also the Oregon state abbreviation, and stripping a
+  // trailing hybrid label leaves exactly 'portland, or '.
   const splitLocation = (raw: string): Array<{ city: string; region: string }> => {
     const cleaned = raw
       .toLowerCase()
       .replace(/\((?:hybrid|onsite|on-site|remote)\)/gi, ' ')
       .replace(/[\s\u2013\u2014-]+(?:hybrid|onsite|on-site)\b/gi, ' ');
     return cleaned
-      .split(/\s*[\/|]\s*|\s+or\s+|\s*&\s*/)
+      .split(/\s*[\/|]\s*|\s*&\s*/)
       .map((s) => s.trim())
       .filter(Boolean)
       .map(splitOne);
@@ -498,8 +500,13 @@ export function ScannerWorkspace({
     if (!jobLoc) return '';
     const jobRemote = job.remote || /\bremote\b|anywhere|work from home/.test(jobLoc);
     if (jobRemote) return '';
-    const jobParts = splitLocation(jobLoc);
-    if (jobParts.every((p) => UNKNOWN_LOCATIONS.has(p.city))) return '';
+    // unknown sentinels must be judged on the whole string BEFORE splitting —
+    // 'n/a' itself contains the office separator and would otherwise shred
+    // into single letters that look like cities.
+    const cleanedWhole = jobLoc.replace(/\((?:hybrid|onsite|on-site|remote)\)/gi, ' ').trim();
+    if (UNKNOWN_LOCATIONS.has(cleanedWhole)) return '';
+    const jobParts = splitLocation(jobLoc).filter((p) => p.city.length > 1);
+    if (!jobParts.length || jobParts.every((p) => UNKNOWN_LOCATIONS.has(p.city))) return '';
     const prefs = (profile.preferredLocations ?? []).flatMap(splitLocation).filter((p) => p.city);
     if (!prefs.length) return '';
     // regions are only comparable when both are the same kind — real postings
