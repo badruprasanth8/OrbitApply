@@ -73,9 +73,14 @@ const EXEMPLAR = `{"requirements":[{"requirement":"5+ years of Go experience","i
 const checkCache = new Map();
 const CACHE_MAX = 200;
 
+// the verdict set is also a function of the enforcement logic itself: cached
+// entries computed before an enforcement fix would otherwise keep serving the
+// old flawed verdicts forever. bump when grounding/rescue/coherence change.
+const LOGIC_VERSION = '2';
+
 function cacheKey(jdText, corpusRaw) {
   const provider = activeLlmProvider();
-  const inferenceId = `${provider?.id ?? 'unknown'}:${provider?.model ?? ''}`;
+  const inferenceId = `${provider?.id ?? 'unknown'}:${provider?.model ?? ''}:${LOGIC_VERSION}`;
   return crypto.createHash('sha256').update(inferenceId + '\u0000' + jdText + '\u0000' + corpusRaw).digest('hex');
 }
 
