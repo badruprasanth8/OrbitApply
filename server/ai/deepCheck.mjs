@@ -28,7 +28,8 @@ function resumeCorpus(profile) {
     profile.education ?? '',
     ...(profile.extraSections ?? []).flatMap((s) => (s.items ?? []).flatMap((it) => [it.heading, it.subheading, it.description].filter(Boolean))),
   ];
-  return { raw: parts.filter(Boolean).join('\n'), normalized: normalize(parts.join(' ')) };
+  const lines = parts.filter(Boolean).flatMap((p) => String(p).split('\n').map((l) => l.trim()).filter(Boolean));
+  return { raw: parts.filter(Boolean).join('\n'), normalized: normalize(parts.join(' ')), lines };
 }
 
 /** quote verification: the evidence line must exist in the resume corpus.
@@ -83,7 +84,7 @@ const CACHE_MAX = 200;
 // the verdict set is also a function of the enforcement logic itself: cached
 // entries computed before an enforcement fix would otherwise keep serving the
 // old flawed verdicts forever. bump when grounding/rescue/coherence change.
-const LOGIC_VERSION = '2';
+const LOGIC_VERSION = '3';
 
 // publisher-controlled text reaches the model — lines that address the
 // model rather than describe the job are stripped before inference (#198).
@@ -131,7 +132,7 @@ export async function deepCheckJob(job, profile, { timeoutMs = 180000 } = {}) {
   const system = `You compare a resume against a job description. Output ONLY valid json, no commentary.
 The json shape is exactly like this example:
 ${EXEMPLAR}
-Rules: verdict is one of met, partly-met, missing. importance is one of must-have, nice-to-have. For each requirement: FIRST find the single resume line that best matches it and copy that line verbatim into evidence — the line must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Extract 4 to 10 requirements from the actual job description, most important first. Do not copy the example requirements — analyze the real inputs.`;
+Rules: verdict is one of met, partly-met, missing. importance is one of must-have, nice-to-have. For each requirement: FIRST find the single resume line that best matches it and copy a short distinctive phrase of 3 to 8 consecutive words from that line verbatim into evidence (the whole line when the line itself is short) — the phrase must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Keep each note under 12 words. Extract 4 to 8 requirements from the actual job description, most important first. Do not copy the example requirements — analyze the real inputs.`;
   const resumeText = corpus.raw.slice(0, 3500);
   const inputTruncated = corpus.raw.length > 3500 || `${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`.length > 3500;
   const user = `JOB DESCRIPTION:\n${jdText}\n\nRESUME TEXT:\n${resumeText}`;
@@ -140,7 +141,7 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
       { role: 'system', content: system },
       { role: 'user', content: user },
     ],
-    { jsonMode: true, maxTokens: 1100, timeoutMs, temperature: 0.1 },
+    { jsonMode: true, maxTokens: 800, timeoutMs, temperature: 0.1 },
   );
   if (!out?.ok) {
     return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
@@ -169,9 +170,40 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     let verdict = ['met', 'partly-met', 'missing'].includes(r.verdict) ? r.verdict : 'missing';
     // enforcement layer: unverifiable evidence is no evidence. the model's
     // verdict is a claim; the quote either exists or the requirement is missing.
-    const grounded = evidence.length >= 8 ? quoteIsGrounded(evidence, corpus.normalized) : false;
+    // the length floor exists because a too-short substring is unverifiable
+    // as a citation — but a quote that IS an entire corpus line (the prompt
+    // now invites exactly this for short lines like 'QA Lead') is maximally
+    // verifiable: exact normalized equality with the line, not containment.
+    // all validation runs on the NORMALIZED form — it is what verification
+    // actually compares. raw length lies twice: 'Go / SQL' is 8 raw chars
+    // but 6 normalized (misroutes past the exact-line check), and a
+    // punctuation-only citation normalizes to EMPTY — and empty strings are
+    // trivially 'contained' in everything, validating a verdict on nothing.
+    const evNorm = normalize(evidence);
+    // the citation contract is per-LINE: 'copy a phrase from that line'.
+    // verifying against the joined corpus lets a fabricated composite pass —
+    // 'C++ Go' cites no line, yet 'cplusplus go' arises contiguously from two
+    // adjacent skills-list entries after normalization. every verification
+    // path runs per line: containment for long quotes, exact equality for
+    // short whole-line citations.
+    const linesNorm = (corpus.lines ?? []).map((l) => normalize(l)).filter((l) => l.length > 0);
+    const grounded = evNorm.length === 0
+      ? false
+      : evNorm.length >= 8
+        ? linesNorm.some((ln) => (` ${ln} `).includes(` ${evNorm} `))
+        : linesNorm.some((ln) => ln === evNorm);
     let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
     let finalEvidence = grounded ? evidence : '';
+    if (grounded) {
+      // the model is instructed to anchor short; expand the anchor to its
+      // full source line for display. ONLY when exactly one line contains it:
+      // an anchor repeated across lines cannot be honestly attributed to one
+      // of them, and quoting the wrong line against the verdict is worse than
+      // showing the verified anchor fragment as-is.
+      const anchorNorm = normalize(evidence);
+      const matching = (corpus.lines ?? []).filter((l) => corpusHasVerbatim(normalize(l), anchorNorm));
+      if (matching.length === 1 && normalize(matching[0]) !== anchorNorm) finalEvidence = matching[0].trim();
+    }
     let evidenceKind = 'quote';
     // coherence under enforcement: when the verdict flips to missing, the
     // model's note — written to justify the original verdict — becomes a
@@ -189,10 +221,19 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
       if (!evidence) {
         note = 'No supporting line found in your resume.';
       } else {
-        const present = corpusHasVerbatim(corpus.normalized, normalize(evidence));
-        note = present
+        // three distinct failure modes, three honest notes. a quote can fail
+        // per-line grounding because it is absent entirely, because it exists
+        // but only split across separate lines (the citation contract is one
+        // continuous line — a composite of adjacent lines is not a citation),
+        // or because it is too short to verify. blame length only when length
+        // is actually the cause.
+        const inLine = linesNorm.some((ln) => (` ${ln} `).includes(` ${evNorm} `));
+        const inCorpus = corpusHasVerbatim(corpus.normalized, evNorm);
+        note = inLine
           ? 'The AI cited a line too short to verify — evidence must be a substantial verbatim resume line.'
-          : 'The AI cited a line for this — but that line is not in your resume, so the claim was voided.';
+          : inCorpus
+            ? 'The cited words exist in your resume, but not as one continuous line — the claim was voided.'
+            : 'The AI cited a line for this — but that line is not in your resume, so the claim was voided.';
       }
     }
     // deterministic rescue: small models miss skills that are literally listed.
