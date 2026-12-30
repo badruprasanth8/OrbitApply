@@ -138,4 +138,15 @@ describe('wasm engine', () => {
     expect(note).toContain('Acme');
     expect(note.toLowerCase()).toContain('typescript');
   });
+
+  it('never renders a dangling article when the headline is empty', () => {
+    const profile = { ...strongProfile, headline: '', yearsExperience: 0 };
+    const { jobs } = scoreJobsWithWasm(profile, [
+      rawJob({ id: 'g', requiredSkills: ['typescript', 'react'] }),
+    ]);
+    const note = generateTailoredCoverNote(profile, jobs[0]);
+    expect(note).not.toMatch(/a\s+with a strong background/);
+    expect(note).not.toContain('a  ');
+    expect(note).toContain('Ada Lovelace');
+  });
 });

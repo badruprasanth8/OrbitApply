@@ -423,8 +423,12 @@ export function generateTailoredCoverNote(profile: ResumeProfile, job: JobListin
       ? `Your ${job.title} opening aligns with parts of my background: I bring ${skillPhrase}.`
       : `Your ${job.title} opening caught my attention — I bring ${skillPhrase}.`;
 
+  // the headline is optional — 'a <empty> with a strong background' is not
+  // english. without a headline the tenure clause carries the intro alone.
+  const intro = profile.headline?.trim() ? `a ${profile.headline} ${tenure}` : tenure;
+
   return (
-    `Hi ${job.company} team — I'm ${profile.fullName}, a ${profile.headline} ${tenure}. ` +
+    `Hi ${job.company} team — I'm ${profile.fullName}, ${intro}. ` +
     fitClaim +
     impactClause +
     ` I'm excited about the impact I can make in this role and would love to discuss how I can contribute to ${job.company}.`
