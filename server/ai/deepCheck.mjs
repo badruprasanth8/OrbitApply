@@ -170,7 +170,13 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     let verdict = ['met', 'partly-met', 'missing'].includes(r.verdict) ? r.verdict : 'missing';
     // enforcement layer: unverifiable evidence is no evidence. the model's
     // verdict is a claim; the quote either exists or the requirement is missing.
-    const grounded = evidence.length >= 8 ? quoteIsGrounded(evidence, corpus.normalized) : false;
+    // the length floor exists because a too-short substring is unverifiable
+    // as a citation — but a quote that IS an entire corpus line (the prompt
+    // now invites exactly this for short lines like 'QA Lead') is maximally
+    // verifiable: exact normalized equality with the line, not containment.
+    const grounded = evidence.length >= 8
+      ? quoteIsGrounded(evidence, corpus.normalized)
+      : evidence.length > 0 && (corpus.lines ?? []).some((l) => normalize(l) === normalize(evidence));
     let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
     let finalEvidence = grounded ? evidence : '';
     if (grounded) {
