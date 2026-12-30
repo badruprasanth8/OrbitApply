@@ -445,5 +445,41 @@ What you'll do:
     expect(out.ok).toBe(true);
     expect(out.extractionMethod).toBe('llm');
   });
+
+  it('flattened scan-pipeline descriptions segment into sentences — no silent LLM fallback', () => {
+    const flat = 'Senior Backend Engineer at TestCo We are hiring. Requirements: 5+ years of Go experience in production systems. Kubernetes in production strongly preferred. Strong PostgreSQL skills including replication. Experience with payment systems or financial data. BS in Computer Science or equivalent experience.';
+    const out = heuristicExtractRequirements(flat);
+    expect(out.length).toBeGreaterThanOrEqual(3);
+    expect(out.some((r) => r.requirement.includes('Go'))).toBe(true);
+  });
+
+  it('curly-apostrophe duty sections stay excluded and Required Qualifications headers count', () => {
+    const jd = `Role at X
+
+Required Qualifications
+- 5+ years of Go experience in production systems
+- Kubernetes in production
+- Strong PostgreSQL skills with replication
+
+What you’ll do
+- Build payment pipelines for customers`;
+    const out = heuristicExtractRequirements(jd);
+    expect(out.length).toBe(3);
+    expect(out.some((r) => r.requirement.includes('Build payment pipelines'))).toBe(false);
+  });
+
+  it('short section entries like SQL and CPA license count — membership is the evidence', () => {
+    const jd = `Role at X
+
+Requirements:
+- 5+ years of Go experience in production systems
+- Kubernetes in production
+- Strong PostgreSQL skills with replication
+- SQL
+- CPA license`;
+    const out = heuristicExtractRequirements(jd);
+    expect(out.some((r) => r.requirement === 'SQL')).toBe(true);
+    expect(out.some((r) => r.requirement === 'CPA license')).toBe(true);
+  });
 });
 

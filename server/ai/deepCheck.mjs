@@ -373,8 +373,8 @@ export { quoteIsGrounded, corpusHasVerbatim, normalize as normalizeForCheck };
 // too unstructured for the heuristic — the feature now lives everywhere,
 // with model quality as a bonus rather than a lifeline.
 
-const REQUIREMENT_SECTION = /^\s*(requirements|qualifications|what (we're|we are) looking for|must[- ]haves?|required skills|minimum qualifications|preferred qualifications|nice[- ]to[- ]haves?|the ideal candidate|you (have|bring|are))\s*:?\s*$/i;
-const NONREQ_SECTION = /^\s*(responsibilities|what you'll do|about (us|the role|the company)|benefits|perks|compensation|what we offer|the role|the team|equal opportunity)\s*:?\s*$/i;
+const REQUIREMENT_SECTION = /^\s*(requirements|required qualifications|qualifications|what (we're|we’re|we are) looking for|must[- ]haves?|required skills|minimum qualifications|preferred qualifications|nice[- ]to[- ]haves?|the ideal candidate|you (have|bring|are))\s*:?\s*$/i;
+const NONREQ_SECTION = /^\s*(responsibilities|what you'll do|what you’ll do|your impact|about (us|the role|the company)|benefits|perks|compensation|what we offer|the role|the team|equal opportunity)\s*:?\s*$/i;
 const REQUIREMENT_PATTERNS = [
   /\b\d+\+?\s*(years?|yrs?)\b/i,
   /\b(experience|experienced)\s+(with|in|of|building|designing|working)\b/i,
@@ -394,7 +394,18 @@ const FILLER_PATTERNS = [
 const NICE_HINT = /\b(nice[- ]to[- ]have|preferred|plus|bonus|ideally|a plus)\b/i;
 
 export function heuristicExtractRequirements(jdText) {
-  const lines = String(jdText ?? '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+  // scan-pipeline descriptions arrive flattened (normalizeJob strips newlines)
+  // — without sentence segmentation the whole JD is one over-length line and
+  // the heuristic finds nothing, silently re-exposing scanned jobs to the LLM
+  // wall. split on sentence boundaries and bullet-like separators when lines
+  // run long.
+  const rawLines = String(jdText ?? '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+  const lines = [];
+  for (const rl of rawLines) {
+    if (rl.length <= 300) { lines.push(rl); continue; }
+    const segments = rl.split(/(?<=[.!?])\s+(?=[A-Z0-9•\-*])|\s+[•▪·]\s+|\s+-\s+(?=[A-Z0-9])/).map((s) => s.trim()).filter((s) => s.length > 0);
+    lines.push(...segments);
+  }
   const out = [];
   const seen = new Set();
   let inReqSection = false;
@@ -414,7 +425,8 @@ export function heuristicExtractRequirements(jdText) {
     }
     // strip bullet markers and leading enumeration
     const line = rawLine.replace(/^[-*•▪·○►▸‣⁃]\s*/, '').replace(/^\d+[.)]\s*/, '').trim();
-    if (line.length < 15 || line.length > 300) continue;
+    const minLen = inReqSection ? 2 : 15;
+    if (line.length < minLen || line.length > 300) continue;
     if (FILLER_PATTERNS.some((p) => p.test(line))) continue;
     const requirementShaped = REQUIREMENT_PATTERNS.some((p) => p.test(line));
     // inside a requirements section every bullet is a candidate; outside one,
@@ -427,7 +439,7 @@ export function heuristicExtractRequirements(jdText) {
     // unshaped bullets in requirement sections count too (they are the list)
     const nice = sectionNice || NICE_HINT.test(line);
     const cleaned = line.replace(/\s*\(?(nice[- ]to[- ]have|preferred|a plus|bonus)\)?\s*$/i, '').trim();
-    if (cleaned.length < 15) continue;
+    if (cleaned.length < minLen) continue;
     const key = normalize(cleaned);
     if (seen.has(key)) continue;
     seen.add(key);
