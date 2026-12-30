@@ -150,7 +150,12 @@ app.post('/api/jobs/deep-check', async (req, res) => {
     try {
       const { logActivityEvent } = await import('../services/activityEvents.mjs');
       logActivityEvent('deep_check_completed', {
-        detail: `${result.counts.met}/${result.counts.total} requirements met — ${job.title}${job.company ? ` at ${job.company}` : ''}`,
+        // ad-hoc pasted roles carry the no-storage promise: the title is the
+        // recruiter's confidential posting, not the user's data — the feed
+        // records THAT a check ran, never what was pasted.
+        detail: job.adHoc
+          ? `${result.counts.met}/${result.counts.total} requirements met — inbound pasted role`
+          : `${result.counts.met}/${result.counts.total} requirements met — ${job.title}${job.company ? ` at ${job.company}` : ''}`,
         throttleMs: 30_000,
       });
     } catch { /* activity logging must never break the check */ }

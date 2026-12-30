@@ -911,7 +911,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
       </div>
 
       {showAddAccount && <AddAccountModal onAdd={addAccount} onClose={() => setShowAddAccount(false)} />}
-      <ApplicationsDrawer applications={applications} open={showApplications} onClose={() => setShowApplications(false)} onUpdateApplication={(updated) => setApplications((apps) => apps.map((a) => (a.id === updated.id ? updated : a)))} />
+      <ApplicationsDrawer applications={applications} profile={profile} notify={notify} open={showApplications} onClose={() => setShowApplications(false)} onUpdateApplication={(updated) => setApplications((apps) => apps.map((a) => (a.id === updated.id ? updated : a)))} />
       <PluginSetupModal
         open={pluginSetupOpen}
         onClose={() => setPluginSetupOpen(false)}

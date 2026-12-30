@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Download, Search, Inbox } from 'lucide-react';
-import type { ApplicationRecord } from '../types';
+import type { ApplicationRecord, ResumeProfile } from '../types';
 import { formatRelativeDate } from '../lib/format';
 import { RotatingChevron } from './ProcessIcon';
 import { RecruiterThreadsPanel } from './RecruiterThreadsPanel';
@@ -39,11 +39,15 @@ function daysSince(iso: string): number {
 
 export function ApplicationsDrawer({
   applications,
+  profile,
+  notify,
   open,
   onClose,
   onUpdateApplication,
 }: {
   applications: ApplicationRecord[];
+  profile?: ResumeProfile;
+  notify?: (msg: string) => void;
   open: boolean;
   onClose: () => void;
   onUpdateApplication?: (a: ApplicationRecord) => void;
@@ -144,7 +148,7 @@ export function ApplicationsDrawer({
             </div>
 
             <div className="flex-1 overflow-y-auto px-5 py-3 space-y-2">
-              <RecruiterThreadsPanel />
+              <RecruiterThreadsPanel profile={profile} notify={notify} />
               {filtered.length === 0 && (
                 <div className="flex flex-col items-center gap-3 py-14 text-center">
                   <Inbox size={28} className="text-[#475569]" strokeWidth={1.5} />
