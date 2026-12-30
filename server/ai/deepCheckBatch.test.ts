@@ -177,4 +177,18 @@ describe('judgeRequirementBatch alignment (#269)', () => {
     const out = await judgeRequirementBatch(job, prof, [{ requirement: 'C++ systems programming', importance: 'must-have' }]);
     expect(out.requirements[0].verdict).toBe('met');
   });
+
+  it("manage/managed stem-matches — the e-drop inflection", async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Manage incident response', verdict: 'met', evidence: 'Managed incident response for 3 years', note: 'x' },
+    ] }));
+    const prof = mkProfile();
+    prof.experience[0].highlights.push('Managed incident response for 3 years');
+    completions.length = 0;
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Manage incident response', verdict: 'met', evidence: 'Managed incident response for 3 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, prof, [{ requirement: 'Manage incident response', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).toBe('met');
+  });
 });

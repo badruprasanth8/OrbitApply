@@ -175,7 +175,7 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // restaurant and javascript do not (aurant/script are not inflections),
     // cplusplus17 passes (+digits), containers passes (+s). no vocabulary
     // maintenance, no length guessing.
-    const INFLECTIONS = /^(s|es|ing|ed|er|ers|tion|sion|ful|less|ly|al|ic|ity|ies|ize|ise|ized|ised|y|ment|ments|\d+(\.\d+)*)$/;
+    const INFLECTIONS = /^(s|es|ing|ed|d|er|ers|tion|sion|ful|less|ly|al|ic|ity|ies|ize|ise|ized|ised|y|ment|ments|\d+(\.\d+)*)$/;
     const stemMatch = (t) => {
       if (t.length < 4) return false;
       return [...evTokens].some((e) => {
