@@ -236,7 +236,7 @@ export function OverviewCommandCenter({
                 {tips.length === 1 ? '1 tip' : `${tips.length} tips`} to reach 95+
               </button>
               {tipsOpen && (
-                <div className="absolute left-0 top-full mt-2 w-[340px] rounded-lg border border-[#E2E8F0] bg-white shadow-lg z-40 p-3.5" data-testid="readiness-tips-popover">
+                <div className="absolute left-0 top-full mt-2 w-[340px] max-w-[calc(100vw-32px)] rounded-lg border border-[#E2E8F0] bg-white shadow-lg z-40 p-3.5" data-testid="readiness-tips-popover">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs font-bold text-[#0F172A]">How to strengthen your resume</span>
                     <button onClick={() => setTipsOpen(false)} className="text-[#64748B] hover:text-[#0F172A]"><X size={13} /></button>
