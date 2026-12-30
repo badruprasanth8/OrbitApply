@@ -168,6 +168,13 @@ app.post('/api/jobs/deep-check', async (req, res) => {
       if (!extraction.ok) return res.status(502).json({ ok: false, error: extraction.error });
       return res.json(extraction);
     }
+    if (body.mode === 'prep') {
+      const { generateInterviewPrep } = await import('../ai/deepCheck.mjs');
+      const verdicts = Array.isArray(body.verdicts) ? body.verdicts.slice(0, 10) : [];
+      const prep = await generateInterviewPrep(job, profile, verdicts);
+      if (!prep.ok) return res.status(502).json({ ok: false, error: prep.error });
+      return res.json(prep);
+    }
     if (body.mode === 'judge') {
       const batch = Array.isArray(body.requirements) ? body.requirements.slice(0, 3) : [];
       const judged = await judgeRequirementBatch(job, profile, batch);

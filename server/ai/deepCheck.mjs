@@ -318,7 +318,12 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
   } catch {
     return { ok: false, error: 'model returned malformed json', requirements: [] };
   }
-  const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
+  const rawReqsAll = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
+  // salvaged rows may lack a verdict entirely (truncated mid-row) — a row
+  // without a verdict is UNJUDGED, and must never enter enforcement where it
+  // would default to missing and get cached as one. incomplete batches stay
+  // uncached exactly as the existing invariant requires.
+  const rawReqs = rawReqsAll.filter((r) => ['met', 'partly-met', 'missing'].includes(r?.verdict));
   const skillsList = (profile.skills ?? []).map((s) => String(s)).filter(Boolean);
   const requirements = enforceVerdicts(rawReqs, corpus, skillsList);
 
@@ -370,7 +375,7 @@ export async function extractJobRequirements(job, { timeoutMs = 90000 } = {}) {
       { role: 'system', content: EXTRACT_SYSTEM },
       { role: 'user', content: `JOB DESCRIPTION:\n${jdText}` },
     ],
-    { jsonMode: true, maxTokens: 500, timeoutMs, temperature: 0.1 },
+    { jsonMode: true, maxTokens: 350, timeoutMs, temperature: 0.1 },
   );
   if (!out?.ok) return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
   const parsed = parseModelJson(out.content);
@@ -382,7 +387,10 @@ export async function extractJobRequirements(job, { timeoutMs = 90000 } = {}) {
       importance: r.importance === 'must-have' ? 'must-have' : 'nice-to-have',
     }))
     .filter((r) => r.requirement.length > 3);
-  return { ok: true, requirements };
+  // salvaged extractions are recovered, never complete — the client must be
+  // able to say so honestly rather than implying the omitted requirements
+  // don't exist.
+  return { ok: true, requirements, extractionPartial: parsed.salvagedPartial === true };
 }
 
 function parseModelJson(content) {
@@ -395,7 +403,41 @@ function parseModelJson(content) {
     if (start < 0) return null;
     raw = raw.slice(start);
     const lastClose = Math.max(raw.lastIndexOf('}'), raw.lastIndexOf(']'));
-    return JSON.parse(raw.slice(0, lastClose + 1));
+    try {
+      return JSON.parse(raw.slice(0, lastClose + 1));
+    } catch {
+      // token-capped output truncates mid-json — but every COMPLETE inner
+      // object before the cut is real work the model already did. salvage
+      // balanced requirement-shaped objects rather than rejecting the whole
+      // list: partial extraction still feeds progressive rendering, and the
+      // alternative is the feature dying on exactly the small models the
+      // caps exist for.
+      // wrapper-agnostic: bare-array output has no outer object, so depth
+      // bookkeeping can't distinguish inner rows. scan EVERY balanced brace
+      // object — the truncated wrapper never closes, so only complete rows
+      // can ever parse. partial: the list is recovered, never complete.
+      const salvaged = [];
+      const seen = new Set();
+      const stack = [];
+      for (let i = 0; i < raw.length; i++) {
+        const ch = raw[i];
+        if (ch === '{') stack.push(i);
+        else if (ch === '}' && stack.length > 0) {
+          const start = stack.pop();
+          // innermost-close-first: nested spans are attempted at their own
+          // balance point, so complete rows parse wherever they sit — and the
+          // truncated wrapper simply never closes.
+          try {
+            const obj = JSON.parse(raw.slice(start, i + 1));
+            if (typeof obj?.requirement === 'string' && !seen.has(obj.requirement)) {
+              seen.add(obj.requirement);
+              salvaged.push(obj);
+            }
+          } catch { /* not a standalone object — skip */ }
+        }
+      }
+      return salvaged.length > 0 ? { requirements: salvaged, salvagedPartial: true } : null;
+    }
   } catch {
     return null;
   }
@@ -502,3 +544,139 @@ export async function judgeRequirementBatch(job, profile, batch, { timeoutMs = 1
   }
   return result;
 }
+
+// ——— interview prep (#273) ———
+// the funnel's last uncovered rejection mode. input is the ENFORCED verdict
+// set — every evidence line in it already survived verbatim grounding and
+// topicality — so the synthesis only ever recombines proof the enforcement
+// layer already trusts. the model's job is reframing, never inventing.
+
+const PREP_SYSTEM = `You prepare a candidate for an interview using only verified evidence. Output ONLY valid json, no commentary.
+The json shape is exactly: {"gaps":[{"requirement":"...","probe":"...","honestFraming":"..."}],"strengths":[{"requirement":"...","starMaterial":"..."}],"overallRead":"..."}
+Rules: you receive the job's requirements with enforced verdicts. Copy the requirement text verbatim from the input into each row's requirement field. For each partly-met or missing requirement (at most 4): write the probe question the interviewer will most likely ask about it, and an honestFraming that pivots to adjacent verified evidence or a concrete ramp-up plan — NEVER script an answer claiming experience the evidence does not show; an honest adjacent answer outperforms a fabricated yes. For each met requirement that has evidence (at most 4): starMaterial turns the verbatim evidence line into STAR-story raw material the candidate can expand aloud. overallRead is one sentence on how the candidacy honestly shapes up. Keep every field under 40 words. NEVER use quotation marks anywhere except when citing a verified evidence line verbatim — sample answers and framings must be written as indirect guidance, not quoted scripts.`;
+
+export async function generateInterviewPrep(job, profile, verdicts, { timeoutMs = 120000 } = {}) {
+  if (!Array.isArray(verdicts) || verdicts.length === 0) {
+    return { ok: false, error: 'no verdicts to build prep from', prep: null };
+  }
+  const items = verdicts.slice(0, 10).map((v) => ({
+    requirement: String(v.requirement ?? '').slice(0, 300),
+    verdict: ['met', 'partly-met', 'missing'].includes(v.verdict) ? v.verdict : 'missing',
+    evidence: String(v.evidence ?? '').slice(0, 300),
+    note: String(v.note ?? '').slice(0, 200),
+  })).filter((v) => v.requirement.length > 0);
+  if (items.length === 0) return { ok: false, error: 'no verdicts to build prep from', prep: null };
+
+  const lines = items.map((v, i) =>
+    `${i + 1}. [${v.verdict}] ${v.requirement}${v.evidence ? ` — verified evidence: "${v.evidence}"` : ' — no verified evidence'}${v.note ? ` (${v.note})` : ''}`,
+  ).join('\n');
+  const user = `ROLE: ${String(job.title ?? '').slice(0, 120)} at ${String(job.company ?? '').slice(0, 120)}\n\nENFORCED REQUIREMENT VERDICTS:\n${lines}`;
+  const out = await chatCompletion(
+    [
+      { role: 'system', content: PREP_SYSTEM },
+      { role: 'user', content: user },
+    ],
+    { jsonMode: true, maxTokens: 600, timeoutMs, temperature: 0.2 },
+  );
+  if (!out?.ok) return { ok: false, error: out?.error ?? 'inference unavailable', prep: null };
+  const parsed = parseModelJson(out.content);
+  if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'model returned malformed json', prep: null };
+
+  // enforcement does not end at the verdicts: a fabrication check on the
+  // synthesis itself. framings and star material may only reference evidence
+  // the enforcement layer already verified — any quoted string in the output
+  // that matches NO enforced evidence line is stripped of its quoting so it
+  // can never masquerade as a resume citation.
+  const evidenceSet = new Set(items.map((v) => normalize(v.evidence)).filter((e) => e.length > 0));
+  // grounding is asymmetric: a quote may be the evidence line or a fragment
+  // of it (e.includes(n)) — but a quote that EXTENDS an evidence line
+  // (n.includes(e)) is the fabrication shape: real citation plus invented
+  // continuation. and stripping quote marks is cosmetic — the fabricated
+  // talking point survives as plain text. the honest enforcement is row
+  // deletion: output carrying an ungrounded citation violated the model's
+  // instructions, so the whole row is untrustworthy.
+  const quoteCheck = (text) => {
+    let trustworthy = true;
+    const scrubbed = String(text ?? '').replace(/"([^"]{8,200})"/g, (m, inner) => {
+      const n = normalize(inner);
+      const grounded = [...evidenceSet].some((e) => n.length > 0 && e.includes(n));
+      if (!grounded) trustworthy = false;
+      return grounded ? m : inner;
+    });
+    return { scrubbed, trustworthy };
+  };
+  const cleanRow = (row) => {
+    const probe = quoteCheck(String(row?.probe ?? '').slice(0, 400));
+    const framing = quoteCheck(String(row?.honestFraming ?? '').slice(0, 500));
+    const star = quoteCheck(String(row?.starMaterial ?? '').slice(0, 500));
+    // first-person scripting is the unquotable fabrication shape: 'Yes, I
+    // deployed it in a microservices architecture' prescribes claims the
+    // enforcement layer cannot verify. framings must be guidance-form —
+    // rows opening with first-person scripted answers are dropped.
+    const firstPersonScript = /^\s*(yes,?|absolutely,?|sure,?|of course,?)?\s*(i\s+(have|had|am|was|deployed|built|ran|led|managed|scaled|worked|used|designed|implemented|created)|i've|i'm)\b/i.test(framing.scrubbed);
+    return {
+      requirement: String(row?.requirement ?? '').slice(0, 300),
+      probe: probe.scrubbed,
+      honestFraming: framing.scrubbed,
+      starMaterial: star.scrubbed,
+      trustworthy: probe.trustworthy && framing.trustworthy && star.trustworthy && !firstPersonScript,
+    };
+  };
+
+  // verdict coherence: the model classifies rows itself, and nothing stops
+  // it listing a missing skill as a strength. enforcement cross-checks every
+  // row against the input verdicts by requirement text — a row contradicting
+  // its enforced verdict (or naming no known requirement) is dropped.
+  // rows align to input requirements by TEXT with the same tolerance the
+  // judge alignment uses — the model legitimately rephrases labels, and an
+  // exact-match demand would drop coherent advice. the prompt additionally
+  // asks for verbatim copying, so looseness here only ever absorbs wording
+  // drift, never fabrication (the verdict coherence check still governs).
+  const verdictFor = (reqText) => {
+    const want = normalize(reqText);
+    let best = null;
+    let bestScore = 0;
+    for (const v of items) {
+      const have = normalize(v.requirement);
+      let score = 0;
+      if (have === want) score = 100;
+      else if (have.length > 0 && (have.includes(want) || want.includes(have))) score = 60 + Math.min(have.length, want.length) / Math.max(have.length, want.length);
+      else {
+        const wt = new Set(want.split(' ').filter((x) => x.length > 2));
+        const ht = new Set(have.split(' ').filter((x) => x.length > 2));
+        const overlap = [...wt].filter((x) => ht.has(x)).length;
+        if (wt.size > 0 && overlap / wt.size >= 0.6) score = 30 + overlap;
+      }
+      if (score > bestScore) { bestScore = score; best = v; }
+    }
+    return bestScore >= 30 ? best : null;
+  };
+  const coherent = (row, wantGap) => {
+    const v = verdictFor(row.requirement);
+    if (!v) return false;
+    return wantGap ? (v.verdict !== 'met') : (v.verdict === 'met');
+  };
+  // the row label displayed to the user is ALWAYS the input requirement text,
+  // never the model's rephrase: an expanded label ('Go and Kubernetes
+  // experience') would display unverified content as a verified strength.
+  const canonicalLabel = (row) => verdictFor(row.requirement)?.requirement ?? row.requirement;
+  const gaps = (Array.isArray(parsed.gaps) ? parsed.gaps : []).slice(0, 4).map(cleanRow)
+    .filter((g) => g.requirement && (g.probe || g.honestFraming) && g.trustworthy && coherent(g, true))
+    .map((g) => ({ ...g, requirement: canonicalLabel(g) }));
+  const strengths = (Array.isArray(parsed.strengths) ? parsed.strengths : []).slice(0, 4).map(cleanRow)
+    .filter((s) => s.requirement && s.starMaterial && s.trustworthy && coherent(s, false))
+    .map((s) => ({ ...s, requirement: canonicalLabel(s) }));
+  const prep = {
+    gaps: gaps.map(({ requirement, probe, honestFraming }) => ({ requirement, probe, honestFraming })),
+    strengths: strengths.map(({ requirement, starMaterial }) => ({ requirement, starMaterial })),
+    overallRead: quoteCheck(String(parsed.overallRead ?? '').slice(0, 300)).scrubbed,
+  };
+  if (prep.gaps.length === 0 && prep.strengths.length === 0 && !prep.overallRead) {
+    // validation removed every row and the model gave no summary — reporting
+    // success would render the prep heading over empty space. honest failure
+    // with a retry affordance beats a hollow panel.
+    return { ok: false, error: 'the prep output did not survive evidence validation — retry', prep: null };
+  }
+  return { ok: true, prep };
+}
+

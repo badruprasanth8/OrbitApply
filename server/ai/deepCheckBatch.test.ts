@@ -193,3 +193,209 @@ describe('judgeRequirementBatch alignment (#269)', () => {
     expect(out.requirements[0].verdict).not.toBe('met');
   });
 });
+
+describe('generateInterviewPrep (#273)', async () => {
+  const { generateInterviewPrep } = await import('./deepCheck.mjs');
+
+  it('builds gaps and strengths from enforced verdicts', async () => {
+    completions.push(JSON.stringify({
+      gaps: [{ requirement: 'Kubernetes in production', probe: 'How have you operated Kubernetes?', honestFraming: 'Pivot to container orchestration with Docker Compose' }],
+      strengths: [{ requirement: 'Go experience', starMaterial: 'Built payment pipeline in Go for 6 years — expand on scale' }],
+      overallRead: 'Strong backend fit with an orchestration gap',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+      { requirement: 'Kubernetes in production', verdict: 'missing', evidence: '' },
+    ]);
+    expect(out.ok).toBe(true);
+    expect(out.prep.gaps).toHaveLength(1);
+    expect(out.prep.strengths).toHaveLength(1);
+    expect(out.prep.overallRead).toContain('Strong backend fit');
+  });
+
+  it('drops rows carrying fabricated quotes — stripping is cosmetic, deletion is honest', async () => {
+    completions.push(JSON.stringify({
+      gaps: [],
+      strengths: [{ requirement: 'Go experience', starMaterial: 'Tell them you "scaled Kubernetes to 500 nodes" as a lead-in' }],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+    ]);
+    expect(out.ok).toBe(true);
+    // the row violated the model's instructions — the whole row is untrustworthy
+    expect(out.prep.strengths).toHaveLength(0);
+  });
+
+  it('a quote extending real evidence with invention is the fabrication shape — dropped', async () => {
+    completions.push(JSON.stringify({
+      gaps: [],
+      strengths: [{ requirement: 'Go experience', starMaterial: 'Say "Built payment pipeline in Go for 6 years and scaled it to 500 nodes" proudly' }],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+    ]);
+    // containment in the extension direction is fabrication, not citation
+    expect(out.prep.strengths).toHaveLength(0);
+  });
+
+  it('a missing-requirement row in strengths is incoherent — dropped', async () => {
+    completions.push(JSON.stringify({
+      gaps: [{ requirement: 'Go experience', probe: 'p', honestFraming: 'f' }],
+      strengths: [{ requirement: 'Kubernetes in production', starMaterial: 's' }],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+      { requirement: 'Kubernetes in production', verdict: 'missing', evidence: '' },
+    ]);
+    // gaps may not contain a met requirement; strengths may not contain a missing one
+    expect(out.prep.gaps).toHaveLength(0);
+    expect(out.prep.strengths).toHaveLength(0);
+  });
+
+  it('keeps quotes that match enforced evidence verbatim', async () => {
+    completions.push(JSON.stringify({
+      gaps: [],
+      strengths: [{ requirement: 'Go experience', starMaterial: 'Open with "Built payment pipeline in Go for 6 years" then expand' }],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+    ]);
+    expect(out.prep.strengths[0].starMaterial).toContain('"Built payment pipeline in Go for 6 years"');
+  });
+
+  it('rejects empty verdict input honestly', async () => {
+    const out = await generateInterviewPrep(job, mkProfile(), []);
+    expect(out.ok).toBe(false);
+    expect(out.error).toContain('no verdicts');
+  });
+
+  it("rephrased requirement labels still align — wording drift isn't fabrication", async () => {
+    completions.push(JSON.stringify({
+      gaps: [],
+      strengths: [{ requirement: 'Go experience — 5+ years', starMaterial: 'Open with "Built payment pipeline in Go for 6 years" then expand' }],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+    ]);
+    expect(out.prep.strengths).toHaveLength(1);
+  });
+
+  it('an empty validated prep is an honest failure, never a hollow success', async () => {
+    completions.push(JSON.stringify({ gaps: [], strengths: [], overallRead: '' }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+    ]);
+    expect(out.ok).toBe(false);
+    expect(out.error).toContain('validation');
+  });
+
+  it('overallRead alone carries the prep when rows all validate away', async () => {
+    completions.push(JSON.stringify({ gaps: [], strengths: [], overallRead: 'A strong backend candidacy overall' }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+    ]);
+    expect(out.ok).toBe(true);
+    expect(out.prep.overallRead).toContain('strong backend');
+  });
+
+  it("expanded labels never render — rows carry the input requirement text", async () => {
+    completions.push(JSON.stringify({
+      gaps: [],
+      strengths: [{ requirement: 'Go experience with production services', starMaterial: 'Open with "Built payment pipeline in Go for 6 years"' }],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+      { requirement: 'Kubernetes in production', verdict: 'missing', evidence: '' },
+    ]);
+    expect(out.prep.strengths).toHaveLength(1);
+    // the label is the enforced input text — the model's expansion never renders
+    expect(out.prep.strengths[0].requirement).toBe('Go experience');
+  });
+
+  it("first-person scripted framings are the unquotable fabrication shape — dropped", async () => {
+    completions.push(JSON.stringify({
+      gaps: [{ requirement: 'Kubernetes in production', probe: 'How have you used Kubernetes?', honestFraming: "Yes, I deployed it in a microservices architecture at scale" }],
+      strengths: [],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Kubernetes in production', verdict: 'missing', evidence: '' },
+    ]);
+    expect(out.prep.gaps).toHaveLength(0);
+  });
+
+  it('guidance-form framings survive — enforcement targets scripting, not honesty', async () => {
+    completions.push(JSON.stringify({
+      gaps: [{ requirement: 'Kubernetes in production', probe: 'How have you used Kubernetes?', honestFraming: 'Pivot to your containerization depth and present a concrete ramp-up plan' }],
+      strengths: [],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Kubernetes in production', verdict: 'missing', evidence: '' },
+    ]);
+    expect(out.prep.gaps).toHaveLength(1);
+  });
+});
+
+describe('parseModelJson truncation salvage', async () => {
+  const { extractJobRequirements } = await import('./deepCheck.mjs');
+
+  it('token-capped extraction salvages complete requirement objects', async () => {
+    completions.push('{"requirements":[{"requirement":"5+ years of Go experience","importance":"must-have"},{"requirement":"Kubernetes in production","importance":"nice-to-have"},{"requirement":"Strong PostgreSQL skills with replication","importance":"mu');
+    const out = await extractJobRequirements({ title: 'x', company: 'y', description: 'z' });
+    expect(out.ok).toBe(true);
+    expect(out.requirements.length).toBe(2);
+    expect(out.requirements[0].requirement).toContain('Go');
+  });
+
+  it('wholly malformed output still fails honestly', async () => {
+    completions.push('not json at all');
+    const out = await extractJobRequirements({ title: 'x', company: 'y', description: 'z' });
+    expect(out.ok).toBe(false);
+  });
+
+  it('salvaged extraction marks itself partial — recovered is never complete', async () => {
+    completions.push('{"requirements":[{"requirement":"5+ years of Go experience","importance":"must-have"},{"requirement":"Kubernetes in prod');
+    const out = await extractJobRequirements({ title: 'x', company: 'y', description: 'z' });
+    expect(out.ok).toBe(true);
+    expect(out.extractionPartial).toBe(true);
+  });
+
+  it('clean extraction is not marked partial', async () => {
+    completions.push('{"requirements":[{"requirement":"5+ years of Go experience","importance":"must-have"}]}');
+    const out = await extractJobRequirements({ title: 'x', company: 'y', description: 'z' });
+    expect(out.ok).toBe(true);
+    expect(out.extractionPartial).toBe(false);
+  });
+
+  it('bare-array truncated output salvages complete rows too', async () => {
+    completions.push('[{"requirement":"5+ years of Go experience","importance":"must-have"},{"requirement":"Kubernetes in prod');
+    const out = await extractJobRequirements({ title: 'x', company: 'y', description: 'z' });
+    expect(out.ok).toBe(true);
+    expect(out.requirements.length).toBe(1);
+  });
+});
+
+describe('judge rows without verdicts are unjudged, never false-missing', async () => {
+  it('a verdict-less salvaged row is omitted and the batch stays uncached', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: '5+ years of Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+    ] }) + '{"requirement":"Kubernetes in production"');
+    const prof = mkProfile();
+    const out = await judgeRequirementBatch(job, prof, [
+      { requirement: '5+ years of Go experience', importance: 'must-have' },
+      { requirement: 'Kubernetes in production', importance: 'nice-to-have' },
+    ]);
+    // kubernetes row unjudged — omitted, never defaulted to missing
+    expect(out.requirements.length).toBe(1);
+    expect(out.unjudged).toBe(1);
+    expect(out.requirements[0].verdict).toBe('met');
+  });
+});
+
