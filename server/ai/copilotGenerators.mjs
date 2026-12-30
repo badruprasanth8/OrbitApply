@@ -275,10 +275,10 @@ function parseOfferAmount(message) {
     // friday', 'disbursed weekly' describe the schedule. strip those
     // constructions before testing — position alone cannot separate
     // '€8k/month' (rate) from 'paid monthly' (payday).
-    const windowText = rawWindow.replace(/(?:paid|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week|friday|monday)\b/gi, ' ');
+    const windowText = rawWindow.replace(/(?:paid|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week|friday|monday)\b/gi, ' ').replace(/(?:we|they|you)\s+(?:pay|pay you|'ll be paid|are paid)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week)\b/gi, ' ');
     // an explicit annual marker in the rate's clause ends the question — the
     // figure is already yearly no matter what payday prose follows
-    if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\.|(?<!for\s)a\s*year\b/i.test(windowText)) return amount;
+    if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\.|(?<!for\s)a\s*year\b(?!-)/i.test(windowText)) return amount;
     if (/per\s*month|monthly|\/\s*(?:mo|month)\b/i.test(windowText)) return amount * 12;
     // biweekly must test BEFORE weekly — 'weekly' is a substring of it
     if (/bi-?\s*weekly|every\s*(?:two|2)\s*weeks|fortnightly/i.test(windowText)) return amount * 26;
@@ -300,7 +300,7 @@ function parseOfferAmount(message) {
       text.lastIndexOf(';', c.from), text.lastIndexOf('.', c.from), -1,
     ) + 1;
     const afterEnd = text.slice(c.at);
-    const clauseEnds = ['+', ';', '.'].map((ch) => afterEnd.indexOf(ch)).filter((i) => i >= 0);
+    const clauseEnds = ['+', ';', '.', '\n'].map((ch) => afterEnd.indexOf(ch)).filter((i) => i >= 0);
     const clauseEnd = clauseEnds.length > 0 ? c.at + Math.min(...clauseEnds) : text.length;
     // a comma inside the clause is soft (thousands separators already
     // consumed); still bound the window generously within the hard clause

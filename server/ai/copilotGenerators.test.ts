@@ -108,6 +108,20 @@ describe('analyzeOfferCtc offer parsing (#238 — adversarial matrix, locked)', 
     expect(run('€96k a year in monthly installments')).toContain('inside your market');
   });
 
+  it('year-end bonus prose is not an annual rate', () => {
+    expect(run('€8k/month with a year-end bonus')).toContain('inside your market');
+  });
+
+  it('periods never leak across lines in pasted multiline offers', () => {
+    expect(run('base €90k\nmonthly allowance €1k')).toContain('inside your market');
+  });
+
+  it('pronoun-subject pay constructions are schedules, not rates', () => {
+    // 'we pay monthly' is payday prose; 'gross pay monthly' stays a label —
+    // the pronoun subject is the decidable separation
+    expect(run('€96k base salary and we pay monthly')).toContain('inside your market');
+  });
+
   it('the parsed figure is stated transparently — misparse is user-correctable', () => {
     expect(run('they offer €90k')).toContain('Reading your offer as');
   });
