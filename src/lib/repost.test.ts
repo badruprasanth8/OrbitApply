@@ -46,3 +46,13 @@ describe('repost detection', () => {
     expect(normalizeSignature('Senior HR-Manager!', 'Zimmer  Biomet')).toBe(normalizeSignature('senior hr manager', 'zimmer biomet'));
   });
 });
+
+describe('within-scan duplicates', () => {
+  it('concurrent same-role listings in one scan never flag', () => {
+    const fresh = detectReposts([
+      job('a', '2026-01-01T00:00:00Z'),
+      job('b', '2026-01-20T00:00:00Z'),
+    ]);
+    expect(fresh.length).toBe(0);
+  });
+});

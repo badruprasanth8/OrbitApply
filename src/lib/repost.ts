@@ -47,18 +47,27 @@ export function detectReposts(
   try {
     const state = read();
     const fresh: string[] = [];
+    // within-scan duplicates are not reposts: staffing agencies relist the
+    // same role concurrently, and pair-ordering inside one scan must never
+    // manufacture churn. aggregate the scan's max per signature first —
+    // only the scan's newest version of a role compares against history.
+    const scanMax = new Map<string, { ms: number; jobId: string }>();
     for (const j of scanJobs) {
       if (!j.postedAt || j.postedAtSource !== 'adapter') continue;
       const ms = Date.parse(j.postedAt);
       if (Number.isNaN(ms)) continue;
       const key = normalizeSignature(j.title, j.company);
+      const cur = scanMax.get(key);
+      if (!cur || ms > cur.ms) scanMax.set(key, { ms, jobId: j.id });
+    }
+    for (const [key, { ms, jobId }] of scanMax) {
       const prev = state.seen[key];
       // a repost is strictly newer-dated — reposting churn re-dates the same role
       if (prev && ms > prev.postedAt + 12 * 3_600_000 && !state.surfaced[key]) {
         fresh.push(key);
         state.surfaced[key] = true;
       }
-      if (!prev || ms > prev.postedAt) state.seen[key] = { postedAt: ms, jobId: j.id };
+      if (!prev || ms > prev.postedAt) state.seen[key] = { postedAt: ms, jobId };
     }
     localStorage.setItem(KEY, JSON.stringify(state));
     return fresh;

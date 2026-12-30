@@ -593,17 +593,23 @@ export function ScannerWorkspace({
       const normUrl = (u: string) => String(u ?? '').trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[/?#\s]+$/, '');
       const samePosting = (a: ApplicationRecord) => a.jobId === job.id || (a.applyUrl && job.url && normUrl(a.applyUrl) === normUrl(job.url));
       const prior = applications.find((a) => samePosting(a) && a.status !== 'failed');
-      const reposted = isReposted(job.title, job.company);
-      if (prior && reposted) {
-        // the one legitimate re-apply: the role was reposted — the earlier
-        // application is almost certainly closed and the fresh posting is a
-        // fresh queue. the guard welcomes exactly this.
-        notify('This role was reposted — your earlier application is most likely closed. A fresh application lands at the top of a new queue.');
-      }
-      if (prior && !reposted) {
+      // exact matches — same posting id or url — are the SAME VERSION:
+      // re-applying always warns, repost or not. the repost welcome applies
+      // only when the earlier application belongs to an older version, which
+      // by definition matches neither id nor url.
+      if (prior) {
         const when = prior.appliedAt ? new Date(prior.appliedAt).toLocaleDateString() : 'earlier';
         if (!window.confirm(`You already have an application recorded for this exact posting (${when}). Applying twice rarely helps — dedupe logic can bin both copies. Proceed anyway?`)) {
           return;
+        }
+      } else if (isReposted(job.title, job.company)) {
+        // no exact prior — but the role was reposted, so an earlier-version
+        // application exists in the user's history. this is the one
+        // legitimate re-apply: fresh posting, fresh queue. welcome, don't warn.
+        const key = `${job.company}::${job.title}`.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
+        const versionPrior = applications.find((a) => `${a.company}::${a.jobTitle}`.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ') === key && a.status !== 'failed');
+        if (versionPrior) {
+          notify('This role was reposted — your earlier application is most likely closed. A fresh application lands at the top of a new queue.');
         }
       }
       // anti-rejection gate (#214): applying blind to a low-fit job is how
