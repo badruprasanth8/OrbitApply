@@ -275,7 +275,7 @@ function parseOfferAmount(message) {
     // friday', 'disbursed weekly' describe the schedule. strip those
     // constructions before testing — position alone cannot separate
     // '€8k/month' (rate) from 'paid monthly' (payday).
-    const windowText = rawWindow.replace(/(?:paid|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week|friday|monday)\b/gi, ' ').replace(/(?:we|they|you)\s+(?:pay|pay you|'ll be paid|are paid)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week)\b/gi, ' ');
+    const windowText = rawWindow.replace(/(?:paid|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week|friday|monday)\b/gi, ' ').replace(/(?:we|they|you)\s+(?:pay|pay you|'ll be paid|are paid)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week)\b(?!\s+(?:salary|salaries|compensation|wages|pay))/gi, ' ');
     // an explicit annual marker in the rate's clause ends the question — the
     // figure is already yearly no matter what payday prose follows
     if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\.|(?<!for\s)a\s*year\b(?!-)/i.test(windowText)) return amount;

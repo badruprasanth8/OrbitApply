@@ -122,6 +122,11 @@ describe('analyzeOfferCtc offer parsing (#238 — adversarial matrix, locked)', 
     expect(run('€96k base salary and we pay monthly')).toContain('inside your market');
   });
 
+  it('period words modifying salary nouns are rates, not schedules', () => {
+    // 'we pay monthly salaries of X' — monthly modifies the noun
+    expect(run('We pay monthly salaries of €8k')).toContain('inside your market');
+  });
+
   it('the parsed figure is stated transparently — misparse is user-correctable', () => {
     expect(run('they offer €90k')).toContain('Reading your offer as');
   });
