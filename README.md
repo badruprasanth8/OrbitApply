@@ -24,6 +24,9 @@
 - **Include/exclude tailoring** — checkbox any role, bullet or section in or out of the rendered resume per application without rewriting; exclusions propagate everywhere (preview, PDF/DOCX export, copy-text, ATS score)
 - Your market, your units: per-profile country, currency, and language — Indian salaries parse as lakhs/LPA and render as ₹12L, and fit scoring converts currencies before comparing
 - One-click apply flow: apply URLs open directly, jobs track as in-progress automatically, per-job resume customization, mark-as-submitted when done
+- **Anti-rejection layer**: low-fit applies surface the honest read before opening (score + scan-time gaps + the stronger move), and every exported PDF is round-trip verified — the text layer is extracted back out of the real bytes and roles/contact/skills must survive verbatim, because an unparseable resume is a silent rejection
+- **Recruiter-inbound copilot**: paste a recruiter's screening message — location/hybrid, salary, notice-period and domain-experience questions are detected and answered strictly from your verified profile facts; gaps are flagged honestly, never fabricated yeses
+- **Anti-ghosting**: recruiter threads you log decay visibly (24h DECAYING, 72h COLD), applications silent 7+ days surface follow-up nudges, and outcomes (rejected/ghosted) record as data that feeds pattern learning
 - Multi-tab safe: concurrent edits across browser tabs conflict-detect (HTTP 409) instead of silently clobbering; notification center + browser pings when long scans and apply runs finish
 - Installable as a PWA and responsive on phones — signup-to-value works at 360px
 
