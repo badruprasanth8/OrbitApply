@@ -553,9 +553,20 @@ export const handlers = {
     // future one; the follow-up correctly references what completed. the
     // veto exists for 'had a screening call scheduled for tomorrow' — where
     // the only event never happened — not to erase completed rounds.
-    const explicitCompletion = /(?:finished|completed|went well|aced|nailed|wrapped up)\s+(?:the\s+|my\s+)?(?:first\s+|second\s+|final\s+)?(?:round\s*\d|round|interview|screen|loop|panel)|(?:first|second|final|round\s*\d)\s+(?:round\s+)?(?:interview\w*\s+)?(?:is\s+done|went|is behind)/i;
+    // completion claims can themselves be negated or future-framed:
+    // 'haven't finished round 1 yet' and 'once I've finished tomorrow' are
+    // not completions. strip those frames before testing, and bound 'screen'
+    // — 'completed the screening questionnaire' is paperwork, not a
+    // conversation.
+    const completionStripped = negStripped
+      .replace(/(?:haven'?t|have not|not yet|never|didn'?t)\s+(?:finished|completed|wrapped up|aced|nailed)\w*[\s\w-]{0,30}/gi, ' ')
+      .replace(/(?:once|when|after)\s+i'?ve?\s+(?:finished|completed)\w*[\s\w-]{0,30}/gi, ' ');
+    const explicitCompletion = /(?:finished|completed|went well|aced|nailed|wrapped up)\s+(?:the\s+|my\s+)?(?:first\s+|second\s+|final\s+)?(?:round\s*\d|round|interview\w*|loop|panel)(?!\w)|(?:first|second|final|round\s*\d)\s+(?:round\s+)?(?:interview\w*\s+)?(?:is\s+done|went|is behind)/i;
+    // completed screening CALLS count — paperwork does not
+    const completedScreen = /(?:finished|completed|had|went well)\s+(?:the\s+|my\s+)?(?:phone\s+)?screen(?:ing)?\s+call(?!\w)/i;
     const pastEvidence = interviewVocab.test(negStripped) && pastOriented.test(negStripped) && !cancellationVeto.test(negStripped);
-    const hasInterview = explicitCompletion.test(negStripped) || (pastEvidence && (!futureVeto.test(negStripped) || explicitCompletion.test(negStripped)))
+    const completed = explicitCompletion.test(completionStripped) || completedScreen.test(completionStripped);
+    const hasInterview = completed || (pastEvidence && (!futureVeto.test(negStripped) || completed))
       || /\bmet\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer)/.test(negStripped)
       || /thank\w*\s+(?:you\s+)?(?:for\s+)?(?:the\s+)?(?:interview|conversation|call|chat|meeting)/.test(negStripped);
     const hasApplicationLanguage = /\bapplication\b|\bapplied\b|\bapplying\b|\bresume\b|\bcv\b/.test(msgLower);
