@@ -45,6 +45,18 @@ describe('parseSalaryText pay-period honesty (locked matrix)', () => {
     expect(parseSalaryText('$2k-3k/week')).toEqual({ min: 104000, max: 156000 });
   });
 
+  it('labels before the range count — postings lead with the period', () => {
+    expect(parseSalaryText('monthly salary: €5k-6k')).toEqual({ min: 60000, max: 72000, currency: 'EUR' });
+  });
+
+  it('decimal k figures parse exactly — 4.5k is not 5k', () => {
+    expect(parseSalaryText('€4.5k-€6k per month')).toEqual({ min: 54000, max: 72000, currency: 'EUR' });
+  });
+
+  it('payday schedules never rescale — paid monthly in parens is not the rate', () => {
+    expect(parseSalaryText('€60k-75k annual base (paid monthly)')).toEqual({ min: 60000, max: 75000, currency: 'EUR' });
+  });
+
   it('LPA path untouched — indian conventions read first', () => {
     const r = parseSalaryText('12-18 LPA');
     expect(r?.min).toBe(1200000);

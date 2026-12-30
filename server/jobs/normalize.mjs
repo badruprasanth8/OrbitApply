@@ -64,12 +64,10 @@ export function parseSalaryText(text) {
     const hi = parseInt(inr[2], 10);
     if (lo >= 100000 && hi >= lo) return { min: lo, max: hi, currency: 'INR' };
   }
-  const m = flat.match(/[\$€£]?\s?(\d{1,3})k?[\s-–—]+(?:to)?\s*[\$€£]?\s?(\d{1,3})k/i);
+  const m = flat.match(/[\$€£]?\s?(\d{1,3}(?:\.\d+)?)k?[\s-–—]+(?:to)?\s*[\$€£]?\s?(\d{1,3}(?:\.\d+)?)k/i);
   if (m) {
-    let lo = parseInt(m[1], 10);
-    let hi = parseInt(m[2], 10);
-    if (lo < 1000) lo *= 1000;
-    if (hi < 1000) hi *= 1000;
+    let lo = Math.round(parseFloat(m[1]) * (parseFloat(m[1]) < 1000 ? 1000 : 1));
+    let hi = Math.round(parseFloat(m[2]) * (parseFloat(m[2]) < 1000 ? 1000 : 1));
     // currency honesty: a € or £ range must not become dollars downstream —
     // read the symbol in the matched span itself
     const span = String(m[0]);
@@ -88,11 +86,19 @@ export function parseSalaryText(text) {
     if (wordStop >= 0) hardStops.push(wordStop);
     const clause = hardStops.length > 0 ? after.slice(0, Math.min(...hardStops)) : after;
     const window = clause.slice(0, 40);
+    // the window extends before the range too — postings lead with the label
+    // ('monthly salary: €5k-6k'), and multiline postings break between them
+    const before = flat.slice(Math.max(0, (m.index ?? 0) - 30), m.index ?? 0);
+    // payday schedules are not the salary period — strip before testing
+    const rawWindow = `${before} ${window}`;
+    const testWindow = rawWindow.replace(/(?:paid|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week)\b/gi, ' ');
     const scale = (() => {
-      if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\./i.test(window)) return 1;
-      if (/per\s*month|monthly|\/\s*(?:mo|month)\b|\ba\s*month\b/i.test(window)) return 12;
-      if (/bi-?\s*weekly|fortnightly/i.test(window)) return 26;  // before weekly — substring trap
-      if (/per\s*week|weekly|\/\s*(?:wk|week)\b|\ba\s*week\b/i.test(window)) return 52;
+      // 'annual' counts only as a salary noun modifier — annual base/pay/
+      // salary is the rate; annual review/bonus is prose
+      if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\.|annual\s+(?:base|salary|pay|rate|compensation)/i.test(testWindow)) return 1;
+      if (/per\s*month|monthly|\/\s*(?:mo|month)\b|\ba\s*month\b/i.test(testWindow)) return 12;
+      if (/bi-?\s*weekly|fortnightly/i.test(testWindow)) return 26;  // before weekly — substring trap
+      if (/per\s*week|weekly|\/\s*(?:wk|week)\b|\ba\s*week\b/i.test(testWindow)) return 52;
       return 1;
     })();
     lo *= scale; hi *= scale;
