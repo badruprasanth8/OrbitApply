@@ -305,7 +305,8 @@ const SCREENING_PROBES = [
 const EXPERIENCE_PROBE = /(?:experience|expertise|background)\s+(?:in|with|supporting|across|of)\s+([a-z0-9+# .&'-]{3,60}?)(?:\?|\.|,|\s+(?:markets?|regions?|teams?|domains?)\??|$)/gi;
 
 function evidenceForDomain(profile, domain) {
-  const needles = domain.toLowerCase().split(/[^a-z0-9+#]+/).filter((w) => w.length > 2);
+  const STOP = new Set(['the', 'and', 'for', 'with', 'across', 'supporting', 'working', 'experience', 'expertise', 'background', 'over', 'into', 'their', 'markets', 'market', 'regions', 'region', 'teams', 'team', 'domains', 'domain', 'previous', 'have', 'you', 'any']);
+  const needles = domain.toLowerCase().split(/[^a-z0-9+#]+/).filter((w) => w.length > 2 && !STOP.has(w));
   if (needles.length === 0) return null;
   const lines = (profile?.experience ?? []).flatMap((e) =>
     (e.highlights ?? []).map((h) => ({ line: h, role: e.role, company: e.company })));
@@ -331,13 +332,25 @@ export function draftScreeningReply(profile, message) {
     asked.push(probe.type);
     if (probe.type === 'location') {
       const loc = String(profile?.location ?? '').trim();
-      if (loc) answers.push({ type: probe.type, answer: `Yes — I'm currently based in ${loc}.`, groundedIn: 'profile location', status: 'grounded' });
-      else gaps.push({ type: probe.type, note: 'your profile has no location set — add it in Profiles so this answer drafts itself' });
+      const willingnessAsked = /relocation|relocate|onsite|on-site|hybrid|office \d+ days|work from (?:the )?office/i.test(text);
+      if (loc && willingnessAsked) {
+        // a saved city establishes where you ARE — never willingness to
+        // relocate or work onsite. the honest answer separates the two.
+        answers.push({ type: probe.type, answer: `I'm currently based in ${loc} — [your call: confirm whether the hybrid/onsite expectation works for you]`, groundedIn: 'profile location — willingness bracketed, never assumed', status: 'grounded' });
+      } else if (loc) {
+        answers.push({ type: probe.type, answer: `Yes — I'm currently based in ${loc}.`, groundedIn: 'profile location', status: 'grounded' });
+      } else gaps.push({ type: probe.type, note: 'your profile has no location set — add it in Profiles so this answer drafts itself' });
     } else if (probe.type === 'salary') {
       const min = Number(profile?.minSalary ?? 0);
       if (min > 0) {
-        const pretty = min >= 100000 ? `${Math.round(min / 100000)}–${Math.round(min / 100000) + 2} LPA` : min.toLocaleString();
-        answers.push({ type: probe.type, answer: `I'm expecting around ${pretty}, though I'm open to discussing this based on the overall scope and compensation package.`, groundedIn: 'your stated minimum expectation', status: 'grounded' });
+        const currency = String(profile?.currency ?? '').toUpperCase();
+        // lpa is india-market vocabulary — correct only for inr-scale
+        // expectations. and the ceiling was invented: state the floor.
+        const isInrScale = currency === 'INR' || (currency === '' && min >= 100000);
+        const pretty = isInrScale && min >= 100000
+          ? `${(min / 100000).toFixed(min % 100000 === 0 ? 0 : 1)} LPA`
+          : `${currency ? currency + ' ' : ''}${min.toLocaleString()}`;
+        answers.push({ type: probe.type, answer: `I'm expecting around ${pretty} or above, though I'm open to discussing this based on the overall scope and compensation package.`, groundedIn: 'your stated minimum expectation', status: 'grounded' });
       } else {
         gaps.push({ type: probe.type, note: 'no salary expectation in your profile — set one in Profiles, and never inflate your current CTC: background checks verify it' });
       }
