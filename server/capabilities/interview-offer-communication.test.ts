@@ -14,6 +14,7 @@ const EXPECTED_IDS = [
   'mock-interview-questions',
   'offer-analysis',
   'rejection-response',
+  'screening-reply',
   'star-story-builder',
   'thankyou-note',
 ];
@@ -58,7 +59,7 @@ Build resilient distributed payment and messaging services.
 `;
 
 describe('interview-offer-communication capability lane', () => {
-  it('loads exactly the ten lane manifests with zero registry errors and passes conformance', () => {
+  it('loads exactly the eleven lane manifests with zero registry errors and passes conformance', () => {
     const registry = loadCapabilityRegistry();
     expect(registry.errors).toEqual([]);
 
@@ -73,7 +74,7 @@ describe('interview-offer-communication capability lane', () => {
 
     const report = evaluateCapabilityConformance();
     const laneRows = report.rows.filter((r) => r.lane === LANE);
-    expect(laneRows.length).toBe(10);
+    expect(laneRows.length).toBe(11);
     for (const row of laneRows) {
       expect(row.findings, `${row.id} conformance findings`).toEqual([]);
       expect(row.ok).toBe(true);

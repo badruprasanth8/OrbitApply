@@ -21,7 +21,7 @@ import {
   generateInterviewPrep,
   keywordCoverage,
 } from './shared.mjs';
-import { interviewPrepInsight, tailorGapInsight } from '../ai/copilotGenerators.mjs';
+import { draftScreeningReply, interviewPrepInsight, tailorGapInsight } from '../ai/copilotGenerators.mjs';
 import { loadEmployerRegistry } from '../services/employerRegistry.mjs';
 
 const ACTION_VERBS = /^(led|spearheaded|managed|built|launched|drove|delivered|improved|reduced|increased|streamlined|implemented|designed|created|developed|coordinated|owned|orchestrated|automated|negotiated|mentored|hired|recruited|onboarded|optimized|executed|administered|processed)/i;
@@ -507,6 +507,20 @@ export const handlers = {
         guardrails,
         body,
       },
+    });
+  },
+
+  async 'screening-reply'({ capability, ctx }) {
+    const text = draftScreeningReply(ctx.profile, ctx.message, null);
+    const noQuestions = text.startsWith('Paste the recruiter');
+    return capabilityText(capability, noQuestions
+      ? 'Paste the recruiter\'s message — I extract the screening questions and draft strictly grounded answers.'
+      : '[Deterministic screening reply] Drafted answers grounded strictly in your verified profile facts — gaps flagged, nothing invented. Fill the brackets before sending.', {
+      insight: capabilityInsight('screening-reply', 'Recruiter Screening Reply', {
+        draftOnly: true,
+        questionsDetected: !noQuestions,
+        body: text,
+      }),
     });
   },
 
