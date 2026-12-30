@@ -509,7 +509,7 @@ export function executeTool({ sessionId, profileId, expectedRevision, tool, args
   // must not enter the mutation machinery (no undo entries, no revision
   // advance, no redo clobbering).
   if (GENERATION_TOOLS.has(tool)) {
-    const text = runGenerationTool(tool, args.profile ?? {}, args.message ?? '');
+    const text = runGenerationTool(tool, args.profile ?? {}, args.message ?? args.focus ?? '');
     return { revision: session.revision, patch: {}, inversePatch: {}, summary: text ?? 'Nothing to draft', noOp: true };
   }
 
