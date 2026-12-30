@@ -87,16 +87,37 @@ export function parseSalaryText(text) {
     const clause = hardStops.length > 0 ? after.slice(0, Math.min(...hardStops)) : after;
     const window = clause.slice(0, 40);
     // the window extends before the range too — postings lead with the label
-    // ('monthly salary: €5k-6k'). the before-direction is clause-scoped: a
-    // bonus's period in an earlier clause never reaches back
-    const beforeRaw = flat.slice(Math.max(0, (m.index ?? 0) - 40), m.index ?? 0);
-    const beforeCut = Math.max(beforeRaw.lastIndexOf('+'), beforeRaw.lastIndexOf(';'), beforeRaw.lastIndexOf('.'), beforeRaw.lastIndexOf('\n'));
-    const before = beforeCut >= 0 ? beforeRaw.slice(beforeCut + 1) : beforeRaw;
+    // ('monthly salary: €5k-6k'). the before-direction is clause-scoped BUT
+    // abbreviations are not sentence ends: 'approx.' or 'incl.' must not cut
+    // a label from its range. cut only at sentence-final periods — those
+    // followed by whitespace+capital/digit/currency or end-of-text
+    const beforeRaw = flat.slice(Math.max(0, (m.index ?? 0) - 45), m.index ?? 0);
+    const sentenceCut = (() => {
+      for (let i = beforeRaw.length - 1; i > 0; i--) {
+        const ch = beforeRaw[i];
+        if (ch === '+' || ch === ';' || ch === '\n') return i;
+        if (ch === '.') {
+          const rest = beforeRaw.slice(i + 1);
+          // abbreviation check: approx./incl./etc./vs. never end a clause here
+          const wordBefore = beforeRaw.slice(Math.max(0, i - 8), i).toLowerCase();
+          if (/(approx|incl|etc|vs|est|no)$/.test(wordBefore.trimEnd().replace(/\.$/, '')) || /\b(approx|incl|etc|vs|est)$/.test(wordBefore)) continue;
+          if (/^\s*$/.test(rest) || /^\s*[A-Z0-9$€£₹]/.test(rest)) return i;
+        }
+      }
+      return -1;
+    })();
+    // comp-structure words bound the before-direction too: 'monthly bonus
+    // plus base salary' — the bonus's period never reaches the base
+    const before0 = sentenceCut >= 0 ? beforeRaw.slice(sentenceCut + 1) : beforeRaw;
+    const ws = before0.search(/\b(?:plus|with|bonus|ote|otc)\b/i);
+    // cut AT the comp-structure word, keep only what follows it
+    const beforeFinal = ws >= 0 ? before0.slice(ws).replace(/^\S+\s*/, '') : before0;
     // before and after test SEPARATELY — joining them manufactures phantom
     // constructions: 'paid' before + 'monthly' after is not 'paid monthly'
-    // ('you will be paid €5k-6k monthly' is a monthly RATE, not a schedule)
-    const stripPayday = (w) => w.replace(/(?:paid|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week)\b/gi, ' ');
-    const winBefore = stripPayday(before);
+    // ('you will be paid €5k-6k monthly' is a monthly RATE, not a schedule).
+    // '-able' schedule forms strip too: 'payable monthly' is a schedule.
+    const stripPayday = (w) => w.replace(/(?:paid|payable|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week)\b/gi, ' ');
+    const winBefore = stripPayday(beforeFinal);
     const winAfter = stripPayday(window);
     // 'annual' counts only as a salary-noun modifier — and not when the noun
     // phrase is itself process prose: 'annual salary review' is HR process

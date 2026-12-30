@@ -71,6 +71,18 @@ describe('parseSalaryText pay-period honesty (locked matrix)', () => {
     expect(parseSalaryText('€5k-6k monthly. annual salary review cycle')).toEqual({ min: 60000, max: 72000, currency: 'EUR' });
   });
 
+  it('payable-monthly schedule forms never rescale annual ranges', () => {
+    expect(parseSalaryText('$80k-95k annual, payable monthly')).toEqual({ min: 80000, max: 95000 });
+  });
+
+  it('abbreviations never cut a label from its range', () => {
+    expect(parseSalaryText('monthly salary approx. €5k-6k')).toEqual({ min: 60000, max: 72000, currency: 'EUR' });
+  });
+
+  it('comp-structure words bound the before-direction too', () => {
+    expect(parseSalaryText('monthly bonus plus base salary $80k-95k')).toEqual({ min: 80000, max: 95000 });
+  });
+
   it('LPA path untouched — indian conventions read first', () => {
     const r = parseSalaryText('12-18 LPA');
     expect(r?.min).toBe(1200000);
