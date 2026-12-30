@@ -102,4 +102,23 @@ describe('judgeRequirementBatch alignment (#269)', () => {
     expect(row.evidence).not.toContain('Kubernetes');
     expect(row.evidence).not.toContain('clusters');
   });
+
+  it("'in' is not a topic — function words can't ground a citation", async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Kubernetes in production', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), [{ requirement: 'Kubernetes in production', importance: 'nice-to-have' }]);
+    // the Go line shares only 'in' with the requirement — voided, then
+    // skills-rescue recovers kubernetes correctly
+    expect(out.requirements[0].evidence).not.toContain('Go');
+  });
+
+  it("'ai' never grounds 'airflow' — prefix stemming requires length", async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'AI/ML pipeline experience', verdict: 'met', evidence: 'Ran Kubernetes clusters in production for 3 years', note: 'x' },
+    ] }));
+    const prof = mkProfile();
+    const out = await judgeRequirementBatch(job, prof, [{ requirement: 'AI/ML pipeline experience', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).not.toBe('met');
+  });
 });

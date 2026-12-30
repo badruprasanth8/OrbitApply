@@ -163,11 +163,11 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // mention the requirement topic, so enforcement is aligned with the
     // contract, not stricter than it. conservative: any shared content token
     // passes; stopwords (experience/years/skills…) don't count as topic.
-    const TOPIC_STOP = new Set(['years', 'year', 'experience', 'experienced', 'strong', 'skill', 'skills', 'knowledge', 'plus', 'familiarity', 'familiar', 'understanding', 'ability', 'work', 'working', 'team', 'teams', 'production', 'senior', 'junior', 'good', 'great', 'solid', 'proven', 'deep', 'expertise', 'expert', 'proficiency', 'proficient', 'least', 'minimum', 'required', 'requirements', 'nice', 'have', 'must', 'with', 'and', 'the', 'for', 'you', 'our', 'are']);
+    const TOPIC_STOP = new Set(['years', 'year', 'experience', 'experienced', 'strong', 'skill', 'skills', 'knowledge', 'plus', 'familiarity', 'familiar', 'understanding', 'ability', 'work', 'working', 'team', 'teams', 'production', 'senior', 'junior', 'good', 'great', 'solid', 'proven', 'deep', 'expertise', 'expert', 'proficiency', 'proficient', 'least', 'minimum', 'required', 'requirements', 'nice', 'have', 'must', 'with', 'and', 'the', 'for', 'you', 'our', 'are', 'in', 'of', 'to', 'at', 'on', 'we', 'is', 'it', 'be', 'or', 'an', 'as', 'by', 'us', 'using', 'use', 'used', 'etc']);
     const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t));
     const reqTopics = topicTokens(r.requirement ?? '');
     const evTokens = new Set(topicTokens(evidence));
-    const topical = reqTopics.length === 0 || reqTopics.some((t) => evTokens.has(t) || (t.length > 4 && [...evTokens].some((e) => e.startsWith(t) || t.startsWith(e))));
+    const topical = reqTopics.length === 0 || reqTopics.some((t) => evTokens.has(t) || (t.length >= 5 && [...evTokens].some((e) => e.length >= 5 && (e.startsWith(t) || t.startsWith(e)))));
     // reqTopics empty means the requirement itself carries no topic vocabulary
     // (pure filler like 'strong experience') — nothing to enforce against.
     const topicalGrounded = grounded && topical;
