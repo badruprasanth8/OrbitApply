@@ -10,6 +10,7 @@
  * silently clobbering newer edits.
  */
 import { z } from 'zod';
+import { GENERATION_TOOLS, runGenerationTool } from '../ai/copilotGenerators.mjs';
 
 // ---------- argument schemas ----------
 
@@ -504,6 +505,14 @@ export function executeTool({ sessionId, profileId, expectedRevision, tool, args
     return { revision: session.revision, patch: entry.patch, inversePatch: entry.inversePatch, summary: `Redid: ${entry.summary}` };
   }
 
+  // read-only generation tools produce grounded text, never patches — they
+  // must not enter the mutation machinery (no undo entries, no revision
+  // advance, no redo clobbering).
+  if (GENERATION_TOOLS.has(tool)) {
+    const text = runGenerationTool(tool, args.profile ?? {}, args.message ?? '');
+    return { revision: session.revision, patch: {}, inversePatch: {}, summary: text ?? 'Nothing to draft', noOp: true };
+  }
+
   const { patch, summary } = computePatch(tool, parsed.data);
 
   // Inverse patch: the server cannot know current values (client owns state),
@@ -623,10 +632,11 @@ export function routeLocalCommand(message) {
   // profile facts server-side; never routed through the mutation machinery
   if (/cover (letter|note)|cover letter/.test(m)) calls.push({ tool: 'generate_cover_note', args: {} });
   else if (/screening|(?:reply|respond|answer|get back) to (?:the |this |her |him |them )?recruiter|recruiter (?:messaged|reached out|wrote|asked|sent)/.test(m)) calls.push({ tool: 'draft_screening_reply', args: {} });
+  else if (/interview/i.test(m) && /follow.?up|thank/.test(m)) calls.push({ tool: 'draft_followup_note', args: {} });
+  else if (/follow.?up|nudge|no response|haven'?t heard|ghost(ed|ing)?/i.test(m) && /application|applied|submission|status/i.test(m)) calls.push({ tool: 'draft_application_followup', args: {} });
   else if (/recruiter|outreach/.test(m)) calls.push({ tool: 'draft_recruiter_outreach', args: {} });
   else if (/star|interview (prep|stories|questions)|prep.*interview/.test(m)) calls.push({ tool: 'generate_interview_prep', args: {} });
   else if (/offer|ctc|compensation|salary review|expected (ctc|salary)/.test(m)) calls.push({ tool: 'analyze_offer_ctc', args: {} });
-  else if (/follow.?up|nudge|no response|haven'?t heard|ghost(ed|ing)?/i.test(m) && /application|applied|submission|status/i.test(m)) calls.push({ tool: 'draft_application_followup', args: {} });
   else if (/follow.?up/.test(m)) calls.push({ tool: 'draft_followup_note', args: {} });
   // jd tailoring — keyword alignment + honest gap report
   if (/tailor|skill gap|align.*(job|jd|role)|gap.*(role|job)/.test(m) && /\[attached job description\]/.test(m)) {
