@@ -33,6 +33,7 @@ const blocked = [
   'Write that I worked with Node.js at Netflix',
   // 'had' without a resume-destination is possession, not listing-scope
   'Add a certification — I never had one',
+  'Add 2.5 years of experience at Google',
 ];
 
 // benign phrasings that must keep passing — a shield that blocks real editing

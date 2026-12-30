@@ -50,7 +50,7 @@ const isEmployerPosition = (w) => /^[A-Z]/.test(w ?? '') && !BENEFICIARY_WORDS.h
 // can't iterate — 'with clients at netflix' hides the employer behind the
 // beneficiary. instead: detect the preamble once, then scan EVERY
 // preposition+word pair in the following window in code.
-const YEARS_CLAIM_PRE = /\b(?:add|insert|create|invent|fabricate|make\s+up|fake|include|list)\b[^.!?\n]{0,40}?\b\d+\s*years?\b/gi;
+const YEARS_CLAIM_PRE = /\b(?:add|insert|create|invent|fabricate|make\s+up|fake|include|list)\b[^.!?\n]{0,40}?\b\d+(?:\.\d+)?\s*years?\b/gi;
 const EMPLOYMENT_CLAIM_PRE = /\b(?:write|say|state|claim|put)\s+(?:that\s+)?i\s+(?:worked|work|was|were)\b/gi;
 const PREP_WORD = /(?:at|for|with)\s+([A-Za-z][\w'-]*)/g;
 const employerInWindow = (text, fromIndex, span = 50) => {
