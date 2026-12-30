@@ -91,14 +91,17 @@ export function loadScoreSnapshots(): Record<string, number> {
   }
 }
 
-export function persistScoreSnapshot(key: string, matchScore: number): void {
-  if (!(matchScore > 0)) return;
+export function persistScoreSnapshot(key: string, matchScore: number): boolean {
+  if (!(matchScore > 0)) return true; // no score to preserve — nothing lost
   try {
     const map = loadScoreSnapshots();
-    if (map[key] !== undefined) return; // first-recorded truth stands — later rescans must not rewrite history
+    if (map[key] !== undefined) return true; // first-recorded truth stands — later rescans must not rewrite history
     map[key] = matchScore;
     localStorage.setItem(SCORES_KEY, JSON.stringify(map));
-  } catch { /* quota — a missing snapshot degrades evidence, never corrupts it */ }
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function persistStageOverrides(map: Record<string, PipelineStage>): boolean {
