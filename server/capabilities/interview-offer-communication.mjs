@@ -525,11 +525,16 @@ export const handlers = {
     const msgLower = cleanMessageWithoutJd(String(ctx.message ?? '')).toLowerCase();
     // negated interviews are not interviews: 'i haven't interviewed yet' must
     // never read as evidence of a completed conversation.
-    const negStripped = msgLower.replace(/(?:haven'?t|have not|had no|no|not yet|never|without)(?:\s+\w+){0,2}\s+(?:interview\w*|phone screen\w*|screening call)/g, ' ');
+    const negStripped = msgLower
+      // response-negations are not interview-negations: 'no response after
+      // interviewing' means the interview HAPPENED — strip the response
+      // clause itself out of the way first so the interview survives.
+      .replace(/(?:no|haven'?t received any|never got|without any)\s+(?:response|reply|answer|word|news)\w*(?:\s+after\s+\w+ing)?/g, ' ')
+      .replace(/(?:haven'?t|have not|had no|no|not yet|never|without)(?:\s+\w+){0,2}\s+(?:interview\w*|phone screen\w*|screening call)/g, ' ');
     // 'thanks' as a closing is not interview evidence — only a reference to
     // the conversation itself is. bare thank-yous appear in every polite
     // message, including application follow-ups.
-    const hasInterview = /\binterview\w*\b|\bphone screen\w*\b|\bscreening call\b|\bhiring manager call\b/.test(negStripped)
+    const hasInterview = /\binterview\w*\b|\bphone screen\w*\b|\bscreening call\b|\bhiring manager call\b|\bcall\w*\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer|team)|\bmet\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer)/.test(negStripped)
       || /thank\w*\s+(?:you\s+)?(?:for\s+)?(?:the\s+)?(?:interview|conversation|call|chat|meeting)/.test(negStripped);
     const hasApplicationLanguage = /\bapplication\b|\bapplied\b|\bapplying\b|\bresume\b|\bcv\b/.test(msgLower);
     // when both appear the interview wins — the conversation is the more
