@@ -10,6 +10,8 @@
 
 **[resume-scan.com](https://resume-scan.com) — product tour, live demos and the 75-second video walkthrough · [Try the hosted app](https://app.resume-scan.com/signup) — free, no setup**
 
+**Guides:** [ATS resume checker](https://resume-scan.com/ats-resume-checker) · [50 free templates](https://resume-scan.com/resume-templates) · [AI resume tailoring](https://resume-scan.com/ai-resume-tailoring) · [How ATS parsing works](https://resume-scan.com/how-ats-parsing-works) · [For recruiters: candidate matching](https://resume-scan.com/candidate-matching-software) · [India edition](https://resume-scan.com/ats-resume-checker-india)
+
 ## What you can do with it
 
 **As a job seeker**
