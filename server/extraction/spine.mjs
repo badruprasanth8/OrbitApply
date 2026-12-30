@@ -246,7 +246,12 @@ export const reconcileExperienceSpine = (profile, text) => {
       // years were borrowed from the spine contribute no evidence either way.
       const lr = borrowedYears.has(li) ? null : yearRange(le?.duration);
       if (!rangesOverlap(yearRange(sr.duration), lr)) return;
-      pairs.push({ si, li, score, years: overlapCoverage(yearRange(sr.duration), lr) });
+      // open/closed concordance ranks before coverage: a model row running
+      // to present IS the current stint — long closed stints otherwise win
+      // on coverage alone and current work lands under a former job.
+      const openRe = /present|current|now|today|heute|présent|actuel|presente|actualidad|atual|heden|huidig|nuvarande|obecnie|laufend/i;
+      const concordant = openRe.test(String(le?.duration ?? '')) === openRe.test(String(sr.duration ?? '')) ? 1 : 0;
+      pairs.push({ si, li, score, years: concordant + overlapCoverage(yearRange(sr.duration), lr) });
     });
   });
   pairs.sort((a, b) => b.score - a.score || b.years - a.years);

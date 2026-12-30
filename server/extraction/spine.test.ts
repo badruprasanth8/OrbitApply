@@ -187,6 +187,21 @@ describe('spine date anchoring', () => {
     expect(older.highlights).toEqual([]);
   });
 
+  it('merged ongoing row pairs with the open stint, not the long closed one', () => {
+    // model merges same-title stints into one ongoing entry. the long closed
+    // stint has more overlapping years, but current work belongs to the open
+    // stint — concordance must outrank coverage.
+    const text = header + 'Dev — Acme Corp\n2015 - 2023\n• x\nDev — Acme Corp\n2023 - Present\n• y\nIntern — Gamma\n2014 - 2014\n• z' + edu;
+    const out = reconcileExperienceSpine({ experience: [
+      { role: 'Dev', company: 'Acme Corp', duration: '2015 - Present', highlights: ['merged work'] },
+    ] }, text);
+    expect(out.rescued).toBe(true);
+    const open = out.experience.find((e) => /present/i.test(e.duration));
+    const closed = out.experience.find((e) => e.duration === '2015 - 2023');
+    expect(open.highlights).toEqual(['merged work']);
+    expect(closed.highlights).toEqual([]);
+  });
+
   it('does not anchor education date rows', () => {
     const text = header + 'Dev — Acme\nJan 2021 – Present\n• x\nEducation\nBS Computer Science\n2013 - 2017';
     expect(segmentExperienceSpine(text).length).toBe(1);
