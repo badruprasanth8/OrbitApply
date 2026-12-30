@@ -11,6 +11,14 @@ routeKeywords:
   - star
   - offer
   - ctc
+  - follow up
+  - follow-up
+  - followup
+  - checking in
+  - check in
+  - heard nothing
+  - no response
+  - silence
   - salary
   - compensation
   - negotiate

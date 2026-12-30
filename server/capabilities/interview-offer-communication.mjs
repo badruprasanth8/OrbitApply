@@ -18,6 +18,7 @@ import {
   extractAttachedJd,
   extractJdKeywords,
   generateFollowupNote,
+  generateApplicationFollowup,
   generateInterviewPrep,
   keywordCoverage,
 } from './shared.mjs';
@@ -514,15 +515,24 @@ export const handlers = {
     const recipient = extractRecipient(ctx.message);
     const company = extractCompanyName(ctx.message, extractAttachedJd(ctx.message));
     const askSend = requestsExternalSend(ctx.message) && !ctx.approved;
-    let body = generateFollowupNote(ctx.profile);
+    // interview or application? the two letters are fundamentally different:
+    // one thanks for a conversation that happened, the other must not
+    // reference one. default to interview only when the message actually
+    // mentions one — application language or silence means application.
+    const msgLower = String(ctx.message ?? '').toLowerCase();
+    const interviewContext = /\binterview\b|\binterviewer\b|\bthank/.test(msgLower)
+      && !/\bapplication\b|\bapplied\b|\bapplying\b/.test(msgLower);
+    let body = interviewContext ? generateFollowupNote(ctx.profile) : generateApplicationFollowup(ctx.profile);
     if (recipient) {
       body = body.replace(/^Hi,/, `Hi ${recipient},`);
     }
-    const subject = company ? `Following up on our interview — ${company}` : 'Following up on our recent interview';
+    const subject = interviewContext
+      ? (company ? `Following up on our interview — ${company}` : 'Following up on our recent interview')
+      : (company ? `Following up on my application — ${company}` : 'Following up on my application');
 
     const summary = askSend
       ? '[Deterministic follow-up draft — approval required for external send] Drafted your post-interview follow-up note locally. resume-scan does not send external emails without your explicit review and send action.'
-      : `[Deterministic follow-up draft] Drafted a grounded post-interview follow-up note${recipient ? ` for ${recipient}` : ''}. Review before sending.`;
+      : `[Deterministic follow-up draft] Drafted a grounded ${interviewContext ? 'post-interview' : 'application'} follow-up note${recipient ? ` for ${recipient}` : ''}. Review before sending.`;
 
     return capabilityText(capability, summary, {
       ...(askSend ? { approvalRequired: true } : {}),
