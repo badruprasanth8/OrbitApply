@@ -59,9 +59,34 @@ export const splitLocation = (raw: string): Place[] => {
     .replace(/(?:^|[\s\u2013\u2014-]+)(?:hybrid|onsite|on-site)\b[\s\u2013\u2014-]*/gi, ' ')
     // collapse repeats: ',  or' would let the conjunction lookbehind start
     // matching at the second space and misread Oregon as a separator.
-    .replace(/\s+/g, ' ');
-  return cleaned
-    .split(/\s*[\/|]\s*|\s+or\s+(?=[a-z])|\s*&\s*/)
+    .replace(/\s+/g, ' ')
+    // ', or united states' → ', or': a trailing US country after a state
+    // abbreviation is redundant granularity, and keeping it poisons the
+    // region parse ('or united states' canonicalizes to nothing).
+    .replace(/,\s*([a-z]{2}),?\s+(?:united states|usa|us)\b/gi, ', $1');
+  // 'or' is genuinely ambiguous: the Oregon abbreviation and the multi-office
+  // conjunction collide. the decidable rule: 'or' followed by a country or
+  // region name — or by nothing — is Oregon ('portland, or united states',
+  // 'portland, or'); 'or' followed by anything else is the conjunction
+  // ('bengaluru, or pune' — 'pune' is no region).
+  const REGION_TAIL = /^(?:[a-z ]+?,\s*)?(?:india|usa|united states|us|uk|united kingdom|germany|canada|australia|singapore|uae|united arab emirates|france|netherlands|ireland|japan|brazil|mexico)?$/;
+  const segments: string[] = [];
+  for (const piece of cleaned.split(/\s*[\/|]\s*|\s*&\s*/)) {
+    let rest = piece;
+    let cursor = 0;
+    const parts: string[] = [];
+    const re = /\s+or\s+(?=[a-z])/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(rest)) !== null) {
+      const after = rest.slice(m.index + m[0].length).trim();
+      if (after === '' || REGION_TAIL.test(after)) continue; // oregon — not a separator
+      parts.push(rest.slice(cursor, m.index));
+      cursor = m.index + m[0].length;
+    }
+    parts.push(rest.slice(cursor));
+    segments.push(...parts);
+  }
+  return segments
     .map((s) => s.trim())
     .filter(Boolean)
     .map(splitOne);
