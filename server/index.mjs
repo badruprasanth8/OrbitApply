@@ -56,6 +56,8 @@ import {
   getStoreKind,
 } from './state/store.mjs';
 import { registerHiringRoutes } from './hiring/routes.mjs';
+import { registerConfigRoutes } from './routes/config.mjs';
+import { registerApplyRoutes } from './routes/apply.mjs';
 import { registerCapabilityRoutes } from './routes/capabilities.mjs';
 import { registerExtractionRoutes } from './routes/extraction.mjs';
 import { extractionJobs, sweepExtractionJobs, runLlmExtraction, adoptExtractionPromise, newExtractionJobId, startExtractionJob } from './extraction/jobs.mjs';
@@ -479,78 +481,7 @@ export function createApp() {
     });
   });
 
-  // ---- resume-scan v2: platform config + 4-service topology ----
-  app.get('/api/config/platform', (req, res) => {
-    const loaded = loadPlatformConfig();
-    const { config } = loaded;
-    const redacted = JSON.parse(JSON.stringify(config));
-    for (const key of Object.keys(redacted.llm ?? {})) {
-      if (redacted.llm[key] && typeof redacted.llm[key] === 'object' && redacted.llm[key].api_key) {
-        redacted.llm[key].api_key = redacted.llm[key].api_key.startsWith('${') ? redacted.llm[key].api_key : '***configured***';
-      }
-    }
-    res.json({ ok: true, config: redacted, missingEnv: loaded.missingEnv, source: loaded.source, providers: describeProviders(), hosted: process.env.RESUMESCAN_HOSTED === 'true' });
-  });
-
-  app.put('/api/config/platform', express.json(), (req, res) => {
-    try {
-      const patch = req.body?.patch;
-      if (!patch || typeof patch !== 'object') return res.status(400).json({ ok: false, error: 'patch object required' });
-      const clean = JSON.parse(JSON.stringify(patch));
-      for (const key of Object.keys(clean.llm ?? {})) {
-        if (clean.llm[key] && typeof clean.llm[key] === 'object' && clean.llm[key].api_key === '***configured***') {
-          delete clean.llm[key].api_key;
-        }
-      }
-      const loaded = updatePlatformConfig(clean);
-      res.json({ ok: true, source: loaded.source, missingEnv: loaded.missingEnv });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
-    }
-  });
-
-  // ---- AI provider connection test — honest reachability + auth probe (never lies) ----
-  app.post('/api/config/platform/test-provider', async (req, res) => {
-    try {
-      const providerId = String(req.body?.providerId ?? '');
-      if (!providerId) return res.status(400).json({ ok: false, error: 'providerId required' });
-      if (providerId === 'byo_hbs_paste') {
-        return res.json({ ok: true, reachable: true, detail: 'Copy-paste mode needs no connection — nothing to test.' });
-      }
-      const { config } = loadPlatformConfig();
-      const pc = config.llm[providerId] ?? {};
-      const activeProvider = activeLlmProvider();
-      const baseUrl = String((providerId === activeProvider.id ? activeProvider.baseUrl : pc.base_url) ?? '').replace(/\/$/, '');
-      if (!baseUrl) return res.json({ ok: true, reachable: false, detail: 'No Base URL configured yet — enter one first.' });
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8000);
-      const started = Date.now();
-      try {
-        // Honest probe: hit the models endpoint if it exists, else a bare GET on the base.
-        // A 401/403 means reachable-but-unauthorized (bad key); 404 still proves reachability.
-        const probeUrl = providerId === 'azure_openai' ? baseUrl : `${baseUrl}/v1/models`;
-        const headers = {};
-        if (pc.api_key) {
-          if (providerId === 'azure_openai') headers['api-key'] = pc.api_key;
-          else if (providerId === 'anthropic') { headers['x-api-key'] = pc.api_key; headers['anthropic-version'] = '2023-06-01'; }
-          else headers['authorization'] = `Bearer ${pc.api_key}`;
-        }
-        const r = await fetch(probeUrl, { headers, signal: controller.signal });
-        const latencyMs = Date.now() - started;
-        if (r.status === 401 || r.status === 403) {
-          return res.json({ ok: true, reachable: true, authenticated: false, latencyMs, detail: `Server reached in ${latencyMs}ms but rejected the API key (HTTP ${r.status}) — check the key.` });
-        }
-        return res.json({ ok: true, reachable: true, authenticated: true, latencyMs, detail: `Connected in ${latencyMs}ms (HTTP ${r.status}).` });
-      } catch (err) {
-        const msg = err?.name === 'AbortError' ? 'timed out after 8s' : (err?.cause?.code ?? err?.message ?? 'connection failed');
-        return res.json({ ok: true, reachable: false, detail: `Could not reach ${baseUrl} — ${msg}. Is the server running?` });
-      } finally {
-        clearTimeout(timeout);
-      }
-    } catch (err) {
-      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
-    }
-  });
+  registerConfigRoutes(app);
 
   // ---- 1-click Chrome extension download: zip the extension/ folder on demand ----
   app.get('/api/extension/download', async (req, res) => {
@@ -1540,49 +1471,7 @@ export function createApp() {
   // Semantic field mapping for the extension goes through the token-paired
   // broker (server/extension/bridge.mjs) — prepare-fill + guided fill only.
 
-  app.get('/api/apply/scheduler-status', (req, res) => {
-    const scheduler = getSchedulerStatus();
-    res.json({ ok: true, scheduler, domains: scheduler.domains, queuedTotal: scheduler.queuedTotal, deferredCount: scheduler.deferredCount, daily: scheduler.daily });
-  });
-
-  app.get('/api/apply/config', (req, res) => {
-    const config = getApplyConfig();
-    // reviewBeforeSending is architecturally true: the workflow engine never
-    // books an application without submit evidence — anything unverified parks
-    // at awaiting_human_review for an explicit human decision.
-    res.json({ ok: true, config, reviewBeforeSending: true, dailyCap: config.dailyCap, pacing: config.pacing, daily: getSchedulerStatus().daily });
-  });
-
-  app.put('/api/apply/config', (req, res) => {
-    const body = req.body ?? {};
-    // the pacing config is the mechanism that keeps shared-infrastructure
-    // users from torching the service ip on job boards — it must reject bad
-    // input honestly, never silently coerce: a string cap used to zero the
-    // user's daily budget, a huge one to abolish it entirely.
-    if ('dailyCap' in body) {
-      const cap = body.dailyCap;
-      if (typeof cap !== 'number' || !Number.isFinite(cap) || cap < 1 || cap > 200) {
-        return res.status(400).json({ ok: false, code: 'invalid', error: 'dailyCap must be a number between 1 and 200' });
-      }
-    }
-    if (body.pacing != null) {
-      const p = body.pacing;
-      const validPace = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= 5000;
-      if (typeof p !== 'object' || p == null
-        || ('minMsPerChar' in p && !validPace(p.minMsPerChar))
-        || ('maxMsPerChar' in p && !validPace(p.maxMsPerChar))
-        || (validPace(p.minMsPerChar) && validPace(p.maxMsPerChar) && p.minMsPerChar > p.maxMsPerChar)) {
-        return res.status(400).json({ ok: false, code: 'invalid', error: 'pacing must be positive millisecond values, min not above max' });
-      }
-    }
-    const update = {};
-    if ('dailyCap' in body) update.dailyCap = Math.round(body.dailyCap);
-    if (body.pacing && typeof body.pacing === 'object') update.pacing = body.pacing;
-    if (body.resetUsage === true) update.resetUsage = true;
-    if (body.usageByDay && typeof body.usageByDay === 'object') update.usageByDay = body.usageByDay;
-    const config = saveApplyConfig(update);
-    res.json({ ok: true, config, dailyCap: config.dailyCap, pacing: config.pacing, daily: getSchedulerStatus().daily });
-  });
+  registerApplyRoutes(app);
 
   app.post('/api/workflows/apply', workflowRoute('start apply workflow', async (req, res) => {
     const { job, profile, account, mode, tailoredCoverNote, emailOtpGuard, formAnalysis, fields, html, humanInputAnswers } = req.body || {};
