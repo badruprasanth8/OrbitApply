@@ -105,4 +105,31 @@ describe('7-day follow-up nudges', () => {
     expect(note).toContain('Shanmathi Murali');
     expect(note).not.toContain('[Add metric]');
   });
+
+  it('badges fresh postings — the cheapest anti-ghosting signal', () => {
+    const now = new Date('2026-01-15T12:00:00Z');
+    const fresh = analyzeJobSignals({ postedAt: '2026-01-14T12:00:00Z', firstSeenAt: null, repostCount: 0, alignmentPct: 80 }, now);
+    expect(fresh.isFresh).toBe(true);
+    expect(fresh.badges.some((b) => b.kind === 'green')).toBe(true);
+  });
+
+  it('staleness past 72h loses the fresh badge', () => {
+    const now = new Date('2026-01-15T12:00:00Z');
+    const stale = analyzeJobSignals({ postedAt: '2026-01-10T12:00:00Z', firstSeenAt: null, repostCount: 0, alignmentPct: 80 }, now);
+    expect(stale.isFresh).toBe(false);
+    expect(stale.badges.some((b) => b.kind === 'green')).toBe(false);
+  });
+
+  it('ghost suspects never carry the fresh badge even when young', () => {
+    const now = new Date('2026-01-15T12:00:00Z');
+    const ghost = analyzeJobSignals({ postedAt: '2026-01-14T12:00:00Z', firstSeenAt: '2025-11-01T12:00:00Z', repostCount: 5, alignmentPct: 80 }, now);
+    expect(ghost.isGhostSuspect).toBe(true);
+    expect(ghost.isFresh).toBe(false);
+  });
+
+  it('a legitimate repost refresh resets freshness — the queue really is new', () => {
+    const now = new Date('2026-01-15T12:00:00Z');
+    const reposted = analyzeJobSignals({ postedAt: '2026-01-14T12:00:00Z', firstSeenAt: '2025-12-20T12:00:00Z', repostCount: 1, alignmentPct: 80 }, now);
+    expect(reposted.isFresh).toBe(true);
+  });
 });

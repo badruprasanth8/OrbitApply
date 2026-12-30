@@ -19,7 +19,8 @@ export type JobSignals = {
   isGhostSuspect: boolean;
   ghostReasons: string[];
   isLowFit: boolean;
-  badges: Array<{ kind: 'amber' | 'rose' | 'blue'; label: string }>;
+  isFresh: boolean;
+  badges: Array<{ kind: 'amber' | 'rose' | 'blue' | 'green'; label: string }>;
 };
 
 export const GHOST_AGE_DAYS = 45;
@@ -28,6 +29,10 @@ export const GHOST_REPOST_COUNT = 3;
 // Recommended" (caught in the v1.1.18 user sweep) — match scores in this system
 // cluster high, so the skip line must sit well below the strong-match band
 export const LOW_FIT_THRESHOLD = 50;
+// application-response data across job boards is consistent on this: applications
+// in the first ~72h of a posting's life convert at several times the rate of
+// week-old ones — freshness is the single cheapest anti-ghosting signal we have
+export const FRESH_POSTING_HOURS = 72;
 
 function daysSince(iso: string | null | undefined, now: Date): number | null {
   if (!iso) return null;
@@ -53,9 +58,17 @@ export function analyzeJobSignals(job: JobSignalInput, now: Date = new Date()): 
 
   const isLowFit = job.alignmentPct !== null && job.alignmentPct !== undefined && job.alignmentPct < LOW_FIT_THRESHOLD;
 
+  // freshness uses the YOUNGEST age evidence — a repost refresh legitimately
+  // resets the response window (the queue really is new), unlike ghost-age
+  // which wants the oldest
+  const youngAges = [daysSince(job.postedAt, now), daysSince(job.firstSeenAt, now)].filter((x): x is number => x !== null);
+  const youngestDays = youngAges.length ? Math.min(...youngAges) : null;
+  const isFresh = youngestDays !== null && youngestDays * 24 < FRESH_POSTING_HOURS && !isGhostSuspect;
+
   const badges: JobSignals['badges'] = [];
+  if (isFresh) badges.push({ kind: 'green', label: 'Fresh — apply early' });
   if (isGhostSuspect) badges.push({ kind: 'amber', label: 'Possible Ghost / Repost' });
   if (isLowFit) badges.push({ kind: 'rose', label: 'Low Fit — Skip Recommended' });
 
-  return { ageDays, isGhostSuspect, ghostReasons, isLowFit, badges };
+  return { ageDays, isGhostSuspect, ghostReasons, isLowFit, isFresh, badges };
 }

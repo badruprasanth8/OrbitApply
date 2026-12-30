@@ -230,6 +230,7 @@ h1, h2, h3, .font-display {
 .badge-emerald { background: #ECFDF5; color: #065F46; }
 .badge-blue { background: #EFF6FF; color: #1E40AF; }
 .badge-amber { background: #FFFBEB; color: #92400E; }
+.badge-green { background: #ECFDF5; color: #065F46; }
 .badge-rose { background: #FEF2F2; color: #991B1B; }
 
 /* mobile interim (#106): the workspace is desktop-first — on small viewports

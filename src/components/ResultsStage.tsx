@@ -39,9 +39,9 @@ function JobSignalBadges({ job }: { job: JobListing }) {
       {signals.badges.map((b) => (
         <span
           key={b.label}
-          data-testid={b.kind === 'amber' ? 'ghost-badge' : 'lowfit-badge'}
-          title={b.kind === 'amber' ? signals.ghostReasons.join(' · ') : 'Alignment below 75% — you can still apply, but your time is probably better spent on stronger matches'}
-          className={b.kind === 'amber' ? 'badge badge-amber' : 'badge badge-rose'}
+          data-testid={b.kind === 'amber' ? 'ghost-badge' : b.kind === 'green' ? 'fresh-badge' : 'lowfit-badge'}
+          title={b.kind === 'amber' ? signals.ghostReasons.join(' · ') : b.kind === 'green' ? 'Posted within the last 72 hours — applications in a posting\'s first days convert at several times the rate of week-old ones' : 'Alignment below 75% — you can still apply, but your time is probably better spent on stronger matches'}
+          className={b.kind === 'amber' ? 'badge badge-amber' : b.kind === 'green' ? 'badge badge-green' : 'badge badge-rose'}
         >
           {b.label}
         </span>
