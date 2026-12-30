@@ -156,7 +156,7 @@ export function normalizeJob(partial, source) {
     dataOrigin: 'live-api',
     url: partial.url,
     postedAt: partial.postedAt || new Date().toISOString(),
-    description: (partial.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 900),
+    description: (partial.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 6000),
     requiredSkills: skills,
   };
 }
