@@ -270,10 +270,15 @@ function parseOfferAmount(message) {
   // period words only count in the rate's own clause — the 40 chars after the
   // amount. 'paid biweekly' later in the sentence is payday prose, not the
   // rate's period: '60k per annum, paid biweekly' is already annual.
-  const annualize = (amount, windowText) => {
+  const annualize = (amount, rawWindow) => {
+    // payday prose is not the rate's period: 'paid monthly', 'pay every
+    // friday', 'disbursed weekly' describe the schedule. strip those
+    // constructions before testing — position alone cannot separate
+    // '€8k/month' (rate) from 'paid monthly' (payday).
+    const windowText = rawWindow.replace(/(?:paid|pay|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week|friday|monday)\b/gi, ' ');
     // an explicit annual marker in the rate's clause ends the question — the
     // figure is already yearly no matter what payday prose follows
-    if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\.|a\s*year\b/i.test(windowText)) return amount;
+    if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\./i.test(windowText)) return amount;
     if (/per\s*month|monthly|\/\s*(?:mo|month)\b/i.test(windowText)) return amount * 12;
     // biweekly must test BEFORE weekly — 'weekly' is a substring of it
     if (/bi-?\s*weekly|every\s*(?:two|2)\s*weeks|fortnightly/i.test(windowText)) return amount * 26;
@@ -286,7 +291,23 @@ function parseOfferAmount(message) {
     }
     return amount;
   };
-  for (const c of candidates) c.amount = annualize(c.amount, text.slice(Math.max(0, c.from - 30), c.at + 40));
+  for (const c of candidates) {
+    // clause scoping: '€2k per year bonus + €8k/month base' — the bonus's
+    // yearly period must never reach the base. comp items separate on
+    // + , ; . newlines; the amount's own clause is the honest window.
+    const clauseStart = Math.max(
+      text.lastIndexOf('+', c.from), text.lastIndexOf(',', c.from),
+      text.lastIndexOf(';', c.from), text.lastIndexOf('.', c.from),
+      text.lastIndexOf('\n', c.from), -1,
+    ) + 1;
+    const afterEnd = text.slice(c.at);
+    const clauseEnds = ['+', ';', '.', '\n'].map((ch) => afterEnd.indexOf(ch)).filter((i) => i >= 0);
+    const clauseEnd = clauseEnds.length > 0 ? c.at + Math.min(...clauseEnds) : text.length;
+    // a comma inside the clause is soft (thousands separators already
+    // consumed); still bound the window generously within the hard clause
+    const windowText = text.slice(Math.max(clauseStart, c.from - 30), Math.min(clauseEnd, c.at + 40));
+    c.amount = annualize(c.amount, windowText);
+  }
   const seen = new Set();
   const unique = candidates.filter((c) => { const k = `${c.currency}:${c.amount}`; if (seen.has(k)) return false; seen.add(k); return true; });
   if (unique.length === 0) return null;

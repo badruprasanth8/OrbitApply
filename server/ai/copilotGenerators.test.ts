@@ -83,6 +83,19 @@ describe('analyzeOfferCtc offer parsing (#238 — adversarial matrix, locked)', 
     expect(run('€8k/month with an annual review')).toContain('inside your market');
   });
 
+  it('payday schedules never rescale the rate — paid monthly is not monthly pay', () => {
+    expect(run('€96k annual salary, paid monthly')).toContain('inside your market');
+  });
+
+  it('contract length is not a pay period — for a year is duration, not rate', () => {
+    expect(run('€8k/month for a year')).toContain('inside your market');
+  });
+
+  it('periods never leak across clause boundaries between amounts', () => {
+    // the bonus's yearly period must not reach the base — clause scoping
+    expect(run('€2k per year bonus + €8k/month base')).toContain('inside your market');
+  });
+
   it('malformed market signals degrade to no-signal, never gospel', () => {
     expect(sanitizeMarketSalary({ count: 99, median: 1, low: 5, high: 2, currency: 'xx' })).toBeNull();
     expect(sanitizeMarketSalary({ count: 8, median: 95000, low: 80000, high: 110000, currency: 'EUR' })?.median).toBe(95000);
