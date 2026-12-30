@@ -5,6 +5,7 @@
 // a quote that is not there converts the verdict to missing: no line, no claim.
 
 import { chatCompletion } from './llmClient.mjs';
+import { activeLlmProvider } from '../config/platformConfig.mjs';
 import crypto from 'node:crypto';
 
 const normalize = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -61,7 +62,9 @@ const checkCache = new Map();
 const CACHE_MAX = 200;
 
 function cacheKey(jdText, corpusRaw) {
-  return crypto.createHash('sha256').update(jdText + '\u0000' + corpusRaw).digest('hex');
+  const provider = activeLlmProvider();
+  const inferenceId = `${provider?.id ?? 'unknown'}:${provider?.model ?? ''}`;
+  return crypto.createHash('sha256').update(inferenceId + '\u0000' + jdText + '\u0000' + corpusRaw).digest('hex');
 }
 
 export async function deepCheckJob(job, profile, { timeoutMs = 90000 } = {}) {
@@ -149,11 +152,13 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     summary: typeof parsed.overallFit === 'string' ? parsed.overallFit.slice(0, 300) : '',
     counts: { met, partly, missing: requirements.length - met - partly, mustMissing, total: requirements.length },
   };
-  if (checkCache.size >= CACHE_MAX) {
-    // evict oldest-inserted — Map iterates in insertion order
-    checkCache.delete(checkCache.keys().next().value);
+  if (result.counts.total > 0) {
+    if (checkCache.size >= CACHE_MAX) {
+      // evict oldest-inserted — Map iterates in insertion order
+      checkCache.delete(checkCache.keys().next().value);
+    }
+    checkCache.set(key, result);
   }
-  checkCache.set(key, result);
   return result;
 }
 
