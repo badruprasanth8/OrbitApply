@@ -368,7 +368,7 @@ const EXTRACT_SYSTEM = `You extract requirements from a job description. Output 
 The json shape is exactly: {"requirements":[{"requirement":"5+ years of Go experience","importance":"must-have"},{"requirement":"Kubernetes in production","importance":"nice-to-have"}]}
 Rules: importance is one of must-have, nice-to-have. Extract 4 to 8 concrete, checkable requirements from the actual job description, most important first — skills, experience, qualifications. Skip generic filler (team player, fast-paced environment). Do not copy the examples — analyze the real input.`;
 
-export async function extractJobRequirements(job, { timeoutMs = 90000 } = {}) {
+export async function extractJobRequirements(job, { timeoutMs = 150000 } = {}) {
   const jdText = stripModelDirectives(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`).text.slice(0, 3500);
   const out = await chatCompletion(
     [
@@ -486,7 +486,7 @@ export async function judgeRequirementBatch(job, profile, batch, { timeoutMs = 1
       { role: 'system', content: JUDGE_SYSTEM },
       { role: 'user', content: user },
     ],
-    { jsonMode: true, maxTokens: 600, timeoutMs, temperature: 0.1 },
+    { jsonMode: true, maxTokens: 400, timeoutMs, temperature: 0.1 },
   );
   if (!out?.ok) return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
   const parsed = parseModelJson(out.content);
