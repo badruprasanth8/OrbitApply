@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
-import { MessageSquarePlus, Trash2 } from 'lucide-react';
+import { MessageSquarePlus, Trash2, ClipboardCheck } from 'lucide-react';
+import type { ResumeProfile, JobListing } from '../types';
+import { DeepCheckPanel } from './DeepCheckPanel';
 import { loadThreads, persistThreads, threadUrgency, unansweredHours, postReplySilenceHours, type RecruiterThread } from '../lib/recruiterThreads';
 import { formatRelativeDate } from '../lib/format';
 
@@ -8,9 +10,12 @@ import { formatRelativeDate } from '../lib/format';
  * comes TO the user. Everything here is user-logged truth; the panel's only
  * job is making decay visible before the opportunity dies silently.
  */
-export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => void }) {
+export function RecruiterThreadsPanel({ profile, notify }: { profile?: ResumeProfile; notify?: (msg: string) => void }) {
   const [threads, setThreads] = useState<RecruiterThread[]>(() => loadThreads());
   const [adding, setAdding] = useState(false);
+  const [triaging, setTriaging] = useState(false);
+  const [roleTitle, setRoleTitle] = useState('');
+  const [roleText, setRoleText] = useState('');
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [channel, setChannel] = useState('linkedin');
@@ -153,17 +158,54 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
     <div className="mb-3 rounded-md bg-[#F1F3F5] p-3">
       <div className="flex items-center justify-between">
         <div className="font-mono text-[11px] tracking-widest text-[#475569]">RECRUITER THREADS — ANTI-GHOSTING</div>
-        <button
-          onClick={() => setAdding((v) => !v)}
-          className="flex items-center gap-1 text-[11px] text-[#0052CC] hover:text-[#0052CC]/80 font-medium"
-        >
-          <MessageSquarePlus size={13} /> log inbound
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setTriaging((v) => !v)}
+            className="flex items-center gap-1 text-[11px] text-[#0052CC] hover:text-[#0052CC]/80 font-medium"
+            title="Paste the role a recruiter sent you — instant per-requirement fit read before you invest in a call"
+          >
+            <ClipboardCheck size={13} /> triage a role
+          </button>
+          <button
+            onClick={() => setAdding((v) => !v)}
+            className="flex items-center gap-1 text-[11px] text-[#0052CC] hover:text-[#0052CC]/80 font-medium"
+          >
+            <MessageSquarePlus size={13} /> log inbound
+          </button>
+        </div>
       </div>
 
       {persistFailed && (
         <div className="mt-2 rounded bg-red-400/10 px-2 py-1.5 text-[11px] text-[#B91C1C]">
           Browser storage rejected the write — this change is not saved and will not survive a reload. Free up storage or export your data first.
+        </div>
+      )}
+
+      {triaging && (
+        <div className="mt-2 flex flex-col gap-1.5 rounded bg-white/60 p-2">
+          <div className="text-[11px] text-[#475569]">
+            Paste the role the recruiter sent — every requirement gets a verdict against your real resume before you invest in a call. Nothing is stored; the check runs once and the text stays in this browser tab only.
+          </div>
+          <input
+            value={roleTitle}
+            onChange={(e) => setRoleTitle(e.target.value)}
+            placeholder="Role title — e.g. Senior HRBP, Zimmer Biomet"
+            className="px-2 py-1.5 rounded border border-[#E2E8F0] text-xs bg-white"
+          />
+          <textarea
+            value={roleText}
+            onChange={(e) => setRoleText(e.target.value)}
+            placeholder="Paste the full role description here…"
+            rows={5}
+            className="px-2 py-1.5 rounded border border-[#E2E8F0] text-xs bg-white resize-y"
+          />
+          {roleText.trim().length > 200 && profile ? (
+            <InboundDeepCheck title={roleTitle.trim() || 'Inbound role'} description={roleText} profile={profile} />
+          ) : roleText.trim().length > 0 ? (
+            <div className="text-[10px] text-[#475569]">
+              {!profile ? 'Load your resume profile first — verdicts need something to check against.' : 'Keep pasting — the checker arms once the description has real content.'}
+            </div>
+          ) : null}
         </div>
       )}
 
@@ -303,4 +345,32 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
       })}
     </div>
   );
+}
+
+
+/**
+ * Ad-hoc deep-check for a pasted inbound role (#213): the recruiter's JD is
+ * not a scan job — it has no id, no source, no url — but the checker only
+ * judges title/company/description, so a minimal shaped object is honest.
+ */
+function InboundDeepCheck({ title, description, profile }: { title: string; description: string; profile: ResumeProfile }) {
+  const job = {
+    id: 'inbound-adhoc',
+    title,
+    company: '',
+    description,
+    location: '',
+    remote: false,
+    url: '',
+    source: 'Direct ATS',
+    postedAt: '',
+    matchScore: 0,
+    matchedSkills: [],
+    missingSkills: [],
+    requiredSkills: [],
+    salaryLabel: '',
+    dataOrigin: 'market-index', // nearest honest enum member — the role is user-pasted, not live-api; invisible in the verdict panel
+    status: 'new',
+  } as JobListing;
+  return <DeepCheckPanel job={job} profile={profile} />;
 }
