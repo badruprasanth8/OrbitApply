@@ -513,9 +513,12 @@ export const handlers = {
   async 'screening-reply'({ capability, ctx }) {
     const text = draftScreeningReply(ctx.profile, ctx.message, null);
     const noQuestions = text.startsWith('Paste the recruiter');
+    // the draft goes in the summary itself: InsightCard only renders
+    // interview-prep/skill-gap kinds, and a confirmation without the draft
+    // is a dead end. the chat IS the surface for conversational content.
     return capabilityText(capability, noQuestions
       ? 'Paste the recruiter\'s message — I extract the screening questions and draft strictly grounded answers.'
-      : '[Deterministic screening reply] Drafted answers grounded strictly in your verified profile facts — gaps flagged, nothing invented. Fill the brackets before sending.', {
+      : '[Deterministic screening reply — grounded, gaps flagged]\n\n' + text, {
       insight: capabilityInsight('screening-reply', 'Recruiter Screening Reply', {
         draftOnly: true,
         questionsDetected: !noQuestions,

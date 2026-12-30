@@ -31,7 +31,7 @@ routing:
   - draft a post interview follow up note for my recruiter
   - write a thank you email to my interviewer
   - follow up on my application after two weeks of silence
-  priority: 1
+  priority: 0
 trust:
   validators:
   - input-shield
