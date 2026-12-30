@@ -301,7 +301,7 @@ export function ResultsStage({
       <div className={`flex ${compact ? 'flex-row' : 'flex-col'} gap-1.5 shrink-0`}>
         {inProgress && (
           <span
-            className="px-3 py-1.5 rounded-lg bg-amber-400/15 text-[#D97706] text-xs font-semibold text-center"
+            className="px-3 py-2.5 md:py-1.5 rounded-lg bg-amber-400/15 text-[#D97706] text-xs font-semibold text-center"
             title="You opened this posting — finish applying, then mark it submitted in the tracker"
           >
             In progress
@@ -309,7 +309,7 @@ export function ResultsStage({
         )}
         {applied && (
           <span
-            className="px-3 py-1.5 rounded-lg bg-emerald-400/15 text-[#047857] text-xs font-semibold text-center"
+            className="px-3 py-2.5 md:py-1.5 rounded-lg bg-emerald-400/15 text-[#047857] text-xs font-semibold text-center"
             title="Application submitted — tracked in the applications drawer"
           >
             Applied ✓
@@ -320,8 +320,8 @@ export function ResultsStage({
             onClick={(e) => { e.stopPropagation(); onApplyNow(job); }}
             title="Open the posting in a new tab — tracked as in-progress"
             className={lowFit
-              ? "px-3 py-1.5 rounded-lg bg-[#F1F3F5] hover:bg-[#E2E8F0] text-[#475569] text-xs font-semibold transition-colors"
-              : "px-3 py-1.5 rounded-lg bg-[#0052CC] hover:bg-[#0052CC]/90 text-white text-xs font-semibold transition-colors"}
+              ? "px-3 py-2.5 md:py-1.5 rounded-lg bg-[#F1F3F5] hover:bg-[#E2E8F0] text-[#475569] text-xs font-semibold transition-colors"
+              : "px-3 py-2.5 md:py-1.5 rounded-lg bg-[#0052CC] hover:bg-[#0052CC]/90 text-white text-xs font-semibold transition-colors"}
           >
             Apply Now
           </button>
@@ -330,7 +330,7 @@ export function ResultsStage({
           <button
             onClick={(e) => { e.stopPropagation(); onTailorResume(job); }}
             title="One click — tailor your resume to this job's keywords"
-            className="px-3 py-1.5 rounded-lg bg-[#F1F3F5] hover:bg-[#E2E8F0] text-[#0F172A] text-xs font-semibold transition-colors border border-[#E2E8F0]"
+            className="px-3 py-2.5 md:py-1.5 rounded-lg bg-[#F1F3F5] hover:bg-[#E2E8F0] text-[#0F172A] text-xs font-semibold transition-colors border border-[#E2E8F0]"
           >
             Customize resume
           </button>
