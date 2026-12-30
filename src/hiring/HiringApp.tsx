@@ -86,7 +86,7 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
       </header>
       {status?.available ? (
         <div className="flex-1 min-h-0 flex">
-          <nav aria-label="Hiring sections" className="w-[104px] shrink-0 overflow-y-auto bg-[#F1F5F9] flex flex-col pt-1">
+          <nav aria-label="Hiring sections" className="hidden md:flex w-[104px] shrink-0 overflow-y-auto bg-[#F1F5F9] flex-col pt-1">
             {RAIL.map((r) => (
               <button
                 key={r.id}
@@ -104,7 +104,7 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
               </button>
             ))}
           </nav>
-          <main className="flex-1 min-w-0 overflow-auto p-6">
+          <main className="flex-1 min-w-0 overflow-auto p-3 pb-20 md:p-6 md:pb-6">
             <Suspense fallback={<p role="status" className="mt-4 text-sm text-[#475569]"><HiringIcon name="busy" className="mr-2 inline animate-spin" />Loading Hiring page…</p>}>
               <div className="mt-4">
                 <HiringPages
@@ -123,6 +123,23 @@ export default function HiringApp({ onSwitch }: { onSwitch: (p: Persona) => void
               </div>
             </Suspense>
           </main>
+          <nav aria-label="Hiring sections mobile" className="md:hidden fixed bottom-0 inset-x-0 z-40 flex overflow-x-auto bg-white border-t border-[#E2E8F0]">
+            {RAIL.map((r) => (
+              <button
+                key={r.id}
+                data-testid={`hiring-mobile-${r.id}`}
+                aria-current={page === r.id ? 'page' : undefined}
+                onClick={() => { setPage(r.id); setTarget(''); }}
+                aria-label={r.label}
+                className={`flex min-w-[64px] min-h-[56px] flex-1 flex-col items-center justify-center gap-1 py-1.5 ${
+                  page === r.id ? 'text-[#0052CC]' : 'text-[#0F172A]/60'
+                }`}
+              >
+                <HiringIcon name={r.icon} size={20} />
+                <span className="text-[9px] leading-tight">{r.label}</span>
+              </button>
+            ))}
+          </nav>
         </div>
       ) : (
         <main className="flex-1 min-w-0 overflow-auto p-6">
