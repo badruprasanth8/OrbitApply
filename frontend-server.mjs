@@ -1,6 +1,7 @@
 import http from 'node:http';
 import https from 'node:https';
 import fs from 'node:fs';
+import zlib from 'node:zlib';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -111,6 +112,8 @@ function proxyApi(req, res) {
   req.on('error', () => send(res, 400, 'bad request'));
 }
 
+const gzipCache = new Map();
+
 function serveStatic(req, res) {
   let url;
   let pathname;
@@ -126,7 +129,29 @@ function serveStatic(req, res) {
   const file = fs.existsSync(requested) && fs.statSync(requested).isFile() ? requested : path.join(distDir, 'index.html');
   if (!fs.existsSync(file)) return send(res, 404, 'frontend build missing');
   const ext = path.extname(file).toLowerCase();
-  res.writeHead(200, { 'content-type': types[ext] ?? 'application/octet-stream' });
+  const type = types[ext] ?? 'application/octet-stream';
+  // gzip static assets when the client accepts it — the main bundle is ~1MB
+  // uncompressed and self-hosted deployments have no edge compression in front
+  // (hosted tenants get cloudflare's either way, this must not depend on it).
+  // cached by path+mtime: assets are immutable between deploys, so each file
+  // compresses exactly once per process lifetime.
+  const compressible = /^(text\/|application\/(javascript|json|wasm)|image\/svg)/.test(type);
+  const acceptsGzip = (req.headers['accept-encoding'] ?? '').includes('gzip');
+  if (compressible && acceptsGzip) {
+    const stat = fs.statSync(file);
+    const key = `${file}:${stat.mtimeMs}`;
+    let gz = gzipCache.get(key);
+    if (!gz) {
+      gz = zlib.gzipSync(fs.readFileSync(file), { level: 6 });
+      // bounded: a deploy is a few dozen assets; evict oldest beyond 128 so a
+      // leak of distinct mtimes can never grow memory without limit.
+      if (gzipCache.size >= 128) gzipCache.delete(gzipCache.keys().next().value);
+      gzipCache.set(key, gz);
+    }
+    res.writeHead(200, { 'content-type': type, 'content-encoding': 'gzip', 'content-length': gz.length, 'vary': 'Accept-Encoding' });
+    return res.end(gz);
+  }
+  res.writeHead(200, { 'content-type': type });
   fs.createReadStream(file).pipe(res);
 }
 
