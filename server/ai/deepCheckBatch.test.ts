@@ -343,3 +343,21 @@ describe('generateInterviewPrep (#273)', async () => {
   });
 });
 
+describe('parseModelJson truncation salvage', async () => {
+  const { extractJobRequirements } = await import('./deepCheck.mjs');
+
+  it('token-capped extraction salvages complete requirement objects', async () => {
+    completions.push('{"requirements":[{"requirement":"5+ years of Go experience","importance":"must-have"},{"requirement":"Kubernetes in production","importance":"nice-to-have"},{"requirement":"Strong PostgreSQL skills with replication","importance":"mu');
+    const out = await extractJobRequirements({ title: 'x', company: 'y', description: 'z' });
+    expect(out.ok).toBe(true);
+    expect(out.requirements.length).toBe(2);
+    expect(out.requirements[0].requirement).toContain('Go');
+  });
+
+  it('wholly malformed output still fails honestly', async () => {
+    completions.push('not json at all');
+    const out = await extractJobRequirements({ title: 'x', company: 'y', description: 'z' });
+    expect(out.ok).toBe(false);
+  });
+});
+

@@ -395,7 +395,36 @@ function parseModelJson(content) {
     if (start < 0) return null;
     raw = raw.slice(start);
     const lastClose = Math.max(raw.lastIndexOf('}'), raw.lastIndexOf(']'));
-    return JSON.parse(raw.slice(0, lastClose + 1));
+    try {
+      return JSON.parse(raw.slice(0, lastClose + 1));
+    } catch {
+      // token-capped output truncates mid-json — but every COMPLETE inner
+      // object before the cut is real work the model already did. salvage
+      // balanced requirement-shaped objects rather than rejecting the whole
+      // list: partial extraction still feeds progressive rendering, and the
+      // alternative is the feature dying on exactly the small models the
+      // caps exist for.
+      const salvaged = [];
+      let depth = 0;
+      let objStart2 = -1;
+      for (let i = 0; i < raw.length; i++) {
+        const ch = raw[i];
+        if (ch === '{') {
+          if (depth === 1) objStart2 = i;
+          depth++;
+        } else if (ch === '}') {
+          depth--;
+          if (depth === 1 && objStart2 >= 0) {
+            try {
+              const obj = JSON.parse(raw.slice(objStart2, i + 1));
+              if (typeof obj?.requirement === 'string') salvaged.push(obj);
+            } catch { /* incomplete object — skip */ }
+            objStart2 = -1;
+          }
+        }
+      }
+      return salvaged.length > 0 ? { requirements: salvaged } : null;
+    }
   } catch {
     return null;
   }
