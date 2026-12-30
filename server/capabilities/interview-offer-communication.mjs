@@ -529,12 +529,23 @@ export const handlers = {
       // response-negations are not interview-negations: 'no response after
       // interviewing' means the interview HAPPENED — strip the response
       // clause itself out of the way first so the interview survives.
-      .replace(/(?:no|haven'?t received any|never got|without any)\s+(?:response|reply|answer|word|news)\w*(?:\s+after\s+\w+ing)?/g, ' ')
+      .replace(/(?:no|haven'?t received any|never got|without any)\s+(?:response|reply|answer|word|news)\w*\s+(?:after|since|from)\b/g, ' after ')
       .replace(/(?:haven'?t|have not|had no|no|not yet|never|without)(?:\s+\w+){0,2}\s+(?:interview\w*|phone screen\w*|screening call)/g, ' ');
     // 'thanks' as a closing is not interview evidence — only a reference to
     // the conversation itself is. bare thank-yous appear in every polite
     // message, including application follow-ups.
-    const hasInterview = /\binterview\w*\b|\bphone screen\w*\b|\bscreening call\b|\bhiring manager call\b|\bcall\w*\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer|team)|\bmet\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer)/.test(negStripped)
+    // tense is the dimension that decides truth: only a COMPLETED
+    // conversation can be followed up on. interview vocabulary alone proves
+    // nothing — 'my interview is tomorrow' and 'no word on interview dates'
+    // reference events that have not happened, and thanking for them is the
+    // false-premise failure. evidence requires past-orientation: a past
+    // marker within reach of the reference, or vocabulary that is itself
+    // past-tense. explicit future markers veto even when past markers appear.
+    const interviewVocab = /\binterview\w*\b|\bphone screen\w*\b|\bscreening call\b|\bhiring manager call\b|\bcall\w*\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer|team)|\bmet\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer)/i;
+    const pastOriented = new RegExp('(?:after|following|post[- ]|completed|finished|had|was|went|last week|yesterday|earlier)[\\s\\w-]{0,40}' + interviewVocab.source + '|' + interviewVocab.source + '[\\s\\w-]{0,30}(?:ago|last week|yesterday|earlier today|this morning)', 'i');
+    const futureVeto = /(?:interview\w*|call\w*|phone screen\w*)[\s\w-]{0,30}(?:tomorrow|next week|upcoming|is scheduled|is planned|hasn'?t happened|not happened yet)|(?:tomorrow|next week|upcoming|scheduled for)[\s\w-]{0,25}(?:interview\w*|call\w*)/i;
+    const hasInterview = (interviewVocab.test(negStripped) && pastOriented.test(negStripped) && !futureVeto.test(negStripped))
+      || /\bmet\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer)/.test(negStripped)
       || /thank\w*\s+(?:you\s+)?(?:for\s+)?(?:the\s+)?(?:interview|conversation|call|chat|meeting)/.test(negStripped);
     const hasApplicationLanguage = /\bapplication\b|\bapplied\b|\bapplying\b|\bresume\b|\bcv\b/.test(msgLower);
     // when both appear the interview wins — the conversation is the more
