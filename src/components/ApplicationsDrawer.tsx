@@ -4,6 +4,7 @@ import { X, Download, Search, Inbox } from 'lucide-react';
 import type { ApplicationRecord } from '../types';
 import { formatRelativeDate } from '../lib/format';
 import { RotatingChevron } from './ProcessIcon';
+import { RecruiterThreadsPanel } from './RecruiterThreadsPanel';
 
 function download(filename: string, content: string, mime: string) {
   const blob = new Blob([content], { type: mime });
@@ -143,6 +144,7 @@ export function ApplicationsDrawer({
             </div>
 
             <div className="flex-1 overflow-y-auto px-5 py-3 space-y-2">
+              <RecruiterThreadsPanel />
               {filtered.length === 0 && (
                 <div className="flex flex-col items-center gap-3 py-14 text-center">
                   <Inbox size={28} className="text-[#475569]" strokeWidth={1.5} />
