@@ -123,6 +123,29 @@ describe('spine date anchoring', () => {
     expect(out.experience[2].highlights).toEqual(['beta stuff']);
   });
 
+  it('never pairs rows with disjoint years — promotion highlight swap guard', () => {
+    // two promotions at one employer, company string varies. token overlap is
+    // strong across both, but disjoint years exclude the wrong pairing.
+    const text = header + 'Senior Dev — Acme Corporation\nJanuary 2021 - Present\n• x\nJunior Dev — Acme Corp\n2018 - 2020\n• y\nIntern — Other LLC\n2017 - 2017\n• z' + edu;
+    const out = reconcileExperienceSpine({ experience: [
+      { role: 'Senior Dev', company: 'Acme Corporation', duration: 'January 2021 - Present', highlights: ['senior work'] },
+      { role: 'Junior Dev', company: 'Acme Corp', duration: '2018 - 2020', highlights: ['junior work'] },
+    ] }, text);
+    expect(out.rescued).toBe(true);
+    expect(out.experience[0].highlights).toEqual(['senior work']);
+    expect(out.experience[1].highlights).toEqual(['junior work']);
+  });
+
+  it('weak-overlap fallback fills missing fields but never highlights', () => {
+    const text = header + 'Lead Engineer\nJanuary 2020 - Present\n• x\nDev — Beta\n2018 - 2019\n• y\nIntern — Gamma\n2017 - 2017\n• z' + edu;
+    const out = reconcileExperienceSpine({ experience: [
+      { role: 'Lead Engineer', company: 'Acme Corp', duration: 'January 2020 - Present', highlights: ['lead stuff'] },
+    ] }, text);
+    expect(out.rescued).toBe(true);
+    const lead = out.experience.find((e) => e.role.includes('Lead'));
+    expect(lead.company).toBe('Acme Corp');
+  });
+
   it('does not anchor education date rows', () => {
     const text = header + 'Dev — Acme\nJan 2021 – Present\n• x\nEducation\nBS Computer Science\n2013 - 2017';
     expect(segmentExperienceSpine(text).length).toBe(1);

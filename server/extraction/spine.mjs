@@ -214,7 +214,13 @@ export const reconcileExperienceSpine = (profile, text) => {
   spineRoles.forEach((sr, si) => {
     llmExp.forEach((le, li) => {
       const score = tokenOverlap(sr.role + ' ' + sr.company, String(le?.role ?? '') + ' ' + String(le?.company ?? ''));
-      if (score >= 2) pairs.push({ si, li, score, years: sharedYears(sr.duration, le?.duration) });
+      if (score < 2) return;
+      // disjoint non-empty year sets can never be the same job — token
+      // overlap across promotions at one employer is strong (shared company
+      // words) and would otherwise pair a row with the wrong stint.
+      const ya = yearSet(sr.duration); const yb = yearSet(le?.duration);
+      if (ya.size > 0 && yb.size > 0 && sharedYears(sr.duration, le?.duration) === 0) return;
+      pairs.push({ si, li, score, years: sharedYears(sr.duration, le?.duration) });
     });
   });
   pairs.sort((a, b) => b.score - a.score || b.years - a.years);
@@ -227,10 +233,22 @@ export const reconcileExperienceSpine = (profile, text) => {
   }
   const rescued = spineRoles.map((sr, si) => {
     const best = graft.get(si) ?? null;
+    // unmatched spine roles can still be missing fields the model did find —
+    // a non-exclusive weak-overlap fallback fills role/company/duration only
+    // (never highlights: those need the strong exclusive pairing above).
+    let fallback = null;
+    if (!best && (!sr.role || !sr.company || !sr.duration)) {
+      let fbScore = 0;
+      for (const le of llmExp) {
+        const score = tokenOverlap(sr.role + ' ' + sr.company, String(le?.role ?? '') + ' ' + String(le?.company ?? ''));
+        if (score > fbScore) { fbScore = score; fallback = le; }
+      }
+    }
+    const donor = best ?? fallback;
     return {
-      role: sr.role || (best?.role ?? ''),
-      company: sr.company || (best?.company ?? ''),
-      duration: sr.duration || (best?.duration ?? ''),
+      role: sr.role || (donor?.role ?? ''),
+      company: sr.company || (donor?.company ?? ''),
+      duration: sr.duration || (donor?.duration ?? ''),
       highlights: Array.isArray(best?.highlights) ? best.highlights : [],
     };
   });
