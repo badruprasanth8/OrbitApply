@@ -288,6 +288,12 @@ export const TOOL_DEFS = [
     inputSchema: { type: 'object', properties: { focus: { type: 'string' } } },
   },
   {
+    name: 'draft_screening_reply',
+    description: 'Extract screening questions from a pasted recruiter message and draft answers grounded strictly in verified profile facts — gaps flagged, never filled. Read-only generation.',
+    schema: generationArgs,
+    inputSchema: { type: 'object', properties: { focus: { type: 'string' } } },
+  },
+  {
     name: 'draft_followup_note',
     description: 'Draft a post-interview follow-up note grounded in verified profile facts. Read-only generation.',
     schema: generationArgs,
@@ -310,7 +316,7 @@ export const CATEGORY_TOOLS = {
   content: ['polish_bullets_grounded', 'rewrite_bullets', 'update_summary', 'reorder_highlights'],
   profile: ['add_or_edit_experience', 'add_skill_with_evidence', 'update_identity', 'update_education'],
   tailor: ['tailor_to_jd', 'generate_cover_note', 'draft_recruiter_outreach', 'rewrite_bullets', 'polish_bullets_grounded'],
-  interview: ['generate_interview_prep', 'analyze_offer_ctc', 'draft_followup_note'],
+  interview: ['generate_interview_prep', 'analyze_offer_ctc', 'draft_followup_note', 'draft_screening_reply'],
 };
 
 const ALWAYS_TOOLS = ['undo_last_change', 'redo_last_change'];
@@ -610,6 +616,7 @@ export function routeLocalCommand(message) {
   // generation + analysis workflows — grounded deterministically in verified
   // profile facts server-side; never routed through the mutation machinery
   if (/cover (letter|note)|cover letter/.test(m)) calls.push({ tool: 'generate_cover_note', args: {} });
+  else if (/screening|(?:reply|respond|answer|get back) to (?:the |this |her |him |them )?recruiter|recruiter (?:messaged|reached out|wrote|asked|sent)/.test(m)) calls.push({ tool: 'draft_screening_reply', args: {} });
   else if (/recruiter|outreach/.test(m)) calls.push({ tool: 'draft_recruiter_outreach', args: {} });
   else if (/star|interview (prep|stories|questions)|prep.*interview/.test(m)) calls.push({ tool: 'generate_interview_prep', args: {} });
   else if (/offer|ctc|compensation|salary review|expected (ctc|salary)/.test(m)) calls.push({ tool: 'analyze_offer_ctc', args: {} });
