@@ -20,6 +20,8 @@
 - Edit with 120 declarative AI capabilities through a chat-like editor — every change evidence-bound, nothing invented
 - Render professional templates, tailor against real job descriptions, track applications
 - Scan job boards with honest fit ranking — five public sources (Remotive, Arbeitnow, Jobicy, RemoteOK, optional Adzuna), relevance floor, and hard exclusion of restricted-market listings ("US Only" jobs never rank for users outside the US)
+- **Deep check** — one click verdicts every job requirement met / partly-met / missing against your resume; each verdict must cite a real resume line or it counts as missing (enforced in code, not by the model). Free and unlimited — the thing pay-per-check scanners charge ₹11+/check for
+- **Include/exclude tailoring** — checkbox any role, bullet or section in or out of the rendered resume per application without rewriting; exclusions propagate everywhere (preview, PDF/DOCX export, copy-text, ATS score)
 - Your market, your units: per-profile country, currency, and language — Indian salaries parse as lakhs/LPA and render as ₹12L, and fit scoring converts currencies before comparing
 - One-click apply flow: apply URLs open directly, jobs track as in-progress automatically, per-job resume customization, mark-as-submitted when done
 - Multi-tab safe: concurrent edits across browser tabs conflict-detect (HTTP 409) instead of silently clobbering; notification center + browser pings when long scans and apply runs finish
