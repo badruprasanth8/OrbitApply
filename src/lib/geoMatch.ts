@@ -56,7 +56,7 @@ export const splitLocation = (raw: string): Place[] => {
     // and the dash-suffix pattern only fires with a preceding character —
     // an unstripped leading label poisons the city parse and demotes local
     // jobs in the scorer.
-    .replace(/(?:^|[\s\u2013\u2014-]+)(?:hybrid|onsite|on-site)\b/gi, ' ')
+    .replace(/(?:^|[\s\u2013\u2014-]+)(?:hybrid|onsite|on-site)\b[\s\u2013\u2014-]*/gi, ' ')
     // collapse repeats: ',  or' would let the conjunction lookbehind start
     // matching at the second space and misread Oregon as a separator.
     .replace(/\s+/g, ' ');
