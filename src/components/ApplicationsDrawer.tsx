@@ -37,6 +37,15 @@ function daysSince(iso: string): number {
   return Math.floor((Date.now() - t) / 86_400_000);
 }
 
+
+/** practice runs (sandbox ATS, example.com) never count as real applications —
+ * the header total excludes them, so the drawer must label them or the counts
+ * read as a bug (#266) */
+export function isPracticeApplication(a: ApplicationRecord): boolean {
+  const url = String(a.applyUrl ?? '');
+  return url.startsWith('/api/test-ats') || /\bexample\.(com|org|net)\b/.test(url) || /sandbox/i.test(String(a.jobTitle) + String(a.company));
+}
+
 export function ApplicationsDrawer({
   applications,
   profile,
@@ -164,7 +173,12 @@ export function ApplicationsDrawer({
                   <div key={app.id} className="rounded-md bg-[#F1F3F5] p-3">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-[#0F172A] truncate">{app.jobTitle}</div>
+                        <div className="text-sm font-medium text-[#0F172A] truncate">
+                          {app.jobTitle}
+                          {isPracticeApplication(app) && (
+                            <span className="ml-1.5 align-middle font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#E2E8F0] text-[#475569]" title="Practice run — excluded from the application count in the header">practice</span>
+                          )}
+                        </div>
                         <div className="text-xs text-[#475569]">{app.company} · {app.source}</div>
                         <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                           <span className="px-1.5 py-0.5 rounded bg-emerald-400/15 text-[#10B981] text-[11px] font-mono">{app.confirmationCode}</span>
