@@ -108,14 +108,14 @@ describe('7-day follow-up nudges', () => {
 
   it('badges fresh postings — the cheapest anti-ghosting signal', () => {
     const now = new Date('2026-01-15T12:00:00Z');
-    const fresh = analyzeJobSignals({ postedAt: '2026-01-14T12:00:00Z', firstSeenAt: null, repostCount: 0, alignmentPct: 80 }, now);
+    const fresh = analyzeJobSignals({ postedAt: '2026-01-14T12:00:00Z', firstSeenAt: null, repostCount: 0, alignmentPct: 80, postedAtSource: 'adapter' }, now);
     expect(fresh.isFresh).toBe(true);
     expect(fresh.badges.some((b) => b.kind === 'green')).toBe(true);
   });
 
   it('staleness past 72h loses the fresh badge', () => {
     const now = new Date('2026-01-15T12:00:00Z');
-    const stale = analyzeJobSignals({ postedAt: '2026-01-10T12:00:00Z', firstSeenAt: null, repostCount: 0, alignmentPct: 80 }, now);
+    const stale = analyzeJobSignals({ postedAt: '2026-01-10T12:00:00Z', firstSeenAt: null, repostCount: 0, alignmentPct: 80, postedAtSource: 'adapter' }, now);
     expect(stale.isFresh).toBe(false);
     expect(stale.badges.some((b) => b.kind === 'green')).toBe(false);
   });
@@ -129,7 +129,21 @@ describe('7-day follow-up nudges', () => {
 
   it('a legitimate repost refresh resets freshness — the queue really is new', () => {
     const now = new Date('2026-01-15T12:00:00Z');
-    const reposted = analyzeJobSignals({ postedAt: '2026-01-14T12:00:00Z', firstSeenAt: '2025-12-20T12:00:00Z', repostCount: 1, alignmentPct: 80 }, now);
+    const reposted = analyzeJobSignals({ postedAt: '2026-01-14T12:00:00Z', firstSeenAt: '2025-12-20T12:00:00Z', repostCount: 1, alignmentPct: 80, postedAtSource: 'adapter' }, now);
     expect(reposted.isFresh).toBe(true);
+  });
+
+  it('import-time postedAt never reads as fresh — provenance is required', () => {
+    const now = new Date('2026-01-15T12:00:00Z');
+    // an AI-imported job: postedAt is the import moment, postedAtSource absent/fallback
+    const imported = analyzeJobSignals({ postedAt: '2026-01-15T11:59:00Z', firstSeenAt: null, repostCount: 0, alignmentPct: 80 }, now);
+    expect(imported.isFresh).toBe(false);
+    expect(imported.badges.some((b) => b.kind === 'green')).toBe(false);
+  });
+
+  it('scan-system firstSeenAt can establish freshness on its own', () => {
+    const now = new Date('2026-01-15T12:00:00Z');
+    const scanned = analyzeJobSignals({ postedAt: null, firstSeenAt: '2026-01-14T12:00:00Z', repostCount: 0, alignmentPct: 80 }, now);
+    expect(scanned.isFresh).toBe(true);
   });
 });

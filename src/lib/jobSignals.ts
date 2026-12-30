@@ -12,6 +12,7 @@ export type JobSignalInput = {
   firstSeenAt?: string | null;   // when resume-scan first saw it
   repostCount?: number;          // how many times it has been reposted/refreshed
   alignmentPct?: number | null;  // verified resume alignment score
+  postedAtSource?: string;       // 'adapter' = real board date; anything else = fallback (import time etc.)
 };
 
 export type JobSignals = {
@@ -60,8 +61,12 @@ export function analyzeJobSignals(job: JobSignalInput, now: Date = new Date()): 
 
   // freshness uses the YOUNGEST age evidence — a repost refresh legitimately
   // resets the response window (the queue really is new), unlike ghost-age
-  // which wants the oldest
-  const youngAges = [daysSince(job.postedAt, now), daysSince(job.firstSeenAt, now)].filter((x): x is number => x !== null);
+  // which wants the oldest. but provenance matters: imported jobs carry the
+  // IMPORT time as postedAt, which says nothing about the posting's real
+  // age — only adapter-provenance dates and scan-system firstSeenAt can
+  // establish freshness
+  const provenancedPostedAt = job.postedAtSource === 'adapter' ? job.postedAt : null;
+  const youngAges = [daysSince(provenancedPostedAt, now), daysSince(job.firstSeenAt, now)].filter((x): x is number => x !== null);
   const youngestDays = youngAges.length ? Math.min(...youngAges) : null;
   const isFresh = youngestDays !== null && youngestDays * 24 < FRESH_POSTING_HOURS && !isGhostSuspect;
 

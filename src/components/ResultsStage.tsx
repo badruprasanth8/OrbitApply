@@ -32,6 +32,7 @@ function JobSignalBadges({ job }: { job: JobListing }) {
     firstSeenAt: (job as { firstSeenAt?: string }).firstSeenAt ?? null,
     repostCount: (job as { repostCount?: number }).repostCount ?? 0,
     alignmentPct: job.matchScore,
+    postedAtSource: (job as { postedAtSource?: string }).postedAtSource,
   });
   if (signals.badges.length === 0) return null;
   return (
