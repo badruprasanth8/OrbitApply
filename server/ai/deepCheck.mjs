@@ -11,7 +11,9 @@ import crypto from 'node:crypto';
 // unicode-aware (letters+numbers+combining marks): hindi/cjk/accented resumes must
 // ground too — ascii-only stripping erased non-latin quotes entirely, silently
 // voiding every verdict for multilingual users.
-const normalize = (s) => String(s ?? '').normalize('NFC').toLowerCase()  // NFC first: accent encodings (é vs e+´) must compare equal.replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+// NFC first: accent encodings (é vs e+´) must compare equal. comment cannot
+// inline here — a trailing comment swallows the method chain.
+const normalize = (s) => String(s ?? '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 function resumeCorpus(profile) {
   const parts = [
