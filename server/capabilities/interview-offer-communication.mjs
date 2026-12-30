@@ -538,7 +538,11 @@ export const handlers = {
       .replace(/(?:haven'?t|have not|had no|no|not yet|never|without)(?:\s+\w+){0,2}\s+(?:interview\w*|phone screen\w*|screening call)/g, ' ')
       // process-vocabulary is not event-evidence: invitations, invites and
       // scheduling reference the process — no conversation has happened.
-      .replace(/interview\w*\s+(?:invitation\w*|invite\w*|scheduling|date\w*)/gi, ' ');
+      .replace(/interview\w*\s+(?:invitation\w*|invite\w*|scheduling|date\w*)/gi, ' ')
+      // arrangements are not occurrences: an interview 'lined up' or
+      // 'booked' has not happened — same class as invitations.
+      .replace(/(?:interview\w*|phone screen\w*|screening call)\s+(?:was\s+|is\s+)?(?:lined up|scheduled|booked|planned|arranged)\w*\s+(?:for\s+\w+\s*\d*\w*)/gi, ' ')
+      .replace(/(?:interview\w*|phone screen\w*|screening call)\s+(?:was\s+|is\s+)?(?:lined up|scheduled|booked|planned|arranged)\w*/gi, ' ');
     // 'thanks' as a closing is not interview evidence — only a reference to
     // the conversation itself is. bare thank-yous appear in every polite
     // message, including application follow-ups.
@@ -561,7 +565,7 @@ export const handlers = {
       for (const clause of raw) {
         // a fragment of pure date-preposition ('for tomorrow', 'on friday')
         // is not its own clause — it attaches backward to the event it dates.
-        if (clauses.length && /^\s*(?:for|on|at|in)\s+(?:tomorrow|next\s+\w+|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d)/.test(clause) && !/\b(?:i|they|we|she|he|the recruiter|the manager)\b/.test(clause)) {
+        if (clauses.length && /interview\w*|call\w*|screen\w*/.test(clauses[clauses.length - 1]) && /^\s*(?:for|on|at|in)\s+(?:tomorrow|next\s+\w+|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d)/.test(clause) && !/\b(?:i|they|we|she|he|the recruiter|the manager)\b/.test(clause)) {
           clauses[clauses.length - 1] += ' ' + clause;
         } else clauses.push(clause);
       }
