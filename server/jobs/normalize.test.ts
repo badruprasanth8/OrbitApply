@@ -57,6 +57,20 @@ describe('parseSalaryText pay-period honesty (locked matrix)', () => {
     expect(parseSalaryText('€60k-75k annual base (paid monthly)')).toEqual({ min: 60000, max: 75000, currency: 'EUR' });
   });
 
+  it('bonus clauses never leak backward into the base range', () => {
+    expect(parseSalaryText('monthly bonus. $1k-2k per week')).toEqual({ min: 52000, max: 104000 });
+  });
+
+  it('before/after windows never join into phantom constructions', () => {
+    // 'you will be paid' before + 'monthly' after is a monthly RATE —
+    // joining the windows would manufacture 'paid monthly' and strip it
+    expect(parseSalaryText('You will be paid €5k-€6k monthly')).toEqual({ min: 60000, max: 72000, currency: 'EUR' });
+  });
+
+  it('annual salary review is HR process prose, not the rate', () => {
+    expect(parseSalaryText('€5k-6k monthly. annual salary review cycle')).toEqual({ min: 60000, max: 72000, currency: 'EUR' });
+  });
+
   it('LPA path untouched — indian conventions read first', () => {
     const r = parseSalaryText('12-18 LPA');
     expect(r?.min).toBe(1200000);

@@ -87,18 +87,32 @@ export function parseSalaryText(text) {
     const clause = hardStops.length > 0 ? after.slice(0, Math.min(...hardStops)) : after;
     const window = clause.slice(0, 40);
     // the window extends before the range too — postings lead with the label
-    // ('monthly salary: €5k-6k'), and multiline postings break between them
-    const before = flat.slice(Math.max(0, (m.index ?? 0) - 30), m.index ?? 0);
-    // payday schedules are not the salary period — strip before testing
-    const rawWindow = `${before} ${window}`;
-    const testWindow = rawWindow.replace(/(?:paid|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week)\b/gi, ' ');
+    // ('monthly salary: €5k-6k'). the before-direction is clause-scoped: a
+    // bonus's period in an earlier clause never reaches back
+    const beforeRaw = flat.slice(Math.max(0, (m.index ?? 0) - 40), m.index ?? 0);
+    const beforeCut = Math.max(beforeRaw.lastIndexOf('+'), beforeRaw.lastIndexOf(';'), beforeRaw.lastIndexOf('.'), beforeRaw.lastIndexOf('\n'));
+    const before = beforeCut >= 0 ? beforeRaw.slice(beforeCut + 1) : beforeRaw;
+    // before and after test SEPARATELY — joining them manufactures phantom
+    // constructions: 'paid' before + 'monthly' after is not 'paid monthly'
+    // ('you will be paid €5k-6k monthly' is a monthly RATE, not a schedule)
+    const stripPayday = (w) => w.replace(/(?:paid|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week)\b/gi, ' ');
+    const winBefore = stripPayday(before);
+    const winAfter = stripPayday(window);
+    // 'annual' counts only as a salary-noun modifier — and not when the noun
+    // phrase is itself process prose: 'annual salary review' is HR process
+    const ANNUAL = /per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\.|annual\s+(?:base|salary|pay|rate|compensation)(?!\s+review)/i;
+    const MONTHLY = /per\s*month|monthly|\/\s*(?:mo|month)\b|\ba\s*month\b/i;
+    const BIWEEKLY = /bi-?\s*weekly|fortnightly/i;
+    const WEEKLY = /per\s*week|weekly|\/\s*(?:wk|week)\b|\ba\s*week\b/i;
     const scale = (() => {
-      // 'annual' counts only as a salary noun modifier — annual base/pay/
-      // salary is the rate; annual review/bonus is prose
-      if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\.|annual\s+(?:base|salary|pay|rate|compensation)/i.test(testWindow)) return 1;
-      if (/per\s*month|monthly|\/\s*(?:mo|month)\b|\ba\s*month\b/i.test(testWindow)) return 12;
-      if (/bi-?\s*weekly|fortnightly/i.test(testWindow)) return 26;  // before weekly — substring trap
-      if (/per\s*week|weekly|\/\s*(?:wk|week)\b|\ba\s*week\b/i.test(testWindow)) return 52;
+      // after-direction wins: the period attached TO the figures is the
+      // strongest signal; the before-label fills in when after is silent
+      for (const w of [winAfter, winBefore]) {
+        if (ANNUAL.test(w)) return 1;
+        if (MONTHLY.test(w)) return 12;
+        if (BIWEEKLY.test(w)) return 26;  // before weekly — substring trap
+        if (WEEKLY.test(w)) return 52;
+      }
       return 1;
     })();
     lo *= scale; hi *= scale;
