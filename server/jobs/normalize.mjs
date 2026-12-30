@@ -64,25 +64,39 @@ export function parseSalaryText(text) {
     const hi = parseInt(inr[2], 10);
     if (lo >= 100000 && hi >= lo) return { min: lo, max: hi, currency: 'INR' };
   }
-  const m = flat.match(/\$?\s?(\d{1,3})k?[\s-–—]+(?:to)?\s*\$?\s?(\d{1,3})k/i);
+  const m = flat.match(/[\$€£]?\s?(\d{1,3})k?[\s-–—]+(?:to)?\s*[\$€£]?\s?(\d{1,3})k/i);
   if (m) {
     let lo = parseInt(m[1], 10);
     let hi = parseInt(m[2], 10);
     if (lo < 1000) lo *= 1000;
     if (hi < 1000) hi *= 1000;
-    // pay-period honesty: '€5k–6k per month' is a 60k–72k ANNUAL range — read
-    // raw it poisons the market salary signal 12x low. annualize by explicit
-    // period markers; annual markers suppress scaling; unmarked k-figures in
-    // postings are conventionally annual and pass through.
+    // currency honesty: a € or £ range must not become dollars downstream —
+    // read the symbol in the matched span itself
+    const span = String(m[0]);
+    const currency = span.includes('€') ? 'EUR' : span.includes('£') ? 'GBP' : undefined;
+    // pay-period honesty — same clause discipline as the copilot offer
+    // parser: test only the range's own clause, never the whole posting, so
+    // a bonus's period ('plus monthly bonus', 'annual bonus') cannot distort
+    // base pay in either direction. postings state the period after the
+    // range; the window is the remainder of the clause.
+    const afterIdx = (m.index ?? 0) + span.length;
+    const after = flat.slice(afterIdx);
+    const hardStops = ['+', ';', '.', '\n'].map((ch) => after.indexOf(ch)).filter((i) => i >= 0);
+    // comp-structure words bound the clause too: 'plus monthly bonus',
+    // 'with annual bonus' — the bonus's period is not the base range's
+    const wordStop = after.search(/\b(?:plus|with|bonus|ote|otc)\b/i);
+    if (wordStop >= 0) hardStops.push(wordStop);
+    const clause = hardStops.length > 0 ? after.slice(0, Math.min(...hardStops)) : after;
+    const window = clause.slice(0, 40);
     const scale = (() => {
-      if (/per\s*annum|annual(?:ly)?|per\s*year|\/\s*(?:yr|year)\b|p\.a\./i.test(text)) return 1;
-      if (/per\s*month|monthly|\/\s*(?:mo|month)\b/i.test(text)) return 12;
-      if (/bi-?\s*weekly|fortnightly/i.test(text)) return 26;  // before weekly — substring trap
-      if (/per\s*week|weekly|\/\s*wk\b/i.test(text)) return 52;
+      if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\./i.test(window)) return 1;
+      if (/per\s*month|monthly|\/\s*(?:mo|month)\b|\ba\s*month\b/i.test(window)) return 12;
+      if (/bi-?\s*weekly|fortnightly/i.test(window)) return 26;  // before weekly — substring trap
+      if (/per\s*week|weekly|\/\s*(?:wk|week)\b|\ba\s*week\b/i.test(window)) return 52;
       return 1;
     })();
     lo *= scale; hi *= scale;
-    if (lo > 1000 && hi >= lo) return { min: lo, max: hi };
+    if (lo > 1000 && hi >= lo) return { min: lo, max: hi, ...(currency ? { currency } : {}) };
   }
   return null;
 }
@@ -166,7 +180,7 @@ export function normalizeJob(partial, source) {
     estimatedSalaryMin,
     estimatedSalaryMax,
     salaryLabel: salaryMin !== undefined
-      ? formatSalary(salaryMin, salaryMax)
+      ? formatSalary(salaryMin, salaryMax, partial.salaryCurrency ?? parsedCurrency ?? 'USD')
       : `est. ${formatSalary(estimatedSalaryMin, estimatedSalaryMax)}`,
     source,
     dataOrigin: 'live-api',

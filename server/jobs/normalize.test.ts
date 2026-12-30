@@ -7,9 +7,9 @@ describe('parseSalaryText pay-period honesty (locked matrix)', () => {
   // the market salary signal the negotiation advice is benchmarked against —
   // these rows are the failure modes, not stylistic preferences
   it('monthly k-figures annualize — €5k-6k/month is 60k-72k annual', () => {
-    expect(parseSalaryText('€5k-6k per month')).toEqual({ min: 60000, max: 72000 });
-    expect(parseSalaryText('€2k-3k monthly')).toEqual({ min: 24000, max: 36000 });
-    expect(parseSalaryText('£4k-5k per month')).toEqual({ min: 48000, max: 60000 });
+    expect(parseSalaryText('€5k-6k per month')).toEqual({ min: 60000, max: 72000, currency: 'EUR' });
+    expect(parseSalaryText('€2k-3k monthly')).toEqual({ min: 24000, max: 36000, currency: 'EUR' });
+    expect(parseSalaryText('£4k-5k per month')).toEqual({ min: 48000, max: 60000, currency: 'GBP' });
   });
 
   it('single-digit k figures parse at all — the EU monthly norm', () => {
@@ -26,6 +26,23 @@ describe('parseSalaryText pay-period honesty (locked matrix)', () => {
 
   it('range without the first k still parses', () => {
     expect(parseSalaryText('$80-95k')).toEqual({ min: 80000, max: 95000 });
+  });
+
+  it('bonus periods never distort the base range in either direction', () => {
+    // monthly bonus must not scale an annual base; annual bonus must not
+    // suppress a monthly base — comp-structure words bound the clause
+    expect(parseSalaryText('€50k-60k plus monthly bonus')).toEqual({ min: 50000, max: 60000, currency: 'EUR' });
+    expect(parseSalaryText('€4k-5k/month base; annual bonus')).toEqual({ min: 48000, max: 60000, currency: 'EUR' });
+    expect(parseSalaryText('$80k-$95k with quarterly bonus')).toEqual({ min: 80000, max: 95000 });
+  });
+
+  it('currency is preserved — euro and pound never become dollars', () => {
+    expect(parseSalaryText('€5k-6k per month')?.currency).toBe('EUR');
+    expect(parseSalaryText('£4k-5k per month')?.currency).toBe('GBP');
+  });
+
+  it('slash-period forms annualize — /week x52', () => {
+    expect(parseSalaryText('$2k-3k/week')).toEqual({ min: 104000, max: 156000 });
   });
 
   it('LPA path untouched — indian conventions read first', () => {
