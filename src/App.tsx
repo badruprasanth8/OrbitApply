@@ -777,7 +777,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
                     }
                     setMode(item.id);
                   }}
-                  className={`flex-1 min-w-[54px] flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] ${
+                  className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-2 min-h-[52px] ${
                     locked
                       ? 'text-[#0F172A]/30'
                       : active

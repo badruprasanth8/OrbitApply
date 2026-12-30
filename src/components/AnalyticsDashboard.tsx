@@ -17,8 +17,8 @@ function KpiCard({ label, value, sub, icon, tone = 'cobalt' }: { label: string; 
       <span className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${tones[tone]}`}>{icon}</span>
       <div className="min-w-0">
         <div className="text-xl font-bold text-[#0F172A] tabular-nums leading-tight" data-testid={`kpi-${label.toLowerCase().replace(/[^a-z]+/g, '-')}`}>{value}</div>
-        <div className="text-[11px] font-medium text-[#475569] truncate">{label}</div>
-        <div className="text-[10px] text-[#475569]/80 truncate">{sub}</div>
+        <div className="text-[11px] font-medium text-[#475569] leading-snug">{label}</div>
+        <div className="text-[10px] text-[#475569]/80 leading-snug">{sub}</div>
       </div>
     </div>
   );

@@ -154,7 +154,7 @@ export function NotificationBellCenter({
         {open && (
           <motion.div
             data-testid="bell-popover"
-            className="absolute right-0 top-full mt-2 w-[340px] rounded-xl bg-white border border-[#E2E8F0] shadow-[0_12px_40px_-8px_rgba(15,23,42,0.18)] z-[60] overflow-hidden"
+            className="absolute right-0 top-full mt-2 w-[340px] max-w-[calc(100vw-16px)] rounded-xl bg-white border border-[#E2E8F0] shadow-[0_12px_40px_-8px_rgba(15,23,42,0.18)] z-[60] overflow-hidden"
             initial={{ opacity: 0, y: -8, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}

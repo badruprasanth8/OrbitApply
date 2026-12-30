@@ -366,7 +366,7 @@ function DiagnosticsDetail({
       <div className="surface-card p-5">
         <h3 className="text-sm font-bold text-[#0F172A] mb-3">Hardware</h3>
         {resources ? (
-          <div className="grid grid-cols-3 gap-3 text-[13px] text-[#334155] tabular-nums">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-[13px] text-[#334155] tabular-nums">
             <div>CPU cores: <strong>{resources.cpu?.cores || '—'}</strong></div>
             <div>Total RAM: <strong>{resources.ram?.totalGb ?? '—'} GB</strong></div>
             <div>Free RAM: <strong>{resources.ram?.freeGb ?? '—'} GB</strong></div>
