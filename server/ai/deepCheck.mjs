@@ -180,11 +180,18 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     // punctuation-only citation normalizes to EMPTY — and empty strings are
     // trivially 'contained' in everything, validating a verdict on nothing.
     const evNorm = normalize(evidence);
+    // the citation contract is per-LINE: 'copy a phrase from that line'.
+    // verifying against the joined corpus lets a fabricated composite pass —
+    // 'C++ Go' cites no line, yet 'cplusplus go' arises contiguously from two
+    // adjacent skills-list entries after normalization. every verification
+    // path runs per line: containment for long quotes, exact equality for
+    // short whole-line citations.
+    const linesNorm = (corpus.lines ?? []).map((l) => normalize(l)).filter((l) => l.length > 0);
     const grounded = evNorm.length === 0
       ? false
       : evNorm.length >= 8
-        ? quoteIsGrounded(evidence, corpus.normalized)
-        : (corpus.lines ?? []).some((l) => normalize(l) === evNorm);
+        ? linesNorm.some((ln) => (` ${ln} `).includes(` ${evNorm} `))
+        : linesNorm.some((ln) => ln === evNorm);
     let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
     let finalEvidence = grounded ? evidence : '';
     if (grounded) {
