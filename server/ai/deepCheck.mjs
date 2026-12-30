@@ -502,3 +502,70 @@ export async function judgeRequirementBatch(job, profile, batch, { timeoutMs = 1
   }
   return result;
 }
+
+// ——— interview prep (#273) ———
+// the funnel's last uncovered rejection mode. input is the ENFORCED verdict
+// set — every evidence line in it already survived verbatim grounding and
+// topicality — so the synthesis only ever recombines proof the enforcement
+// layer already trusts. the model's job is reframing, never inventing.
+
+const PREP_SYSTEM = `You prepare a candidate for an interview using only verified evidence. Output ONLY valid json, no commentary.
+The json shape is exactly: {"gaps":[{"requirement":"...","probe":"...","honestFraming":"..."}],"strengths":[{"requirement":"...","starMaterial":"..."}],"overallRead":"..."}
+Rules: you receive the job's requirements with enforced verdicts. For each partly-met or missing requirement (at most 4): write the probe question the interviewer will most likely ask about it, and an honestFraming that pivots to adjacent verified evidence or a concrete ramp-up plan — NEVER script an answer claiming experience the evidence does not show; an honest adjacent answer outperforms a fabricated yes. For each met requirement that has evidence (at most 4): starMaterial turns the verbatim evidence line into STAR-story raw material the candidate can expand aloud. overallRead is one sentence on how the candidacy honestly shapes up. Keep every field under 40 words.`;
+
+export async function generateInterviewPrep(job, profile, verdicts, { timeoutMs = 120000 } = {}) {
+  if (!Array.isArray(verdicts) || verdicts.length === 0) {
+    return { ok: false, error: 'no verdicts to build prep from', prep: null };
+  }
+  const items = verdicts.slice(0, 10).map((v) => ({
+    requirement: String(v.requirement ?? '').slice(0, 300),
+    verdict: ['met', 'partly-met', 'missing'].includes(v.verdict) ? v.verdict : 'missing',
+    evidence: String(v.evidence ?? '').slice(0, 300),
+    note: String(v.note ?? '').slice(0, 200),
+  })).filter((v) => v.requirement.length > 0);
+  if (items.length === 0) return { ok: false, error: 'no verdicts to build prep from', prep: null };
+
+  const lines = items.map((v, i) =>
+    `${i + 1}. [${v.verdict}] ${v.requirement}${v.evidence ? ` — verified evidence: "${v.evidence}"` : ' — no verified evidence'}${v.note ? ` (${v.note})` : ''}`,
+  ).join('\n');
+  const user = `ROLE: ${String(job.title ?? '').slice(0, 120)} at ${String(job.company ?? '').slice(0, 120)}\n\nENFORCED REQUIREMENT VERDICTS:\n${lines}`;
+  const out = await chatCompletion(
+    [
+      { role: 'system', content: PREP_SYSTEM },
+      { role: 'user', content: user },
+    ],
+    { jsonMode: true, maxTokens: 600, timeoutMs, temperature: 0.2 },
+  );
+  if (!out?.ok) return { ok: false, error: out?.error ?? 'inference unavailable', prep: null };
+  const parsed = parseModelJson(out.content);
+  if (!parsed || typeof parsed !== 'object') return { ok: false, error: 'model returned malformed json', prep: null };
+
+  // enforcement does not end at the verdicts: a fabrication check on the
+  // synthesis itself. framings and star material may only reference evidence
+  // the enforcement layer already verified — any quoted string in the output
+  // that matches NO enforced evidence line is stripped of its quoting so it
+  // can never masquerade as a resume citation.
+  const evidenceSet = new Set(items.map((v) => normalize(v.evidence)).filter((e) => e.length > 0));
+  const scrubQuotes = (text) => String(text ?? '').replace(/"([^"]{8,200})"/g, (m, inner) => {
+    const n = normalize(inner);
+    const grounded = [...evidenceSet].some((e) => n.length > 0 && (e.includes(n) || n.includes(e)));
+    return grounded ? m : inner;
+  });
+  const cleanRow = (row) => ({
+    requirement: String(row?.requirement ?? '').slice(0, 300),
+    probe: scrubQuotes(String(row?.probe ?? '').slice(0, 400)),
+    honestFraming: scrubQuotes(String(row?.honestFraming ?? '').slice(0, 500)),
+    starMaterial: scrubQuotes(String(row?.starMaterial ?? '').slice(0, 500)),
+  });
+  const gaps = (Array.isArray(parsed.gaps) ? parsed.gaps : []).slice(0, 4).map(cleanRow)
+    .filter((g) => g.requirement && (g.probe || g.honestFraming));
+  const strengths = (Array.isArray(parsed.strengths) ? parsed.strengths : []).slice(0, 4).map(cleanRow)
+    .filter((s) => s.requirement && s.starMaterial);
+  const prep = {
+    gaps: gaps.map(({ requirement, probe, honestFraming }) => ({ requirement, probe, honestFraming })),
+    strengths: strengths.map(({ requirement, starMaterial }) => ({ requirement, starMaterial })),
+    overallRead: scrubQuotes(String(parsed.overallRead ?? '').slice(0, 300)),
+  };
+  return { ok: true, prep };
+}
+

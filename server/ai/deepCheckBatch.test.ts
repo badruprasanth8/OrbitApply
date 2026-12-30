@@ -193,3 +193,57 @@ describe('judgeRequirementBatch alignment (#269)', () => {
     expect(out.requirements[0].verdict).not.toBe('met');
   });
 });
+
+describe('generateInterviewPrep (#273)', async () => {
+  const { generateInterviewPrep } = await import('./deepCheck.mjs');
+
+  it('builds gaps and strengths from enforced verdicts', async () => {
+    completions.push(JSON.stringify({
+      gaps: [{ requirement: 'Kubernetes in production', probe: 'How have you operated Kubernetes?', honestFraming: 'Pivot to container orchestration with Docker Compose' }],
+      strengths: [{ requirement: 'Go experience', starMaterial: 'Built payment pipeline in Go for 6 years — expand on scale' }],
+      overallRead: 'Strong backend fit with an orchestration gap',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+      { requirement: 'Kubernetes in production', verdict: 'missing', evidence: '' },
+    ]);
+    expect(out.ok).toBe(true);
+    expect(out.prep.gaps).toHaveLength(1);
+    expect(out.prep.strengths).toHaveLength(1);
+    expect(out.prep.overallRead).toContain('Strong backend fit');
+  });
+
+  it('strips fabricated quotes — only enforced evidence may be cited', async () => {
+    completions.push(JSON.stringify({
+      gaps: [],
+      strengths: [{ requirement: 'Go experience', starMaterial: 'Tell them you "scaled Kubernetes to 500 nodes" as a lead-in' }],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+    ]);
+    expect(out.ok).toBe(true);
+    // the invented quote never appears in the enforced evidence set — quoting stripped
+    expect(out.prep.strengths[0].starMaterial).not.toContain('"scaled Kubernetes to 500 nodes"');
+    expect(out.prep.strengths[0].starMaterial).toContain('scaled Kubernetes to 500 nodes');
+  });
+
+  it('keeps quotes that match enforced evidence verbatim', async () => {
+    completions.push(JSON.stringify({
+      gaps: [],
+      strengths: [{ requirement: 'Go experience', starMaterial: 'Open with "Built payment pipeline in Go for 6 years" then expand' }],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+    ]);
+    expect(out.prep.strengths[0].starMaterial).toContain('"Built payment pipeline in Go for 6 years"');
+  });
+
+  it('rejects empty verdict input honestly', async () => {
+    const out = await generateInterviewPrep(job, mkProfile(), []);
+    expect(out.ok).toBe(false);
+    expect(out.error).toContain('no verdicts');
+  });
+});
+

@@ -46,6 +46,8 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
   const [truncated, setTruncated] = useState(false);
   const [batchWarning, setBatchWarning] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [prep, setPrep] = useState<{ gaps: Array<{ requirement: string; probe: string; honestFraming: string }>; strengths: Array<{ requirement: string; starMaterial: string }>; overallRead: string } | null>(null);
+  const [prepState, setPrepState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
 
   const run = async () => {
     setState('loading');
@@ -119,6 +121,32 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
     }
   };
 
+  const runPrep = async () => {
+    setPrepState('loading');
+    try {
+      const verdicts = rows.filter((r) => r.verdict !== null).map((r) => ({
+        requirement: r.requirement,
+        verdict: r.verdict!.verdict,
+        evidence: r.verdict!.evidence ?? '',
+        note: r.verdict!.note ?? '',
+      }));
+      const res = await fetch('/api/jobs/deep-check', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ job: { title: job.title, company: job.company, description: job.description }, profile, mode: 'prep', verdicts }),
+      });
+      const out = await res.json();
+      if (!res.ok || !out?.ok || !out.prep) {
+        setPrepState('error');
+        return;
+      }
+      setPrep(out.prep);
+      setPrepState('done');
+    } catch {
+      setPrepState('error');
+    }
+  };
+
   if (state === 'idle' || state === 'error') {
     return (
       <div className="mt-3 pt-3 border-t border-[#E2E8F0]">
@@ -185,6 +213,22 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
             {counts.mustMissing} must-have missing
           </span>
         )}
+        {state === 'done' && pending === 0 && prepState === 'idle' && (
+          <button
+            onClick={runPrep}
+            data-testid="interview-prep-button"
+            className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#0052CC]/10 text-[#0052CC] hover:bg-[#0052CC]/20"
+            title="Turn these enforced verdicts into interview preparation — gap probes with honest framings, STAR material from your verified evidence"
+          >
+            prep for the interview
+          </button>
+        )}
+        {prepState === 'loading' && (
+          <span className="text-[10px] font-mono text-[#94A3B8]"><Loader2 size={10} className="inline animate-spin mr-1" />building prep…</span>
+        )}
+        {prepState === 'error' && (
+          <button onClick={runPrep} className="text-[10px] font-mono text-amber-600" title="Prep generation failed — click to retry">prep failed — retry</button>
+        )}
         <button onClick={() => setState('idle')} className="ml-auto text-[10px] font-mono text-[#94A3B8] hover:text-[#475569]">close</button>
       </div>
       <div className="space-y-1.5">
@@ -234,6 +278,33 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
           );
         })}
       </div>
+      {prep && prepState === 'done' && (
+        <div className="mt-3 pt-3 border-t border-[#E2E8F0]" data-testid="interview-prep-results">
+          <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-2">INTERVIEW PREP — BUILT ONLY FROM VERIFIED EVIDENCE</div>
+          {prep.overallRead && <div className="text-[11px] text-[#0F172A] mb-2 italic">{prep.overallRead}</div>}
+          {prep.gaps.length > 0 && (
+            <div className="space-y-1.5 mb-2">
+              {prep.gaps.map((g, i) => (
+                <div key={i} className="rounded-lg px-2.5 py-2 bg-amber-400/10" data-testid={`prep-gap-${i}`}>
+                  <div className="text-xs text-[#0F172A] font-medium">{g.requirement}</div>
+                  {g.probe && <div className="text-[11px] text-[#475569] mt-0.5"><span className="font-mono text-[9px] text-amber-600">LIKELY PROBE </span>{g.probe}</div>}
+                  {g.honestFraming && <div className="text-[11px] text-[#475569] mt-0.5"><span className="font-mono text-[9px] text-emerald-600">HONEST FRAMING </span>{g.honestFraming}</div>}
+                </div>
+              ))}
+            </div>
+          )}
+          {prep.strengths.length > 0 && (
+            <div className="space-y-1.5">
+              {prep.strengths.map((s, i) => (
+                <div key={i} className="rounded-lg px-2.5 py-2 bg-emerald-400/10" data-testid={`prep-strength-${i}`}>
+                  <div className="text-xs text-[#0F172A] font-medium">{s.requirement}</div>
+                  <div className="text-[11px] text-[#475569] mt-0.5"><span className="font-mono text-[9px] text-emerald-600">STAR MATERIAL </span>{s.starMaterial}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
