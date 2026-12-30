@@ -57,6 +57,28 @@ describe('spine date anchoring', () => {
     expect(segmentExperienceSpine(text).length).toBe(2);
   });
 
+  it('repairs yearless model durations from the spine — counts agree', () => {
+    // production matrix finding: 'January 2021 - Present' extracted as just
+    // 'Present' by the 0.5b model while the role count was correct — the
+    // rescue never fires, so duration repair must work in the non-rescue path.
+    const text = header + 'Senior Backend Engineer — Acme Corp\nJanuary 2021 - Present\n• shipped x' + edu;
+    const out = reconcileExperienceSpine({ experience: [{ role: 'Senior Backend Engineer', company: 'Acme Corp', duration: 'Present', highlights: [] }] }, text);
+    expect(out.rescued).toBe(false);
+    expect(out.experience[0].duration).toBe('January 2021 - Present');
+  });
+
+  it('never overwrites a model duration that already carries a year', () => {
+    const text = header + 'Senior Backend Engineer — Acme Corp\nJanuary 2021 - Present\n• shipped x' + edu;
+    const out = reconcileExperienceSpine({ experience: [{ role: 'Senior Backend Engineer', company: 'Acme Corp', duration: 'Jan 2021 - now', highlights: [] }] }, text);
+    expect(out.experience[0].duration).toBe('Jan 2021 - now');
+  });
+
+  it('does not repair on weak overlap — wrong segment pairing guarded', () => {
+    const text = header + 'Senior Backend Engineer — Acme Corp\nJanuary 2021 - Present\n• x\nJunior Dev — Other Co\n2018 - 2020\n• y' + edu;
+    const out = reconcileExperienceSpine({ experience: [{ role: 'Staff Engineer', company: 'Unrelated Inc', duration: 'Present', highlights: [] }, { role: 'Junior Dev', company: 'Other Co', duration: '2018 - 2020', highlights: [] }] }, text);
+    expect(out.experience[0].duration).toBe('Present');
+  });
+
   it('does not anchor education date rows', () => {
     const text = header + 'Dev — Acme\nJan 2021 – Present\n• x\nEducation\nBS Computer Science\n2013 - 2017';
     expect(segmentExperienceSpine(text).length).toBe(1);

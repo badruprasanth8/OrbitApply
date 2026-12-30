@@ -157,9 +157,6 @@ export const reconcileExperienceSpine = (profile, text) => {
     });
     if (cleaned.length !== llmExpPre.length) llmExp = cleaned;
   }
-  if (segments.length === 0 || segments.length <= llmExp.length) {
-    return { experience: llmExp, rescued: false };
-  }
   const lines = String(text).split(/\r?\n/);
   const seen = new Set();
   const spineRoles = segments.map((seg) => spineRoleFromSegment(lines, seg)).filter(Boolean)
@@ -169,7 +166,6 @@ export const reconcileExperienceSpine = (profile, text) => {
       seen.add(key);
       return true;
     });
-  if (spineRoles.length <= llmExp.length) return { experience: llmExp, rescued: false };
   const tokenOverlap = (a, b) => {
     const ta = new Set(String(a).toLowerCase().split(/\W+/).filter((w) => w.length > 2));
     const tb = new Set(String(b).toLowerCase().split(/\W+/).filter((w) => w.length > 2));
@@ -177,6 +173,29 @@ export const reconcileExperienceSpine = (profile, text) => {
     for (const w of ta) if (tb.has(w)) n++;
     return n;
   };
+  // even when role counts agree, small models truncate dates — 'January
+  // 2021 - Present' extracted as just 'Present', verified on the production
+  // 0.5b model across the locale matrix. when the model's duration carries
+  // no year at all and the best-overlapping spine segment's does, the
+  // spine's is strictly better. conservative: never overwrite a duration
+  // that already has a year, never pair on weak overlap.
+  if (spineRoles.length > 0) {
+    let repaired = false;
+    const repairedExp = llmExp.map((le) => {
+      const dur = String(le?.duration ?? '');
+      if (/(19|20)\d{2}/.test(dur)) return le;
+      let best = null; let bestScore = 0;
+      for (const sr of spineRoles) {
+        const score = tokenOverlap(sr.role + ' ' + sr.company, String(le?.role ?? '') + ' ' + String(le?.company ?? ''));
+        if (score > bestScore) { bestScore = score; best = sr; }
+      }
+      if (!best || bestScore < 2 || !/(19|20)\d{2}/.test(String(best.duration ?? ''))) return le;
+      repaired = true;
+      return { ...le, duration: best.duration };
+    });
+    if (repaired) llmExp = repairedExp;
+  }
+  if (spineRoles.length <= llmExp.length) return { experience: llmExp, rescued: false };
   const rescued = spineRoles.map((sr) => {
     let best = null; let bestScore = 0;
     for (const le of llmExp) {
