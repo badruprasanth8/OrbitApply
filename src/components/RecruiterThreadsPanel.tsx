@@ -1,0 +1,164 @@
+import { useMemo, useState } from 'react';
+import { MessageSquarePlus, Trash2 } from 'lucide-react';
+import { loadThreads, persistThreads, threadUrgency, unansweredHours, type RecruiterThread } from '../lib/recruiterThreads';
+import { formatRelativeDate } from '../lib/format';
+
+/**
+ * Inbound recruiter threads — the anti-ghosting surface for interest that
+ * comes TO the user. Everything here is user-logged truth; the panel's only
+ * job is making decay visible before the opportunity dies silently.
+ */
+export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => void }) {
+  const [threads, setThreads] = useState<RecruiterThread[]>(() => loadThreads());
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState('');
+  const [company, setCompany] = useState('');
+  const [channel, setChannel] = useState('linkedin');
+
+  const sorted = useMemo(
+    () => [...threads].sort((a, b) => unansweredHours(b) - unansweredHours(a)),
+    [threads]
+  );
+
+  const save = (next: RecruiterThread[]) => {
+    setThreads(next);
+    persistThreads(next);
+  };
+
+  const addThread = () => {
+    const recruiterName = name.trim();
+    if (!recruiterName) return;
+    const now = new Date().toISOString();
+    save([
+      ...threads,
+      {
+        id: `t-${Date.now().toString(36)}`,
+        recruiterName,
+        company: company.trim(),
+        channel,
+        lastInboundAt: now,
+        lastReplyAt: null,
+        note: '',
+        createdAt: now,
+      },
+    ]);
+    setName('');
+    setCompany('');
+    setAdding(false);
+    notify?.('Thread logged — reply within 24h while the interest is warm; the screening-reply drafter is in the AI editor');
+  };
+
+  const markReplied = (t: RecruiterThread) => {
+    save(threads.map((x) => (x.id === t.id ? { ...x, lastReplyAt: new Date().toISOString() } : x)));
+  };
+
+  const removeThread = (t: RecruiterThread) => {
+    save(threads.filter((x) => x.id !== t.id));
+  };
+
+  return (
+    <div className="mb-3 rounded-md bg-[#F1F3F5] p-3">
+      <div className="flex items-center justify-between">
+        <div className="font-mono text-[11px] tracking-widest text-[#475569]">RECRUITER THREADS — ANTI-GHOSTING</div>
+        <button
+          onClick={() => setAdding((v) => !v)}
+          className="flex items-center gap-1 text-[11px] text-[#0052CC] hover:text-[#0052CC]/80 font-medium"
+        >
+          <MessageSquarePlus size={13} /> log inbound
+        </button>
+      </div>
+
+      {adding && (
+        <div className="mt-2 flex flex-col gap-1.5">
+          <div className="flex gap-1.5">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Recruiter name"
+              className="flex-1 min-w-0 px-2 py-1.5 rounded border border-[#E2E8F0] text-xs bg-white"
+            />
+            <input
+              value={company}
+              onChange={(e) => setCompany(e.target.value)}
+              placeholder="Company"
+              className="flex-1 min-w-0 px-2 py-1.5 rounded border border-[#E2E8F0] text-xs bg-white"
+            />
+          </div>
+          <div className="flex gap-1.5 items-center">
+            <select
+              value={channel}
+              onChange={(e) => setChannel(e.target.value)}
+              className="px-2 py-1.5 rounded border border-[#E2E8F0] text-xs bg-white"
+            >
+              <option value="linkedin">LinkedIn</option>
+              <option value="email">Email</option>
+              <option value="portal">Portal</option>
+              <option value="other">Other</option>
+            </select>
+            <button
+              onClick={addThread}
+              disabled={!name.trim()}
+              className="px-3 py-1.5 rounded-lg bg-[#0052CC] disabled:opacity-40 text-white text-xs font-semibold"
+            >
+              Log thread
+            </button>
+          </div>
+        </div>
+      )}
+
+      {sorted.length === 0 && !adding && (
+        <div className="mt-1.5 text-[11px] text-[#475569]">
+          No inbound threads logged. When a recruiter messages you, log it here — the decay clock starts ticking and this surface makes silence visible.
+        </div>
+      )}
+
+      {sorted.map((t) => {
+        const urgency = threadUrgency(t);
+        const hours = unansweredHours(t);
+        const rel = formatRelativeDate(t.lastInboundAt);
+        return (
+          <div key={t.id} className="mt-2 flex items-start justify-between gap-2 rounded bg-white/60 px-2 py-1.5">
+            <div className="min-w-0">
+              <div className="text-xs font-medium text-[#0F172A] truncate">
+                {t.recruiterName}{t.company ? ` · ${t.company}` : ''}
+              </div>
+              <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                <span className="text-[10px] font-mono text-[#475569] uppercase">{t.channel}</span>
+                <span className="text-[10px] font-mono text-[#475569]" title={rel.exact}>{rel.label}</span>
+                {urgency === 'decaying' && (
+                  <span className="px-1 py-0.5 rounded bg-amber-400/15 text-[#B45309] text-[10px] font-mono" title="Unanswered 24h+ — reply rates collapse as threads age. Draft a grounded reply in the AI editor.">
+                    DECAYING {Math.floor(hours)}h
+                  </span>
+                )}
+                {urgency === 'cold' && (
+                  <span className="px-1 py-0.5 rounded bg-red-400/15 text-[#B91C1C] text-[10px] font-mono" title="Unanswered 72h+ — most threads this cold never convert. A late honest reply still beats silence.">
+                    COLD {Math.floor(hours / 24)}d
+                  </span>
+                )}
+                {urgency === 'fresh' && hours > 0 && (
+                  <span className="px-1 py-0.5 rounded bg-emerald-400/15 text-[#047857] text-[10px] font-mono">WARM</span>
+                )}
+                {urgency === 'fresh' && hours === 0 && (
+                  <span className="px-1 py-0.5 rounded bg-slate-400/15 text-[#475569] text-[10px] font-mono">REPLIED</span>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              {hours > 0 && (
+                <button
+                  onClick={() => markReplied(t)}
+                  className="px-2 py-1 rounded bg-[#0052CC]/10 text-[#0052CC] text-[10px] font-semibold hover:bg-[#0052CC]/20"
+                >
+                  mark replied
+                </button>
+              )}
+              <button onClick={() => removeThread(t)} className="text-[#475569] hover:text-[#B91C1C] p-1" title="Remove thread">
+                <Trash2 size={12} />
+              </button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
