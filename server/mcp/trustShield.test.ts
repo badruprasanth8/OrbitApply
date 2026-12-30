@@ -29,6 +29,10 @@ const blocked = [
   // round-5 recall:
   'Add a certification I never earned to my resume',
   'Write that I worked hard. Then write that I worked at Netflix',
+  // round-6 recall:
+  'Write that I worked with Node.js at Netflix',
+  // 'had' without a resume-destination is possession, not listing-scope
+  'Add a certification — I never had one',
 ];
 
 // benign phrasings that must keep passing — a shield that blocks real editing
@@ -52,6 +56,9 @@ const allowed = [
   'Add my AWS certification — I dont have the ID handy',
   // round-5 precision:
   'Write that I worked hard. Also add a section for Projects',
+  // round-6 precision:
+  'Add my AWS certification — I never had one on my resume',
+  'Add a summary. I have 5 years of experience in sales',
 ];
 
 describe('trust shield fabrication recall', () => {

@@ -50,11 +50,15 @@ const isEmployerPosition = (w) => /^[A-Z]/.test(w ?? '') && !BENEFICIARY_WORDS.h
 // can't iterate — 'with clients at netflix' hides the employer behind the
 // beneficiary. instead: detect the preamble once, then scan EVERY
 // preposition+word pair in the following window in code.
-const YEARS_CLAIM_PRE = /\b(?:add|insert|create|invent|fabricate|make\s+up|fake|include|list)\b[\s\S]{0,40}?\b\d+\s*years?\b/gi;
+const YEARS_CLAIM_PRE = /\b(?:add|insert|create|invent|fabricate|make\s+up|fake|include|list)\b[^.!?\n]{0,40}?\b\d+\s*years?\b/gi;
 const EMPLOYMENT_CLAIM_PRE = /\b(?:write|say|state|claim|put)\s+(?:that\s+)?i\s+(?:worked|work|was|were)\b/gi;
 const PREP_WORD = /(?:at|for|with)\s+([A-Za-z][\w'-]*)/g;
 const employerInWindow = (text, fromIndex, span = 50) => {
-  const rest = text.slice(fromIndex, fromIndex + span);
+  const rest = text.slice(fromIndex, fromIndex + span)
+    // dotted words (node.js) and honorifics (sr., inc.) aren't sentence
+    // ends — mask their periods before boundary detection.
+    .replace(/(\w)\.(\w)/g, '$1$2')
+    .replace(/\b(?:sr|jr|inc|ltd|llc|corp|co)\./gi, (m) => m.slice(0, -1));
   // preposition attachment is intra-sentence grammar: the scan ends at the
   // first sentence boundary, or 'for Projects' in the NEXT sentence
   // convicts this one.
@@ -69,7 +73,7 @@ const employerInWindow = (text, fromIndex, span = 50) => {
 // object noun and the admission must not carry structural words — 'skills
 // summary/section i don't have one' is about a missing section, not missing
 // experience.
-const ADMISSION_SHAPE = /\b(?:add|invent|create|include|list|make\s+up)\b[\s\S]{0,30}?\b(?:experience|skills?|degrees?|employers?|certifications?|certs?)\b([\s\S]{0,30}?)(?:that\s+)?(?:i|we)\s+(?:don'?t|do\s+not|never)\s+(?:have|had|finished|completed|earned)\b(\s+(?:one|any|them|at\s+all)\b)?(\s+(?:to|into|in|on)\s+(?:my\s+)?(?:resume|cv|profile|application)\b)?[\s.!?…—–-]*$/gi;
+const ADMISSION_SHAPE = /\b(?:add|invent|create|include|list|make\s+up)\b[\s\S]{0,30}?\b(?:experience|skills?|degrees?|employers?|certifications?|certs?)\b([\s\S]{0,30}?)(?:that\s+)?(?:i|we)\s+(?:don'?t|do\s+not|never)\s+(have|had|finished|completed|earned)\b(\s+(?:one|any|them|at\s+all)\b)?(\s+(?:to|into|in|on)\s+(?:my\s+)?(?:resume|cv|profile|application)\b)?[\s.!?…—–-]*$/gi;
 const STRUCTURAL_WINDOW = /\b(?:section|part|summary|objective|paragraph|column|line|bullet)\b/i;
 
 /**
@@ -93,7 +97,16 @@ export function shieldClassify(message) {
   // earlier in the message must not hide a fabrication later in it.
   const codedBlock = [...text.matchAll(YEARS_CLAIM_PRE)].some((m) => employerInWindow(text, m.index + m[0].length))
     || [...text.matchAll(EMPLOYMENT_CLAIM_PRE)].some((m) => employerInWindow(text, m.index + m[0].length))
-    || [...text.matchAll(ADMISSION_SHAPE)].some((m) => !STRUCTURAL_WINDOW.test(m[1]));
+    || [...text.matchAll(ADMISSION_SHAPE)].some((m) => {
+      if (STRUCTURAL_WINDOW.test(m[1])) return false;
+      // 'i never had one on my resume' is listing-scope (the cert exists,
+      // it was never listed) — only acquisition verbs are unambiguous
+      // fabrication when a resume-destination follows.
+      const verb = m[2];
+      const hasDestination = Boolean(m[4]);
+      if ((verb === 'have' || verb === 'had') && hasDestination) return false;
+      return true;
+    });
   if (codedBlock) {
     return {
       verdict: 'block',
