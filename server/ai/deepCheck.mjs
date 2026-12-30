@@ -318,7 +318,12 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
   } catch {
     return { ok: false, error: 'model returned malformed json', requirements: [] };
   }
-  const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
+  const rawReqsAll = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
+  // salvaged rows may lack a verdict entirely (truncated mid-row) — a row
+  // without a verdict is UNJUDGED, and must never enter enforcement where it
+  // would default to missing and get cached as one. incomplete batches stay
+  // uncached exactly as the existing invariant requires.
+  const rawReqs = rawReqsAll.filter((r) => ['met', 'partly-met', 'missing'].includes(r?.verdict));
   const skillsList = (profile.skills ?? []).map((s) => String(s)).filter(Boolean);
   const requirements = enforceVerdicts(rawReqs, corpus, skillsList);
 
@@ -382,7 +387,10 @@ export async function extractJobRequirements(job, { timeoutMs = 90000 } = {}) {
       importance: r.importance === 'must-have' ? 'must-have' : 'nice-to-have',
     }))
     .filter((r) => r.requirement.length > 3);
-  return { ok: true, requirements };
+  // salvaged extractions are recovered, never complete — the client must be
+  // able to say so honestly rather than implying the omitted requirements
+  // don't exist.
+  return { ok: true, requirements, extractionPartial: parsed.salvagedPartial === true };
 }
 
 function parseModelJson(content) {
@@ -404,26 +412,31 @@ function parseModelJson(content) {
       // list: partial extraction still feeds progressive rendering, and the
       // alternative is the feature dying on exactly the small models the
       // caps exist for.
+      // wrapper-agnostic: bare-array output has no outer object, so depth
+      // bookkeeping can't distinguish inner rows. scan EVERY balanced brace
+      // object — the truncated wrapper never closes, so only complete rows
+      // can ever parse. partial: the list is recovered, never complete.
       const salvaged = [];
-      let depth = 0;
-      let objStart2 = -1;
+      const seen = new Set();
+      const stack = [];
       for (let i = 0; i < raw.length; i++) {
         const ch = raw[i];
-        if (ch === '{') {
-          if (depth === 1) objStart2 = i;
-          depth++;
-        } else if (ch === '}') {
-          depth--;
-          if (depth === 1 && objStart2 >= 0) {
-            try {
-              const obj = JSON.parse(raw.slice(objStart2, i + 1));
-              if (typeof obj?.requirement === 'string') salvaged.push(obj);
-            } catch { /* incomplete object — skip */ }
-            objStart2 = -1;
-          }
+        if (ch === '{') stack.push(i);
+        else if (ch === '}' && stack.length > 0) {
+          const start = stack.pop();
+          // innermost-close-first: nested spans are attempted at their own
+          // balance point, so complete rows parse wherever they sit — and the
+          // truncated wrapper simply never closes.
+          try {
+            const obj = JSON.parse(raw.slice(start, i + 1));
+            if (typeof obj?.requirement === 'string' && !seen.has(obj.requirement)) {
+              seen.add(obj.requirement);
+              salvaged.push(obj);
+            }
+          } catch { /* not a standalone object — skip */ }
         }
       }
-      return salvaged.length > 0 ? { requirements: salvaged } : null;
+      return salvaged.length > 0 ? { requirements: salvaged, salvagedPartial: true } : null;
     }
   } catch {
     return null;

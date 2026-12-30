@@ -51,6 +51,7 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
   const [rows, setRows] = useState<ProgressiveRow[]>([]);
   const [truncated, setTruncated] = useState(false);
   const [batchWarning, setBatchWarning] = useState('');
+  const [extractionPartial, setExtractionPartial] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const run = async () => {
@@ -82,6 +83,7 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
       }));
       setRows(skeleton);
       setTruncated(false);
+      setExtractionPartial(ext.extractionPartial === true);
 
       // phase 2 — judgment in batches of 3: each inference is small enough
       // to finish well inside the budget on CPU inference, and rows fill in
@@ -207,6 +209,9 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
           <span className="text-[10px] text-amber-600" title="Your resume or the job description exceeded the check's input budget — evidence past the cutoff was not visible, so some verdicts may be falsely missing">
             partial input — long resume truncated
           </span>
+        )}
+        {extractionPartial && state === 'done' && (
+          <span className="text-[10px] text-amber-600" title="The requirement list itself was truncated during extraction — some requirements may not appear at all. Rerun to retry">partial extraction — some requirements may not appear</span>
         )}
         {pending > 0 && state === 'done' && (
           <span className="text-[10px] text-[#94A3B8]">{pending} unchecked</span>

@@ -359,5 +359,43 @@ describe('parseModelJson truncation salvage', async () => {
     const out = await extractJobRequirements({ title: 'x', company: 'y', description: 'z' });
     expect(out.ok).toBe(false);
   });
+
+  it('salvaged extraction marks itself partial — recovered is never complete', async () => {
+    completions.push('{"requirements":[{"requirement":"5+ years of Go experience","importance":"must-have"},{"requirement":"Kubernetes in prod');
+    const out = await extractJobRequirements({ title: 'x', company: 'y', description: 'z' });
+    expect(out.ok).toBe(true);
+    expect(out.extractionPartial).toBe(true);
+  });
+
+  it('clean extraction is not marked partial', async () => {
+    completions.push('{"requirements":[{"requirement":"5+ years of Go experience","importance":"must-have"}]}');
+    const out = await extractJobRequirements({ title: 'x', company: 'y', description: 'z' });
+    expect(out.ok).toBe(true);
+    expect(out.extractionPartial).toBe(false);
+  });
+
+  it('bare-array truncated output salvages complete rows too', async () => {
+    completions.push('[{"requirement":"5+ years of Go experience","importance":"must-have"},{"requirement":"Kubernetes in prod');
+    const out = await extractJobRequirements({ title: 'x', company: 'y', description: 'z' });
+    expect(out.ok).toBe(true);
+    expect(out.requirements.length).toBe(1);
+  });
+});
+
+describe('judge rows without verdicts are unjudged, never false-missing', async () => {
+  it('a verdict-less salvaged row is omitted and the batch stays uncached', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: '5+ years of Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+    ] }) + '{"requirement":"Kubernetes in production"');
+    const prof = mkProfile();
+    const out = await judgeRequirementBatch(job, prof, [
+      { requirement: '5+ years of Go experience', importance: 'must-have' },
+      { requirement: 'Kubernetes in production', importance: 'nice-to-have' },
+    ]);
+    // kubernetes row unjudged — omitted, never defaulted to missing
+    expect(out.requirements.length).toBe(1);
+    expect(out.unjudged).toBe(1);
+    expect(out.requirements[0].verdict).toBe('met');
+  });
 });
 
