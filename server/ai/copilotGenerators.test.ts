@@ -96,6 +96,22 @@ describe('analyzeOfferCtc offer parsing (#238 — adversarial matrix, locked)', 
     expect(run('€2k per year bonus + €8k/month base')).toContain('inside your market');
   });
 
+  it('multiline pasted offers keep their periods — newline is not a clause end', () => {
+    expect(run('monthly salary\n€8k')).toContain('inside your market');
+  });
+
+  it('rate labels are not payday schedules — gross pay monthly is the rate', () => {
+    expect(run('Gross pay monthly: €8k')).toContain('inside your market');
+  });
+
+  it('installment schedules are not rates — a year tightly attached is annual', () => {
+    expect(run('€96k a year in monthly installments')).toContain('inside your market');
+  });
+
+  it('the parsed figure is stated transparently — misparse is user-correctable', () => {
+    expect(run('they offer €90k')).toContain('Reading your offer as');
+  });
+
   it('malformed market signals degrade to no-signal, never gospel', () => {
     expect(sanitizeMarketSalary({ count: 99, median: 1, low: 5, high: 2, currency: 'xx' })).toBeNull();
     expect(sanitizeMarketSalary({ count: 8, median: 95000, low: 80000, high: 110000, currency: 'EUR' })?.median).toBe(95000);

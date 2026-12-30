@@ -275,10 +275,10 @@ function parseOfferAmount(message) {
     // friday', 'disbursed weekly' describe the schedule. strip those
     // constructions before testing — position alone cannot separate
     // '€8k/month' (rate) from 'paid monthly' (payday).
-    const windowText = rawWindow.replace(/(?:paid|pay|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week|friday|monday)\b/gi, ' ');
+    const windowText = rawWindow.replace(/(?:paid|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week|friday|monday)\b/gi, ' ');
     // an explicit annual marker in the rate's clause ends the question — the
     // figure is already yearly no matter what payday prose follows
-    if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\./i.test(windowText)) return amount;
+    if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\.|(?<!for\s)a\s*year\b/i.test(windowText)) return amount;
     if (/per\s*month|monthly|\/\s*(?:mo|month)\b/i.test(windowText)) return amount * 12;
     // biweekly must test BEFORE weekly — 'weekly' is a substring of it
     if (/bi-?\s*weekly|every\s*(?:two|2)\s*weeks|fortnightly/i.test(windowText)) return amount * 26;
@@ -297,11 +297,10 @@ function parseOfferAmount(message) {
     // + , ; . newlines; the amount's own clause is the honest window.
     const clauseStart = Math.max(
       text.lastIndexOf('+', c.from), text.lastIndexOf(',', c.from),
-      text.lastIndexOf(';', c.from), text.lastIndexOf('.', c.from),
-      text.lastIndexOf('\n', c.from), -1,
+      text.lastIndexOf(';', c.from), text.lastIndexOf('.', c.from), -1,
     ) + 1;
     const afterEnd = text.slice(c.at);
-    const clauseEnds = ['+', ';', '.', '\n'].map((ch) => afterEnd.indexOf(ch)).filter((i) => i >= 0);
+    const clauseEnds = ['+', ';', '.'].map((ch) => afterEnd.indexOf(ch)).filter((i) => i >= 0);
     const clauseEnd = clauseEnds.length > 0 ? c.at + Math.min(...clauseEnds) : text.length;
     // a comma inside the clause is soft (thousands separators already
     // consumed); still bound the window generously within the hard clause
@@ -338,6 +337,7 @@ export function analyzeOfferCtc(profile, message, marketSalary = null) {
       // never benchmark across currencies — exchange-rate guesses are not evidence
       lines.push(`Your offer is in ${offer.currency} but your scan market is ${ms.currency} — I will not compare across currencies. Benchmark the ${offer.currency} figure against ${offer.currency}-market data.`);
     } else if (offer) {
+      lines.push(`Reading your offer as ${fmtSalary(offer.amount, offer.currency || ms.currency)}/year${offer.currency ? ` ${offer.currency}` : ''} — if I misread the pay period, correct me and the benchmark shifts accordingly.`);
       if (offer.amount < ms.low) {
         lines.push(`${fmtSalary(offer.amount, offer.currency || ms.currency)} sits BELOW your market's lower quartile (${fmtSalary(ms.low, ms.currency)}) — objectively weak for your market. A counter anchored at the median (${fmtSalary(ms.median, ms.currency)}) is evidence-backed, not greedy.`);
       } else if (offer.amount <= ms.high) {
