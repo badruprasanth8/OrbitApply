@@ -35,6 +35,9 @@ describe('locationsOverlap adversarial matrix', () => {
     ['slash multi-office', ['pune'], 'mumbai / pune', false, true],
     ['ampersand multi-office', ['denver'], 'austin & denver', false, true],
     ['bengaluru urban containment', ['bengaluru'], 'bengaluru urban, karnataka', false, true],
+    ['or yehuda — city named Or', ['or yehuda'], 'Tel Aviv or Or Yehuda, Israel', false, true],
+    ['or yehuda — tel aviv user also matched', ['tel aviv'], 'Tel Aviv or Or Yehuda, Israel', false, true],
+    ['or yehuda — haifa user not', ['haifa'], 'Tel Aviv or Or Yehuda, Israel', false, false],
   ];
   for (const [name, prefs, loc, remote, expected] of cases) {
     it(name, () => {

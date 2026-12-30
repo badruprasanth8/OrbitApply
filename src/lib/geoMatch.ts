@@ -85,10 +85,18 @@ export const splitLocation = (raw: string): Place[] => {
     let m: RegExpExecArray | null;
     while ((m = re.exec(rest)) !== null) {
       const after = rest.slice(m.index + m[0].length).trim();
-      if (after === '' || REGION_TAIL.test(after)) continue; // oregon — not a separator
-      // 'portland, or or seattle': the first or is the state and the second
-      // the conjunction — a conjunction cannot immediately precede another.
-      if (/^or\s/i.test(after)) continue;
+      // the decidable synthesis of five review rounds. 'or' is the Oregon
+      // abbreviation only when ALL of: comma-preceded (region position —
+      // 'portland, or', unlike the 'tel aviv or or yehuda' conjunction),
+      // AND followed by end / a US-country tail / another 'or' (a conjunction
+      // cannot precede itself). 'or' at the start of a segment is part of a
+      // city name ('or yehuda' is a real city) — a conjunction cannot open
+      // a segment. everything else is the conjunction.
+      const commaPreceded = /,\s*$/.test(rest.slice(0, m.index));
+      const stateCandidate = commaPreceded && (after === '' || REGION_TAIL.test(after) || /^or\s/i.test(after));
+      if (stateCandidate) continue;
+      const segmentStart = rest.slice(cursor, m.index).trim() === '';
+      if (segmentStart) continue;
       parts.push(rest.slice(cursor, m.index));
       cursor = m.index + m[0].length;
     }
