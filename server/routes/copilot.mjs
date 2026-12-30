@@ -99,6 +99,7 @@ export function registerCopilotRoutes(app) {
         try {
           const { routeCapability } = await import('../mcp/capabilityRegistry.mjs');
           const { executeRoutedCapability, CapabilityExecutionError } = await import('../mcp/capabilityExecutor.mjs');
+          const { sanitizeMarketSalary } = await import('../ai/copilotGenerators.mjs');
           const capabilityRoute = routeCapability(message, { minScore: 7 });
           if (capabilityRoute && ['high', 'medium'].includes(capabilityRoute.confidence)) {
             if (mode === 'ask' && capabilityRoute.capability.kind === 'mutation') {
