@@ -28,6 +28,7 @@ import { AutoApplyPanel, type AutoApplyRunState } from './AutoApplyPanel';
 import { HumanInputBanner } from './HumanInputBanner';
 import { AppliedTracker } from './market/AppliedTracker';
 import type { MarketSubTab } from './market/marketTypes';
+import { loadStageOverrides } from './market/marketTypes';
 import { RESUME_TEMPLATES, DEFAULT_RESUME_DESIGN, clampDesignConfig, estimateA4PageFillPct } from '../lib/resumeDesign';
 import { isProfileEmpty } from '../lib/onboarding';
 import { AnalyticsDashboard } from './AnalyticsDashboard';
@@ -157,8 +158,22 @@ export function ScannerWorkspace({
           if (Number.isNaN(reply) || Number.isNaN(inbound) || reply < inbound) return false;
           return (now - reply) / 3_600_000 >= 72;
         });
-        if (decaying.length === 0 && silent.length === 0) return;
-        const signature = decaying.concat(silent).map((t) => `${t.id}:${t.lastInboundAt}:${t.lastReplyAt ?? ''}`).join('|');
+        // (no early return — application aging is evaluated below)
+        let outcomeKeys;
+        try {
+          outcomeKeys = new Set(Object.entries(loadStageOverrides()).filter(([, v]) => v === 'rejected' || v === 'ghosted').map(([k]) => k));
+        } catch {
+          outcomeKeys = new Set();
+        }
+        const agingNow = (applications ?? []).filter((a) => {
+          if (!a || a.status !== 'submitted' || typeof a.appliedAt !== 'string') return false;
+          if (outcomeKeys.has(a.id)) return false;
+          const at = Date.parse(a.appliedAt);
+          if (Number.isNaN(at)) return false;
+          const days = (now - at) / 86_400_000;
+          return days >= 7 && days < 30;
+        });
+        const signature = decaying.concat(silent).map((t) => `${t.id}:${t.lastInboundAt}:${t.lastReplyAt ?? ''}`).join('|') + '#' + agingNow.map((a) => a.id).join(',');
         if (sessionStorage.getItem('resume-scan-decay-surfaced') === signature) return;
         sessionStorage.setItem('resume-scan-decay-surfaced', signature);
         const parts: string[] = [];
@@ -176,6 +191,20 @@ export function ScannerWorkspace({
           }).join(', ');
           parts.push(`${silent.length} thread${silent.length === 1 ? '' : 's'} quiet since your reply — ${names}. One short polite follow-up is the honest play; beyond that, let it go.`);
         }
+        // application aging — the commonest ghosting shape of all: applied,
+        // no thread, no outcome, silence. 7 days is the honest follow-up
+        // window: earlier reads as pushy, later the posting often closes.
+        // outcomes recorded as rejected/ghosted close the loop and silence
+        // the nudge — surfacing them again would be noise.
+        const aging = agingNow;
+        if (aging.length > 0) {
+          const names = aging.slice(0, 2).map((a) => {
+            const d = Math.floor((now - Date.parse(a.appliedAt)) / 86_400_000);
+            return `${a.company} ${d}d`;
+          }).join(', ');
+          parts.push(`${aging.length} application${aging.length === 1 ? '' : 's'} silent 7d+ — ${names}. One short follow-up now is the single highest-leverage anti-ghosting move; the follow-up drafter is in the AI editor.`);
+        }
+        if (parts.length === 0) return;
         notify(parts.join(' '));
       } catch { /* malformed storage — nothing to surface */ }
     };
