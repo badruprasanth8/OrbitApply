@@ -44,6 +44,7 @@
     "graphology": "0.26.0",
     "handlebars": "^4.7.10",
     "lucide-react": "0.475.0",
+    "mupdf": "^1.28.6",
     "pdfjs-dist": "^4.10.38",
     "playwright-core": "^1.55.1",
     "react": "18.3.1",

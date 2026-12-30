@@ -8,8 +8,10 @@
  *   PDF    vector text via pdfjs-dist legacy build (same lib as the client)
  *   DOCX   ZIP container scan of word/document.xml (deflate-raw via zlib)
  *   IMAGE  png/jpg/webp via tesseract.js OCR — fully local, nothing uploaded
- *   RASTER PDF  zero text layer → honest needsOcr signal, never a silent
- *               empty profile (the user is told exactly what happened)
+ *   RASTER PDF  zero text layer → pages rasterized locally via mupdf wasm
+ *               (no native deps) and OCRed — a scanned resume just works.
+ *               If rasterization itself fails the honest needsOcr signal
+ *               still surfaces, never a silent empty profile.
  *
  * Security posture: magic-byte type verification (a renamed .exe is not a
  * PDF no matter its extension), size guards, control-character stripping,
@@ -19,7 +21,7 @@
 
 import { inflateRawSync } from 'node:zlib';
 
-const MAX_BYTES = 12 * 1024 * 1024; // 12 MB honest ceiling — bigger inputs are rejected, not choked on
+export const MAX_BYTES = 12 * 1024 * 1024; // 12 MB honest ceiling — bigger inputs are rejected, not choked on
 
 /* ---------------- type verification: magic bytes never lie ---------------- */
 export function sniffType(fileName, bytes) {
@@ -268,6 +270,49 @@ function extractDocxText(bytes) {
   return { ok: false, error: 'not a valid Word document — word/document.xml missing', code: 'corrupt' };
 }
 
+/* ---------------- raster PDF rasterization (mupdf wasm — no native deps) ---------------- */
+// pdfjs+canvas segfaults in node (verified with both node-canvas and
+// @napi-rs/canvas — the crash is in the native font/raster path, not the
+// wrapper). mupdf's official wasm build renders pages with zero native code.
+const RASTER_MAX_PAGES = 5;  // resumes rarely exceed this; bounds OCR cost
+const RASTER_SCALE = 2;      // ~144dpi — enough for tesseract accuracy
+
+// a PDF page declares its own dimensions in points and the upload byte cap
+// says nothing about them — a 20000pt page at scale 2 is a gigapixel pixmap
+// allocation that stalls the API synchronously. scale adaptively so pixels
+// stay bounded, and skip pages too large even at the floor scale.
+const RASTER_MAX_PIXELS = 9_000_000;   // ~3000x3000 — generous for a resume page
+const RASTER_MIN_SCALE = 0.5;
+
+export async function rasterizePdfPages(bytes, maxPages = RASTER_MAX_PAGES) {
+  const mupdf = await import('mupdf');
+  const doc = mupdf.Document.openDocument(Buffer.from(bytes), 'application/pdf');
+  try {
+    const count = Math.min(doc.countPages(), maxPages);
+    const pages = [];
+    const skipped = [];
+    for (let i = 0; i < count; i++) {
+      const page = doc.loadPage(i);
+      const bounds = page.getBounds();
+      const wPt = Math.abs(bounds[2] - bounds[0]);
+      const hPt = Math.abs(bounds[3] - bounds[1]);
+      if (!(wPt > 0) || !(hPt > 0)) { skipped.push(i + 1); continue; }
+      const scale = Math.min(RASTER_SCALE, Math.sqrt(RASTER_MAX_PIXELS / (wPt * hPt)));
+      if (scale < RASTER_MIN_SCALE) { skipped.push(i + 1); continue; }
+      const pixmap = page.toPixmap(
+        [scale, 0, 0, scale, 0, 0],
+        mupdf.ColorSpace.DeviceRGB,
+        false,
+        true,
+      );
+      pages.push({ png: Buffer.from(pixmap.asPNG()), pageNumber: i + 1 });
+    }
+    return { ok: true, pages, totalPages: doc.countPages(), rasterizedPages: count, skipped };
+  } finally {
+    void doc.destroy();
+  }
+}
+
 /* ---------------- image OCR (tesseract.js — fully local) ---------------- */
 const OCR_INIT_TIMEOUT_MS = 30000;
 let ocrWorker = null;
@@ -422,6 +467,74 @@ async function ocrImage(bytes) {
 }
 
 /**
+ * OCR a raster/scanned PDF: rasterize pages locally, OCR each, concatenate.
+ * Falls back to the honest needsOcr signal when rasterization itself fails —
+ * the user is never silently empty either way.
+ */
+async function ocrRasterPdf(bytes) {
+  let raster;
+  try {
+    raster = await rasterizePdfPages(bytes);
+  } catch (err) {
+    return {
+      ok: false,
+      needsOcr: true,
+      code: 'no-text-layer',
+      error: 'no selectable text found — this looks like a scanned image, and automatic page rasterization failed (' + String(err?.message ?? err).slice(0, 80) + '). Upload a screenshot/photo of each page and OCR will read it.',
+    };
+  }
+  if (!raster.ok || !raster.pages.length) {
+    return { ok: false, needsOcr: true, code: 'no-text-layer', error: 'no selectable text found and no pages could be rasterized — upload a screenshot/photo of each page instead.' };
+  }
+  try {
+    const { createWorker } = await import('tesseract.js');
+    if (!ocrWorker) {
+      ocrWorker = await createOcrWorkerWithTimeout(() => createWorker('eng', 1, { cacheMethod: 'write', errorHandler: () => {} }));
+    }
+    const pageTexts = [];
+    const confidences = [];
+    const emptyPages = [];
+    for (const { png, pageNumber } of raster.pages) {
+      const { text, confidence } = await recognizeImageText(ocrWorker, png);
+      if (text) pageTexts.push(text);
+      else emptyPages.push(pageNumber);
+      if (confidence) confidences.push(confidence);
+    }
+    const combined = pageTexts.join('\n\n').trim();
+    const avgConfidence = confidences.length ? confidences.reduce((a, b) => a + b, 0) / confidences.length : 0;
+    const quality = assessOcrQuality(combined, avgConfidence);
+    if (!quality.ok) return quality;
+    const warnings = [...(quality.warnings ?? [])];
+    if (raster.totalPages > raster.rasterizedPages) {
+      warnings.push({
+        code: 'ocr-pages-capped',
+        message: `only the first ${raster.rasterizedPages} of ${raster.totalPages} pages were OCRed — split the file or upload photos of the remaining pages if they carry content`,
+      });
+    }
+    if (emptyPages.length) {
+      warnings.push({
+        code: 'ocr-empty-pages',
+        message: `page${emptyPages.length === 1 ? '' : 's'} ${emptyPages.join(', ')} produced no readable text — if they carry content, upload sharper photos of them`,
+      });
+    }
+    if (raster.skipped?.length) {
+      warnings.push({
+        code: 'ocr-pages-skipped',
+        message: `page${raster.skipped.length === 1 ? '' : 's'} ${raster.skipped.join(', ')} skipped — dimensions too large to rasterize safely`,
+      });
+    }
+    warnings.push({
+      code: 'ocr-from-scan',
+      message: 'this PDF had no text layer — content was read by OCR from page images; review extracted fields carefully',
+    });
+    return { ok: true, text: combined, engine: 'tesseract-ocr-mupdf', ocrConfidence: quality.ocrConfidence, warnings };
+  } catch (err) {
+    const detail = String(err?.message ?? err);
+    return { ok: false, error: 'scanned-PDF OCR failed: ' + detail.slice(0, 140), code: 'ocr-failed' };
+  }
+}
+
+/**
  * Extract honest text from resume file bytes.
  * Returns { ok, text?, error?, code?, needsOcr?, injectionMarkers?, type }.
  * Never throws — adversarial input is the entire point.
@@ -444,7 +557,11 @@ export async function extractTextFromFile({ fileName, bytes }) {
 
     let result;
     switch (sniff.type) {
-      case 'pdf': result = await extractPdfText(bytes); break;
+      case 'pdf': {
+        result = await extractPdfText(bytes);
+        if (!result.ok && result.needsOcr) result = await ocrRasterPdf(bytes);
+        break;
+      }
       case 'docx': result = extractDocxText(bytes); break;
       case 'text': {
         const text = Buffer.from(bytes).toString('utf8');
