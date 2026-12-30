@@ -167,14 +167,24 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t));
     const reqTopics = topicTokens(r.requirement ?? '');
     const evTokens = new Set(topicTokens(evidence));
-    // prefix stemming exists for inflections (rest/restful, container/containers)
-    // — len>=4 admits REST — but length alone is undecidable: java/javascript
-    // is the canonical confusable and len>=5 wrongly blocks rest. the durable
-    // answer is a confusables guard: no stem-match may cross a known
-    // not-the-same-technology pair, whatever the lengths.
-    const CONFUSABLES = [['java', 'javascript'], ['c', 'cplusplus'], ['c', 'csharp'], ['cplusplus', 'csharp']];
-    const confusablePair = (a, b) => CONFUSABLES.some(([x, y]) => (a.startsWith(x) && b.startsWith(y)) || (a.startsWith(y) && b.startsWith(x)));
-    const stemMatch = (t) => t.length >= 4 && [...evTokens].some((e) => e.length >= 4 && (e.startsWith(t) || t.startsWith(e)) && !confusablePair(e, t));
+    // inflection-only stemming — the convergent design after adversarial review:
+    // length rules alone are undecidable (len>=5 kills rest/restful, len>=4
+    // admits rest/restaurant AND java/javascript). the durable rule: the
+    // shorter token may extend into the longer ONLY through a closed set of
+    // inflectional suffixes or version digits. restful passes (rest+ful),
+    // restaurant and javascript do not (aurant/script are not inflections),
+    // cplusplus17 passes (+digits), containers passes (+s). no vocabulary
+    // maintenance, no length guessing.
+    const INFLECTIONS = /^(s|es|ing|ed|er|ers|tion|sion|ful|less|ly|al|ic|ity|ies|ize|ise|ized|ised|y|ment|ments|\d+(\.\d+)*)$/;
+    const stemMatch = (t) => {
+      if (t.length < 4) return false;
+      return [...evTokens].some((e) => {
+        if (e.length < 4 || e === t) return false;
+        const [shorter, longer] = t.length <= e.length ? [t, e] : [e, t];
+        if (!longer.startsWith(shorter)) return false;
+        return INFLECTIONS.test(longer.slice(shorter.length));
+      });
+    };
     const topical = reqTopics.length === 0 || reqTopics.some((t) => evTokens.has(t) || stemMatch(t));
     // reqTopics empty means the requirement itself carries no topic vocabulary
     // (pure filler like 'strong experience') — nothing to enforce against.
