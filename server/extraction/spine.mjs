@@ -197,17 +197,41 @@ export const reconcileExperienceSpine = (profile, text) => {
     if (repaired) llmExp = repairedExp;
   }
   if (spineRoles.length <= llmExp.length) return { experience: llmExp, rescued: false };
-  const rescued = spineRoles.map((sr) => {
-    let best = null; let bestScore = 0;
-    for (const le of llmExp) {
-      const score = tokenOverlap(sr.role + ' ' + sr.company, (le.role ?? '') + ' ' + (le.company ?? ''));
-      if (score > bestScore) { bestScore = score; best = le; }
-    }
+  // highlight grafting is a matching problem, not per-role best-pick: one
+  // model row's highlights belong to exactly one job, so a row consumed by
+  // one spine role must never graft onto another (review-caught: repeat
+  // stints at the same employer both copied the first stint's highlights).
+  // greedy assignment by overlap score, ties broken by shared duration years
+  // — a model row whose years corroborate the segment's is the likelier pair.
+  const yearSet = (d) => new Set(String(d ?? '').match(/(?:19|20)\d{2}/g) ?? []);
+  const sharedYears = (a, b) => {
+    const ya = yearSet(a); const yb = yearSet(b);
+    let n = 0;
+    for (const y of ya) if (yb.has(y)) n++;
+    return n;
+  };
+  const pairs = [];
+  spineRoles.forEach((sr, si) => {
+    llmExp.forEach((le, li) => {
+      const score = tokenOverlap(sr.role + ' ' + sr.company, String(le?.role ?? '') + ' ' + String(le?.company ?? ''));
+      if (score >= 2) pairs.push({ si, li, score, years: sharedYears(sr.duration, le?.duration) });
+    });
+  });
+  pairs.sort((a, b) => b.score - a.score || b.years - a.years);
+  const graft = new Map();
+  const usedS = new Set(); const usedL = new Set();
+  for (const p of pairs) {
+    if (usedS.has(p.si) || usedL.has(p.li)) continue;
+    graft.set(p.si, llmExp[p.li]);
+    usedS.add(p.si); usedL.add(p.li);
+  }
+  const rescued = spineRoles.map((sr, si) => {
+    const best = graft.get(si) ?? null;
     return {
       role: sr.role || (best?.role ?? ''),
       company: sr.company || (best?.company ?? ''),
       duration: sr.duration || (best?.duration ?? ''),
-      highlights: bestScore >= 2 && Array.isArray(best?.highlights) ? best.highlights : [],
+      highlights: Array.isArray(best?.highlights) ? best.highlights : [],
     };
   });
   return { experience: rescued, rescued: true };

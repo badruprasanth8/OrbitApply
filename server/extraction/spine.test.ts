@@ -105,6 +105,24 @@ describe('spine date anchoring', () => {
     expect(out.experience[1].duration).toBe('Present');
   });
 
+  it('rescue grafting never copies one stint highlights onto another', () => {
+    // 3 spine roles, 2 model rows — rescue fires. the two same-employer stints
+    // must not share highlights: year-corroborated pairing puts the model row
+    // on the stint its dates match, the other stint honestly gets none.
+    const text = header + 'Dev — Acme Corp\nJanuary 2022 - Present\n• x\nDev — Acme Corp\n2017 - 2019\n• y\nEng — Beta Inc\n2020 - 2021\n• z' + edu;
+    const out = reconcileExperienceSpine({ experience: [
+      { role: 'Dev', company: 'Acme Corp', duration: 'January 2022 - Present', highlights: ['recent work'] },
+      { role: 'Eng', company: 'Beta Inc', duration: '2020 - 2021', highlights: ['beta stuff'] },
+    ] }, text);
+    expect(out.rescued).toBe(true);
+    expect(out.experience.length).toBe(3);
+    const stintRecent = out.experience[0];
+    const stintOld = out.experience[1];
+    expect(stintRecent.highlights).toEqual(['recent work']);
+    expect(stintOld.highlights).toEqual([]);
+    expect(out.experience[2].highlights).toEqual(['beta stuff']);
+  });
+
   it('does not anchor education date rows', () => {
     const text = header + 'Dev — Acme\nJan 2021 – Present\n• x\nEducation\nBS Computer Science\n2013 - 2017';
     expect(segmentExperienceSpine(text).length).toBe(1);
