@@ -13,8 +13,11 @@ const SPINE_PRESENT_RE = '(?:present|current|now|today|heute|présent|actuel|pre
 // role-drop + duration misassignment slipped through unreconciled). stem form
 // needs the trailing space ('jun 2017'); numeric form is glued ('03/2022').
 const SPINE_MONTH_PREFIX = `(?:${SPINE_MONTH_STEM}[a-zà-ü]*\\.?\\s+|\\d{1,2}[\\/\\.])`;
+// year-first numeric (2021/03, 2021.03) is the standard ordering across east
+// asia — the trailing month digits glue onto the year, so allow them after it.
+const SPINE_YEAR = `(?:19|20)\\d{2}(?:[\\/\\.]\\d{1,2})?`;
 const SPINE_DATE_RE = new RegExp(
-  `${SPINE_MONTH_PREFIX}?(?:19|20)\\d{2}\\s*[-–—]\\s*(?:${SPINE_MONTH_PREFIX}?(?:19|20)\\d{2}|${SPINE_PRESENT_RE})`,
+  `${SPINE_MONTH_PREFIX}?${SPINE_YEAR}\\s*[-–—]\\s*(?:${SPINE_MONTH_PREFIX}?${SPINE_YEAR}|${SPINE_PRESENT_RE})`,
   'i'
 );
 const SPINE_EDU_RE = /education|universit|college|bachelor|master'?s?\s|ph\.?d|degree|diploma|b\.?tech|m\.?tech|b\.?e\b|b\.?sc|m\.?sc|high school|secondary school|ausbildung|studium|hochschule|universität|université|universidad|formación|formation|educación|educação|escuela|école|licenciatura|maestría/i;
