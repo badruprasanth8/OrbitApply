@@ -22,37 +22,25 @@ function resumeCorpus(profile) {
 /** quote verification: the evidence line must exist in the resume corpus.
  * exact-substring on normalized text; a generous containment threshold for
  * minor whitespace/punctuation drift — but a fabricated line never passes. */
-function longestCommonSubstringLen(a, b) {
-  // row-based LCS length, memory-bounded — inputs are short (one resume line
-  // vs the corpus), but cap the corpus scan window to keep this O(n*m) cost
-  // predictable on large resumes.
-  if (!a.length || !b.length) return 0;
-  let prev = new Array(a.length + 1).fill(0);
-  let best = 0;
-  for (let i = 1; i <= b.length; i++) {
-    const curr = new Array(a.length + 1).fill(0);
-    for (let j = 1; j <= a.length; j++) {
-      if (b[i - 1] === a[j - 1]) {
-        curr[j] = prev[j - 1] + 1;
-        if (curr[j] > best) best = curr[j];
-      }
-    }
-    prev = curr;
-  }
-  return best;
-}
-
+/** quote verification: the evidence line must exist in the resume corpus.
+ * exact contiguous substring after normalization — nothing looser.
+ *
+ * normalization already absorbs case, punctuation and whitespace drift, so
+ * any remaining mismatch is a word-level difference: a model that inserts,
+ * drops or swaps a word has not quoted the resume. looser rules were tried
+ * and each failed open in review: unordered token containment passed
+ * negation flips ("with" vs "without kubernetes"); 85% lcs coverage passed
+ * quotes with an invented skill appended to a real line. in an honesty
+ * layer the only correct failure direction is closed — a true positive
+ * demoted to missing costs little, an invented line backing "met" costs
+ * the product's premise. exact matching is also the fast path: native
+ * includes() instead of a synchronous o(n*m) scan that blocked the event
+ * loop on large resumes.
+ */
 function quoteIsGrounded(quote, corpusNormalized) {
   const q = normalize(quote);
   if (q.length < 8) return false;
-  if (corpusNormalized.includes(q)) return true;
-  // contiguity, not token presence: unordered token containment accepted
-  // negation-flipped fabrications ("with Kubernetes" vs a resume saying
-  // "without Kubernetes" — one token differs). the longest contiguous run
-  // the quote shares with the corpus must cover most of the quote, which
-  // punctuation drift survives and inserted/dropped words do not.
-  const lcs = longestCommonSubstringLen(q, corpusNormalized);
-  return lcs / q.length >= 0.85;
+  return corpusNormalized.includes(q);
 }
 
 // few-shot exemplar, not schema-with-enums: small models copy enum strings
