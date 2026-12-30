@@ -137,8 +137,45 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
   if (usesLocalSlot) await acquireLocalSlot();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs ?? provider.timeoutMs ?? 30000);
+  // local-model port fallback: the two real deployment layouts disagree —
+  // host-native ollama serves :11434, while the compose stack publishes its
+  // container on host :8000. a static default cannot satisfy both, and the
+  // failure ('fetch failed' in 4ms) is indistinguishable from a dead setup.
+  // on connection refusal, retry once against the alternate port.
+  const alternateLocalUrl = (url) => {
+    if (!usesLocalSlot) return null;
+    if (/^https?:\/\/(127\.0\.0\.1|localhost):11434\b/.test(url)) return url.replace(':11434', ':8000');
+    if (/^https?:\/\/(127\.0\.0\.1|localhost):8000\b/.test(url)) return url.replace(':8000', ':11434');
+    return null;
+  };
+  const doFetch = (url) => fetch(url, { method: 'POST', headers: req.headers, body: JSON.stringify(body), signal: controller.signal });
   try {
-    const res = await fetch(req.url, { method: 'POST', headers: req.headers, body: JSON.stringify(body), signal: controller.signal });
+    let res;
+    try {
+      res = await doFetch(req.url);
+    } catch (firstErr) {
+      const alt = alternateLocalUrl(req.url);
+      if (alt && /fetch failed|ECONNREFUSED/i.test(String(firstErr?.message ?? firstErr) + String(firstErr?.cause?.message ?? ''))) {
+        // never send resume text or tokens to an unknown listener: probe the
+        // alternate port with a credential-free identity request first and
+        // only fall back when it answers like ollama.
+        let probed = false;
+        try {
+          const probeBase = alt.replace(/\/v1\/chat\/completions$/, '');
+          const probe = await fetch(`${probeBase}/api/version`, { signal: AbortSignal.timeout(3000) });
+          probed = probe.ok;
+        } catch {
+          probed = false;
+        }
+        if (probed) {
+          res = await doFetch(alt);
+        } else {
+          throw firstErr;
+        }
+      } else {
+        throw firstErr;
+      }
+    }
     const json = await res.json().catch(() => null);
     if (!res.ok) {
       return { ok: false, provider: provider.id, error: `HTTP ${res.status}: ${json?.error?.message ?? res.statusText}`, status: res.status };
