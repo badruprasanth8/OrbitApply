@@ -279,11 +279,129 @@ export function runGenerationTool(tool, profile, message) {
     case 'draft_recruiter_outreach': return generateRecruiterOutreach(profile, jdText);
     case 'generate_interview_prep': return generateInterviewPrep(profile, jdText);
     case 'analyze_offer_ctc': return analyzeOfferCtc(profile, message);
+    case 'draft_screening_reply': return draftScreeningReply(profile, message);
     case 'draft_followup_note': return generateFollowupNote(profile);
     default: return null;
   }
 }
 
+/* ---------------- recruiter-inbound screening replies (#213) ----------------
+ * the highest-signal job-search moment is a recruiter already interested —
+ * and a slow or fabricated answer kills it. screening questions are a closed
+ * universe; answers must come from profile facts or be honestly flagged.
+ * nothing here invents: a gap is a gap, stated as one. */
+
+const SCREENING_PROBES = [
+  { type: 'location', rx: /(?:based in|located in|current location|are you (?:currently )?in|relocation|relocate|onsite|on-site|hybrid|office \d+ days|work from (?:the )?office)/i },
+  { type: 'salary', rx: /(?:salary|ctc|compensation|pay)\s+(?:expectation|range)s?|expectation(?:s)?\s+(?:for|around)|(?:current|expected)\s+(?:ctc|salary|compensation)/i },
+  { type: 'notice', rx: /notice period|how soon can you (?:join|start)|joining (?:date|time)|when can you start/i },
+  { type: 'workauth', rx: /work authori[sz]ation|visa (?:status|sponsorship)|sponsorship|right to work/i },
+  { type: 'availability', rx: /(?:brief|quick|introductory)?\s*call|time slots?|your availability|when are you (?:free|available)|connect (?:this|next) week/i },
+];
+
+// experience questions carry their domain with them: 'experience supporting
+// HR operations across APAC', 'have you worked with kubernetes'. extract the
+// domain phrase and ground the answer in verbatim resume lines.
+const EXPERIENCE_PROBE = /(?:experience|expertise|background)\s+(?:in|with|supporting|across|of)\s+([a-z0-9+# .&'-]{3,60}?)(?:\?|\.|,|\s+(?:markets?|regions?|teams?|domains?)\??|$)/gi;
+
+function evidenceForDomain(profile, domain) {
+  const STOP = new Set(['the', 'and', 'for', 'with', 'across', 'supporting', 'working', 'experience', 'expertise', 'background', 'over', 'into', 'their', 'markets', 'market', 'regions', 'region', 'teams', 'team', 'domains', 'domain', 'previous', 'have', 'you', 'any']);
+  const needles = domain.toLowerCase().split(/[^a-z0-9+#]+/).filter((w) => w.length > 2 && !STOP.has(w));
+  if (needles.length === 0) return null;
+  const lines = (profile?.experience ?? []).flatMap((e) =>
+    (e.highlights ?? []).map((h) => ({ line: h, role: e.role, company: e.company })));
+  for (const { line, role, company } of lines) {
+    const hay = String(line).toLowerCase();
+    if (needles.some((n) => hay.includes(n))) return { line, role, company };
+  }
+  // skills list is weaker evidence — honest but thinner
+  const skill = (profile?.skills ?? []).find((s) => needles.some((n) => String(s).toLowerCase().includes(n)));
+  if (skill) return { line: null, skill };
+  return null;
+}
+
+export function draftScreeningReply(profile, message) {
+  const text = String(message ?? '');
+  const name = String(profile?.fullName ?? profile?.name ?? '').trim();
+  const answers = [];
+  const gaps = [];
+  const asked = [];
+
+  for (const probe of SCREENING_PROBES) {
+    if (!probe.rx.test(text)) continue;
+    asked.push(probe.type);
+    if (probe.type === 'location') {
+      const loc = String(profile?.location ?? '').trim();
+      const willingnessAsked = /relocation|relocate|onsite|on-site|hybrid|office \d+ days|work from (?:the )?office/i.test(text);
+      if (loc && willingnessAsked) {
+        // a saved city establishes where you ARE — never willingness to
+        // relocate or work onsite. the honest answer separates the two.
+        answers.push({ type: probe.type, answer: `I'm currently based in ${loc} — [your call: confirm whether the hybrid/onsite expectation works for you]`, groundedIn: 'profile location — willingness bracketed, never assumed', status: 'grounded' });
+      } else if (loc) {
+        answers.push({ type: probe.type, answer: `Yes — I'm currently based in ${loc}.`, groundedIn: 'profile location', status: 'grounded' });
+      } else gaps.push({ type: probe.type, note: 'your profile has no location set — add it in Profiles so this answer drafts itself' });
+    } else if (probe.type === 'salary') {
+      const min = Number(profile?.minSalary ?? 0);
+      if (min > 0) {
+        const currency = String(profile?.currency ?? '').toUpperCase();
+        // lpa is india-market vocabulary — correct only for inr-scale
+        // expectations. and the ceiling was invented: state the floor.
+        const isInrScale = currency === 'INR' || (currency === '' && min >= 100000);
+        const pretty = isInrScale && min >= 100000
+          ? `${(min / 100000).toFixed(min % 100000 === 0 ? 0 : 1)} LPA`
+          : `${currency ? currency + ' ' : ''}${min.toLocaleString()}`;
+        answers.push({ type: probe.type, answer: `I'm expecting around ${pretty} or above, though I'm open to discussing this based on the overall scope and compensation package.`, groundedIn: 'your stated minimum expectation', status: 'grounded' });
+      } else {
+        gaps.push({ type: probe.type, note: 'no salary expectation in your profile — set one in Profiles, and never inflate your current CTC: background checks verify it' });
+      }
+    } else if (probe.type === 'notice' || probe.type === 'workauth' || probe.type === 'availability') {
+      // facts only the user knows — bracketed placeholder, never guessed
+      const ph = { notice: '[your notice period — e.g. 30 days]', workauth: '[your work-authorization status]', availability: '[2-3 time slots this week]' }[probe.type];
+      answers.push({ type: probe.type, answer: null, placeholder: ph, status: 'fill-in' });
+    }
+  }
+
+  // experience questions — the dangerous ones, where fabrication tempts
+  for (const m of text.matchAll(EXPERIENCE_PROBE)) {
+    const domain = m[1].trim();
+    if (domain.length < 3) continue;
+    asked.push(`experience: ${domain}`);
+    const ev = evidenceForDomain(profile, domain);
+    if (ev?.line) {
+      const cited = ev.line.charAt(0).toUpperCase() + ev.line.slice(1);
+      answers.push({ type: 'experience', domain, answer: `Yes — at ${ev.company} as ${ev.role}: "${cited}".`, groundedIn: 'verbatim resume line', status: 'grounded' });
+    } else if (ev?.skill) {
+      answers.push({ type: 'experience', domain, answer: `I have ${ev.skill} in my skills profile, though my experience bullets don't detail it yet — I'd be happy to walk you through my work with it.`, groundedIn: 'skills list only — consider evidencing it in your bullets', status: 'thin' });
+    } else {
+      gaps.push({ type: 'experience', domain, note: `your profile shows NO evidence of '${domain}' — do not claim it. if you genuinely have this experience, add it to your resume first; if not, an honest adjacent-experience answer outperforms a fabricated yes` });
+    }
+  }
+
+  if (asked.length === 0) {
+    return 'Paste the recruiter\'s message and I will extract their screening questions — then draft answers grounded strictly in your profile facts, flagging anything you cannot honestly claim.';
+  }
+
+  const groundedAnswers = answers.filter((a) => a.status === 'grounded' || a.status === 'thin');
+  const fillIns = answers.filter((a) => a.status === 'fill-in');
+  const lines = [];
+  lines.push(`Screening analysis — ${asked.length} question${asked.length === 1 ? '' : 's'} detected in the recruiter's message.`);
+  lines.push('');
+  lines.push('DRAFT REPLY (grounded parts only — fill the brackets):');
+  lines.push('');
+  lines.push('Hi, thank you for reaching out — this opportunity sounds interesting.');
+  for (const a of groundedAnswers) lines.push(a.answer);
+  for (const a of fillIns) lines.push(a.placeholder);
+  lines.push('Looking forward to hearing more.');
+  if (gaps.length > 0) {
+    lines.push('');
+    lines.push('HONEST GAPS — do not improvise these:');
+    for (const g of gaps) lines.push(`• ${g.note}`);
+  }
+  lines.push('');
+  lines.push('Every grounded answer cites your real profile data. Anything invented here would surface in interviews or background checks — the honest version is also the stronger one.');
+  return lines.join('\n');
+}
+
 export const GENERATION_TOOLS = new Set([
-  'generate_cover_note', 'draft_recruiter_outreach', 'generate_interview_prep', 'analyze_offer_ctc', 'draft_followup_note',
+  'generate_cover_note', 'draft_recruiter_outreach', 'generate_interview_prep', 'analyze_offer_ctc', 'draft_followup_note', 'draft_screening_reply',
 ]);
