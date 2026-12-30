@@ -73,6 +73,16 @@ describe('analyzeOfferCtc offer parsing (#238 — adversarial matrix, locked)', 
     expect(run('they offered 18 LPA fixed', inr)).toContain('inside your market');
   });
 
+  it('period-before-amount — monthly salary €8k is €96k annual', () => {
+    expect(run('monthly salary €8k')).toContain('inside your market');
+  });
+
+  it('annual review prose never suppresses an explicit monthly rate', () => {
+    // '€8k/month with an annual review' — /month is the rate, 'annual review'
+    // is HR prose; bare 'annual' is not a pay-period marker
+    expect(run('€8k/month with an annual review')).toContain('inside your market');
+  });
+
   it('malformed market signals degrade to no-signal, never gospel', () => {
     expect(sanitizeMarketSalary({ count: 99, median: 1, low: 5, high: 2, currency: 'xx' })).toBeNull();
     expect(sanitizeMarketSalary({ count: 8, median: 95000, low: 80000, high: 110000, currency: 'EUR' })?.median).toBe(95000);

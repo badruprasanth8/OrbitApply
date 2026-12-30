@@ -252,7 +252,7 @@ function parseOfferAmount(message) {
   const scan = (rx, currency, multiplier) => {
     for (const m of text.matchAll(rx)) {
       const n = Number(String(m[1]).replace(/,/g, ''));
-      if (Number.isFinite(n) && n > 0) candidates.push({ amount: n * multiplier, currency, at: m.index + String(m[0]).length });
+      if (Number.isFinite(n) && n > 0) candidates.push({ amount: n * multiplier, currency, at: m.index + String(m[0]).length, from: m.index });
     }
   };
   scan(/(\d[\d,.]*)\s*(?:lpa|lakh(?:s)?\s*(?:per\s*annum)?)/gi, 'INR', 100000);
@@ -273,7 +273,7 @@ function parseOfferAmount(message) {
   const annualize = (amount, windowText) => {
     // an explicit annual marker in the rate's clause ends the question — the
     // figure is already yearly no matter what payday prose follows
-    if (/per\s*annum|annual(?:ly)?|per\s*year|\/\s*(?:yr|year)\b|p\.a\./i.test(windowText)) return amount;
+    if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\.|a\s*year\b/i.test(windowText)) return amount;
     if (/per\s*month|monthly|\/\s*(?:mo|month)\b/i.test(windowText)) return amount * 12;
     // biweekly must test BEFORE weekly — 'weekly' is a substring of it
     if (/bi-?\s*weekly|every\s*(?:two|2)\s*weeks|fortnightly/i.test(windowText)) return amount * 26;
@@ -286,7 +286,7 @@ function parseOfferAmount(message) {
     }
     return amount;
   };
-  for (const c of candidates) c.amount = annualize(c.amount, text.slice(c.at, c.at + 40));
+  for (const c of candidates) c.amount = annualize(c.amount, text.slice(Math.max(0, c.from - 30), c.at + 40));
   const seen = new Set();
   const unique = candidates.filter((c) => { const k = `${c.currency}:${c.amount}`; if (seen.has(k)) return false; seen.add(k); return true; });
   if (unique.length === 0) return null;
