@@ -37,7 +37,7 @@
   },
   "content": {
     "label": "Resume Content",
-    "focus": "Bullets, summary & action verbs — verified facts only",
+    "focus": "Bullets, summary & action verbs \u2014 verified facts only",
     "tools": [
       "polish_bullets_grounded",
       "rewrite_bullets",
@@ -83,7 +83,7 @@
       },
       {
         "label": "Add LinkedIn & portfolio links",
-        "prompt": "Update my contact links — LinkedIn: ",
+        "prompt": "Update my contact links \u2014 LinkedIn: ",
         "behavior": "compose",
         "guide": "profile"
       },
@@ -138,9 +138,16 @@
     "tools": [
       "generate_interview_prep",
       "analyze_offer_ctc",
-      "draft_followup_note"
+      "draft_followup_note",
+      "draft_screening_reply"
     ],
     "chips": [
+      {
+        "label": "Reply to a recruiter message",
+        "prompt": "reply to recruiter: [paste the recruiter message here]",
+        "behavior": "compose",
+        "guide": "screening-reply"
+      },
       {
         "label": "Prep STAR stories from my resume",
         "prompt": "Prep STAR interview stories from my resume",
