@@ -252,7 +252,7 @@ function parseOfferAmount(message) {
   const scan = (rx, currency, multiplier) => {
     for (const m of text.matchAll(rx)) {
       const n = Number(String(m[1]).replace(/,/g, ''));
-      if (Number.isFinite(n) && n > 0) candidates.push({ amount: n * multiplier, currency });
+      if (Number.isFinite(n) && n > 0) candidates.push({ amount: n * multiplier, currency, at: m.index + String(m[0]).length });
     }
   };
   scan(/(\d[\d,.]*)\s*(?:lpa|lakh(?:s)?\s*(?:per\s*annum)?)/gi, 'INR', 100000);
@@ -267,21 +267,26 @@ function parseOfferAmount(message) {
   // comparing the raw figure against annual postings is off by 12x. annualize
   // monthly/weekly figures; annual/per-annum and unmarked figures pass through
   // (unmarked large figures in offer context are conventionally annual).
-  const annualize = (amount, text) => {
-    if (/per\s*month|monthly|\/\s*(?:mo|month)\b/i.test(text)) return amount * 12;
+  // period words only count in the rate's own clause — the 40 chars after the
+  // amount. 'paid biweekly' later in the sentence is payday prose, not the
+  // rate's period: '60k per annum, paid biweekly' is already annual.
+  const annualize = (amount, windowText) => {
+    // an explicit annual marker in the rate's clause ends the question — the
+    // figure is already yearly no matter what payday prose follows
+    if (/per\s*annum|annual(?:ly)?|per\s*year|\/\s*(?:yr|year)\b|p\.a\./i.test(windowText)) return amount;
+    if (/per\s*month|monthly|\/\s*(?:mo|month)\b/i.test(windowText)) return amount * 12;
     // biweekly must test BEFORE weekly — 'weekly' is a substring of it
-    if (/bi-?\s*weekly|every\s*(?:two|2)\s*weeks|fortnightly/i.test(text)) return amount * 26;
-    if (/per\s*week|weekly|\/\s*wk\b/i.test(text)) return amount * 52;
-    if (/per\s*hour|hourly|\/\s*hr\b/i.test(text)) {
-      // 2080 assumes full-time; a stated workweek ('20-hour workweek',
-      // '20 hours a week') is the honest multiplier — part-time offers
-      // benchmarked at full-time pay overstate by the exact inverse ratio
-      const hrs = text.match(/(\d{1,2})(?:\.5)?\s*(?:-\s*hour\s*workweek|hours?\s*(?:a|per)\s*week)/i);
+    if (/bi-?\s*weekly|every\s*(?:two|2)\s*weeks|fortnightly/i.test(windowText)) return amount * 26;
+    if (/per\s*week|weekly|\/\s*wk\b/i.test(windowText)) return amount * 52;
+    if (/per\s*hour|hourly|\/\s*hr\b/i.test(windowText)) {
+      // 2080 assumes full-time; a stated workweek is the honest multiplier
+      const hrs = windowText.match(/(\d{1,2})(?:\.5)?\s*(?:-\s*hour\s*workweek|hours?\s*(?:a|per)\s*week)/i)
+        ?? text.match(/(\d{1,2})(?:\.5)?\s*(?:-\s*hour\s*workweek|hours?\s*(?:a|per)\s*week)/i);
       return amount * (hrs ? Number(hrs[1]) * 52 : 2080);
     }
     return amount;
   };
-  for (const c of candidates) c.amount = annualize(c.amount, text);
+  for (const c of candidates) c.amount = annualize(c.amount, text.slice(c.at, c.at + 40));
   const seen = new Set();
   const unique = candidates.filter((c) => { const k = `${c.currency}:${c.amount}`; if (seen.has(k)) return false; seen.add(k); return true; });
   if (unique.length === 0) return null;
