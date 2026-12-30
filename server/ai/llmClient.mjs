@@ -156,7 +156,22 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
     } catch (firstErr) {
       const alt = alternateLocalUrl(req.url);
       if (alt && /fetch failed|ECONNREFUSED/i.test(String(firstErr?.message ?? firstErr) + String(firstErr?.cause?.message ?? ''))) {
-        res = await doFetch(alt);
+        // never send resume text or tokens to an unknown listener: probe the
+        // alternate port with a credential-free identity request first and
+        // only fall back when it answers like ollama.
+        let probed = false;
+        try {
+          const probeBase = alt.replace(/\/v1\/chat\/completions$/, '');
+          const probe = await fetch(`${probeBase}/api/version`, { signal: AbortSignal.timeout(3000) });
+          probed = probe.ok;
+        } catch {
+          probed = false;
+        }
+        if (probed) {
+          res = await doFetch(alt);
+        } else {
+          throw firstErr;
+        }
       } else {
         throw firstErr;
       }
