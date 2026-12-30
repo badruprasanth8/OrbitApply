@@ -655,7 +655,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
             <button
               onClick={() => setShowApplications(true)}
               data-testid="applications-count"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap tabular-nums"
+              className="flex items-center gap-1.5 px-2.5 py-2.5 md:py-1.5 rounded-lg text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] transition-colors whitespace-nowrap tabular-nums"
               title="Real applications you have sent — practice runs are kept out of this count"
             >
               <FileCheck size={13} /> <span className="hidden sm:inline">Applications</span> ({realApplicationCount})
@@ -970,7 +970,7 @@ function ProfileSwitcher({
       <button
         data-testid="profile-switcher"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] transition-colors max-w-[320px]"
+        className="flex items-center gap-2 px-2.5 py-2.5 md:py-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] transition-colors max-w-[320px]"
       >
         <span className="w-5 h-5 rounded-full bg-[#0052CC]/10 text-[#0052CC] flex items-center justify-center shrink-0">
           <UserRound size={12} />

@@ -979,7 +979,7 @@ export function ScannerWorkspace({
               <div className="flex-1 min-w-2" />
               <button
                 onClick={() => onModeChange('status')}
-                className="shrink-0 px-3 py-1.5 rounded-md border border-[#E2E8F0] text-xs font-medium text-[#334155] hover:bg-[#F1F5F9] mb-1 whitespace-nowrap"
+                className="shrink-0 px-3 py-2.5 md:py-1.5 rounded-md border border-[#E2E8F0] text-xs font-medium text-[#334155] hover:bg-[#F1F5F9] mb-1 whitespace-nowrap"
               >
                 Back to Overview
               </button>
@@ -1161,7 +1161,7 @@ export function ScannerWorkspace({
                 <button
                   data-testid="hbs-import-toggle"
                   onClick={() => setHbsOpen((v) => !v)}
-                  className="whitespace-nowrap px-3.5 py-1.5 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-xs font-medium hover:bg-[#EBF4FF]"
+                  className="whitespace-nowrap px-3.5 py-2.5 md:py-1.5 rounded-md border border-[#0052CC] text-[#0052CC] bg-white text-xs font-medium hover:bg-[#EBF4FF]"
                 >
                   Import Jobs from ChatGPT / Gemini
                 </button>
@@ -1275,7 +1275,7 @@ export function ScannerWorkspace({
                     <button
                       key={t.key}
                       onClick={() => setMarketTab(t.key)}
-                      className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all ${
+                      className={`px-4 py-2.5 md:py-1.5 rounded-full text-xs font-medium transition-all ${
                         marketTab === t.key
                           ? 'bg-white text-[#0F172A] font-semibold shadow-[0_1px_3px_rgba(16,24,40,0.10)]'
                           : 'text-[#475569] hover:text-[#0F172A]'
@@ -1294,7 +1294,7 @@ export function ScannerWorkspace({
                 {awaitingWorkflows.length > 0 && marketTab !== 'queue' && (
                   <button
                     onClick={() => setMarketTab('queue')}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FFFBEB] text-[#D97706] text-xs font-semibold"
+                    className="flex items-center gap-1.5 px-3 py-2.5 md:py-1.5 rounded-full bg-[#FFFBEB] text-[#D97706] text-xs font-semibold"
                   >
                     <span className="w-1.5 h-1.5 rounded-full bg-[#D97706] animate-pulse" />
                     {awaitingWorkflows.length} workflow{awaitingWorkflows.length === 1 ? '' : 's'} awaiting OTP
