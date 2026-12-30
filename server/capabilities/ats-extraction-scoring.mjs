@@ -4,7 +4,7 @@
  */
 import { capabilityText, capabilityInsight, extractAttachedJd, extractJdKeywords } from './shared.mjs';
 import { analyzeJdAgainstProfile } from '../ai/jdCurator.mjs';
-import { assessOcrQuality, extractTextFromFile, sniffType } from '../services/resumeFileExtractor.mjs';
+import { assessOcrQuality, extractTextFromFile, sniffType, MAX_BYTES } from '../services/resumeFileExtractor.mjs';
 import { resolveServerCustomization } from '../services/parametricExporter.mjs';
 
 const MAX_PDF_PAGES_SCANNED = 50;
@@ -672,6 +672,12 @@ export const handlers = {
     if (type !== 'pdf') {
       return capabilityText(capability, `This file is not a PDF (detected: ${type}), so there is no PDF text layer to check.`, { data: { status: 'not-a-pdf', type } });
     }
+    // the size ceiling applies to the check itself — a file too big to
+    // extract must report the size error, not a layer diagnosis produced by
+    // parsing what extraction would reject.
+    if (file.bytes && file.bytes.length > MAX_BYTES) {
+      return capabilityText(capability, `The PDF is too large to check (${(file.bytes.length / 1048576).toFixed(1)} MB) — the ceiling is ${MAX_BYTES / 1048576} MB.`, { data: { status: 'unreadable', code: 'oversized' } });
+    }
     // the per-page scan is the layer truth and must run FIRST: extraction now
     // auto-OCRs scanned pages, so its outcome says nothing about the layer —
     // a blank scanned page fails OCR entirely and would wrongly read as
@@ -692,7 +698,14 @@ export const handlers = {
     // layer status is derived from the per-page scan, NOT from extraction —
     // extraction now auto-OCRs scanned pages, so it never reports needsOcr
     // anymore and cannot diagnose the layer. the scan is the layer truth.
-    const allEmpty = scan.pages.length > 0 && scan.pages.every((p) => !p.hasText);
+    // no-text-layer means the document genuinely carries no extractable
+    // text — character-level truth matching extraction's own threshold, not
+    // the per-page readability flag (a short real text layer is still a text
+    // layer). and it can only be claimed when every page was scanned: text
+    // beyond the scan cap is text we never saw.
+    const totalCharacters = scan.pages.reduce((n, p) => n + (p.characters ?? 0), 0);
+    const scannedAll = scan.pageCount <= scan.pages.length;
+    const allEmpty = totalCharacters < 20 && scannedAll;
     if (allEmpty) {
       status = 'no-text-layer';
       findings.push(finding('no-text-layer', 'fail', 'No text layer on any page — extraction will OCR the scan automatically, but a text PDF exported from your editor parses more accurately.'));

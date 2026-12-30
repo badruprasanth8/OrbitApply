@@ -21,7 +21,7 @@
 
 import { inflateRawSync } from 'node:zlib';
 
-const MAX_BYTES = 12 * 1024 * 1024; // 12 MB honest ceiling — bigger inputs are rejected, not choked on
+export const MAX_BYTES = 12 * 1024 * 1024; // 12 MB honest ceiling — bigger inputs are rejected, not choked on
 
 /* ---------------- type verification: magic bytes never lie ---------------- */
 export function sniffType(fileName, bytes) {
