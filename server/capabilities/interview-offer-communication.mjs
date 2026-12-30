@@ -559,9 +559,9 @@ export const handlers = {
     // — 'completed the screening questionnaire' is paperwork, not a
     // conversation.
     const completionStripped = negStripped
-      .replace(/(?:haven'?t|have not|not yet|never|didn'?t)\s+(?:finished|completed|wrapped up|aced|nailed)\w*[\s\w-]{0,30}/gi, ' ')
+      .replace(/(?:haven'?t|have not|not yet|never|didn'?t)\s+(?:finished|completed|wrapped up|aced|nailed)\w*\s+(?:the\s+|my\s+)?(?:first\s+|second\s+|final\s+)?(?:rounds?\s*\d?|interview\w*|loop|panel|screen(?!\w))\s*(?:yet)?/gi, ' ')
       .replace(/(?:once|when|after)\s+i'?ve?\s+(?:finished|completed)\w*[\s\w-]{0,30}/gi, ' ');
-    const explicitCompletion = /(?:finished|completed|went well|aced|nailed|wrapped up)\s+(?:the\s+|my\s+)?(?:first\s+|second\s+|final\s+)?(?:round\s*\d|round|interview\w*|loop|panel)(?!\w)|(?:first|second|final|round\s*\d)\s+(?:round\s+)?(?:interview\w*\s+)?(?:is\s+done|went|is behind)/i;
+    const explicitCompletion = /(?:finished|completed|went well|aced|nailed|wrapped up)\s+(?:the\s+|my\s+)?(?:first\s+|second\s+|final\s+)?(?:rounds?\s*\d|rounds?|interview\w*|loop|panel|screen(?!\w))(?!\w)|(?:first|second|final|round\s*\d)\s+(?:round\s+)?(?:interview\w*\s+)?(?:is\s+done|went|is behind)/i;
     // completed screening CALLS count — paperwork does not
     const completedScreen = /(?:finished|completed|had|went well)\s+(?:the\s+|my\s+)?(?:phone\s+)?screen(?:ing)?\s+call(?!\w)/i;
     const pastEvidence = interviewVocab.test(negStripped) && pastOriented.test(negStripped) && !cancellationVeto.test(negStripped);
