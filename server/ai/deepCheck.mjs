@@ -8,7 +8,17 @@ import { chatCompletion } from './llmClient.mjs';
 import { activeLlmProvider } from '../config/platformConfig.mjs';
 import crypto from 'node:crypto';
 
-const normalize = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+// unicode-aware (letters+numbers+combining marks): hindi/cjk/accented resumes must
+// ground too — ascii-only stripping erased non-latin quotes entirely, silently
+// voiding every verdict for multilingual users.
+// NFC first: accent encodings (é vs e+´) must compare equal. comment cannot
+// inline here — a trailing comment swallows the method chain.
+const normalize = (s) => String(s ?? '').normalize('NFC').toLowerCase()
+  // punctuation carries meaning in tech names: c++ and c# both strip to 'c'
+  // and become indistinguishable — a quote substituting one for the other
+  // would falsely ground. canonicalize the confusable pair before stripping.
+  .replace(/c\+\+/g, 'cplusplus').replace(/c#/g, 'csharp')
+  .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 function resumeCorpus(profile) {
   const parts = [
@@ -39,10 +49,19 @@ function resumeCorpus(profile) {
  * includes() instead of a synchronous o(n*m) scan that blocked the event
  * loop on large resumes.
  */
+// word-boundary-aware containment: normalize() collapses everything to
+// single-space-separated words, so padding both sides makes includes()
+// exact-word matching. without it 'go' matches inside 'django' and an
+// empty quote matches everything.
+function corpusHasVerbatim(corpusNormalized, normalizedQuote) {
+  if (!normalizedQuote) return false;
+  return ` ${corpusNormalized} `.includes(` ${normalizedQuote} `);
+}
+
 function quoteIsGrounded(quote, corpusNormalized) {
   const q = normalize(quote);
   if (q.length < 8) return false;
-  return corpusNormalized.includes(q);
+  return corpusHasVerbatim(corpusNormalized, q);
 }
 
 // few-shot exemplar, not schema-with-enums: small models copy enum strings
@@ -61,9 +80,14 @@ const EXEMPLAR = `{"requirements":[{"requirement":"5+ years of Go experience","i
 const checkCache = new Map();
 const CACHE_MAX = 200;
 
+// the verdict set is also a function of the enforcement logic itself: cached
+// entries computed before an enforcement fix would otherwise keep serving the
+// old flawed verdicts forever. bump when grounding/rescue/coherence change.
+const LOGIC_VERSION = '2';
+
 function cacheKey(jdText, corpusRaw) {
   const provider = activeLlmProvider();
-  const inferenceId = `${provider?.id ?? 'unknown'}:${provider?.model ?? ''}`;
+  const inferenceId = `${provider?.id ?? 'unknown'}:${provider?.model ?? ''}:${LOGIC_VERSION}`;
   return crypto.createHash('sha256').update(inferenceId + '\u0000' + jdText + '\u0000' + corpusRaw).digest('hex');
 }
 
@@ -113,19 +137,51 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     // enforcement layer: unverifiable evidence is no evidence. the model's
     // verdict is a claim; the quote either exists or the requirement is missing.
     const grounded = evidence.length >= 8 ? quoteIsGrounded(evidence, corpus.normalized) : false;
-    if (verdict !== 'missing' && !grounded) verdict = 'missing';
+    let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
+    let finalEvidence = grounded ? evidence : '';
+    let evidenceKind = 'quote';
+    // coherence under enforcement: when the verdict flips to missing, the
+    // model's note — written to justify the original verdict — becomes a
+    // contradiction ("missing" beside "resume shows 6 years in Go"). the
+    // downgrade reason replaces it: that the cited line is absent IS the
+    // trust story, and it is the only honest thing to say.
+    const flipped = verdict !== 'missing' && !grounded;
+    if (flipped) {
+      verdict = 'missing';
+      // the note must never lie about why: a quote can fail grounding two
+      // ways — absent from the resume, or present but too short to verify
+      // (the length floor rejects sub-8-char quotes before containment is
+      // even checked). check actual containment so each case says the true
+      // thing.
+      if (!evidence) {
+        note = 'No supporting line found in your resume.';
+      } else {
+        const present = corpusHasVerbatim(corpus.normalized, normalize(evidence));
+        note = present
+          ? 'The AI cited a line too short to verify — evidence must be a substantial verbatim resume line.'
+          : 'The AI cited a line for this — but that line is not in your resume, so the claim was voided.';
+      }
+    }
     // deterministic rescue: small models miss skills that are literally listed.
     // if the requirement names a skill the user has in their skills list, the
     // verdict is at least partly-met — the list is verbatim user data, no model
     // judgment needed. mirrors the scan scorer's deterministic philosophy.
-    let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
-    let finalEvidence = grounded ? evidence : '';
-    let evidenceKind = 'quote';
     if (verdict === 'missing') {
       const reqNorm = normalize(r.requirement ?? '');
       const hit = skillsList.find((skill) => {
         const sk = normalize(skill);
-        return sk.length > 2 && reqNorm.includes(sk);
+        // boundary-aware: substring matching finds テスト inside コンテスト
+        // (cjk has no spaces, so false negatives are possible — but a rescue
+        // that doesn't fire is safe; a rescue that fires wrongly is not).
+        if (sk.length <= 2) return false;
+        if (corpusHasVerbatim(reqNorm, sk)) return true;
+        // version-glued forms exist only because normalization glues version
+        // digits onto the canonicalized language tokens: requirement 'c++17'
+        // becomes 'cplusplus17'. a versioned dialect of the language IS the
+        // language — but the suffix rule must stay scoped to those two tokens:
+        // generalizing it rescues soc2 audits for a soc skill, which is wrong.
+        if (sk !== 'cplusplus' && sk !== 'csharp') return false;
+        return new RegExp(`(?:^| )${sk}\\d+(?: |$)`).test(` ${reqNorm} `);
       });
       if (hit) {
         verdict = 'partly-met';
@@ -165,4 +221,4 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
   return result;
 }
 
-export { quoteIsGrounded, normalize as normalizeForCheck };
+export { quoteIsGrounded, corpusHasVerbatim, normalize as normalizeForCheck };
