@@ -199,8 +199,8 @@ export function RecruiterThreadsPanel({ profile, notify }: { profile?: ResumePro
             rows={5}
             className="px-2 py-1.5 rounded border border-[#E2E8F0] text-xs bg-white resize-y"
           />
-          {roleText.trim().length > 200 && profile ? (
-            <InboundDeepCheck title={roleTitle.trim() || 'Inbound role'} description={roleText} profile={profile} />
+          {roleText.trim().length > 100 && profile ? (
+            <InboundDeepCheck key={roleText.length + '-' + roleText.slice(0, 48)} title={roleTitle.trim() || 'Inbound role'} description={roleText} profile={profile} />
           ) : roleText.trim().length > 0 ? (
             <div className="text-[10px] text-[#475569]">
               {!profile ? 'Load your resume profile first — verdicts need something to check against.' : 'Keep pasting — the checker arms once the description has real content.'}
@@ -370,6 +370,7 @@ function InboundDeepCheck({ title, description, profile }: { title: string; desc
     requiredSkills: [],
     salaryLabel: '',
     dataOrigin: 'market-index', // nearest honest enum member — the role is user-pasted, not live-api; invisible in the verdict panel
+    adHoc: true,
     status: 'new',
   } as JobListing;
   return <DeepCheckPanel job={job} profile={profile} />;
