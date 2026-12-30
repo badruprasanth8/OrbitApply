@@ -394,6 +394,20 @@ export function ScannerWorkspace({
     [profile, tabOps, onProfileChange, notify]
   );
 
+  // the fit gate, shared by both apply paths: a low score warns wherever the
+  // click comes from — the automation path is not a bypass (finding 3).
+  // the score is scan-time truth: tailoring since then does not update it,
+  // and the warning must say so rather than imply gaps still stand (finding 2).
+  const confirmFitGate = (job: JobListing): boolean => {
+    const score = job.matchScore ?? 0;
+    if (!(score > 0 && score < 40)) return true;
+    const missing = (job.missingSkills ?? []).slice(0, 4).join(', ');
+    return window.confirm(
+      `Low fit (${score}%) — applying here is very likely a rejection.${missing ? ` Missing at scan time: ${missing}.` : ''}\n\n` +
+      'This score is from scan time — if you have tailored since, deep-check the current fit first. Apply anyway?'
+    );
+  };
+
   // Apply Now is the manual-assist path: open the posting in a new tab and
   // track it immediately, so the user keeps a record even before they finish
   // applying — they flip it to submitted themselves. no account needed, no
@@ -409,19 +423,18 @@ export function ScannerWorkspace({
       // anti-rejection gate (#214): applying blind to a low-fit job is how
       // rejection statistics accumulate. the user can still proceed — it is
       // their call — but never unknowingly.
-      const score = job.matchScore ?? 0;
-      if (score > 0 && score < 40) {
-        const missing = (job.missingSkills ?? []).slice(0, 4).join(', ');
-        const proceed = window.confirm(
-          `Low fit (${score}%) — applying here is very likely a rejection.${missing ? ` Missing: ${missing}.` : ''}\n\n` +
-          'Stronger move: tailor the gaps first or deep-check the requirements. Apply anyway?'
-        );
-        if (!proceed) {
-          log(`  ⏸ APPLY DEFERRED — ${job.company} · ${job.title} (low fit ${score}% — user chose not to apply blind)`, 'info');
-          return;
-        }
+      if (!confirmFitGate(job)) {
+        log(`  ⏸ APPLY DEFERRED — ${job.company} · ${job.title} (low fit — user chose not to apply blind)`, 'info');
+        return;
       }
-      window.open(job.url, '_blank', 'noopener');
+      // the confirm dialog can consume the user-gesture token — browsers may
+      // then block the popup. a blocked window is NOT an opened application:
+      // verify before tracking, or the tracker lies about reality.
+      const opened = window.open(job.url, '_blank', 'noopener');
+      if (!opened) {
+        notify('The browser blocked the posting tab — allow popups for this site, or open the link from the job details');
+        return;
+      }
       updateJob({ ...job, status: 'applying' });
       onApplicationSubmitted({
         id: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -452,6 +465,10 @@ export function ScannerWorkspace({
       const account = accounts.find((a) => a.id === autoApplyConfig.accountId) ?? accounts[0];
       if (!account) {
         notify('No account configured — add an account first');
+        return;
+      }
+      if (!confirmFitGate(job)) {
+        log(`  ⏸ AUTO-APPLY DEFERRED — ${job.company} · ${job.title} (low fit — user chose not to apply blind)`, 'info');
         return;
       }
       const note = job.tailoredCoverNote?.trim() || generateTailoredCoverNote(profile, job);
