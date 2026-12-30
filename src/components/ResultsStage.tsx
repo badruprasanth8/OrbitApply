@@ -294,7 +294,11 @@ export function ResultsStage({
     // the application record is the source of truth once it exists — the job
     // status mirrors it only loosely, and the sweep caught cards offering
     // Apply Now on jobs already sitting in the tracker
-    const application = applications.find((a) => a.jobId === job.id);
+    // multiple entries per posting are legitimate now (a reapply is a new
+    // attempt with its own id) — the LATEST attempt is the live one:
+    // reading the first would show a stale submitted badge over the active
+    // reapplication, or keep it in-progress after the new attempt completes
+    const application = [...applications].reverse().find((a) => a.jobId === job.id);
     const applied = job.status === 'applied' || application?.status === 'submitted';
     const inProgress = !applied && (job.status === 'applying' || application?.status === 'opened');
     // low-fit jobs keep apply available (user autonomy) but demote the CTA —
@@ -310,6 +314,15 @@ export function ResultsStage({
           >
             In progress
           </span>
+        )}
+        {(inProgress || applied) && job.url && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onApplyNow(job); }}
+            title="Reopen the posting — routed through the tracker so duplicates stay warned and one posting keeps one record"
+            className="px-3 py-3 md:py-1.5 rounded-lg bg-transparent hover:bg-[#F1F3F5] text-[#64748B] text-xs font-medium transition-colors border border-[#E2E8F0]"
+          >
+            Open posting
+          </button>
         )}
         {applied && (
           <span

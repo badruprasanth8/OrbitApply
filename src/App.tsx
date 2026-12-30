@@ -810,7 +810,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
               onStageChange={setScannerStage}
               onProfileChange={setActiveProfileData}
               onConfigChange={setAutoApplyConfig}
-              onApplicationSubmitted={(app) => setApplications((apps) => [...apps, app])}
+              onApplicationSubmitted={(app) => setApplications((apps) => apps.some((x) => x.id === app.id) ? apps.map((x) => (x.id === app.id ? app : x)) : [...apps, app])}
               onOpenInLinkedIn={openInLinkedIn}
               onOpenEmailAccount={openEmailAccount}
               notify={notify}

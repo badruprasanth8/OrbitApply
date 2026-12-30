@@ -506,6 +506,23 @@ export function ScannerWorkspace({
         notify('This listing has no apply URL — it may be an index entry without a live posting');
         return;
       }
+      // duplicate-application guard: re-applying to the same posting reads as
+      // carelessness to exactly the recruiter you already impressed — and ATS
+      // dedupes can bin both copies. warn, never block: a reposted role or a
+      // closed-out rejection are legitimate re-applies, and only the user
+      // knows which this is.
+      // match by job id AND by posting URL: copilot-confirmed submissions can
+      // carry a different job id for the same underlying posting, and an
+      // id-only check would wave the duplicate straight through.
+      const normUrl = (u: string) => String(u ?? '').trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[/?#\s]+$/, '');
+      const samePosting = (a: ApplicationRecord) => a.jobId === job.id || (a.applyUrl && job.url && normUrl(a.applyUrl) === normUrl(job.url));
+      const prior = applications.find((a) => samePosting(a) && a.status !== 'failed');
+      if (prior) {
+        const when = prior.appliedAt ? new Date(prior.appliedAt).toLocaleDateString() : 'earlier';
+        if (!window.confirm(`You already have an application recorded for this exact posting (${when}). Applying twice rarely helps — dedupe logic can bin both copies. Proceed anyway?`)) {
+          return;
+        }
+      }
       // anti-rejection gate (#214): applying blind to a low-fit job is how
       // rejection statistics accumulate. the user can still proceed — it is
       // their call — but never unknowingly.
@@ -529,6 +546,7 @@ export function ScannerWorkspace({
         return;
       }
       updateJob({ ...job, status: 'applying' });
+
       onApplicationSubmitted({
         id: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         jobId: job.id,
@@ -773,8 +791,12 @@ export function ScannerWorkspace({
       notify('No account configured — add an account first');
       return;
     }
+    const trackedIds = new Set(applications.filter((a) => a.status !== 'failed').map((a) => a.jobId));
     const queue = jobs
       .filter((j) => j.status !== 'applied' && j.status !== 'skipped')
+      // the tracker is the source of truth: a reopened or re-flipped job can
+      // carry a non-terminal status while already having an application
+      .filter((j) => !trackedIds.has(j.id))
       .filter((j) => j.matchScore >= autoApplyConfig.minMatchScore)
       .filter((j) => !autoApplyConfig.remoteOnly || j.remote)
       .slice(0, autoApplyConfig.maxApplications);
@@ -822,7 +844,7 @@ export function ScannerWorkspace({
     onStageChange('results');
     log(wasStopped ? 'ENGINE STOPPED BY USER' : 'ENGINE COMPLETE — all lanes drained', wasStopped ? 'info' : 'success');
     notify(wasStopped ? 'Auto-apply stopped' : 'Auto-apply run complete');
-  }, [accounts, autoApplyConfig, jobs, systemResources, runWorkerLane, onStageChange, log, notify]);
+  }, [accounts, applications, autoApplyConfig, jobs, systemResources, runWorkerLane, onStageChange, log, notify]);
 
   const pauseRun = useCallback(() => {
     controlRef.current.paused = true;
@@ -905,7 +927,7 @@ export function ScannerWorkspace({
     <AutoApplyPanel
       config={autoApplyConfig}
       accounts={accounts}
-      eligibleJobs={jobs.filter((j) => j.status !== 'applied' && j.status !== 'skipped')}
+      eligibleJobs={jobs.filter((j) => j.status !== 'applied' && j.status !== 'skipped' && !applications.some((a) => a.jobId === j.id && a.status !== 'failed'))}
       runState={runState}
       submitted={sessionSubmitted}
       lanes={lanes}
@@ -939,7 +961,7 @@ export function ScannerWorkspace({
   });
 
   const connectedAccounts = accounts.filter((a) => a.status === 'connected').length;
-  const queuedCount = jobs.filter((j) => j.status !== 'applied' && j.status !== 'skipped' && j.matchScore >= autoApplyConfig.minMatchScore).length;
+  const queuedCount = jobs.filter((j) => j.status !== 'applied' && j.status !== 'skipped' && j.matchScore >= autoApplyConfig.minMatchScore && !applications.some((a) => a.jobId === j.id && a.status !== 'failed')).length;
   void connectedAccounts;
   void queuedCount;
 
