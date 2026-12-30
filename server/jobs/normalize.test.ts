@@ -83,6 +83,12 @@ describe('parseSalaryText pay-period honesty (locked matrix)', () => {
     expect(parseSalaryText('monthly bonus plus base salary $80k-95k')).toEqual({ min: 80000, max: 95000 });
   });
 
+  it('with-benefits tails never cut the salary label', () => {
+    // 'with' is not a comp-structure boundary — 'with benefits' is packaging
+    expect(parseSalaryText('Monthly salary with benefits: €5k-6k')).toEqual({ min: 60000, max: 72000, currency: 'EUR' });
+    expect(parseSalaryText('$80k-$95k with quarterly bonus')).toEqual({ min: 80000, max: 95000 });
+  });
+
   it('LPA path untouched — indian conventions read first', () => {
     const r = parseSalaryText('12-18 LPA');
     expect(r?.min).toBe(1200000);

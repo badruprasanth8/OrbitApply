@@ -82,7 +82,7 @@ export function parseSalaryText(text) {
     const hardStops = ['+', ';', '.', '\n'].map((ch) => after.indexOf(ch)).filter((i) => i >= 0);
     // comp-structure words bound the clause too: 'plus monthly bonus',
     // 'with annual bonus' — the bonus's period is not the base range's
-    const wordStop = after.search(/\b(?:plus|with|bonus|ote|otc)\b/i);
+    const wordStop = after.search(/\b(?:plus|bonus|ote|otc)\b/i);
     if (wordStop >= 0) hardStops.push(wordStop);
     const clause = hardStops.length > 0 ? after.slice(0, Math.min(...hardStops)) : after;
     const window = clause.slice(0, 40);
@@ -109,7 +109,7 @@ export function parseSalaryText(text) {
     // comp-structure words bound the before-direction too: 'monthly bonus
     // plus base salary' — the bonus's period never reaches the base
     const before0 = sentenceCut >= 0 ? beforeRaw.slice(sentenceCut + 1) : beforeRaw;
-    const ws = before0.search(/\b(?:plus|with|bonus|ote|otc)\b/i);
+    const ws = before0.search(/\b(?:plus|bonus|ote|otc)\b/i);
     // cut AT the comp-structure word, keep only what follows it
     const beforeFinal = ws >= 0 ? before0.slice(ws).replace(/^\S+\s*/, '') : before0;
     // before and after test SEPARATELY — joining them manufactures phantom
