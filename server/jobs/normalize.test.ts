@@ -89,6 +89,12 @@ describe('parseSalaryText pay-period honesty (locked matrix)', () => {
     expect(parseSalaryText('$80k-$95k with quarterly bonus')).toEqual({ min: 80000, max: 95000 });
   });
 
+  it('comp phrases cut at their start — cadence words never bleed into base pay', () => {
+    expect(parseSalaryText('$80k-$95k with monthly bonus')).toEqual({ min: 80000, max: 95000 });
+    expect(parseSalaryText('Monthly travel allowance with base salary $80k-$95k')).toEqual({ min: 80000, max: 95000 });
+    expect(parseSalaryText('€50k-60k plus monthly bonus')).toEqual({ min: 50000, max: 60000, currency: 'EUR' });
+  });
+
   it('LPA path untouched — indian conventions read first', () => {
     const r = parseSalaryText('12-18 LPA');
     expect(r?.min).toBe(1200000);
