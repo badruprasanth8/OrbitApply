@@ -134,7 +134,12 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
 
   const notify = useCallback((message: string, action?: { label: string; run: () => void }) => {
     const id = ++toastId;
-    setToasts((t) => [...t, { id, message, actionLabel: action?.label, onAction: action?.run }]);
+    setToasts((t) => {
+      // identical messages never stack — double-fired nudges (remounts,
+      // listener overlap) must not render the same toast twice
+      if (t.some((x) => x.message === message)) return t;
+      return [...t, { id, message, actionLabel: action?.label, onAction: action?.run }];
+    });
     // 3.2s was too fast to actually read a longer error — the sweep missed
     // rejection toasts entirely. scale with message length inside sane bounds.
     const readingMs = Math.min(8000, Math.max(4500, 2500 + message.length * 45));

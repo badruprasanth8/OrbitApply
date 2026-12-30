@@ -81,13 +81,28 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
 
   const confirmAction = () => {
     if (!pendingAction) return;
-    const when = eventTime(pendingDate);
+    const t = threads.find((x) => x.id === pendingAction.id);
+    // date-only input synthesizes noon — an afternoon event backfilled to the
+    // same date inverts causality (reply stamped BEFORE the inbound it
+    // answers, so the loop never closes). the click itself is the ordering
+    // assertion: a reply comes after the inbound it answers, a new inbound
+    // after the reply it follows. clamp within-day inversions forward by a
+    // minute — off by hours at most, never across days.
+    const clampAfter = (priorIso: string | null | undefined, iso: string): string => {
+      if (!priorIso) return iso;
+      const prior = Date.parse(priorIso);
+      const at = Date.parse(iso);
+      if (Number.isNaN(prior) || Number.isNaN(at) || at > prior) return iso;
+      return new Date(prior + 60_000).toISOString();
+    };
+    let when = eventTime(pendingDate);
     const now = new Date().toISOString();
     if (pendingAction.kind === 'replied') {
+      when = clampAfter(t?.lastInboundAt, when);
       save(threads.map((x) => (x.id === pendingAction.id ? { ...x, lastReplyAt: when, updatedAt: now } : x)));
     } else {
+      when = clampAfter(t?.lastReplyAt, when);
       save(threads.map((x) => (x.id === pendingAction.id ? { ...x, lastInboundAt: when, lastReplyAt: null, updatedAt: now } : x)));
-      const t = threads.find((x) => x.id === pendingAction.id);
       notify?.(`Inbound logged for ${t?.recruiterName ?? 'thread'} — reply within 24h while it is warm`);
     }
     setPendingAction(null);
