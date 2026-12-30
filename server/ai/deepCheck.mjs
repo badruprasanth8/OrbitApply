@@ -13,7 +13,12 @@ import crypto from 'node:crypto';
 // voiding every verdict for multilingual users.
 // NFC first: accent encodings (é vs e+´) must compare equal. comment cannot
 // inline here — a trailing comment swallows the method chain.
-const normalize = (s) => String(s ?? '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+const normalize = (s) => String(s ?? '').normalize('NFC').toLowerCase()
+  // punctuation carries meaning in tech names: c++ and c# both strip to 'c'
+  // and become indistinguishable — a quote substituting one for the other
+  // would falsely ground. canonicalize the confusable pair before stripping.
+  .replace(/c\+\+/g, 'cplusplus').replace(/c#/g, 'csharp')
+  .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 function resumeCorpus(profile) {
   const parts = [
