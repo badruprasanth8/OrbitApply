@@ -40,7 +40,11 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
     const now = new Date().toISOString();
     // arrival time is user-declared: an already-cold message logged today
     // must not start warm — the decay clock runs from when it ARRIVED.
-    const arrived = arrivedAt ? new Date(arrivedAt + 'T12:00:00').toISOString() : now;
+    // clamp future arrivals: a date-only input can't express time, and a
+    // future timestamp reads as zero-unanswered — which the panel treats as
+    // replied, hiding the reply action on a thread never answered.
+    const parsed = arrivedAt ? new Date(arrivedAt + 'T12:00:00').getTime() : NaN;
+    const arrived = Number.isFinite(parsed) && parsed <= Date.now() ? new Date(parsed).toISOString() : now;
     save([
       ...threads,
       {
@@ -57,6 +61,7 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
     ]);
     setName('');
     setCompany('');
+    setArrivedAt('');
     setAdding(false);
     notify?.('Thread logged — reply within 24h while the interest is warm; the screening-reply drafter is in the AI editor');
   };
