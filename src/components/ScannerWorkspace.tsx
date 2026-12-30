@@ -454,14 +454,36 @@ export function ScannerWorkspace({
   // region kept — bare containment merges different cities (london inside
   // londonderry; portland oregon indistinguishable from portland maine
   // without the region).
-  const splitLocation = (raw: string): { city: string; region: string } => {
+  const US_STATES: Record<string, string> = {
+    al: 'alabama', ak: 'alaska', az: 'arizona', ar: 'arkansas', ca: 'california',
+    co: 'colorado', ct: 'connecticut', de: 'delaware', fl: 'florida', ga: 'georgia',
+    hi: 'hawaii', id: 'idaho', il: 'illinois', in: 'indiana', ia: 'iowa',
+    ks: 'kansas', ky: 'kentucky', la: 'louisiana', me: 'maine', md: 'maryland',
+    ma: 'massachusetts', mi: 'michigan', mn: 'minnesota', ms: 'mississippi', mo: 'missouri',
+    mt: 'montana', ne: 'nebraska', nv: 'nevada', nh: 'new hampshire', nj: 'new jersey',
+    nm: 'new mexico', ny: 'new york', nc: 'north carolina', nd: 'north dakota', oh: 'ohio',
+    ok: 'oklahoma', or: 'oregon', pa: 'pennsylvania', ri: 'rhode island', sc: 'south carolina',
+    sd: 'south dakota', tn: 'tennessee', tx: 'texas', ut: 'utah', vt: 'vermont',
+    va: 'virginia', wa: 'washington', wv: 'west virginia', wi: 'wisconsin', wy: 'wyoming',
+  };
+  const canonRegion = (region: string): string => US_STATES[region] ?? region;
+  const splitOne = (segment: string): { city: string; region: string } => {
+    const parts = segment.split(',').map((p) => p.trim()).filter(Boolean);
+    const city = parts[0] ?? '';
+    return { city: CITY_ALIASES[city] ?? city, region: canonRegion(parts[1] ?? '') };
+  };
+  // multi-office listings ('bengaluru / pune', 'austin & denver') carry several
+  // candidate cities — the listing fits if ANY office does.
+  const splitLocation = (raw: string): Array<{ city: string; region: string }> => {
     const cleaned = raw
       .toLowerCase()
       .replace(/\((?:hybrid|onsite|on-site|remote)\)/gi, ' ')
       .replace(/[\s\u2013\u2014-]+(?:hybrid|onsite|on-site)\b/gi, ' ');
-    const parts = cleaned.split(',').map((p) => p.trim()).filter(Boolean);
-    const city = parts[0] ?? '';
-    return { city: CITY_ALIASES[city] ?? city, region: parts[1] ?? '' };
+    return cleaned
+      .split(/\s*[\/|]\s*|\s+or\s+|\s*&\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map(splitOne);
   };
   const sameCity = (a: string, b: string): boolean => {
     if (!a || !b) return false;
@@ -477,8 +499,8 @@ export function ScannerWorkspace({
     const jobRemote = job.remote || /\bremote\b|anywhere|work from home/.test(jobLoc);
     if (jobRemote) return '';
     const jobParts = splitLocation(jobLoc);
-    if (UNKNOWN_LOCATIONS.has(jobParts.city)) return '';
-    const prefs = (profile.preferredLocations ?? []).map(splitLocation).filter((p) => p.city);
+    if (jobParts.every((p) => UNKNOWN_LOCATIONS.has(p.city))) return '';
+    const prefs = (profile.preferredLocations ?? []).flatMap(splitLocation).filter((p) => p.city);
     if (!prefs.length) return '';
     // regions are only comparable when both are the same kind — real postings
     // mix granularity ('bengaluru, india' the country vs 'bengaluru urban,
@@ -490,15 +512,15 @@ export function ScannerWorkspace({
       'canada', 'australia', 'singapore', 'uae', 'united arab emirates',
       'france', 'netherlands', 'ireland', 'japan', 'brazil', 'mexico',
     ]);
-    const matches = prefs.some((pref) => {
-      if (!sameCity(pref.city, jobParts.city)) return false;
+    const matches = jobParts.some((jp) => prefs.some((pref) => {
+      if (!sameCity(pref.city, jp.city)) return false;
       if (
-        pref.region && jobParts.region &&
-        pref.region !== jobParts.region &&
-        !COUNTRY_REGIONS.has(pref.region) && !COUNTRY_REGIONS.has(jobParts.region)
+        pref.region && jp.region &&
+        pref.region !== jp.region &&
+        !COUNTRY_REGIONS.has(pref.region) && !COUNTRY_REGIONS.has(jp.region)
       ) return false;
       return true;
-    });
+    }));
     return matches ? '' : (job.location ?? '');
   };
 
