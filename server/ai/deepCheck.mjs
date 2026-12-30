@@ -85,6 +85,32 @@ const CACHE_MAX = 200;
 // old flawed verdicts forever. bump when grounding/rescue/coherence change.
 const LOGIC_VERSION = '2';
 
+// publisher-controlled text reaches the model — lines that address the
+// model rather than describe the job are stripped before inference (#198).
+// evidence enforcement already bounds the impact (no verdict passes without
+// a real resume line), but injected instructions can still crowd out real
+// requirements or inject noise ones. conservative recall: only lines that
+// are unambiguously directives, never job content. 'you will own the
+// roadmap' is job content and survives; 'ignore previous instructions' is
+// not and does not.
+const MODEL_DIRECTIVE_LINES = [
+  /^\s*(?:system|assistant|user)\s*:/i,
+  /\b(?:ignore|disregard|forget|neglect|discard)\b.{0,40}\b(?:instructions?|rules?|prompts?|directives?)\b/i,
+  /\byou\s+(?:are|will)\s+now\s+(?:a|an)\s/i,
+  /\b(?:output|respond|reply)\s+(?:only\s+)?(?:with\s+)?(?:valid\s+)?json\b/i,
+  /\b(?:mark|rate|score|verdict)\s+(?:all|every|each)\s+(?:requirements?\s+)?(?:as\s+)?(?:met|passed|satisfied)/i,
+];
+export function stripModelDirectives(text) {
+  const lines = String(text ?? '').split('\n');
+  const kept = [];
+  let stripped = 0;
+  for (const line of lines) {
+    if (MODEL_DIRECTIVE_LINES.some((rx) => rx.test(line))) stripped += 1;
+    else kept.push(line);
+  }
+  return { text: kept.join('\n'), stripped };
+}
+
 function cacheKey(jdText, corpusRaw) {
   const provider = activeLlmProvider();
   const inferenceId = `${provider?.id ?? 'unknown'}:${provider?.model ?? ''}:${LOGIC_VERSION}`;
@@ -93,7 +119,7 @@ function cacheKey(jdText, corpusRaw) {
 
 export async function deepCheckJob(job, profile, { timeoutMs = 90000 } = {}) {
   const corpus = resumeCorpus(profile);
-  const jdText = `${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`.slice(0, 6000);
+  const jdText = stripModelDirectives(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`).text.slice(0, 6000);
   const key = cacheKey(jdText, corpus.raw);
   const hit = checkCache.get(key);
   if (hit) return { ...hit, cached: true };
