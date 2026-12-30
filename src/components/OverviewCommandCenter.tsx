@@ -265,7 +265,7 @@ export function OverviewCommandCenter({
               <ShieldCheck size={12} /> {hosted ? 'Private Workspace · 100% Fact-Verified' : 'Local-First · 100% Fact-Verified'}
             </button>
             {privacyOpen && (
-              <div className="absolute right-0 top-full mt-2 w-[360px] rounded-lg border border-[#E2E8F0] bg-white shadow-lg z-40 p-4" data-testid="privacy-popover">
+              <div className="absolute right-0 top-full mt-2 w-[360px] max-w-[calc(100vw-16px)] rounded-lg border border-[#E2E8F0] bg-white shadow-lg z-40 p-4" data-testid="privacy-popover">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-bold text-[#0F172A]">{hosted ? 'What leaves your workspace' : 'What leaves your machine'}</span>
                   <button onClick={() => setPrivacyOpen(false)} className="text-[#64748B] hover:text-[#0F172A]"><X size={13} /></button>
@@ -307,7 +307,7 @@ export function OverviewCommandCenter({
         </div>
 
         {/* 2. 4-card executive KPI strip */}
-        <div className="grid grid-cols-4 gap-3.5" data-testid="kpi-strip">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5" data-testid="kpi-strip">
           {[
             { icon: Target, label: 'Targeted Pipeline', value: highFitCount, sub: `high-fit roles ≥ 75% ready for review`, tone: 'text-[#0052CC] bg-[#0052CC]/8' },
             { icon: Send, label: 'Applications Sent', value: applications.length, sub: 'real submissions — practice runs excluded', tone: 'text-emerald-700 bg-emerald-500/10' },
@@ -391,7 +391,7 @@ export function OverviewCommandCenter({
       {/* Follow-up note modal */}
       {draftingNudge && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0F172A]/30" onClick={() => setDraftingNudge(null)}>
-          <div className="w-[520px] max-w-[92vw] rounded-xl border border-[#E2E8F0] bg-white shadow-xl p-5" onClick={(e) => e.stopPropagation()} data-testid="followup-modal">
+          <div className="w-[520px] max-w-[calc(100vw-16px)] rounded-xl border border-[#E2E8F0] bg-white shadow-xl p-5" onClick={(e) => e.stopPropagation()} data-testid="followup-modal">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-sm font-bold text-[#0F172A]">Follow-up note — {draftingNudge.company}</h3>
               <button onClick={() => setDraftingNudge(null)} className="text-[#64748B] hover:text-[#0F172A]"><X size={15} /></button>

@@ -381,7 +381,7 @@ export function ResultsStage({
   };
 
   return (
-    <div className={inspectorJob ? 'flex gap-4 items-start' : 'space-y-4'} data-testid="jobs-master-detail">
+    <div className={inspectorJob ? 'flex flex-col md:flex-row gap-4 items-start' : 'space-y-4'} data-testid="jobs-master-detail">
       <div className={inspectorJob ? 'flex-1 min-w-0 space-y-4' : 'contents'}>
       {/* Market intelligence strip */}
       <div className="surface-card p-4">
@@ -760,7 +760,7 @@ export function ResultsStage({
 
       {/* Executive dossier — persistent right pane (master-detail) */}
       {inspectorJob && (
-        <div className="w-[420px] shrink-0 sticky top-4 max-h-[calc(100vh-120px)] overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white shadow-sm" data-testid="job-dossier-pane">
+        <div className="w-full md:w-[420px] shrink-0 md:sticky top-4 max-h-[calc(100vh-120px)] overflow-y-auto rounded-xl border border-[#E2E8F0] bg-white shadow-sm" data-testid="job-dossier-pane">
       <JobInspectorDrawer
         job={inspectorJob}
         profile={profile}

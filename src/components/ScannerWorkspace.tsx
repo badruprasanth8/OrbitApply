@@ -1036,13 +1036,29 @@ export function ScannerWorkspace({
               <div className="surface-card p-5">
                 <h3 className="text-sm font-bold text-[#0F172A] mb-1">Fine-tune design</h3>
                 <p className="text-xs text-[#64748B] mb-3">Fonts, colors and spacing of the selected template — every change renders in the live preview instantly.</p>
-                <div className="flex gap-6 items-start">
-                  <div className="flex-1 min-w-0">
+                <div className="flex flex-col md:flex-row gap-6 items-start">
+                  <div className="flex-1 min-w-0 w-full">
                     <CustomizeStudio
                       design={clampDesignConfig(profile.design ?? DEFAULT_RESUME_DESIGN)}
                       onChange={(d) => onProfileChange({ ...profile, design: d })}
                     />
                   </div>
+                  {/* mobile-first: the live preview is hidden on desktop widths below lg,
+                      but phone users editing design need it most — native details/summary
+                      keeps it one tap away without state plumbing */}
+                  <details className="lg:hidden w-full mt-4" data-testid="template-preview-mobile">
+                    <summary className="cursor-pointer select-none rounded-lg border border-[#E2E8F0] bg-white px-4 py-3 text-sm font-semibold text-[#0F172A] flex items-center justify-between min-h-[44px]">
+                      Show live preview
+                    </summary>
+                    <div className="mt-3 flex justify-center">
+                      <LiveA4ResumePreview
+                        profile={profile}
+                        design={clampDesignConfig(profile.design ?? DEFAULT_RESUME_DESIGN)}
+                        onDesignChange={(d) => onProfileChange({ ...profile, design: d })}
+                        notify={notify}
+                      />
+                    </div>
+                  </details>
                   <div className="w-[400px] shrink-0 sticky top-2 hidden lg:block" data-testid="templates-live-preview">
                     <LiveA4ResumePreview
                       profile={profile}

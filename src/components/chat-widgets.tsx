@@ -195,7 +195,7 @@ export function ManageSkillsDrawer({
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 380, opacity: 0 }}
             transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-            className="fixed right-0 top-0 bottom-0 w-[380px] z-50 bg-white border-l border-[#E2E8F0] shadow-2xl flex flex-col"
+            className="fixed right-0 top-0 bottom-0 w-[380px] max-w-full z-50 bg-white border-l border-[#E2E8F0] shadow-2xl flex flex-col"
             data-testid="manage-skills-drawer"
           >
             <div className="flex items-center gap-2 px-4 py-3 border-b border-[#E2E8F0] shrink-0">

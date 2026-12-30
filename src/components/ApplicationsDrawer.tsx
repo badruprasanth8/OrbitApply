@@ -96,7 +96,7 @@ export function ApplicationsDrawer({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 px-5 py-3 border-b border-[#E2E8F0]">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 px-5 py-3 border-b border-[#E2E8F0]">
               {[
                 { label: 'TOTAL APPLIED', value: valid.length, color: 'text-[#0F172A]' },
                 { label: 'AUTO-APPLIED', value: autoCount, color: 'text-[#0052CC]' },

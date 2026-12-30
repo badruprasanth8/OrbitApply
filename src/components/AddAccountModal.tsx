@@ -76,7 +76,7 @@ export function AddAccountModal({
         initial={{ scale: 0.96, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-        className="w-[520px] max-h-[90vh] overflow-y-auto rounded-lg surface-elevated p-6"
+        className="w-[520px] max-w-[calc(100vw-24px)] max-h-[90vh] overflow-y-auto rounded-lg surface-elevated p-4 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-5">
@@ -86,7 +86,7 @@ export function AddAccountModal({
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 mb-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-5">
           {(Object.keys(PROVIDER_PRESETS) as AccountProvider[]).map((p) => {
             const active = provider === p;
             return (
