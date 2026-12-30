@@ -92,6 +92,20 @@ app.post('/api/jobs/scan', async (req, res) => {
     };
   });
   const ranked = rankJobsForUser(normalizedJobs, body).slice(0, 60);
+  // watched-posting presence is answered against the FULL normalized
+  // inventory, never the ranked cut: a posting ranked out of the top 60 is
+  // still open, and absence evidence built on truncation would be a lie
+  // (#262 review). the client watches what it applied to.
+  const watchedIds = Array.isArray(body.watchedIds) ? body.watchedIds.filter((x) => typeof x === 'string').slice(0, 200) : [];
+  const inventoryIds = new Set(normalizedJobs.map((j) => String(j.id ?? '')));
+  const watchedPresent = watchedIds.filter((id) => inventoryIds.has(id));
+  // absence is verified truth too: the full inventory was checked. ids the
+  // cap dropped appear in neither list — honestly untracked, never presumed.
+  const watchedAbsent = watchedIds.filter((id) => !inventoryIds.has(id));
+  // coverage evidence: a source that returned inventory responded — absence
+  // in it is meaningful. a board that returned nothing proves nothing either
+  // way, so its sources must not appear here.
+  const scannedSources = [...new Set(normalizedJobs.map((j) => String(j.source ?? '')).filter(Boolean))];
   // activity depth: scan completion is a high-signal event the notification
   // bell should show — the feed was extension-only, so server-side scans
   // were invisible (testing-agent finding, dec-30). throttled so a user
@@ -106,6 +120,9 @@ app.post('/api/jobs/scan', async (req, res) => {
   res.json({
     ok: true,
     jobs: ranked,
+    watchedPresent,
+    watchedAbsent,
+    scannedSources,
     // everything gathered before ranking + the display cut — reporting
     // ranked.length here capped 'scanned' at 60 and made the funnel read
     // '60 scanned · 60 matched', a meaningless artifact.
