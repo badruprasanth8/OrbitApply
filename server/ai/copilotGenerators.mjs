@@ -227,7 +227,95 @@ export function generateInterviewPrep(profile, jdText) {
 }
 
 /** Offer/CTC analysis — honest comparison against the user's own expectations. */
-export function analyzeOfferCtc(profile, message) {
+// market salary signals arrive from the client — unchecked input must never
+// become negotiation gospel. validate structure, ordering sanity, and currency
+// shape; anything malformed degrades to no-signal rather than bad benchmarks.
+export function sanitizeMarketSalary(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const count = Number(raw.count);
+  const median = Number(raw.median);
+  const low = Number(raw.low);
+  const high = Number(raw.high);
+  const currency = typeof raw.currency === 'string' ? raw.currency.trim().toUpperCase() : '';
+  if (!Number.isFinite(count) || count < 1) return null;
+  if (![median, low, high].every((n) => Number.isFinite(n) && n >= 0)) return null;
+  if (!(low <= median && median <= high)) return null;
+  if (currency && !/^[A-Z]{3}$/.test(currency)) return null;
+  return { count, median, low, high, currency };
+}
+
+// parse offer amounts with unit awareness: '18 LPA'/'18 lakh' -> 1800000 INR,
+// '$120k'/'120k USD' -> 120000 USD. returns the best single figure or null.
+function parseOfferAmount(message) {
+  const text = String(message ?? '');
+  const candidates = [];
+  const scan = (rx, currency, multiplier) => {
+    for (const m of text.matchAll(rx)) {
+      const n = Number(String(m[1]).replace(/,/g, ''));
+      if (Number.isFinite(n) && n > 0) candidates.push({ amount: n * multiplier, currency, at: m.index + String(m[0]).length, from: m.index });
+    }
+  };
+  scan(/(\d[\d,.]*)\s*(?:lpa|lakh(?:s)?\s*(?:per\s*annum)?)/gi, 'INR', 100000);
+  scan(/(?:inr|rs\.?|₹)\s*(\d[\d,.]*)(?!\s*(?:lpa|lakh))/gi, 'INR', 1);
+  scan(/\$\s*(\d[\d,.]*)\s*k\b/gi, 'USD', 1000);
+  scan(/(\d[\d,.]*)\s*k\s*(?:usd|dollars?)/gi, 'USD', 1000);
+  scan(/(?:usd)\s*(\d[\d,.]{4,})/gi, 'USD', 1);
+  scan(/(\d[\d,.]*)\s*(?:eur|euros?)\b/gi, 'EUR', 1);
+  scan(/€\s*(\d[\d,.]*)\s*k\b/gi, 'EUR', 1000);
+  scan(/(\d[\d,.]*)\s*(?:gbp|pounds?)\b/gi, 'GBP', 1);
+  // pay-period normalization (#239 review): '€5k per month' is €60k annual —
+  // comparing the raw figure against annual postings is off by 12x. annualize
+  // monthly/weekly figures; annual/per-annum and unmarked figures pass through
+  // (unmarked large figures in offer context are conventionally annual).
+  // period words only count in the rate's own clause — the 40 chars after the
+  // amount. 'paid biweekly' later in the sentence is payday prose, not the
+  // rate's period: '60k per annum, paid biweekly' is already annual.
+  const annualize = (amount, rawWindow) => {
+    // payday prose is not the rate's period: 'paid monthly', 'pay every
+    // friday', 'disbursed weekly' describe the schedule. strip those
+    // constructions before testing — position alone cannot separate
+    // '€8k/month' (rate) from 'paid monthly' (payday).
+    const windowText = rawWindow.replace(/(?:paid|payday|disburs\w*|deposited|every)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week|friday|monday)\b/gi, ' ').replace(/(?:we|they|you)\s+(?:pay|pay you|'ll be paid|are paid)\s+(?:bi-?\s*)?(?:monthly|weekly|fortnightly|month|week)\b(?!\s+(?:salary|salaries|compensation|wages|pay))/gi, ' ');
+    // an explicit annual marker in the rate's clause ends the question — the
+    // figure is already yearly no matter what payday prose follows
+    if (/per\s*annum|annually|per\s*year|\/\s*(?:yr|year)\b|p\.a\.|(?<!for\s)a\s*year\b(?!-)/i.test(windowText)) return amount;
+    if (/per\s*month|monthly|\/\s*(?:mo|month)\b/i.test(windowText)) return amount * 12;
+    // biweekly must test BEFORE weekly — 'weekly' is a substring of it
+    if (/bi-?\s*weekly|every\s*(?:two|2)\s*weeks|fortnightly/i.test(windowText)) return amount * 26;
+    if (/per\s*week|weekly|\/\s*wk\b/i.test(windowText)) return amount * 52;
+    if (/per\s*hour|hourly|\/\s*hr\b/i.test(windowText)) {
+      // 2080 assumes full-time; a stated workweek is the honest multiplier
+      const hrs = windowText.match(/(\d{1,2})(?:\.5)?\s*(?:-\s*hour\s*workweek|hours?\s*(?:a|per)\s*week)/i)
+        ?? text.match(/(\d{1,2})(?:\.5)?\s*(?:-\s*hour\s*workweek|hours?\s*(?:a|per)\s*week)/i);
+      return amount * (hrs ? Number(hrs[1]) * 52 : 2080);
+    }
+    return amount;
+  };
+  for (const c of candidates) {
+    // clause scoping: '€2k per year bonus + €8k/month base' — the bonus's
+    // yearly period must never reach the base. comp items separate on
+    // + , ; . newlines; the amount's own clause is the honest window.
+    const clauseStart = Math.max(
+      text.lastIndexOf('+', c.from), text.lastIndexOf(',', c.from),
+      text.lastIndexOf(';', c.from), text.lastIndexOf('.', c.from), -1,
+    ) + 1;
+    const afterEnd = text.slice(c.at);
+    const clauseEnds = ['+', ';', '.', '\n'].map((ch) => afterEnd.indexOf(ch)).filter((i) => i >= 0);
+    const clauseEnd = clauseEnds.length > 0 ? c.at + Math.min(...clauseEnds) : text.length;
+    // a comma inside the clause is soft (thousands separators already
+    // consumed); still bound the window generously within the hard clause
+    const windowText = text.slice(Math.max(clauseStart, c.from - 30), Math.min(clauseEnd, c.at + 40));
+    c.amount = annualize(c.amount, windowText);
+  }
+  const seen = new Set();
+  const unique = candidates.filter((c) => { const k = `${c.currency}:${c.amount}`; if (seen.has(k)) return false; seen.add(k); return true; });
+  if (unique.length === 0) return null;
+  // the largest figure is almost always the headline CTC, not a component
+  unique.sort((a, b) => b.amount - a.amount);
+  return unique[0];
+}
+
+export function analyzeOfferCtc(profile, message, marketSalary = null) {
   const numbers = String(message ?? '').match(/\d[\d,.]*\s*(lpa|lakh|k|per annum|pa)?/gi) ?? [];
   const lines = [];
   const expected = Number(profile?.minSalary ?? 0);
@@ -236,6 +324,28 @@ export function analyzeOfferCtc(profile, message) {
     lines.push('Paste the offer details (CTC, fixed/variable split, benefits) into the chat and I will compare them against your expectations.');
   } else {
     lines.push(`Numbers spotted in your message: ${numbers.slice(0, 6).join(', ')}.`);
+  }
+  // the market signal is the honest anchor (#238): the user's own scan
+  // inventory, currency-grouped, labeled as what it is — a self-selected
+  // sample. negotiation without a market reference is guessing; inventing
+  // one would be fabrication.
+  const ms = sanitizeMarketSalary(marketSalary);
+  const offer = parseOfferAmount(message);
+  if (ms && ms.count >= 3 && ms.median > 0) {
+    lines.push(`Market signal from YOUR scan inventory (n=${ms.count} salary-carrying postings — a self-selected sample, not a survey): median ${fmtSalary(ms.median, ms.currency)}, middle half ${fmtSalary(ms.low, ms.currency)}–${fmtSalary(ms.high, ms.currency)}.`);
+    if (offer && offer.currency && ms.currency && offer.currency !== ms.currency) {
+      // never benchmark across currencies — exchange-rate guesses are not evidence
+      lines.push(`Your offer is in ${offer.currency} but your scan market is ${ms.currency} — I will not compare across currencies. Benchmark the ${offer.currency} figure against ${offer.currency}-market data.`);
+    } else if (offer) {
+      lines.push(`Reading your offer as ${fmtSalary(offer.amount, offer.currency || ms.currency)}/year${offer.currency ? ` ${offer.currency}` : ''} — if I misread the pay period, correct me and the benchmark shifts accordingly.`);
+      if (offer.amount < ms.low) {
+        lines.push(`${fmtSalary(offer.amount, offer.currency || ms.currency)} sits BELOW your market's lower quartile (${fmtSalary(ms.low, ms.currency)}) — objectively weak for your market. A counter anchored at the median (${fmtSalary(ms.median, ms.currency)}) is evidence-backed, not greedy.`);
+      } else if (offer.amount <= ms.high) {
+        lines.push(`${fmtSalary(offer.amount, offer.currency || ms.currency)} sits inside your market's middle half (${fmtSalary(ms.low, ms.currency)}–${fmtSalary(ms.high, ms.currency)})${offer.amount < ms.median ? `, below the median ${fmtSalary(ms.median, ms.currency)}` : ''} — fair ground. Negotiate toward the median with your verified impact bullets, and never invent competing offers you do not hold.`);
+      } else {
+        lines.push(`${fmtSalary(offer.amount, offer.currency || ms.currency)} sits ABOVE your market's upper quartile (${fmtSalary(ms.high, ms.currency)}) — strong for your market. Push further only with real leverage, and never invent competing offers you do not hold.`);
+      }
+    }
   }
   if (expected > 0) {
     lines.push(`Your stated minimum expectation is ${expected} — compare any fixed component against that floor, and weigh variable pay at a discount (typically 70–80% realization).`);
@@ -301,7 +411,7 @@ export function runGenerationTool(tool, profile, message, marketSalary = null) {
     case 'generate_cover_note': return generateCoverNote(profile, jdText);
     case 'draft_recruiter_outreach': return generateRecruiterOutreach(profile, jdText);
     case 'generate_interview_prep': return generateInterviewPrep(profile, jdText);
-    case 'analyze_offer_ctc': return analyzeOfferCtc(profile, message);
+    case 'analyze_offer_ctc': return analyzeOfferCtc(profile, message, marketSalary);
     case 'draft_screening_reply': return draftScreeningReply(profile, message, marketSalary);
     case 'draft_followup_note': return generateFollowupNote(profile);
     case 'draft_application_followup': return generateApplicationFollowup(profile);

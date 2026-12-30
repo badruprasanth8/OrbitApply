@@ -394,7 +394,7 @@ export const handlers = {
   },
 
   async 'offer-analysis'({ capability, ctx }) {
-    const baseGuidance = analyzeOfferCtc(ctx.profile, ctx.message);
+    const baseGuidance = analyzeOfferCtc(ctx.profile, ctx.message, ctx.marketSalary ?? null);
     const parsed = parseOfferComponents(ctx.message);
     const expectedMin = Number(ctx.profile?.minSalary ?? 0);
 
