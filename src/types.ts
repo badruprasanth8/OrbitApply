@@ -214,6 +214,8 @@ export interface JobListing {
   dataOrigin: 'live-api' | 'market-index';
   url: string;
   postedAt: string;
+  /** adapter provenance — 'adapter' means the date is real; absent/unknown means inferred */
+  postedAtSource?: string;
   description: string;
   requiredSkills: string[];
   matchScore: number;
