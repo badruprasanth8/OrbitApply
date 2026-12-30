@@ -77,6 +77,30 @@ export function loadStageOverrides(): Record<string, PipelineStage> {
  * not erase each other's outcomes. Returns false when storage rejects the
  * write — swallowing that failure reports success for data that evaporates.
  */
+const SCORES_KEY = 'orbit-pipeline-scores';
+
+/** the fit score AT THE TIME the outcome was recorded — inventory lookups
+ * mutate history (a rescan reprices the posting), so evidence must persist
+ * its own truth. written when a stage is set; never overwritten blindly. */
+export function loadScoreSnapshots(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(SCORES_KEY);
+    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function persistScoreSnapshot(key: string, matchScore: number): void {
+  if (!(matchScore > 0)) return;
+  try {
+    const map = loadScoreSnapshots();
+    if (map[key] !== undefined) return; // first-recorded truth stands — later rescans must not rewrite history
+    map[key] = matchScore;
+    localStorage.setItem(SCORES_KEY, JSON.stringify(map));
+  } catch { /* quota — a missing snapshot degrades evidence, never corrupts it */ }
+}
+
 export function persistStageOverrides(map: Record<string, PipelineStage>): boolean {
   try {
     const merged = { ...loadStageOverrides(), ...map };

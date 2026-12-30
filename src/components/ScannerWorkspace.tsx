@@ -29,7 +29,7 @@ import { HumanInputBanner } from './HumanInputBanner';
 import { AppliedTracker } from './market/AppliedTracker';
 import type { MarketSubTab } from './market/marketTypes';
 import { detectReposts, isReposted, isNewestVersion } from '../lib/repost';
-import { loadStageOverrides } from './market/marketTypes';
+import { loadStageOverrides, loadScoreSnapshots } from './market/marketTypes';
 import { gateEvidence } from '../lib/responseRate';
 import { recordScanResults } from '../lib/delisting';
 import { RESUME_TEMPLATES, DEFAULT_RESUME_DESIGN, clampDesignConfig, estimateA4PageFillPct } from '../lib/resumeDesign';
@@ -565,9 +565,15 @@ export function ScannerWorkspace({
       // application record — outcomes live under job-<id> keys). both feed
       // the evidence; job-card fit comes from the scan inventory that
       // carries the posting.
+      // the score at recording time is the durable truth — inventory lookups
+      // mutate history (a rescan reprices or drops the posting). snapshots
+      // first; current inventory only backfills pre-snapshot-era outcomes.
+      const scoreSnapshots = loadScoreSnapshots();
       const jobCardEvidence = Object.entries(overrides)
         .filter(([k]) => k.startsWith('job-'))
         .map(([k, stage]) => {
+          const snap = scoreSnapshots[k];
+          if (snap !== undefined) return { stage: String(stage), matchScore: snap };
           const jobId = k.slice(4);
           const j = (jobs ?? []).find((x) => x.id === jobId);
           return j ? { stage: String(stage), matchScore: j.matchScore ?? 0 } : null;
