@@ -535,7 +535,10 @@ export const handlers = {
       // response channel. without this the interview dies in the generic
       // event-negation strip below.
       .replace(/(?:haven'?t|didn'?t|have not|did not|never)\s+heard\s+(?:back|anything|a word|from \w+)?\s*(?:after|since)\b/g, ' after ')
-      .replace(/(?:haven'?t|have not|had no|no|not yet|never|without)(?:\s+\w+){0,2}\s+(?:interview\w*|phone screen\w*|screening call)/g, ' ');
+      .replace(/(?:haven'?t|have not|had no|no|not yet|never|without)(?:\s+\w+){0,2}\s+(?:interview\w*|phone screen\w*|screening call)/g, ' ')
+      // process-vocabulary is not event-evidence: invitations, invites and
+      // scheduling reference the process — no conversation has happened.
+      .replace(/interview\w*\s+(?:invitation\w*|invite\w*|scheduling|date\w*)/gi, ' ');
     // 'thanks' as a closing is not interview evidence — only a reference to
     // the conversation itself is. bare thank-yous appear in every polite
     // message, including application follow-ups.
@@ -552,7 +555,18 @@ export const handlers = {
     // proximity cannot cross clause boundaries: 'i interviewed yesterday —
     // next week they'll decide' dates the DECISION, not the interview. the
     // veto only fires when the marker shares a clause with the event.
-    const futureVetoInClause = (text) => text.split(/[.!?;]\s+|\s+-\s+/).some((clause) => futureVetoPattern.test(clause));
+    const futureVetoInClause = (text) => {
+      const raw = text.split(/[.!?;]\s+|\s+-\s+/);
+      const clauses = [];
+      for (const clause of raw) {
+        // a fragment of pure date-preposition ('for tomorrow', 'on friday')
+        // is not its own clause — it attaches backward to the event it dates.
+        if (clauses.length && /^\s*(?:for|on|at|in)\s+(?:tomorrow|next\s+\w+|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d)/.test(clause) && !/\b(?:i|they|we|she|he|the recruiter|the manager)\b/.test(clause)) {
+          clauses[clauses.length - 1] += ' ' + clause;
+        } else clauses.push(clause);
+      }
+      return clauses.some((clause) => futureVetoPattern.test(clause));
+    };
     // cancellation is anti-evidence: 'interviewing was postponed' means the
     // conversation never happened — 'after' + vocab is not enough when the
     // event was cancelled, rescheduled or never held.
