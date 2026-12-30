@@ -164,7 +164,7 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // contract, not stricter than it. conservative: any shared content token
     // passes; stopwords (experience/years/skills…) don't count as topic.
     const TOPIC_STOP = new Set(['years', 'year', 'experience', 'experienced', 'strong', 'skill', 'skills', 'knowledge', 'plus', 'familiarity', 'familiar', 'understanding', 'ability', 'work', 'working', 'team', 'teams', 'production', 'senior', 'junior', 'good', 'great', 'solid', 'proven', 'deep', 'expertise', 'expert', 'proficiency', 'proficient', 'least', 'minimum', 'required', 'requirements', 'nice', 'have', 'must', 'with', 'and', 'the', 'for', 'you', 'our', 'are']);
-    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 2 && !TOPIC_STOP.has(t));
+    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t));
     const reqTopics = topicTokens(r.requirement ?? '');
     const evTokens = new Set(topicTokens(evidence));
     const topical = reqTopics.length === 0 || reqTopics.some((t) => evTokens.has(t) || (t.length > 4 && [...evTokens].some((e) => e.startsWith(t) || t.startsWith(e))));
@@ -173,7 +173,7 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     const topicalGrounded = grounded && topical;
     let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
     let finalEvidence = topicalGrounded ? evidence : '';
-    if (grounded) {
+    if (topicalGrounded) {
       // the model is instructed to anchor short; expand the anchor to its
       // full source line for display. ONLY when exactly one line contains it:
       // an anchor repeated across lines cannot be honestly attributed to one

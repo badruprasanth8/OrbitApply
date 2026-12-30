@@ -82,4 +82,24 @@ describe('judgeRequirementBatch alignment (#269)', () => {
     const out = await judgeRequirementBatch(job, mkProfile(), huge);
     expect(out.ok).toBe(true); // did not crash or pass unbounded text — the cap is inside
   });
+
+  it('two-letter tech tokens count as topics — Go is not dropped', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Go programming experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), [{ requirement: 'Go programming experience', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).toBe('met');
+  });
+
+  it('a voided atopic citation never re-expands into display', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Strong PostgreSQL skills', verdict: 'met', evidence: 'clusters in production', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), [{ requirement: 'Strong PostgreSQL skills', importance: 'must-have' }]);
+    const row = out.requirements[0];
+    // skills-rescue recovers the verdict — but the display evidence must be
+    // the skills-list line, NEVER the voided citation or its expansion
+    expect(row.evidence).not.toContain('Kubernetes');
+    expect(row.evidence).not.toContain('clusters');
+  });
 });
