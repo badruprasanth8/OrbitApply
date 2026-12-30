@@ -545,10 +545,15 @@ export function ScannerWorkspace({
         notify('The browser blocked the posting tab — allow popups for this site, or open the link from the job details');
         return;
       }
-      updateJob({ ...job, status: 'applying' });
+      if (!prior) updateJob({ ...job, status: 'applying' });
       if (prior) {
-        log(`  → APPLY REOPENED — ${job.company} · ${job.title} (existing tracker entry reused — one posting, one record)`, 'info');
-        notify(`Reopened ${job.company} — your existing tracker entry was reused`);
+        // proceeding past the duplicate warning IS a new attempt: the entry
+        // returns to in-progress and the user flips it submitted when done —
+        // the date then reflects the latest attempt, and auto-apply still
+        // never retouches it because the tracker is the source of truth.
+        onApplicationSubmitted({ ...prior, status: 'opened' });
+        log(`  → APPLY REOPENED — ${job.company} · ${job.title} (tracker entry reset to in-progress — flip it submitted when done)`, 'info');
+        notify(`Reopened ${job.company} — entry reset to in-progress; flip it to submitted in the tracker when you finish`);
         return;
       }
       onApplicationSubmitted({
@@ -795,8 +800,12 @@ export function ScannerWorkspace({
       notify('No account configured — add an account first');
       return;
     }
+    const trackedIds = new Set(applications.filter((a) => a.status !== 'failed').map((a) => a.jobId));
     const queue = jobs
       .filter((j) => j.status !== 'applied' && j.status !== 'skipped')
+      // the tracker is the source of truth: a reopened or re-flipped job can
+      // carry a non-terminal status while already having an application
+      .filter((j) => !trackedIds.has(j.id))
       .filter((j) => j.matchScore >= autoApplyConfig.minMatchScore)
       .filter((j) => !autoApplyConfig.remoteOnly || j.remote)
       .slice(0, autoApplyConfig.maxApplications);
@@ -844,7 +853,7 @@ export function ScannerWorkspace({
     onStageChange('results');
     log(wasStopped ? 'ENGINE STOPPED BY USER' : 'ENGINE COMPLETE — all lanes drained', wasStopped ? 'info' : 'success');
     notify(wasStopped ? 'Auto-apply stopped' : 'Auto-apply run complete');
-  }, [accounts, autoApplyConfig, jobs, systemResources, runWorkerLane, onStageChange, log, notify]);
+  }, [accounts, applications, autoApplyConfig, jobs, systemResources, runWorkerLane, onStageChange, log, notify]);
 
   const pauseRun = useCallback(() => {
     controlRef.current.paused = true;
