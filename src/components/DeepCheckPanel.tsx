@@ -128,9 +128,15 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
                     {r.requirement}
                     {r.importance === 'must-have' && <span className="ml-1.5 text-[9px] font-mono text-rose-500 align-middle">MUST</span>}
                   </div>
-                  {r.evidence && (
+                  {r.evidence && (r.evidence.startsWith('Listed in skills:') ? (
+                    // skills-rescue evidence is derived, not a resume quote —
+                    // rendering it in quote styling would imply verbatim text
+                    // the resume doesn't contain. the honesty layer extends to
+                    // how evidence is presented, not just how it's verified.
+                    <div className="text-[11px] text-[#475569] mt-0.5 pl-2 border-l-2 border-amber-400/40">{r.evidence}</div>
+                  ) : (
                     <div className="text-[11px] text-[#475569] mt-0.5 border-l-2 border-[#0052CC]/30 pl-2 italic">“{r.evidence}”</div>
-                  )}
+                  ))}
                   {r.note && <div className="text-[10px] text-[#94A3B8] mt-0.5">{r.note}</div>}
                 </div>
               </div>
