@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 // unicode-aware (letters+numbers+combining marks): hindi/cjk/accented resumes must
 // ground too — ascii-only stripping erased non-latin quotes entirely, silently
 // voiding every verdict for multilingual users.
-const normalize = (s) => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+const normalize = (s) => String(s ?? '').normalize('NFC').toLowerCase()  // NFC first: accent encodings (é vs e+´) must compare equal.replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ').replace(/\s+/g, ' ').trim();
 
 function resumeCorpus(profile) {
   const parts = [
@@ -163,7 +163,10 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
       const reqNorm = normalize(r.requirement ?? '');
       const hit = skillsList.find((skill) => {
         const sk = normalize(skill);
-        return sk.length > 2 && reqNorm.includes(sk);
+        // boundary-aware: substring matching finds テスト inside コンテスト
+        // (cjk has no spaces, so false negatives are possible — but a rescue
+        // that doesn't fire is safe; a rescue that fires wrongly is not).
+        return sk.length > 2 && corpusHasVerbatim(reqNorm, sk);
       });
       if (hit) {
         verdict = 'partly-met';
