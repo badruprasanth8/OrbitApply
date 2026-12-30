@@ -25,9 +25,23 @@ function keywordHits(message, keyword) {
   return String(message ?? '').toLowerCase().match(new RegExp(bounded, 'gi'))?.length ?? 0;
 }
 
+// lanes whose allowedActions never mutate the resume are read-only analysis
+// lanes. routing an EDIT-intent message to one guarantees failure: the model
+// is asked to change the summary but the lane carries no edit tools. topic
+// keywords inside the edit request ('add my notice period to my summary')
+// must not override the intent — intent is the stronger signal.
+const EDIT_INTENT = /\b(?:add|update|change|rewrite|edit|remove|fix|reword|shorten|lengthen|tweak)\b[\s\S]{0,60}\b(?:resume|summary|experience|skills?|section|bullet|objective|headline|layout|theme|template)\b|\b(?:resume|summary|experience|skills?|section|bullet|objective|headline)\b[\s\S]{0,40}\b(?:add|update|change|rewrite|edit|remove|fix)\b/i;
+const MUTATION_ACTION = /^(?:set|update|toggle|autofit|apply|insert|remove|tailor|write|rewrite)_/;
+
+function laneCanMutate(agent) {
+  return (agent.allowedActions ?? []).some((a) => MUTATION_ACTION.test(String(a)));
+}
+
 export function routeSubagent(message) {
+  const editIntent = EDIT_INTENT.test(String(message ?? ''));
   const scores = [];
   for (const agent of listSubagents().filter((a) => a.enabled)) {
+    if (editIntent && !laneCanMutate(agent)) continue;
     const hits = (agent.routeKeywords ?? []).reduce((total, keyword) => total + keywordHits(message, keyword), 0);
     if (hits > 0) scores.push({ slug: agent.slug, hits, priority: agent.routePriority ?? 0 });
   }
