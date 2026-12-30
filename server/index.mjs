@@ -26,15 +26,8 @@ import {
 import { getFormAiStatus, warmupHfModel, analyzeAndMapForm, extractFormFieldsFromHtml } from './ai/formIntelligence.mjs';
 import { analyzeJdAgainstProfile, curateResumeFromGraph, detectPortalType } from './ai/jdCurator.mjs';
 import { createTempEmail, listTempEmailMessages, listTempInboxes } from './email/tempEmail.mjs';
-import {
-  getPortalCatalog,
-  renderPortalHtml,
-  portalExists,
-  sendPortalOtp,
-  submitPortal,
-  runE2eSuite,
-} from './test-ats/portals.mjs';
-import { getStagehandEngineStatus, setStagehandState, incrementRuns, incrementOtpVerified } from './automation/engineStatus.mjs';
+import { runE2eSuite } from './test-ats/portals.mjs';
+import { getStagehandEngineStatus, setStagehandState, incrementRuns } from './automation/engineStatus.mjs';
 import { mountExtensionBridge, ALLOWED_ORIGIN } from './extension/bridge.mjs';
 import { mountEventStream, emitEvent } from './services/eventBus.mjs';
 import {
@@ -69,6 +62,11 @@ import { registerTempEmailRoutes } from './routes/tempEmail.mjs';
 import { registerExportRoutes } from './routes/export.mjs';
 import { persistApplication, registerApplicationRoutes } from './routes/applications.mjs';
 import { registerQaMemoryRoutes } from './routes/qaMemory.mjs';
+import { registerAnalysisRoutes } from './routes/analysis.mjs';
+import { registerCompanyRoutes } from './routes/companies.mjs';
+import { registerActivityRoutes } from './routes/activity.mjs';
+import { registerTestAtsRoutes } from './routes/testAts.mjs';
+import { registerRegistryRoutes } from './routes/registry.mjs';
 import { registerSkillsRoutes } from './routes/skills.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -513,94 +511,14 @@ export function createApp() {
   });
 
   // ---- Session-scoped MCP tool registry: standard JSON-RPC endpoint ----
-  app.post('/api/mcp', async (req, res) => {
-    try {
-      const { executeTool, TOOL_DEFS, RevisionConflictError, UnknownToolError, ValidationError } = await import('./mcp/resumeTools.mjs');
-      const rpc = req.body ?? {};
-      const reply = (result) => res.json({ jsonrpc: '2.0', id: rpc.id ?? null, result });
-      const fail = (code, message, data) => res.json({ jsonrpc: '2.0', id: rpc.id ?? null, error: { code, message, data } });
-      if (rpc.method === 'initialize') {
-        return reply({
-          protocolVersion: '2024-11-05',
-          serverInfo: { name: 'resume-scan-resume-tools', version: '1.0.0' },
-          capabilities: { tools: {} },
-        });
-      }
-      if (rpc.method === 'tools/list') {
-        return reply({
-          tools: TOOL_DEFS.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
-        });
-      }
-      if (rpc.method === 'tools/call') {
-        const p = rpc.params ?? {};
-        const session = p.session ?? {};
-        try {
-          const result = executeTool({
-            sessionId: String(session.sessionId ?? p.sessionId ?? ''),
-            profileId: String(session.profileId ?? p.profileId ?? ''),
-            expectedRevision: typeof (session.expectedRevision ?? p.expectedRevision) === 'number' ? (session.expectedRevision ?? p.expectedRevision) : undefined,
-            tool: String(p.name ?? ''),
-            args: (p.arguments ?? {}) ,
-          });
-          return reply({ content: [{ type: 'text', text: result.summary }], data: result });
-        } catch (err) {
-          if (err instanceof RevisionConflictError) return fail(-32001, err.message, { expected: err.expected, actual: err.actual });
-          if (err instanceof UnknownToolError) return fail(-32602, err.message);
-          if (err instanceof ValidationError) return fail(-32602, err.message);
-          throw err;
-        }
-      }
-      return fail(-32601, `method not found: ${rpc.method}`);
-    } catch (err) {
-      res.status(500).json({ jsonrpc: '2.0', id: req.body?.id ?? null, error: { code: -32603, message: String(err?.message ?? err) } });
-    }
-  });
 
   // ---- AI Editor resume copilot: model-agnostic tool-calling with deterministic offline router ----
   
   // ---- Document export — .hbs-compiled PDF (selectable text) + editable .docx ----
   // ---- declarative registries: subagents + role packs (hot-reloaded) ----
-  app.get('/api/subagents', async (req, res) => {
-    try {
-      const { listSubagents } = await import('./mcp/declarativeRegistry.mjs');
-      res.json({ ok: true, subagents: listSubagents() });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
-    }
-  });
 
-  app.post('/api/subagents', async (req, res) => {
-    try {
-      const { writeSubagent } = await import('./mcp/declarativeRegistry.mjs');
-      const { slug, name, title, description, allowedActions, enabled, guardrails } = req.body ?? {};
-      if (!slug || !name) return res.status(400).json({ ok: false, error: 'slug and name required' });
-      const written = writeSubagent(slug, { name, title, description, allowedActions, enabled, guardrails });
-      res.json({ ok: true, slug: written });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
-    }
-  });
 
-  app.get('/api/roles', async (req, res) => {
-    try {
-      const { listRoles, matchRolePack } = await import('./mcp/declarativeRegistry.mjs');
-      const roles = listRoles();
-      const match = req.query.profile === 'active' ? matchRolePack(req.body?.profile ?? {}) : null;
-      res.json({ ok: true, roles, match });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
-    }
-  });
 
-  app.post('/api/roles/match', async (req, res) => {
-    try {
-      const { matchRolePack } = await import('./mcp/declarativeRegistry.mjs');
-      const match = matchRolePack(req.body?.profile ?? {});
-      res.json({ ok: true, match: match ? { id: match.pack.id, title: match.pack.title, score: match.score, gapCoachingRules: match.pack.gapCoachingRules } : null });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: String(err?.message ?? err) });
-    }
-  });
 
   registerCapabilityRoutes(app);
 
@@ -1128,38 +1046,9 @@ export function createApp() {
 
   registerTempEmailRoutes(app);
 
-  app.get('/api/test-ats/catalog', (req, res) => {
-    res.json({ ok: true, portals: getPortalCatalog() });
-  });
 
-  app.get('/api/test-ats/:portal', (req, res) => {
-    if (!portalExists(req.params.portal)) return res.status(404).json({ ok: false, error: 'unknown_portal' });
-    res.type('html').send(renderPortalHtml(req.params.portal));
-  });
 
-  app.post('/api/test-ats/:portal/send-otp', (req, res) => {
-    const { email } = req.body || {};
-    const result = sendPortalOtp(req.params.portal, email);
-    if (result.error) return res.status(400).json({ ok: false, error: result.error });
-    setStagehandState('awaiting_otp', {
-      activePortal: req.params.portal,
-      lastAction: `OTP code delivered to ${email}`,
-    });
-    res.json(result);
-  });
 
-  app.post('/api/test-ats/:portal/submit', (req, res) => {
-    const result = submitPortal(req.params.portal, req.body || {});
-    if (result.error) return res.status(400).json({ ok: false, error: result.error });
-    if (result.verified) {
-      incrementOtpVerified();
-      setStagehandState('verified', {
-        activePortal: req.params.portal,
-        lastAction: result.confirmationCode ? `application confirmed ${result.confirmationCode}` : 'email verified',
-      });
-    }
-    res.json(result);
-  });
 
   app.post('/api/e2e/run-suite', async (req, res) => {
     const { profile, tempEmailId, warmupHf, sandbox = true } = req.body || {};
@@ -1190,34 +1079,7 @@ export function createApp() {
     }
   });
 
-  app.post('/api/jd/analyze', async (req, res) => {
-    try {
-      const { jdText = '', jdUrl = '', profile = {} } = req.body || {};
-      if (!jdText && !jdUrl) {
-        res.status(400).json({ ok: false, error: 'Provide jdText or jdUrl' });
-        return;
-      }
-      const analysis = await analyzeJdAgainstProfile({ jdText, jdUrl, profile });
-      res.json({ ok: true, analysis });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: String(err?.message || err) });
-    }
-  });
 
-  app.post('/api/jd/curate-resume', async (req, res) => {
-    try {
-      const { jdText = '', jdUrl = '', profile = {}, jdAnalysis: providedAnalysis } = req.body || {};
-      if (!profile || typeof profile !== 'object') {
-        res.status(400).json({ ok: false, error: 'profile is required' });
-        return;
-      }
-      const jdAnalysis = providedAnalysis || (await analyzeJdAgainstProfile({ jdText, jdUrl, profile }));
-      const result = curateResumeFromGraph({ profile, jdAnalysis });
-      res.json({ ok: true, result });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: String(err?.message || err) });
-    }
-  });
 
   app.get('/api/workflows', workflowRoute('list durable workflows', async (req, res) => {
     await initDbosEngine();
@@ -1274,26 +1136,13 @@ export function createApp() {
     res.json({ ok: true, workflow: result.workflow, application: result.application });
   }));
 
-  app.post('/api/graph/evidence', async (req, res) => {
-    try {
-      const answers = req.body?.answers;
-      if (answers != null && !Array.isArray(answers)) {
-        return res.status(400).json({ ok: false, error: 'answers must be an array of {question, answer} objects' });
-      }
-      const result = await storeHumanInputAnswers(req.body ?? {}, { source: 'graph-evidence-endpoint' });
-      if (!result.ok) return res.status(400).json(result);
-      res.json({
-        ok: true,
-        memoryKeys: result.memoryKeys,
-        evidenceNotes: result.evidenceNotes,
-        humanInputMemory: result.humanInputMemory,
-      });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'evidence store failed' });
-    }
-  });
 
       registerVaultRoutes(app);
+  registerAnalysisRoutes(app);
+  registerCompanyRoutes(app);
+  registerActivityRoutes(app);
+  registerTestAtsRoutes(app);
+  registerRegistryRoutes(app);
   registerPurgeRoutes(app);
 
   // Reset the screening Q&A memory bank entirely (career-track switch).
@@ -1314,157 +1163,12 @@ export function createApp() {
   });
 
   // ---- Company directory (Top-companies targeting) ----
-  app.get('/api/companies/facets', async (req, res) => {
-    try {
-      const { distinctCompanyFacets, companyCount, seedCompanyDirectory } = await import('./services/companyDirectory.mjs');
-      seedCompanyDirectory();
-      res.json({ ok: true, ...distinctCompanyFacets(), count: companyCount() });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'facets failed' });
-    }
-  });
 
-  app.get('/api/companies', async (req, res) => {
-    try {
-      const { queryCompanyRows, computeAffinities, seedCompanyDirectory, companyDirectoryVersion, companyResultCacheGet, companyResultCacheSet } = await import('./services/companyDirectory.mjs');
-      seedCompanyDirectory();
-      const search = String(req.query.search ?? '');
-      const city = String(req.query.city ?? '');
-      const industry = String(req.query.industry ?? '');
-      const atsPortal = String(req.query.atsPortal ?? '');
-      const locations = String(req.query.locations ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-      const page = Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1);
-      const pageSize = Math.min(100, Math.max(1, parseInt(String(req.query.pageSize ?? '25'), 10) || 25));
-      const minAffinity = Math.max(0, parseInt(String(req.query.minAffinity ?? '0'), 10) || 0);
-      const sortByAffinity = req.query.sortByAffinity !== 'false';
 
-      // semantic affinity scored server-side against the ACTIVE profile � embeddings
-      // cached in SQLite so only the first scan pays the embedding cost
-      const state = loadState();
-      const activeProfile = Array.isArray(state.profiles)
-        ? (state.profiles.find((pr) => pr?.id === (state.activeProfileId ?? state.profiles[0]?.id)) ?? state.profile)
-        : state.profile;
-      // single scan: one query for the full filtered set, affinities scored on
-      // EVERY row (previously only the first page got scored — companies beyond
-      // it silently sank to affinity 0), then sort/paginate in memory.
-      // Repeat views of the same filter+profile+data-version are served from a
-      // result cache — dashboards re-query identical filter sets constantly, and
-      // the version probe (count + seeded watermark) invalidates honestly when
-      // the directory changes.
-      const _t = process.env.ORBIT_DEBUG_TIMING ? { t0: Date.now() } : null;
-      const ver = companyDirectoryVersion();
-      if (_t) _t.ver = Date.now();
-      const cacheKey = JSON.stringify({
-        v: ver, s: search, c: city, i: industry, a: atsPortal, l: locations,
-        m: minAffinity, sa: sortByAffinity,
-        p: crypto.createHash('sha1').update(JSON.stringify({
-          h: activeProfile?.headline ?? '', sk: activeProfile?.skills ?? [], su: activeProfile?.summary ?? '', tr: activeProfile?.targetRoles ?? [],
-        })).digest('hex'),
-      });
-      if (_t) _t.key = Date.now();
-      let filtered = companyResultCacheGet(cacheKey);
-      if (_t) { _t.cache = Date.now(); _t.hit = !!filtered; }
-      if (!filtered) {
-        const allRows = queryCompanyRows({ search, city, industry, atsPortal, locations });
-        const affinityMap = await computeAffinities(allRows, activeProfile ?? {});
-        for (const r of allRows) r.affinity = affinityMap.get(r.id) ?? 0;
-        filtered = allRows;
-        if (minAffinity > 0) filtered = allRows.filter((r) => r.affinity >= minAffinity);
-        if (sortByAffinity) filtered = [...filtered].sort((a, b) => b.affinity - a.affinity || a.name.localeCompare(b.name));
-        companyResultCacheSet(cacheKey, filtered);
-      }
-      if (_t) _t.score = Date.now();
-      const total = filtered.length;
-      const pages = Math.max(1, Math.ceil(total / pageSize));
-      const safePage = Math.min(pages, page);
-      const start = (safePage - 1) * pageSize;
-      const result = { rows: filtered.slice(start, start + pageSize), total, page: safePage, pageSize, pages };
-      if (_t) res.setHeader('X-Debug-Timing', `loadstate+pre:${_t.t0 ? '?' : 0} ver:${_t.ver - _t.t0} key:${_t.key - _t.ver} cache:${_t.cache - _t.key} hit:${_t.hit} score:${_t.score - _t.cache}`);
-      res.json({ ok: true, ...result });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'companies query failed' });
-    }
-  });
-
-  app.post('/api/companies/queue', async (req, res) => {
-    try {
-      const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
-      if (ids.length === 0) return res.status(400).json({ ok: false, error: 'ids array required' });
-      const { getCompaniesByIds } = await import('./services/companyDirectory.mjs');
-      const companies = getCompaniesByIds(ids);
-      const queuedAt = new Date().toISOString();
-      const queue = companies.map((co) => ({
-        id: 'cq-' + co.id,
-        companyId: co.id,
-        company: co.name,
-        city: co.city,
-        careersUrl: co.careersUrl,
-        atsPortal: co.atsPortal,
-        status: 'queued',
-        queuedAt,
-        targetMode: 'company',
-      }));
-      res.json({ ok: true, queued: queue.length, companies: queue });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'queue failed' });
-    }
-  });
 
   // ---- Profile activity timeline ----
-  app.get('/api/activity', async (req, res) => {
-    try {
-      const { queryActivity } = await import('./services/activityTimeline.mjs');
-      const { queryActivityEvents } = await import('./services/activityEvents.mjs');
-      const result = queryActivity({
-        search: String(req.query.search ?? ''),
-        status: String(req.query.status ?? ''),
-        portal: String(req.query.portal ?? ''),
-        location: String(req.query.location ?? ''),
-        mode: String(req.query.mode ?? ''),
-        dateFrom: String(req.query.dateFrom ?? ''),
-        dateTo: String(req.query.dateTo ?? ''),
-        page: Math.max(1, parseInt(String(req.query.page ?? '1'), 10) || 1),
-        pageSize: Math.min(100, Math.max(1, parseInt(String(req.query.pageSize ?? '25'), 10) || 25)),
-      });
-      // merge the durable extension-session milestones — the complete audit
-      // arc (scanned → pinned → tailored → paused-for-human → confirmed)
-      // rides the same timeline the applications feed renders
-      const sessionEvents = queryActivityEvents({ limit: 100 }).map((e) => ({
-        id: e.id,
-        type: e.type,
-        company: e.company ?? '',
-        jobTitle: e.jobTitle ?? '',
-        portal: 'extension',
-        location: '',
-        targetMode: 'session',
-        status: 'session',
-        timestamp: e.at,
-        confirmationCode: '',
-        matchScore: null,
-        matchDelta: null,
-        accountLabel: '',
-        snapshot: null,
-        detail: e.detail ?? '',
-        url: e.url ?? '',
-        sessionEvent: true,
-      }));
-      result.events = [...result.events, ...sessionEvents]
-        .sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
-      res.json({ ok: true, ...result });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'activity query failed' });
-    }
-  });
 
   // durable session-event feed — the audit trail behind the Activity tab
-  app.get('/api/activity/session-events', async (req, res) => {
-    try {
-      const { queryActivityEvents } = await import('./services/activityEvents.mjs');
-      res.json({ ok: true, events: queryActivityEvents({ limit: Math.min(200, parseInt(String(req.query.limit ?? '100'), 10) || 100) }) });
-    } catch (err) {
-      res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'session events query failed' });
-    }
-  });
 
   registerQaMemoryRoutes(app);
   // NOTE: the unauthenticated /api/extension/field-map endpoint was removed.
