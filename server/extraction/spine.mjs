@@ -12,10 +12,13 @@ const SPINE_PRESENT_RE = '(?:present|current|now|today|heute|présent|actuel|pre
 // '07/2019 - 02/2022' matched nothing, the spine under-counted, and a silent
 // role-drop + duration misassignment slipped through unreconciled). stem form
 // needs the trailing space ('jun 2017'); numeric form is glued ('03/2022').
-const SPINE_MONTH_PREFIX = `(?:${SPINE_MONTH_STEM}[a-zà-ü]*\\.?\\s+|\\d{1,2}[\\/\\.])`;
+// numeric months constrained to 01-12: unconstrained, the us full-date form
+// '05/15/2020' scans a false anchor at '15/2020' — an impossible month.
+const SPINE_NUM_MONTH = '(?:0?[1-9]|1[0-2])';
+const SPINE_MONTH_PREFIX = `(?:${SPINE_MONTH_STEM}[a-zà-ü]*\\.?\\s+|${SPINE_NUM_MONTH}[\\/\\.])`;
 // year-first numeric (2021/03, 2021.03) is the standard ordering across east
 // asia — the trailing month digits glue onto the year, so allow them after it.
-const SPINE_YEAR = `(?:19|20)\\d{2}(?:[\\/\\.]\\d{1,2})?`;
+const SPINE_YEAR = `(?:19|20)\\d{2}(?:[\\/\\.]${SPINE_NUM_MONTH})?`;
 const SPINE_DATE_RE = new RegExp(
   `${SPINE_MONTH_PREFIX}?${SPINE_YEAR}\\s*[-–—]\\s*(?:${SPINE_MONTH_PREFIX}?${SPINE_YEAR}|${SPINE_PRESENT_RE})`,
   'i'
@@ -28,6 +31,7 @@ export const segmentExperienceSpine = (text) => {
   lines.forEach((line, i) => {
     const t = line.trim();
     if (t.length <= 3 || !SPINE_DATE_RE.test(t)) return;
+    if (/^[•▪◦‣*·]/.test(t)) return; // typographic bullets are highlights, not roles
     // education dates often sit on their own line — judge by the window above
     const context = lines.slice(Math.max(0, i - 3), i + 1).join(' ');
     if (!SPINE_EDU_RE.test(context)) anchors.push(i);
