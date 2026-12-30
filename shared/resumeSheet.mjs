@@ -568,7 +568,7 @@ function sectionBlocks(key, profile, c, widthMm, zone = 'main') {
   if (key === 'summary' && profile.summary) {
     blocks.push(headingBlockHtml(title, c, widthMm, key, zone));
     blocks.push(paragraphBlockHtml(profile.summary, c, widthMm, 'para', ink));
-  } else if (key === 'experience' && (profile.experience ?? []).length) {
+  } else if (key === 'experience' && (profile.experience ?? []).some((e) => !e.excluded)) {
     blocks.push(headingBlockHtml(title, c, widthMm, key, zone));
     for (const e of profile.experience) {
       if (!e.excluded) blocks.push(entryBlockHtml(e, c, widthMm, 'exp', ink));
@@ -581,7 +581,7 @@ function sectionBlocks(key, profile, c, widthMm, zone = 'main') {
     blocks.push(paragraphBlockHtml(profile.education, c, widthMm, 'para', ink));
   } else {
     const extra = (profile.extraSections ?? []).find((s) => s.key === key);
-    if (extra && (extra.items ?? []).length) {
+    if (extra && (extra.items ?? []).some((it) => !it.excluded)) {
       blocks.push(headingBlockHtml(extra.title ?? title, c, widthMm, key, zone));
       if (['languages', 'certificates', 'interests'].includes(key)) {
         const singular = key === 'languages' ? 'language' : key === 'certificates' ? 'certificate' : 'interest';

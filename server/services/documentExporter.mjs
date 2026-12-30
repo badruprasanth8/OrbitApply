@@ -49,10 +49,10 @@ export async function exportDocxBuffer(profile, design = {}) {
     : [];
 
   const expParas = [];
-  if ((profile.experience ?? []).length > 0) {
+  const visibleExp = (profile.experience ?? []).filter((e) => !e.excluded);
+  if (visibleExp.length > 0) {
     expParas.push(sectionHead('Experience'));
-    for (const e of profile.experience) {
-      if (e.excluded) continue;
+    for (const e of visibleExp) {
       expParas.push(new Paragraph({
         children: [
           new TextRun({ text: `${e.role ?? ''}${e.company ? ` — ${e.company}` : ''}`, bold: true, size, font }),
