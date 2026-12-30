@@ -122,7 +122,7 @@ function cacheKey(jdText, corpusRaw) {
   return crypto.createHash('sha256').update(inferenceId + '\u0000' + jdText + '\u0000' + corpusRaw).digest('hex');
 }
 
-export async function deepCheckJob(job, profile, { timeoutMs = 90000 } = {}) {
+export async function deepCheckJob(job, profile, { timeoutMs = 180000 } = {}) {
   const corpus = resumeCorpus(profile);
   const jdText = stripModelDirectives(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`).text.slice(0, 6000);
   const key = cacheKey(jdText, corpus.raw);
@@ -132,13 +132,13 @@ export async function deepCheckJob(job, profile, { timeoutMs = 90000 } = {}) {
 The json shape is exactly like this example:
 ${EXEMPLAR}
 Rules: verdict is one of met, partly-met, missing. importance is one of must-have, nice-to-have. For each requirement: FIRST find the single resume line that best matches it and copy that line verbatim into evidence — the line must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Extract 4 to 10 requirements from the actual job description, most important first. Do not copy the example requirements — analyze the real inputs.`;
-  const user = `JOB DESCRIPTION:\n${jdText}\n\nRESUME TEXT:\n${corpus.raw.slice(0, 6000)}`;
+  const user = `JOB DESCRIPTION:\n${jdText}\n\nRESUME TEXT:\n${corpus.raw.slice(0, 3500)}`;
   const out = await chatCompletion(
     [
       { role: 'system', content: system },
       { role: 'user', content: user },
     ],
-    { jsonMode: true, maxTokens: 1800, timeoutMs, temperature: 0.1 },
+    { jsonMode: true, maxTokens: 1100, timeoutMs, temperature: 0.1 },
   );
   if (!out?.ok) {
     return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
