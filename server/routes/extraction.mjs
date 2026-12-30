@@ -179,7 +179,7 @@ app.post('/api/resume/extract-file', async (req, res) => {
     if (reconciled.rescued) {
       warnings.push('role structure rebuilt deterministically — the model had merged distinct employers; review the experience section');
     } else {
-      const dateAnchors = (extraction.llmSafeText.match(/\b(19|20)\d{2}\s*[-–—]\s*((19|20)\d{2}|present|current|now)\b/gi) ?? []).length;
+      const dateAnchors = (extraction.llmSafeText.match(/(?:\d{1,2}[\/\.])?\b(19|20)\d{2}\s*[-–—]\s*(?:\w{3,4}\.?\s+|\d{1,2}[\/\.])?((19|20)\d{2}|present|current|now)\b/gi) ?? []).length;
       const parsedRoles = guarded.profile.experience.filter((e) => e.role || e.company).length;
       if (dateAnchors >= 2 && parsedRoles < dateAnchors) {
         warnings.push(`possible role merge: the resume text shows ${dateAnchors} date ranges but only ${parsedRoles} role(s) were extracted — review the experience section before relying on it`);
