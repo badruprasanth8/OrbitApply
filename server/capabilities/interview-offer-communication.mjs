@@ -544,7 +544,18 @@ export const handlers = {
     const interviewVocab = /\binterview\w*\b|\bphone screen\w*\b|\bscreening call\b|\bhiring manager call\b|\bcall\w*\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer|team)|\bmet\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer)/i;
     const pastOriented = new RegExp('(?:after|following|post[- ]|completed|finished|had|was|went|last week|yesterday|earlier)[\\s\\w-]{0,40}' + interviewVocab.source + '|' + interviewVocab.source + '[\\s\\w-]{0,30}(?:ago|last week|yesterday|earlier today|this morning)', 'i');
     const futureVeto = /(?:interview\w*|call\w*|phone screen\w*)[\s\w-]{0,30}(?:tomorrow|next week|upcoming|is scheduled|is planned|hasn'?t happened|not happened yet)|(?:tomorrow|next week|upcoming|scheduled for)[\s\w-]{0,25}(?:interview\w*|call\w*)/i;
-    const hasInterview = (interviewVocab.test(negStripped) && pastOriented.test(negStripped) && !futureVeto.test(negStripped))
+    // cancellation is anti-evidence: 'interviewing was postponed' means the
+    // conversation never happened — 'after' + vocab is not enough when the
+    // event was cancelled, rescheduled or never held.
+    const cancellationVeto = /(?:interview\w*|call\w*|phone screen\w*)[\s\w-]{0,25}(?:postponed|cancelled|canceled|rescheduled|didn'?t happen|never happened|fell through)|(?:postponed|cancelled|canceled|rescheduled)[\s\w-]{0,20}(?:interview\w*|call\w*)/i;
+    // explicit completion outranks future mentions: 'finished round 1 — the
+    // next round is tomorrow' describes a COMPLETED conversation plus a
+    // future one; the follow-up correctly references what completed. the
+    // veto exists for 'had a screening call scheduled for tomorrow' — where
+    // the only event never happened — not to erase completed rounds.
+    const explicitCompletion = /(?:finished|completed|went well|aced|nailed|wrapped up)\s+(?:the\s+|my\s+)?(?:first\s+|second\s+|final\s+)?(?:round\s*\d|round|interview|screen|loop|panel)|(?:first|second|final|round\s*\d)\s+(?:round\s+)?(?:interview\w*\s+)?(?:is\s+done|went|is behind)/i;
+    const pastEvidence = interviewVocab.test(negStripped) && pastOriented.test(negStripped) && !cancellationVeto.test(negStripped);
+    const hasInterview = explicitCompletion.test(negStripped) || (pastEvidence && (!futureVeto.test(negStripped) || explicitCompletion.test(negStripped)))
       || /\bmet\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer)/.test(negStripped)
       || /thank\w*\s+(?:you\s+)?(?:for\s+)?(?:the\s+)?(?:interview|conversation|call|chat|meeting)/.test(negStripped);
     const hasApplicationLanguage = /\bapplication\b|\bapplied\b|\bapplying\b|\bresume\b|\bcv\b/.test(msgLower);
