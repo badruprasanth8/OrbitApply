@@ -91,3 +91,22 @@ export function threadUrgency(t: RecruiterThread): ThreadUrgency {
   if (h >= 24) return 'decaying';
   return 'fresh';
 }
+
+/**
+ * Post-reply silence — the other half of ghosting (#214). You answered the
+ * recruiter's screening questions and then: nothing. The loop is closed on
+ * your side, so `unansweredHours` reads zero — but the OPPORTUNITY is still
+ * decaying, now on their side. This measures hours since your last reply
+ * with no newer inbound. The honest next step at 3+ days is exactly one
+ * polite follow-up — then the thread deprioritizes itself; chasing beyond
+ * that does not convert.
+ */
+export function postReplySilenceHours(t: RecruiterThread, now = Date.now()): number {
+  if (!t.lastReplyAt) return 0;
+  const reply = Date.parse(t.lastReplyAt);
+  const inbound = Date.parse(t.lastInboundAt);
+  if (Number.isNaN(reply) || Number.isNaN(inbound)) return 0;
+  // only counts when your reply actually closed the loop on their last message
+  if (reply < inbound) return 0;
+  return Math.max(0, (now - reply) / 3_600_000);
+}

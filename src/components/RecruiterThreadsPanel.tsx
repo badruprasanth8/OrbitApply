@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { MessageSquarePlus, Trash2 } from 'lucide-react';
-import { loadThreads, persistThreads, threadUrgency, unansweredHours, type RecruiterThread } from '../lib/recruiterThreads';
+import { loadThreads, persistThreads, threadUrgency, unansweredHours, postReplySilenceHours, type RecruiterThread } from '../lib/recruiterThreads';
 import { formatRelativeDate } from '../lib/format';
 
 /**
@@ -18,7 +18,9 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
   const [persistFailed, setPersistFailed] = useState(false);
 
   const sorted = useMemo(
-    () => [...threads].filter((t) => !t.deleted).sort((a, b) => unansweredHours(b) - unansweredHours(a)),
+    () => [...threads].filter((t) => !t.deleted).sort((a, b) =>
+      Math.max(unansweredHours(b), postReplySilenceHours(b) >= 72 ? postReplySilenceHours(b) : 0) -
+      Math.max(unansweredHours(a), postReplySilenceHours(a) >= 72 ? postReplySilenceHours(a) : 0)),
     [threads]
   );
 
@@ -69,6 +71,14 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
   const markReplied = (t: RecruiterThread) => {
     const now = new Date().toISOString();
     save(threads.map((x) => (x.id === t.id ? { ...x, lastReplyAt: now, updatedAt: now } : x)));
+  };
+
+  const logNewInbound = (t: RecruiterThread) => {
+    // the recruiter wrote back — the exchange is alive again. the inbound
+    // clock bumps to now; the reply state resets so decay tracking resumes.
+    const now = new Date().toISOString();
+    save(threads.map((x) => (x.id === t.id ? { ...x, lastInboundAt: now, lastReplyAt: null, updatedAt: now } : x)));
+    notify?.(`Inbound logged for ${t.recruiterName} — reply within 24h while it is warm`);
   };
 
   const removeThread = (t: RecruiterThread) => {
@@ -150,6 +160,7 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
       {sorted.map((t) => {
         const urgency = threadUrgency(t);
         const hours = unansweredHours(t);
+        const silence = postReplySilenceHours(t);
         const rel = formatRelativeDate(t.lastInboundAt);
         return (
           <div key={t.id} className="mt-2 flex items-start justify-between gap-2 rounded bg-white/60 px-2 py-1.5">
@@ -173,8 +184,13 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
                 {urgency === 'fresh' && hours > 0 && (
                   <span className="px-1 py-0.5 rounded bg-emerald-400/15 text-[#047857] text-[10px] font-mono">WARM</span>
                 )}
-                {urgency === 'fresh' && hours === 0 && (
+                {urgency === 'fresh' && hours === 0 && silence < 72 && (
                   <span className="px-1 py-0.5 rounded bg-slate-400/15 text-[#475569] text-[10px] font-mono">REPLIED</span>
+                )}
+                {silence >= 72 && (
+                  <span className="px-1 py-0.5 rounded bg-amber-400/15 text-[#B45309] text-[10px] font-mono" title="You replied, they went quiet 3+ days. The honest play: exactly one short polite follow-up — then let it go. Chasing beyond that does not convert.">
+                    SILENT {Math.floor(silence / 24)}d
+                  </span>
                 )}
               </div>
             </div>
@@ -185,6 +201,15 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
                   className="px-2 py-1 rounded bg-[#0052CC]/10 text-[#0052CC] text-[10px] font-semibold hover:bg-[#0052CC]/20"
                 >
                   mark replied
+                </button>
+              )}
+              {hours === 0 && t.lastReplyAt && (
+                <button
+                  onClick={() => logNewInbound(t)}
+                  className="px-2 py-1 rounded bg-emerald-500/10 text-[#047857] text-[10px] font-semibold hover:bg-emerald-500/20"
+                  title="The recruiter wrote back — log it so decay tracking resumes on the new message"
+                >
+                  they replied
                 </button>
               )}
               <button onClick={() => removeThread(t)} className="text-[#475569] hover:text-[#B91C1C] p-1" title="Remove thread">
