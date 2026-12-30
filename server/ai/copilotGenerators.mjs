@@ -513,9 +513,23 @@ export function draftScreeningReply(profile, message, marketSalary = null) {
         gaps.push({ type: probe.type, note: 'no salary expectation in your profile — set one in Profiles, and never inflate your current CTC: background checks verify it.' + marketNote });
       }
     } else if (probe.type === 'notice' || probe.type === 'workauth' || probe.type === 'availability') {
-      // facts only the user knows — bracketed placeholder, never guessed
-      const ph = { notice: '[your notice period — e.g. 30 days]', workauth: '[your work-authorization status]', availability: '[2-3 time slots this week]' }[probe.type];
-      answers.push({ type: probe.type, answer: null, placeholder: ph, status: 'fill-in' });
+      // ground in the profile when the user has told us — these are exactly
+      // the screening questions recruiters ask first. availability stays a
+      // bracketed fill-in always: no profile field can know your calendar.
+      const field = { notice: 'noticePeriod', workauth: 'workAuthorization' }[probe.type];
+      const saved = field ? String(profile?.[field] ?? '').trim() : '';
+      if (saved) {
+        const sentence = probe.type === 'notice'
+          ? `My notice period is ${saved}.`
+          : `My work authorization: ${saved}.`;
+        answers.push({ type: probe.type, answer: sentence, groundedIn: `profile ${field}`, status: 'grounded' });
+      } else {
+        const ph = { notice: '[your notice period — e.g. 30 days]', workauth: '[your work-authorization status]', availability: '[2-3 time slots this week]' }[probe.type];
+        answers.push({ type: probe.type, answer: null, placeholder: ph, status: 'fill-in' });
+        if (probe.type !== 'availability') {
+          gaps.push({ type: probe.type, note: `set your ${probe.type === 'notice' ? 'notice period' : 'work authorization'} in Profiles — this answer then drafts itself` });
+        }
+      }
     }
   }
 
