@@ -41,10 +41,18 @@ function laneCanMutate(agent) {
 // interview — don't change my summary' is an interview request that
 // mentions editing only to forbid it. strip the negations before testing.
 const NEGATED_EDIT = /(?:don'?t|do not|never|without|no need to)\s+(?:add|update|change|rewrite|edit|remove|fix|reword|shorten|lengthen|tweak)\w*(?:\s+(?:it|them|this|anything|the\s+\w+))?/gi;
+// a negation with an exception clause is a scoped edit request, not a
+// refusal: 'don\'t change the summary except to add my notice period' asks
+// for exactly one edit — stripping the negation removes the target noun and
+// the request routes away from the editing lanes entirely. the rescue reads
+// the ORIGINAL message: exception + edit verb + any resume-section noun.
+const EXCEPTION_EDIT = /except\s+(?:to\s+)?(?:add|update|change|rewrite|edit|remove|fix|reword|shorten|lengthen|tweak)\b/i;
+const RESUME_NOUN = /\b(?:resume|summary|experience|skills?|section|bullet|objective|headline)\b/i;
 
 export function routeSubagent(message) {
-  const cleaned = String(message ?? '').replace(NEGATED_EDIT, ' ');
-  const editIntent = EDIT_INTENT.test(cleaned);
+  const raw = String(message ?? '');
+  const cleaned = raw.replace(NEGATED_EDIT, ' ');
+  const editIntent = EDIT_INTENT.test(cleaned) || (EXCEPTION_EDIT.test(raw) && RESUME_NOUN.test(raw) && /\b(?:add|update|change|rewrite|edit|remove|fix|reword|shorten|lengthen|tweak)\b/i.test(raw));
   const scores = [];
   for (const agent of listSubagents().filter((a) => a.enabled)) {
     if (editIntent && !laneCanMutate(agent)) continue;
