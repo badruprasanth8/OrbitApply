@@ -135,9 +135,11 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
   const notify = useCallback((message: string, action?: { label: string; run: () => void }) => {
     const id = ++toastId;
     setToasts((t) => {
-      // identical messages never stack — double-fired nudges (remounts,
-      // listener overlap) must not render the same toast twice
-      if (t.some((x) => x.message === message)) return t;
+      // identical ACTIONLESS messages never stack — double-fired nudges
+      // (remounts, listener overlap) must not render the same toast twice.
+      // toasts carrying actions always land: two deletes produce identical
+      // text but each Undo restores a different profile.
+      if (!action && t.some((x) => x.message === message && !x.actionLabel)) return t;
       return [...t, { id, message, actionLabel: action?.label, onAction: action?.run }];
     });
     // 3.2s was too fast to actually read a longer error — the sweep missed
