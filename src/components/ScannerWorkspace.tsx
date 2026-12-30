@@ -519,6 +519,12 @@ export function ScannerWorkspace({
   // applications. the warning only fires on adapter-supplied dates — a null
   // postedAt means unknown, and unknown must never read as fresh OR stale.
   const postingAgeDays = (job: JobListing): number | null => {
+    // only adapter-supplied publication dates may warn. legacy inventory and
+    // older scans carry scan-time defaults or import timestamps in the same
+    // field — indistinguishable from real dates without the provenance
+    // marker, so anything unmarked is unknown and unknown never warns.
+    const provenance = (job as { postedAtSource?: string }).postedAtSource;
+    if (provenance !== 'adapter') return null;
     const raw = (job as { postedAt?: string | null }).postedAt;
     if (!raw) return null;
     const at = Date.parse(raw);
