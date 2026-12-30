@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import cors from 'cors';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -939,6 +940,13 @@ export function createApp() {
   // just works. Dev mode is untouched — vite serves the frontend with HMR.
   const distDir = path.join(__dirname, '..', 'dist');
   if (fs.existsSync(path.join(distDir, 'index.html')) && process.env.ORBIT_SERVE_STATIC !== '0') {
+    // gzip compressible static responses — the production path (#162): without
+    // this the 967KB app bundle ships raw. measured: 211KB gzipped. scoped to
+    // non-api responses deliberately: api json is small, and compression
+    // buffering breaks server-sent events (services/eventBus.mjs).
+    app.use(compression({
+      filter: (req, res) => !/^\/api(\/|$)/i.test(req.path) && compression.filter(req, res),
+    }));
     app.use(express.static(distDir));
     // SPA fallback for non-API GETs — middleware form works across express versions
     app.use((req, res, next) => {
