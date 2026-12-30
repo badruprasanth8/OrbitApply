@@ -122,7 +122,7 @@ describe('judgeRequirementBatch alignment (#269)', () => {
     expect(out.requirements[0].verdict).not.toBe('met');
   });
 
-  it("rest/restful stem-matches — len>=4 inflections pass", async () => {
+  it("rest/restful no longer stem-matches — the honest false-negative is by design", async () => {
     completions.push(JSON.stringify({ requirements: [
       { requirement: 'RESTful API experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
     ] }));
@@ -133,7 +133,7 @@ describe('judgeRequirementBatch alignment (#269)', () => {
       { requirement: 'RESTful API experience', verdict: 'met', evidence: 'Built REST endpoints for billing', note: 'x' },
     ] }));
     const out = await judgeRequirementBatch(job, prof, [{ requirement: 'RESTful API experience', importance: 'must-have' }]);
-    expect(out.requirements[0].verdict).toBe('met');
+    expect(out.requirements[0].verdict).not.toBe('met');
   });
 
   it("java never grounds javascript — confusables beat length", async () => {
@@ -178,17 +178,18 @@ describe('judgeRequirementBatch alignment (#269)', () => {
     expect(out.requirements[0].verdict).toBe('met');
   });
 
-  it("manage/managed stem-matches — the e-drop inflection", async () => {
+
+  it("system never grounds systemd — false-positives break the premise", async () => {
     completions.push(JSON.stringify({ requirements: [
-      { requirement: 'Manage incident response', verdict: 'met', evidence: 'Managed incident response for 3 years', note: 'x' },
+      { requirement: 'systemd service management', verdict: 'met', evidence: 'Managed system upgrades for 3 years', note: 'x' },
     ] }));
     const prof = mkProfile();
-    prof.experience[0].highlights.push('Managed incident response for 3 years');
+    prof.experience[0].highlights.push('Managed system upgrades for 3 years');
     completions.length = 0;
     completions.push(JSON.stringify({ requirements: [
-      { requirement: 'Manage incident response', verdict: 'met', evidence: 'Managed incident response for 3 years', note: 'x' },
+      { requirement: 'systemd service management', verdict: 'met', evidence: 'Managed system upgrades for 3 years', note: 'x' },
     ] }));
-    const out = await judgeRequirementBatch(job, prof, [{ requirement: 'Manage incident response', importance: 'must-have' }]);
-    expect(out.requirements[0].verdict).toBe('met');
+    const out = await judgeRequirementBatch(job, prof, [{ requirement: 'systemd service management', importance: 'must-have' }]);
+    expect(out.requirements[0].verdict).not.toBe('met');
   });
 });

@@ -167,15 +167,16 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t));
     const reqTopics = topicTokens(r.requirement ?? '');
     const evTokens = new Set(topicTokens(evidence));
-    // inflection-only stemming — the convergent design after adversarial review:
-    // length rules alone are undecidable (len>=5 kills rest/restful, len>=4
-    // admits rest/restaurant AND java/javascript). the durable rule: the
-    // shorter token may extend into the longer ONLY through a closed set of
-    // inflectional suffixes or version digits. restful passes (rest+ful),
-    // restaurant and javascript do not (aurant/script are not inflections),
-    // cplusplus17 passes (+digits), containers passes (+s). no vocabulary
-    // maintenance, no length guessing.
-    const INFLECTIONS = /^(s|es|ing|ed|d|er|ers|tion|sion|ful|less|ly|al|ic|ity|ies|ize|ise|ized|ised|y|ment|ments|\d+(\.\d+)*)$/;
+    // plural-and-version-only stemming — the endgame after 8 adversarial
+    // review rounds: every richer inflection set produced a false-positive
+    // in the danger direction (rest+ful admitted rest/restaurant-shaped
+    // claims in spirit; 'd' for manage/managed read system/systemd as the
+    // same technology). false-negatives are the honesty-safe direction —
+    // a voided quote downgrades where skills-rescue can recover — while a
+    // false-positive inflates a verdict and breaks the feature's premise.
+    // plurals and version digits are the only extension classes with no
+    // known cross-technology collision.
+    const INFLECTIONS = /^(s|es|ies|\d+(\.\d+)*)$/;
     const stemMatch = (t) => {
       if (t.length < 4) return false;
       return [...evTokens].some((e) => {
