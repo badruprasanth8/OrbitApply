@@ -249,9 +249,13 @@ export function AppliedTracker({
         const gapCount = new Map<string, number>();
         let withGaps = 0;
         for (const c of outcomes) {
-          const missing = c.job?.missingSkills ?? [];
+          // tracked applications don't carry the listing inline — join back
+          // by jobId, or their gaps never reach the pattern report. and gaps
+          // are counted in full: truncation before ranking silently drops
+          // exactly the shared recurring skills the report exists to find.
+          const missing = c.job?.missingSkills ?? jobs.find((j) => j.id === c.jobId)?.missingSkills ?? [];
           if (missing.length > 0) withGaps += 1;
-          for (const s of missing.slice(0, 6)) gapCount.set(s, (gapCount.get(s) ?? 0) + 1);
+          for (const s of missing) gapCount.set(s, (gapCount.get(s) ?? 0) + 1);
         }
         const topGaps = [...gapCount.entries()].sort((a, b) => b[1] - a[1]).filter(([, n]) => n >= 2).slice(0, 3);
         return (
