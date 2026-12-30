@@ -175,10 +175,12 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
         // that doesn't fire is safe; a rescue that fires wrongly is not).
         if (sk.length <= 2) return false;
         if (corpusHasVerbatim(reqNorm, sk)) return true;
-        // version-glued forms: requirement 'c++17' normalizes to the single
-        // token 'cplusplus17'. a versioned dialect of a listed skill IS the
-        // skill — match the token with optional trailing version digits.
-        // safe direction: evidence is the user's own verbatim skills list.
+        // version-glued forms exist only because normalization glues version
+        // digits onto the canonicalized language tokens: requirement 'c++17'
+        // becomes 'cplusplus17'. a versioned dialect of the language IS the
+        // language — but the suffix rule must stay scoped to those two tokens:
+        // generalizing it rescues soc2 audits for a soc skill, which is wrong.
+        if (sk !== 'cplusplus' && sk !== 'csharp') return false;
         return new RegExp(`(?:^| )${sk}\\d+(?: |$)`).test(` ${reqNorm} `);
       });
       if (hit) {
