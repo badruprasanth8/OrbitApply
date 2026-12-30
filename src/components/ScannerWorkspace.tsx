@@ -545,17 +545,8 @@ export function ScannerWorkspace({
         notify('The browser blocked the posting tab — allow popups for this site, or open the link from the job details');
         return;
       }
-      if (!prior) updateJob({ ...job, status: 'applying' });
-      if (prior) {
-        // proceeding past the duplicate warning IS a new attempt: the entry
-        // returns to in-progress and the user flips it submitted when done —
-        // the date then reflects the latest attempt, and auto-apply still
-        // never retouches it because the tracker is the source of truth.
-        onApplicationSubmitted({ ...prior, status: 'opened' });
-        log(`  → APPLY REOPENED — ${job.company} · ${job.title} (tracker entry reset to in-progress — flip it submitted when done)`, 'info');
-        notify(`Reopened ${job.company} — entry reset to in-progress; flip it to submitted in the tracker when you finish`);
-        return;
-      }
+      updateJob({ ...job, status: 'applying' });
+
       onApplicationSubmitted({
         id: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
         jobId: job.id,
@@ -936,7 +927,7 @@ export function ScannerWorkspace({
     <AutoApplyPanel
       config={autoApplyConfig}
       accounts={accounts}
-      eligibleJobs={jobs.filter((j) => j.status !== 'applied' && j.status !== 'skipped')}
+      eligibleJobs={jobs.filter((j) => j.status !== 'applied' && j.status !== 'skipped' && !applications.some((a) => a.jobId === j.id && a.status !== 'failed'))}
       runState={runState}
       submitted={sessionSubmitted}
       lanes={lanes}
@@ -970,7 +961,7 @@ export function ScannerWorkspace({
   });
 
   const connectedAccounts = accounts.filter((a) => a.status === 'connected').length;
-  const queuedCount = jobs.filter((j) => j.status !== 'applied' && j.status !== 'skipped' && j.matchScore >= autoApplyConfig.minMatchScore).length;
+  const queuedCount = jobs.filter((j) => j.status !== 'applied' && j.status !== 'skipped' && j.matchScore >= autoApplyConfig.minMatchScore && !applications.some((a) => a.jobId === j.id && a.status !== 'failed')).length;
   void connectedAccounts;
   void queuedCount;
 
