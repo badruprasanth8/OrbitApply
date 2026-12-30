@@ -37,8 +37,14 @@ function laneCanMutate(agent) {
   return (agent.allowedActions ?? []).some((a) => MUTATION_ACTION.test(String(a)));
 }
 
+// negated edit verbs are not edit intent: 'help me practice for the
+// interview — don't change my summary' is an interview request that
+// mentions editing only to forbid it. strip the negations before testing.
+const NEGATED_EDIT = /(?:don'?t|do not|never|without|no need to)\s+(?:add|update|change|rewrite|edit|remove|fix|reword|shorten|lengthen|tweak)\w*(?:\s+(?:it|them|this|anything|the\s+\w+))?/gi;
+
 export function routeSubagent(message) {
-  const editIntent = EDIT_INTENT.test(String(message ?? ''));
+  const cleaned = String(message ?? '').replace(NEGATED_EDIT, ' ');
+  const editIntent = EDIT_INTENT.test(cleaned);
   const scores = [];
   for (const agent of listSubagents().filter((a) => a.enabled)) {
     if (editIntent && !laneCanMutate(agent)) continue;
