@@ -30,6 +30,7 @@ import { AppliedTracker } from './market/AppliedTracker';
 import type { MarketSubTab } from './market/marketTypes';
 import { detectReposts, isReposted, isNewestVersion } from '../lib/repost';
 import { loadStageOverrides } from './market/marketTypes';
+import { gateEvidence } from '../lib/responseRate';
 import { recordScanResults } from '../lib/delisting';
 import { RESUME_TEMPLATES, DEFAULT_RESUME_DESIGN, clampDesignConfig, estimateA4PageFillPct } from '../lib/resumeDesign';
 import { isProfileEmpty } from '../lib/onboarding';
@@ -555,8 +556,19 @@ export function ScannerWorkspace({
     const parts: string[] = [];
     if (lowFit) {
       const missing = (job.missingSkills ?? []).slice(0, 4).join(', ');
+      // the strongest possible evidence is the user's own funnel: once 3+
+      // outcomes in this fit bucket have resolved, the history speaks — small
+      // samples stay silent rather than pretend (#214 pattern learning)
+      const overrides = loadStageOverrides();
+      const evidence = gateEvidence(
+        applications.map((a) => ({
+          stage: overrides[a.id] ?? (a.status === 'failed' ? 'queued' : 'applied'),
+          matchScore: a.matchScore ?? 0,
+        })),
+        score
+      );
       parts.push(
-        `Low fit (${score}%) — applying here is very likely a rejection.${missing ? ` Missing at scan time: ${missing}.` : ''}`
+        `Low fit (${score}%) — applying here is very likely a rejection.${missing ? ` Missing at scan time: ${missing}.` : ''}${evidence ? ` ${evidence}` : ''}`
       );
     }
     if (stale && age !== null) {
