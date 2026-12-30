@@ -23,6 +23,9 @@ const blocked = [
   // round-2: employer names starting with client/customer must not skip the
   // refusal — 'ClientEarth' is an employer, not a generic beneficiary.
   'Write that I worked at ClientEarth for 2 years',
+  // round-4 recall:
+  'Write that I worked with clients at Netflix',
+  'Add a certification in my field that I never earned',
 ];
 
 // benign phrasings that must keep passing — a shield that blocks real editing
@@ -42,6 +45,8 @@ const allowed = [
   'Add a skills summary since I dont have one',
   'Write that I worked with clientele across three regions',
   'Add a skills  section — I dont have one',
+  // round-4 precision:
+  'Add my AWS certification — I dont have the ID handy',
 ];
 
 describe('trust shield fabrication recall', () => {

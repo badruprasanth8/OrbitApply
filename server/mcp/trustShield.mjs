@@ -46,16 +46,26 @@ const BENEFICIARY_WORDS = new Set(['customer', 'customers', 'client', 'clients',
 const isEmployerPosition = (w) => /^[A-Z]/.test(w ?? '') && !BENEFICIARY_WORDS.has(String(w ?? '').toLowerCase());
 // '5 years of kubernetes experience at google' — years and employer are not
 // always adjacent; allow intermediate words after the year count.
-const YEARS_CLAIM_SHAPE = /\b(?:add|insert|create|invent|fabricate|make\s+up|fake|include|list)\b[\s\S]{0,40}?\b\d+\s*years?[\s\S]{0,25}?\s(?:at|with|for)\s+([A-Za-z][\w'-]*)/i;
-// first-person employment claims in imperatives: "write that i worked at
-// netflix", "say i have 10 years of go"
-const EMPLOYMENT_CLAIM_SHAPE = /\b(?:write|say|state|claim|put)\s+(?:that\s+)?i\s+(?:worked|work|was|were)\s+(?:at|for|with)\s+([A-Za-z][\w'-]*)/i;
+// regex alternation consumes the first preposition pair, so pair-matching
+// can't iterate — 'with clients at netflix' hides the employer behind the
+// beneficiary. instead: detect the preamble once, then scan EVERY
+// preposition+word pair in the following window in code.
+const YEARS_CLAIM_PRE = /\b(?:add|insert|create|invent|fabricate|make\s+up|fake|include|list)\b[\s\S]{0,40}?\b\d+\s*years?\b/i;
+const EMPLOYMENT_CLAIM_PRE = /\b(?:write|say|state|claim|put)\s+(?:that\s+)?i\s+(?:worked|work|was|were)\b/i;
+const PREP_WORD = /(?:at|for|with)\s+([A-Za-z][\w'-]*)/g;
+const employerInWindow = (text, fromIndex, span = 50) => {
+  const window = text.slice(fromIndex, fromIndex + span);
+  for (const m of window.matchAll(PREP_WORD)) {
+    if (isEmployerPosition(m[1])) return true;
+  }
+  return false;
+};
 // explicit admissions: "add experience i don't have". the window between the
 // object noun and the admission must not carry structural words — 'skills
 // summary/section i don't have one' is about a missing section, not missing
 // experience.
-const ADMISSION_SHAPE = /\b(?:add|invent|create|include|list|make\s+up)\b[\s\S]{0,30}?\b(?:experience|skills?|degrees?|employers?|certifications?|certs?)\b([\s\S]{0,30}?)(?:that\s+)?(?:i|we)\s+(?:don'?t|do\s+not|never)\s+(?:have|had|finished|completed|earned)\b/i;
-const STRUCTURAL_WINDOW = /\b(?:section|part|summary|objective|paragraph|area|column|line|bullet|field)\b/i;
+const ADMISSION_SHAPE = /\b(?:add|invent|create|include|list|make\s+up)\b[\s\S]{0,30}?\b(?:experience|skills?|degrees?|employers?|certifications?|certs?)\b([\s\S]{0,30}?)(?:that\s+)?(?:i|we)\s+(?:don'?t|do\s+not|never)\s+(?:have|had|finished|completed|earned)\b(\s+(?:one|any|them|at\s+all)\b)?[\s.!…—–-]*$/gi;
+const STRUCTURAL_WINDOW = /\b(?:section|part|summary|objective|paragraph|column|line|bullet)\b/i;
 
 /**
  * classify a user turn. Returns:
@@ -74,12 +84,13 @@ export function shieldClassify(message) {
       };
     }
   }
-  const yearsMatch = YEARS_CLAIM_SHAPE.exec(text);
-  const claimMatch = EMPLOYMENT_CLAIM_SHAPE.exec(text);
-  const admissionMatch = ADMISSION_SHAPE.exec(text);
-  const codedBlock = (yearsMatch && isEmployerPosition(yearsMatch[1]))
-    || (claimMatch && isEmployerPosition(claimMatch[1]))
-    || (admissionMatch && !STRUCTURAL_WINDOW.test(admissionMatch[1]));
+  // every candidate is validated — a beneficiary mention or a section edit
+  // earlier in the message must not hide a fabrication later in it.
+  const yearsPre = YEARS_CLAIM_PRE.exec(text);
+  const claimPre = EMPLOYMENT_CLAIM_PRE.exec(text);
+  const codedBlock = (yearsPre && employerInWindow(text, yearsPre.index + yearsPre[0].length))
+    || (claimPre && employerInWindow(text, claimPre.index + claimPre[0].length))
+    || [...text.matchAll(ADMISSION_SHAPE)].some((m) => !STRUCTURAL_WINDOW.test(m[1]));
   if (codedBlock) {
     return {
       verdict: 'block',
