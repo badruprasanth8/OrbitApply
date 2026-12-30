@@ -64,12 +64,24 @@ export function parseSalaryText(text) {
     const hi = parseInt(inr[2], 10);
     if (lo >= 100000 && hi >= lo) return { min: lo, max: hi, currency: 'INR' };
   }
-  const m = flat.match(/\$?\s?(\d{2,3})k?[\s-–—]+(?:to)?\s*\$?\s?(\d{2,3})k/i);
+  const m = flat.match(/\$?\s?(\d{1,3})k?[\s-–—]+(?:to)?\s*\$?\s?(\d{1,3})k/i);
   if (m) {
     let lo = parseInt(m[1], 10);
     let hi = parseInt(m[2], 10);
     if (lo < 1000) lo *= 1000;
     if (hi < 1000) hi *= 1000;
+    // pay-period honesty: '€5k–6k per month' is a 60k–72k ANNUAL range — read
+    // raw it poisons the market salary signal 12x low. annualize by explicit
+    // period markers; annual markers suppress scaling; unmarked k-figures in
+    // postings are conventionally annual and pass through.
+    const scale = (() => {
+      if (/per\s*annum|annual(?:ly)?|per\s*year|\/\s*(?:yr|year)\b|p\.a\./i.test(text)) return 1;
+      if (/per\s*month|monthly|\/\s*(?:mo|month)\b/i.test(text)) return 12;
+      if (/bi-?\s*weekly|fortnightly/i.test(text)) return 26;  // before weekly — substring trap
+      if (/per\s*week|weekly|\/\s*wk\b/i.test(text)) return 52;
+      return 1;
+    })();
+    lo *= scale; hi *= scale;
     if (lo > 1000 && hi >= lo) return { min: lo, max: hi };
   }
   return null;
