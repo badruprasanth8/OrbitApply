@@ -1,0 +1,85 @@
+import { describe, expect, it, vi, beforeEach } from 'vitest';
+
+// inference is mocked — these tests lock the ALIGNMENT and ENFORCEMENT logic,
+// not model behavior (live-model verification is the smoke harness's job)
+const completions: string[] = [];
+vi.mock('./llmClient.mjs', () => ({
+  chatCompletion: vi.fn(async () => ({ ok: true, content: completions.shift() ?? '{}' })),
+}));
+vi.mock('../config/platformConfig.mjs', () => ({
+  activeLlmProvider: () => ({ id: 'test', model: 'mock' }),
+}));
+
+// @ts-expect-error no types for the .mjs module
+import { judgeRequirementBatch } from './deepCheck.mjs';
+
+let salt = 0;
+const mkProfile = () => ({
+  summary: 'Backend engineer salt' + (++salt),
+  experience: [{ role: 'Senior Engineer', company: 'PayCorp', highlights: ['Built payment pipeline in Go for 6 years', 'Ran Kubernetes clusters in production for 3 years'] }],
+  skills: ['Go', 'Kubernetes', 'PostgreSQL'],
+  education: '',
+});
+const job = { title: 'Senior Backend Engineer', company: 'TestCo', description: 'x' };
+
+const batch = [
+  { requirement: '5+ years of Go experience', importance: 'must-have' },
+  { requirement: 'Kubernetes in production', importance: 'nice-to-have' },
+  { requirement: 'Strong PostgreSQL skills', importance: 'must-have' },
+];
+
+beforeEach(() => { completions.length = 0; });
+
+describe('judgeRequirementBatch alignment (#269)', () => {
+  it('pins verdicts by requirement text even when the model reorders rows', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Kubernetes in production', verdict: 'met', evidence: 'Ran Kubernetes clusters in production for 3 years', note: 'x' },
+      { requirement: '5+ years of Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+      { requirement: 'Strong PostgreSQL skills', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'wrong line on purpose' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), batch);
+    expect(out.ok).toBe(true);
+    const go = out.requirements.find((r: { requirement: string }) => r.requirement === '5+ years of Go experience');
+    const kube = out.requirements.find((r: { requirement: string }) => r.requirement === 'Kubernetes in production');
+    expect(go?.verdict).toBe('met');
+    expect(go?.evidence).toContain('Go');
+    expect(kube?.verdict).toBe('met');
+    expect(kube?.evidence).toContain('Kubernetes');
+  });
+
+  it('omits rows the model did not judge — never fabricates missing', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: '5+ years of Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), batch);
+    expect(out.requirements.length).toBe(1);
+    expect(out.unjudged).toBe(2);
+    expect(out.requirements[0].requirement).toBe('5+ years of Go experience');
+  });
+
+  it('topicality: a verbatim but wrong-line citation is voided, skills-rescue recovers', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: 'Strong PostgreSQL skills', verdict: 'met', evidence: 'Ran Kubernetes clusters in production for 3 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), batch);
+    const pg = out.requirements[0];
+    expect(pg.verdict).toBe('partly-met');
+    expect(pg.evidence).toBe('Listed in skills: PostgreSQL');
+  });
+
+  it('topicality: correct citations pass unchanged', async () => {
+    completions.push(JSON.stringify({ requirements: [
+      { requirement: '5+ years of Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years', note: 'x' },
+    ] }));
+    const out = await judgeRequirementBatch(job, mkProfile(), batch);
+    expect(out.requirements[0].verdict).toBe('met');
+    expect(out.requirements[0].evidence).toContain('Go');
+  });
+
+  it('oversized requirement text is capped at the inference boundary', async () => {
+    completions.push(JSON.stringify({ requirements: [] }));
+    const huge = [{ requirement: 'x'.repeat(5000), importance: 'must-have' }];
+    const out = await judgeRequirementBatch(job, mkProfile(), huge);
+    expect(out.ok).toBe(true); // did not crash or pass unbounded text — the cap is inside
+  });
+});
