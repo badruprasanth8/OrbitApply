@@ -703,7 +703,7 @@ export function OrbitAiChatTab({
                   {msg.showVariants && (
                     <div className="mt-2">
                       <div className="font-mono text-[9px] tracking-widest uppercase text-[#94A3B8] mb-1.5">AI Suggestions — click to switch</div>
-                      <div className="grid grid-cols-3 gap-1.5" data-testid="ai-suggestions-strip">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5" data-testid="ai-suggestions-strip">
                         {AI_VARIANTS.map((v) => (
                           <button
                             key={v.id}

@@ -228,7 +228,7 @@ export function VolumeSearchPanel({ applications, notify }: { applications: Appl
 
           {addingContact && (
             <div className="mb-3 p-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] space-y-2">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <input className={inputCls} placeholder="name *" value={draft.name ?? ''} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
                 <input className={inputCls} placeholder="company *" value={draft.company ?? ''} onChange={(e) => setDraft({ ...draft, company: e.target.value })} />
                 <input className={inputCls} placeholder="role (e.g. founder)" value={draft.role ?? ''} onChange={(e) => setDraft({ ...draft, role: e.target.value })} />
