@@ -121,3 +121,26 @@ describe('resume-scan api', () => {
     expect(state.applications.some((a: { jobId: string }) => a.jobId === 'j-1')).toBe(true);
   });
 });
+
+describe('scan watchedIds boundary (regression: #262 round-2 security finding)', () => {
+  it('malformed watchedIds shapes never crash the scan boundary', async () => {
+    for (const malformed of [
+      { watchedIds: 'not-an-array' },
+      { watchedIds: 42 },
+      { watchedIds: [null, undefined, 42, {}, []] },
+      { watchedIds: { nested: true } },
+    ]) {
+      const res = await fetch(`${base}/api/jobs/scan`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          targetRoles: [], skills: [], workMode: 'any', preferredLocations: [], minSalary: 0,
+          ...malformed,
+        }),
+      });
+      // the boundary answer may be a validation 400 or a degraded scan — but
+      // never a 500: malformed input must not crash the endpoint.
+      expect(res.status).not.toBe(500);
+    }
+  }, 60_000);
+});

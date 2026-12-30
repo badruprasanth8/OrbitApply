@@ -99,6 +99,9 @@ app.post('/api/jobs/scan', async (req, res) => {
   const watchedIds = Array.isArray(body.watchedIds) ? body.watchedIds.filter((x) => typeof x === 'string').slice(0, 200) : [];
   const inventoryIds = new Set(normalizedJobs.map((j) => String(j.id ?? '')));
   const watchedPresent = watchedIds.filter((id) => inventoryIds.has(id));
+  // absence is verified truth too: the full inventory was checked. ids the
+  // cap dropped appear in neither list — honestly untracked, never presumed.
+  const watchedAbsent = watchedIds.filter((id) => !inventoryIds.has(id));
   // activity depth: scan completion is a high-signal event the notification
   // bell should show — the feed was extension-only, so server-side scans
   // were invisible (testing-agent finding, dec-30). throttled so a user
@@ -114,6 +117,7 @@ app.post('/api/jobs/scan', async (req, res) => {
     ok: true,
     jobs: ranked,
     watchedPresent,
+    watchedAbsent,
     // everything gathered before ranking + the display cut — reporting
     // ranked.length here capped 'scanned' at 60 and made the funnel read
     // '60 scanned · 60 matched', a meaningless artifact.

@@ -43,7 +43,8 @@ export function recordScanResults(scanJobs: Array<{ id: string; source?: string 
     // server-verified presence (pre-truncation inventory) outranks the
     // ranked cut wherever available: a posting ranked out of the top 60 is
     // still open.
-    const presentIds = watchedPresent
+    const serverVerified = Array.isArray(watchedPresent);
+    const presentIds = serverVerified
       ? new Set([...scanJobs.map((j) => j.id), ...watchedPresent])
       : new Set(scanJobs.map((j) => j.id));
     const coveredSources = new Set(scanJobs.map((j) => String(j.source ?? '')).filter(Boolean));
@@ -59,7 +60,9 @@ export function recordScanResults(scanJobs: Array<{ id: string; source?: string 
       const scanned = scanJobs.find((j) => j.id === id);
       if (scanned?.source) state.sources[id] = String(scanned.source);
       if (!source) continue; // never seen in inventory — no baseline, no signal
-      if (!coveredSources.has(source)) continue; // source absent this scan — no coverage, no signal
+      // coverage is a legacy-fallback heuristic only: server-verified scans
+      // checked the FULL inventory, so absence needs no coverage proxy.
+      if (!serverVerified && !coveredSources.has(source)) continue;
       state.absences[id] = (state.absences[id] ?? 0) + 1;
     }
     // jobs present in the scan teach us their sources even before tracking
