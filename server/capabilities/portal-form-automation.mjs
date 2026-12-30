@@ -60,7 +60,7 @@ export const handlers = {
   'answer-screening-question': async ({ capability, ctx }) => {
     const rawMessage = String(ctx.services?.question ?? ctx.message ?? '');
     const questionMarks = (rawMessage.match(/\?/g) ?? []).length;
-    const threadlike = questionMarks >= 2 || /(?:recruiter|hiring manager|hr)\s+(?:reached out|asked|emailed|messaged|contacted|sent)|reached out to me|screening questions/i.test(rawMessage);
+    const threadlike = questionMarks >= 2 || /(?:recruiter|hiring manager|hr)(?:\s+\w+){0,2}\s+(?:reached out|asked|emailed|messaged|contacted|sent)|reached out to me/i.test(rawMessage);
     if (threadlike) {
       return capabilityText(capability, 'This looks like a recruiter thread with multiple questions — not a single portal field. Ask to answer the recruiter\'s screening questions instead: each answer drafts grounded in your verified profile facts, with honest gaps flagged.', { data: { action: 'redirect-conversational-screening' } });
     }
