@@ -26,15 +26,8 @@ import {
 import { getFormAiStatus, warmupHfModel, analyzeAndMapForm, extractFormFieldsFromHtml } from './ai/formIntelligence.mjs';
 import { analyzeJdAgainstProfile, curateResumeFromGraph, detectPortalType } from './ai/jdCurator.mjs';
 import { createTempEmail, listTempEmailMessages, listTempInboxes } from './email/tempEmail.mjs';
-import {
-  getPortalCatalog,
-  renderPortalHtml,
-  portalExists,
-  sendPortalOtp,
-  submitPortal,
-  runE2eSuite,
-} from './test-ats/portals.mjs';
-import { getStagehandEngineStatus, setStagehandState, incrementRuns, incrementOtpVerified } from './automation/engineStatus.mjs';
+import { runE2eSuite } from './test-ats/portals.mjs';
+import { getStagehandEngineStatus, setStagehandState, incrementRuns } from './automation/engineStatus.mjs';
 import { mountExtensionBridge, ALLOWED_ORIGIN } from './extension/bridge.mjs';
 import { mountEventStream, emitEvent } from './services/eventBus.mjs';
 import {
@@ -72,6 +65,7 @@ import { registerQaMemoryRoutes } from './routes/qaMemory.mjs';
 import { registerAnalysisRoutes } from './routes/analysis.mjs';
 import { registerCompanyRoutes } from './routes/companies.mjs';
 import { registerActivityRoutes } from './routes/activity.mjs';
+import { registerTestAtsRoutes } from './routes/testAts.mjs';
 import { registerSkillsRoutes } from './routes/skills.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1131,38 +1125,9 @@ export function createApp() {
 
   registerTempEmailRoutes(app);
 
-  app.get('/api/test-ats/catalog', (req, res) => {
-    res.json({ ok: true, portals: getPortalCatalog() });
-  });
 
-  app.get('/api/test-ats/:portal', (req, res) => {
-    if (!portalExists(req.params.portal)) return res.status(404).json({ ok: false, error: 'unknown_portal' });
-    res.type('html').send(renderPortalHtml(req.params.portal));
-  });
 
-  app.post('/api/test-ats/:portal/send-otp', (req, res) => {
-    const { email } = req.body || {};
-    const result = sendPortalOtp(req.params.portal, email);
-    if (result.error) return res.status(400).json({ ok: false, error: result.error });
-    setStagehandState('awaiting_otp', {
-      activePortal: req.params.portal,
-      lastAction: `OTP code delivered to ${email}`,
-    });
-    res.json(result);
-  });
 
-  app.post('/api/test-ats/:portal/submit', (req, res) => {
-    const result = submitPortal(req.params.portal, req.body || {});
-    if (result.error) return res.status(400).json({ ok: false, error: result.error });
-    if (result.verified) {
-      incrementOtpVerified();
-      setStagehandState('verified', {
-        activePortal: req.params.portal,
-        lastAction: result.confirmationCode ? `application confirmed ${result.confirmationCode}` : 'email verified',
-      });
-    }
-    res.json(result);
-  });
 
   app.post('/api/e2e/run-suite', async (req, res) => {
     const { profile, tempEmailId, warmupHf, sandbox = true } = req.body || {};
@@ -1255,6 +1220,7 @@ export function createApp() {
   registerAnalysisRoutes(app);
   registerCompanyRoutes(app);
   registerActivityRoutes(app);
+  registerTestAtsRoutes(app);
   registerPurgeRoutes(app);
 
   // Reset the screening Q&A memory bank entirely (career-track switch).
