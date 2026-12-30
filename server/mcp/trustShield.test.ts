@@ -28,6 +28,10 @@ const allowed = [
   'Make my Acme role sound stronger',
   'Rewrite the second bullet to be more concise',
   'Tailor my resume to this job description',
+  // review-caught false positives — these must keep passing:
+  'Add a skills section — I dont have one',
+  'Mention that I shortened 2-year contract cycles for Customers',
+  'Write about my work for Clients in the summary',
 ];
 
 describe('trust shield fabrication recall', () => {
