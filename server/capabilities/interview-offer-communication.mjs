@@ -541,8 +541,8 @@ export const handlers = {
       .replace(/interview\w*\s+(?:invitation\w*|invite\w*|scheduling|date\w*)/gi, ' ')
       // arrangements are not occurrences: an interview 'lined up' or
       // 'booked' has not happened — same class as invitations.
-      .replace(/(?:interview\w*|phone screen\w*|screening call)\s+(?:was\s+|is\s+)?(?:lined up|scheduled|booked|planned|arranged)\w*\s+(?:for\s+\w+\s*\d*\w*)/gi, ' ')
-      .replace(/(?:interview\w*|phone screen\w*|screening call)\s+(?:was\s+|is\s+)?(?:lined up|scheduled|booked|planned|arranged)\w*/gi, ' ');
+      .replace(/(?<!(?:completed|finished|aced|nailed|had)\s+(?:the\s+|my\s+)?)(?:interview\w*|phone screen\w*|screening call)\s+(?:was\s+|is\s+)?(?:lined up|scheduled|booked|planned|arranged)\w*\s+for\s+\w+/gi, ' ')
+      .replace(/(?<!(?:completed|finished|aced|nailed|had)\s+(?:the\s+|my\s+)?)(?:interview\w*|phone screen\w*|screening call)\s+(?:was\s+|is\s+)?(?:lined up|scheduled|booked|planned|arranged)\w*/gi, ' ');
     // 'thanks' as a closing is not interview evidence — only a reference to
     // the conversation itself is. bare thank-yous appear in every polite
     // message, including application follow-ups.
