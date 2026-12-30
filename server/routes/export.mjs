@@ -47,6 +47,10 @@ app.post('/api/export/pdf', express.json({ limit: '2mb' }), async (req, res) => 
     const previewPageCount = Number.isFinite(req.body?.previewPageCount) ? req.body.previewPageCount : undefined;
     const result = await exportParametricPdf(profile, customization, { previewPageCount });
     const filename = resumeFilename(profile, 'pdf');
+    try {
+      const { logActivityEvent } = await import('../services/activityEvents.mjs');
+      logActivityEvent('export_created', { detail: 'pdf export', throttleMs: 5 * 60 * 1000 });
+    } catch { /* feed logging must never break exports */ }
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     // the parity guarantee, machine-readable: the on-screen page count, the
@@ -78,6 +82,10 @@ app.post('/api/export/docx', express.json({ limit: '2mb' }), async (req, res) =>
     const syncedDesign = { ...(req.body?.design ?? profile.design ?? {}), ...legacyFromCustomization(customization) };
     const docx = await exportDocxBuffer(profile, syncedDesign);
     const filename = resumeFilename(profile, 'docx');
+    try {
+      const { logActivityEvent } = await import('../services/activityEvents.mjs');
+      logActivityEvent('export_created', { detail: 'docx export', throttleMs: 5 * 60 * 1000 });
+    } catch { /* feed logging must never break exports */ }
     res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.send(Buffer.from(docx));

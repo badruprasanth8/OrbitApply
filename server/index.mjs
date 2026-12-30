@@ -306,12 +306,16 @@ export function createApp() {
     }
   });
 
-  app.put('/api/state', (req, res) => {
+  app.put('/api/state', async (req, res) => {
     const body = req.body || {};
     if (typeof body !== 'object' || Array.isArray(body)) {
       return res.status(400).json({ ok: false, error: 'Body must be an object' });
     }
     const state = loadState();
+    // activity-feed depth (#153): fingerprint the profile before the merge so
+    // a genuine edit can write exactly one throttled feed entry — deduplicated
+    // to one per edit session (30 min), never one per keystroke-save.
+    const preWriteProfileSig = crypto.createHash('sha1').update(JSON.stringify({ p: state.profile ?? null, ps: state.profiles ?? null })).digest('hex');
     // Shape-check the whitelisted keys: the UI relies on these types (accounts
     // is mapped over, applications iterated), so a client bug or crafted write
     // storing a string where an array is expected corrupts the workspace until
@@ -414,6 +418,13 @@ export function createApp() {
     const serialized = JSON.stringify(state);
     if (serialized.length > 8 * 1024 * 1024) {
       return res.status(413).json({ ok: false, code: 'quota-exceeded', error: 'workspace storage is full (8 MB) — remove old applications or large attachments before saving more' });
+    }
+    const postWriteProfileSig = crypto.createHash('sha1').update(JSON.stringify({ p: state.profile ?? null, ps: state.profiles ?? null })).digest('hex');
+    if (postWriteProfileSig !== preWriteProfileSig) {
+      try {
+        const { logActivityEvent } = await import('./services/activityEvents.mjs');
+        logActivityEvent('profile_updated', { detail: 'profile edited', throttleMs: 30 * 60 * 1000 });
+      } catch { /* feed logging must never break state writes */ }
     }
     saveState(state);
     res.json({ ok: true, state });
