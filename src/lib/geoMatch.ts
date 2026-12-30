@@ -69,7 +69,11 @@ export const splitLocation = (raw: string): Place[] => {
   // region name — or by nothing — is Oregon ('portland, or united states',
   // 'portland, or'); 'or' followed by anything else is the conjunction
   // ('bengaluru, or pune' — 'pune' is no region).
-  const REGION_TAIL = /^(?:[a-z ]+?,\s*)?(?:india|usa|united states|us|uk|united kingdom|germany|canada|australia|singapore|uae|united arab emirates|france|netherlands|ireland|japan|brazil|mexico)?$/;
+  // Oregon only exists in the US: 'or' is the state abbreviation when what
+  // follows is a US-country token or nothing at all. anything else —
+  // including city-state collisions like 'paris or singapore' and office
+  // lists like 'mumbai or pune, india' — is the conjunction.
+  const REGION_TAIL = /^,?\s*(?:usa|united states|us)?\s*$/;
   const segments: string[] = [];
   for (const piece of cleaned.split(/\s*[\/|]\s*|\s*&\s*/)) {
     let rest = piece;
