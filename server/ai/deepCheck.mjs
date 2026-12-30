@@ -546,25 +546,53 @@ export async function generateInterviewPrep(job, profile, verdicts, { timeoutMs 
   // that matches NO enforced evidence line is stripped of its quoting so it
   // can never masquerade as a resume citation.
   const evidenceSet = new Set(items.map((v) => normalize(v.evidence)).filter((e) => e.length > 0));
-  const scrubQuotes = (text) => String(text ?? '').replace(/"([^"]{8,200})"/g, (m, inner) => {
-    const n = normalize(inner);
-    const grounded = [...evidenceSet].some((e) => n.length > 0 && (e.includes(n) || n.includes(e)));
-    return grounded ? m : inner;
-  });
-  const cleanRow = (row) => ({
-    requirement: String(row?.requirement ?? '').slice(0, 300),
-    probe: scrubQuotes(String(row?.probe ?? '').slice(0, 400)),
-    honestFraming: scrubQuotes(String(row?.honestFraming ?? '').slice(0, 500)),
-    starMaterial: scrubQuotes(String(row?.starMaterial ?? '').slice(0, 500)),
-  });
+  // grounding is asymmetric: a quote may be the evidence line or a fragment
+  // of it (e.includes(n)) — but a quote that EXTENDS an evidence line
+  // (n.includes(e)) is the fabrication shape: real citation plus invented
+  // continuation. and stripping quote marks is cosmetic — the fabricated
+  // talking point survives as plain text. the honest enforcement is row
+  // deletion: output carrying an ungrounded citation violated the model's
+  // instructions, so the whole row is untrustworthy.
+  const quoteCheck = (text) => {
+    let trustworthy = true;
+    const scrubbed = String(text ?? '').replace(/"([^"]{8,200})"/g, (m, inner) => {
+      const n = normalize(inner);
+      const grounded = [...evidenceSet].some((e) => n.length > 0 && e.includes(n));
+      if (!grounded) trustworthy = false;
+      return grounded ? m : inner;
+    });
+    return { scrubbed, trustworthy };
+  };
+  const cleanRow = (row) => {
+    const probe = quoteCheck(String(row?.probe ?? '').slice(0, 400));
+    const framing = quoteCheck(String(row?.honestFraming ?? '').slice(0, 500));
+    const star = quoteCheck(String(row?.starMaterial ?? '').slice(0, 500));
+    return {
+      requirement: String(row?.requirement ?? '').slice(0, 300),
+      probe: probe.scrubbed,
+      honestFraming: framing.scrubbed,
+      starMaterial: star.scrubbed,
+      trustworthy: probe.trustworthy && framing.trustworthy && star.trustworthy,
+    };
+  };
+  // verdict coherence: the model classifies rows itself, and nothing stops
+  // it listing a missing skill as a strength. enforcement cross-checks every
+  // row against the input verdicts by requirement text — a row contradicting
+  // its enforced verdict (or naming no known requirement) is dropped.
+  const verdictByReq = new Map(items.map((v) => [normalize(v.requirement), v]));
+  const coherent = (row, wantGap) => {
+    const v = verdictByReq.get(normalize(row.requirement));
+    if (!v) return false;
+    return wantGap ? (v.verdict !== 'met') : (v.verdict === 'met');
+  };
   const gaps = (Array.isArray(parsed.gaps) ? parsed.gaps : []).slice(0, 4).map(cleanRow)
-    .filter((g) => g.requirement && (g.probe || g.honestFraming));
+    .filter((g) => g.requirement && (g.probe || g.honestFraming) && g.trustworthy && coherent(g, true));
   const strengths = (Array.isArray(parsed.strengths) ? parsed.strengths : []).slice(0, 4).map(cleanRow)
-    .filter((s) => s.requirement && s.starMaterial);
+    .filter((s) => s.requirement && s.starMaterial && s.trustworthy && coherent(s, false));
   const prep = {
     gaps: gaps.map(({ requirement, probe, honestFraming }) => ({ requirement, probe, honestFraming })),
     strengths: strengths.map(({ requirement, starMaterial }) => ({ requirement, starMaterial })),
-    overallRead: scrubQuotes(String(parsed.overallRead ?? '').slice(0, 300)),
+    overallRead: quoteCheck(String(parsed.overallRead ?? '').slice(0, 300)).scrubbed,
   };
   return { ok: true, prep };
 }

@@ -213,7 +213,7 @@ describe('generateInterviewPrep (#273)', async () => {
     expect(out.prep.overallRead).toContain('Strong backend fit');
   });
 
-  it('strips fabricated quotes — only enforced evidence may be cited', async () => {
+  it('drops rows carrying fabricated quotes — stripping is cosmetic, deletion is honest', async () => {
     completions.push(JSON.stringify({
       gaps: [],
       strengths: [{ requirement: 'Go experience', starMaterial: 'Tell them you "scaled Kubernetes to 500 nodes" as a lead-in' }],
@@ -223,9 +223,36 @@ describe('generateInterviewPrep (#273)', async () => {
       { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
     ]);
     expect(out.ok).toBe(true);
-    // the invented quote never appears in the enforced evidence set — quoting stripped
-    expect(out.prep.strengths[0].starMaterial).not.toContain('"scaled Kubernetes to 500 nodes"');
-    expect(out.prep.strengths[0].starMaterial).toContain('scaled Kubernetes to 500 nodes');
+    // the row violated the model's instructions — the whole row is untrustworthy
+    expect(out.prep.strengths).toHaveLength(0);
+  });
+
+  it('a quote extending real evidence with invention is the fabrication shape — dropped', async () => {
+    completions.push(JSON.stringify({
+      gaps: [],
+      strengths: [{ requirement: 'Go experience', starMaterial: 'Say "Built payment pipeline in Go for 6 years and scaled it to 500 nodes" proudly' }],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+    ]);
+    // containment in the extension direction is fabrication, not citation
+    expect(out.prep.strengths).toHaveLength(0);
+  });
+
+  it('a missing-requirement row in strengths is incoherent — dropped', async () => {
+    completions.push(JSON.stringify({
+      gaps: [{ requirement: 'Go experience', probe: 'p', honestFraming: 'f' }],
+      strengths: [{ requirement: 'Kubernetes in production', starMaterial: 's' }],
+      overallRead: 'x',
+    }));
+    const out = await generateInterviewPrep(job, mkProfile(), [
+      { requirement: 'Go experience', verdict: 'met', evidence: 'Built payment pipeline in Go for 6 years' },
+      { requirement: 'Kubernetes in production', verdict: 'missing', evidence: '' },
+    ]);
+    // gaps may not contain a met requirement; strengths may not contain a missing one
+    expect(out.prep.gaps).toHaveLength(0);
+    expect(out.prep.strengths).toHaveLength(0);
   });
 
   it('keeps quotes that match enforced evidence verbatim', async () => {

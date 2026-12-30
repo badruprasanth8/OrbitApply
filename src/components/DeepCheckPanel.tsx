@@ -34,24 +34,30 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
   // verdicts are judgments about one specific resume — a profile switch
   // leaves the panel mounted for the same job and would keep showing the
   // previous resume's verdicts. reset on identity change.
+  const [prep, setPrep] = useState<{ gaps: Array<{ requirement: string; probe: string; honestFraming: string }>; strengths: Array<{ requirement: string; starMaterial: string }>; overallRead: string } | null>(null);
+  const [prepState, setPrepState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
   const profileRef = useRef(profile);
   useEffect(() => {
     if (profileRef.current !== profile) {
       profileRef.current = profile;
       setState('idle');
       setErrorMsg('');
+      // prep is advice about the previous resume's verdicts — a profile
+      // switch must retire it with the verdicts themselves
+      setPrep(null);
+      setPrepState('idle');
     }
   }, [profile]);
   const [rows, setRows] = useState<ProgressiveRow[]>([]);
   const [truncated, setTruncated] = useState(false);
   const [batchWarning, setBatchWarning] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [prep, setPrep] = useState<{ gaps: Array<{ requirement: string; probe: string; honestFraming: string }>; strengths: Array<{ requirement: string; starMaterial: string }>; overallRead: string } | null>(null);
-  const [prepState, setPrepState] = useState<'idle' | 'loading' | 'done' | 'error'>('idle');
 
   const run = async () => {
     setState('loading');
     setErrorMsg('');
+    setPrep(null);
+    setPrepState('idle');
     setRows([]);
     const payload = { title: job.title, company: job.company, description: job.description };
     try {
@@ -213,14 +219,14 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
             {counts.mustMissing} must-have missing
           </span>
         )}
-        {state === 'done' && pending === 0 && prepState === 'idle' && (
+        {state === 'done' && pending === 0 && (prepState === 'idle' || prepState === 'done') && (
           <button
             onClick={runPrep}
             data-testid="interview-prep-button"
             className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#0052CC]/10 text-[#0052CC] hover:bg-[#0052CC]/20"
             title="Turn these enforced verdicts into interview preparation — gap probes with honest framings, STAR material from your verified evidence"
           >
-            prep for the interview
+            {prepState === 'done' ? 'regenerate prep' : 'prep for the interview'}
           </button>
         )}
         {prepState === 'loading' && (
