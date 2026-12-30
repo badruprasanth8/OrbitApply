@@ -49,6 +49,10 @@ Desktop installers (Windows/macOS/Linux) and the browser extension are on the [r
 |---|---|
 | ![AI Editor routing natural-language edits through Trust-Shielded capabilities](docs/assets/screenshots/ai-editor.png) | ![Search-first location picker with direct job-board verification links](docs/assets/screenshots/job-discovery.png) |
 
+| Capability execution live | Product demo (75s video) |
+|---|---|
+| ![AI capability executing: subagent routing, draft isolation, live re-render](docs/assets/screenshots/ai-capability-execution.png) | <video src="docs/assets/screenshots/product-demo.mp4" controls muted width="420"></video> — template gallery → job discovery → live AI edit |
+
 | Recruiter matches with quoted evidence | KPI cockpit for a pinned JD |
 |---|---|
 | ![Hiring matches with quoted resume evidence](docs/assets/hiring-matches.png) | ![KPI cockpit at 2000-candidate scale](docs/assets/screenshots/hiring-cockpit.png) |
