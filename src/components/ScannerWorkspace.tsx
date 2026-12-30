@@ -28,6 +28,7 @@ import { AutoApplyPanel, type AutoApplyRunState } from './AutoApplyPanel';
 import { HumanInputBanner } from './HumanInputBanner';
 import { AppliedTracker } from './market/AppliedTracker';
 import type { MarketSubTab } from './market/marketTypes';
+import { detectReposts, isReposted } from '../lib/repost';
 import { loadStageOverrides } from './market/marketTypes';
 import { RESUME_TEMPLATES, DEFAULT_RESUME_DESIGN, clampDesignConfig, estimateA4PageFillPct } from '../lib/resumeDesign';
 import { isProfileEmpty } from '../lib/onboarding';
@@ -390,6 +391,9 @@ export function ScannerWorkspace({
       const { jobs: scored, computeTimeUs } = scoreJobsWithWasm(profile, response.jobs);
       setLastScoreTimeUs(computeTimeUs);
       setJobs(scored);
+      try {
+        detectReposts(scored);
+      } catch { /* repost detection is advisory */ }
       const liveCount = scored.filter((j) => j.dataOrigin === 'live-api').length;
       setScanMeta({ liveApiCount: liveCount, total: scored.length });
       try { localStorage.setItem('orbit-scan-meta', JSON.stringify({ liveApiCount: liveCount, total: scored.length })); } catch { /* quota */ }
@@ -589,7 +593,14 @@ export function ScannerWorkspace({
       const normUrl = (u: string) => String(u ?? '').trim().toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[/?#\s]+$/, '');
       const samePosting = (a: ApplicationRecord) => a.jobId === job.id || (a.applyUrl && job.url && normUrl(a.applyUrl) === normUrl(job.url));
       const prior = applications.find((a) => samePosting(a) && a.status !== 'failed');
-      if (prior) {
+      const reposted = isReposted(job.title, job.company);
+      if (prior && reposted) {
+        // the one legitimate re-apply: the role was reposted — the earlier
+        // application is almost certainly closed and the fresh posting is a
+        // fresh queue. the guard welcomes exactly this.
+        notify('This role was reposted — your earlier application is most likely closed. A fresh application lands at the top of a new queue.');
+      }
+      if (prior && !reposted) {
         const when = prior.appliedAt ? new Date(prior.appliedAt).toLocaleDateString() : 'earlier';
         if (!window.confirm(`You already have an application recorded for this exact posting (${when}). Applying twice rarely helps — dedupe logic can bin both copies. Proceed anyway?`)) {
           return;
