@@ -14,21 +14,33 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
   const [name, setName] = useState('');
   const [company, setCompany] = useState('');
   const [channel, setChannel] = useState('linkedin');
+  const [arrivedAt, setArrivedAt] = useState('');
+  const [persistFailed, setPersistFailed] = useState(false);
 
   const sorted = useMemo(
-    () => [...threads].sort((a, b) => unansweredHours(b) - unansweredHours(a)),
+    () => [...threads].filter((t) => !t.deleted).sort((a, b) => unansweredHours(b) - unansweredHours(a)),
     [threads]
   );
 
   const save = (next: RecruiterThread[]) => {
+    const ok = persistThreads(next);
+    if (!ok) {
+      // storage rejected the write — showing the edit as saved would be a
+      // lie that reverts on reopen. keep the in-memory truth but say so.
+      setPersistFailed(true);
+      return;
+    }
+    setPersistFailed(false);
     setThreads(next);
-    persistThreads(next);
   };
 
   const addThread = () => {
     const recruiterName = name.trim();
     if (!recruiterName) return;
     const now = new Date().toISOString();
+    // arrival time is user-declared: an already-cold message logged today
+    // must not start warm — the decay clock runs from when it ARRIVED.
+    const arrived = arrivedAt ? new Date(arrivedAt + 'T12:00:00').toISOString() : now;
     save([
       ...threads,
       {
@@ -36,10 +48,11 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
         recruiterName,
         company: company.trim(),
         channel,
-        lastInboundAt: now,
+        lastInboundAt: arrived,
         lastReplyAt: null,
         note: '',
         createdAt: now,
+        updatedAt: now,
       },
     ]);
     setName('');
@@ -49,11 +62,15 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
   };
 
   const markReplied = (t: RecruiterThread) => {
-    save(threads.map((x) => (x.id === t.id ? { ...x, lastReplyAt: new Date().toISOString() } : x)));
+    const now = new Date().toISOString();
+    save(threads.map((x) => (x.id === t.id ? { ...x, lastReplyAt: now, updatedAt: now } : x)));
   };
 
   const removeThread = (t: RecruiterThread) => {
-    save(threads.filter((x) => x.id !== t.id));
+    // tombstone, not erasure — a stale tab merging its older copy must not
+    // resurrect a thread the user deliberately removed.
+    const now = new Date().toISOString();
+    save(threads.filter((x) => x.id !== t.id).concat({ ...t, deleted: true, updatedAt: now }));
   };
 
   return (
@@ -67,6 +84,12 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
           <MessageSquarePlus size={13} /> log inbound
         </button>
       </div>
+
+      {persistFailed && (
+        <div className="mt-2 rounded bg-red-400/10 px-2 py-1.5 text-[11px] text-[#B91C1C]">
+          Browser storage rejected the write — this change is not saved and will not survive a reload. Free up storage or export your data first.
+        </div>
+      )}
 
       {adding && (
         <div className="mt-2 flex flex-col gap-1.5">
@@ -95,6 +118,13 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
               <option value="portal">Portal</option>
               <option value="other">Other</option>
             </select>
+            <input
+              type="date"
+              value={arrivedAt}
+              onChange={(e) => setArrivedAt(e.target.value)}
+              title="When did the message actually arrive? Decay runs from arrival, not from when you log it"
+              className="px-2 py-1.5 rounded border border-[#E2E8F0] text-xs bg-white"
+            />
             <button
               onClick={addThread}
               disabled={!name.trim()}
