@@ -514,16 +514,39 @@ export function ScannerWorkspace({
     return overlap === false ? (job.location ?? '') : '';
   };
 
+  // posting age — the quietest ghosting signal: a posting open for weeks is
+  // often already filled (nobody delisted it) or flooded with hundreds of
+  // applications. the warning only fires on adapter-supplied dates — a null
+  // postedAt means unknown, and unknown must never read as fresh OR stale.
+  const postingAgeDays = (job: JobListing): number | null => {
+    const raw = (job as { postedAt?: string | null }).postedAt;
+    if (!raw) return null;
+    const at = Date.parse(raw);
+    if (Number.isNaN(at)) return null;
+    const days = (Date.now() - at) / 86_400_000;
+    return days >= 0 ? days : null;
+  };
+
   const confirmFitGate = (job: JobListing): boolean => {
     const score = job.matchScore ?? 0;
     const lowFit = score > 0 && score < 40;
     const geo = geoMismatchReason(job);
-    if (!lowFit && !geo) return true;
+    const age = postingAgeDays(job);
+    const stale = age !== null && age >= 21;
+    if (!lowFit && !geo && !stale) return true;
     const parts: string[] = [];
     if (lowFit) {
       const missing = (job.missingSkills ?? []).slice(0, 4).join(', ');
       parts.push(
         `Low fit (${score}%) — applying here is very likely a rejection.${missing ? ` Missing at scan time: ${missing}.` : ''}`
+      );
+    }
+    if (stale && age !== null) {
+      const d = Math.floor(age);
+      parts.push(
+        d >= 35
+          ? `Posted ${d} days ago — postings this old are frequently already filled or flooded with applications; silence is the modal outcome. Fresh postings convert far better.`
+          : `Posted ${d} days ago — older postings answer less often; the first days of a posting are the high-conversion window.`
       );
     }
     if (geo) {
