@@ -440,13 +440,122 @@ export function ScannerWorkspace({
   // click comes from — the automation path is not a bypass (finding 3).
   // the score is scan-time truth: tailoring since then does not update it,
   // and the warning must say so rather than imply gaps still stand (finding 2).
+  // anti-rejection geo-fit (#214): an onsite/hybrid job outside the user's
+  // selected locations is a near-guaranteed rejection or ghosting no matter
+  // how high the skill match is. judged against the locations the user
+  // selected in market setup — never guessed from the profile, and remote
+  // jobs always fit.
+  const CITY_ALIASES: Record<string, string> = {
+    bangalore: 'bengaluru', bombay: 'mumbai', madras: 'chennai',
+    calcutta: 'kolkata', gurgaon: 'gurugram', poona: 'pune',
+  };
+  const UNKNOWN_LOCATIONS = new Set(['unspecified', 'unknown', 'n/a', 'na', 'tbd', '-', '']);
+  // structured city/region parse: work-mode labels stripped, city aliased,
+  // region kept — bare containment merges different cities (london inside
+  // londonderry; portland oregon indistinguishable from portland maine
+  // without the region).
+  const US_STATES: Record<string, string> = {
+    al: 'alabama', ak: 'alaska', az: 'arizona', ar: 'arkansas', ca: 'california',
+    co: 'colorado', ct: 'connecticut', de: 'delaware', fl: 'florida', ga: 'georgia',
+    hi: 'hawaii', id: 'idaho', il: 'illinois', in: 'indiana', ia: 'iowa',
+    ks: 'kansas', ky: 'kentucky', la: 'louisiana', me: 'maine', md: 'maryland',
+    ma: 'massachusetts', mi: 'michigan', mn: 'minnesota', ms: 'mississippi', mo: 'missouri',
+    mt: 'montana', ne: 'nebraska', nv: 'nevada', nh: 'new hampshire', nj: 'new jersey',
+    nm: 'new mexico', ny: 'new york', nc: 'north carolina', nd: 'north dakota', oh: 'ohio',
+    ok: 'oklahoma', or: 'oregon', pa: 'pennsylvania', ri: 'rhode island', sc: 'south carolina',
+    sd: 'south dakota', tn: 'tennessee', tx: 'texas', ut: 'utah', vt: 'vermont',
+    va: 'virginia', wa: 'washington', wv: 'west virginia', wi: 'wisconsin', wy: 'wyoming',
+  };
+  const canonRegion = (region: string): string => US_STATES[region] ?? region;
+  const splitOne = (segment: string): { city: string; region: string } => {
+    const parts = segment.split(',').map((p) => p.trim()).filter(Boolean);
+    const city = parts[0] ?? '';
+    return { city: CITY_ALIASES[city] ?? city, region: canonRegion(parts[1] ?? '') };
+  };
+  // multi-office listings ('bengaluru / pune', 'austin & denver', 'mumbai or
+  // pune') carry several candidate cities — the listing fits if ANY office
+  // does. conjunction-or is recognized by what FOLLOWS it: a city letter.
+  // 'portland, or' at the end of the segment is the Oregon abbreviation —
+  // nothing follows — while 'bengaluru, hybrid, or pune' has a city after
+  // the conjunction and must split.
+  const splitLocation = (raw: string): Array<{ city: string; region: string }> => {
+    const cleaned = raw
+      .toLowerCase()
+      .replace(/\((?:hybrid|onsite|on-site|remote)\)/gi, ' ')
+      .replace(/[\s\u2013\u2014-]+(?:hybrid|onsite|on-site)\b/gi, ' ')
+      // collapse repeats: ',  or' would let the conjunction lookbehind start
+      // matching at the second space and misread Oregon as a separator.
+      .replace(/\s+/g, ' ');
+    return cleaned
+      .split(/\s*[\/|]\s*|\s+or\s+(?=[a-z])|\s*&\s*/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .map(splitOne);
+  };
+  const sameCity = (a: string, b: string): boolean => {
+    if (!a || !b) return false;
+    if (a === b) return true;
+    // word-boundary prefix only: 'bengaluru urban' matches 'bengaluru',
+    // 'londonderry' does not match 'london'.
+    const [short, long] = a.length < b.length ? [a, b] : [b, a];
+    return long.startsWith(short) && /^\s/.test(long.slice(short.length));
+  };
+  const geoMismatchReason = (job: JobListing): string => {
+    const jobLoc = (job.location ?? '').toLowerCase();
+    if (!jobLoc) return '';
+    const jobRemote = job.remote || /\bremote\b|anywhere|work from home/.test(jobLoc);
+    if (jobRemote) return '';
+    // unknown sentinels must be judged on the whole string BEFORE splitting —
+    // 'n/a' itself contains the office separator and would otherwise shred
+    // into single letters that look like cities.
+    const cleanedWhole = jobLoc.replace(/\((?:hybrid|onsite|on-site|remote)\)/gi, ' ').trim();
+    if (UNKNOWN_LOCATIONS.has(cleanedWhole)) return '';
+    const jobParts = splitLocation(jobLoc).filter((p) => p.city.length > 1);
+    if (!jobParts.length || jobParts.every((p) => UNKNOWN_LOCATIONS.has(p.city))) return '';
+    const prefs = (profile.preferredLocations ?? []).flatMap(splitLocation).filter((p) => p.city);
+    if (!prefs.length) return '';
+    // regions are only comparable when both are the same kind — real postings
+    // mix granularity ('bengaluru, india' the country vs 'bengaluru urban,
+    // karnataka' the state). a country-named region carries no city-level
+    // information, so it never invalidates; two differing non-country regions
+    // mean genuinely different cities (portland, oregon vs portland, maine).
+    const COUNTRY_REGIONS = new Set([
+      'india', 'usa', 'united states', 'us', 'uk', 'united kingdom', 'germany',
+      'canada', 'australia', 'singapore', 'uae', 'united arab emirates',
+      'france', 'netherlands', 'ireland', 'japan', 'brazil', 'mexico',
+    ]);
+    const matches = jobParts.some((jp) => prefs.some((pref) => {
+      if (!sameCity(pref.city, jp.city)) return false;
+      if (
+        pref.region && jp.region &&
+        pref.region !== jp.region &&
+        !COUNTRY_REGIONS.has(pref.region) && !COUNTRY_REGIONS.has(jp.region)
+      ) return false;
+      return true;
+    }));
+    return matches ? '' : (job.location ?? '');
+  };
+
   const confirmFitGate = (job: JobListing): boolean => {
     const score = job.matchScore ?? 0;
-    if (!(score > 0 && score < 40)) return true;
-    const missing = (job.missingSkills ?? []).slice(0, 4).join(', ');
+    const lowFit = score > 0 && score < 40;
+    const geo = geoMismatchReason(job);
+    if (!lowFit && !geo) return true;
+    const parts: string[] = [];
+    if (lowFit) {
+      const missing = (job.missingSkills ?? []).slice(0, 4).join(', ');
+      parts.push(
+        `Low fit (${score}%) — applying here is very likely a rejection.${missing ? ` Missing at scan time: ${missing}.` : ''}`
+      );
+    }
+    if (geo) {
+      parts.push(
+        `Location mismatch — this role appears onsite/hybrid in ${geo}, outside your selected locations. Onsite-location mismatches rarely convert; they mostly produce silence.`
+      );
+    }
     return window.confirm(
-      `Low fit (${score}%) — applying here is very likely a rejection.${missing ? ` Missing at scan time: ${missing}.` : ''}\n\n` +
-      'This score is from scan time — if you have tailored since, deep-check the current fit first. Apply anyway?'
+      parts.join('\n\n') + '\n\n' +
+      (lowFit ? 'This score is from scan time — if you have tailored since, deep-check the current fit first. Apply anyway?' : 'Apply anyway?')
     );
   };
 
@@ -472,7 +581,14 @@ export function ScannerWorkspace({
       // the confirm dialog can consume the user-gesture token — browsers may
       // then block the popup. a blocked window is NOT an opened application:
       // verify before tracking, or the tracker lies about reality.
-      const opened = window.open(job.url, '_blank', 'noopener');
+      // NO 'noopener' in the feature string: per spec window.open returns null
+      // when noopener is passed — the null check below would read every
+      // successful open as a blocked popup and the application would never
+      // track. instead the opener is cut imperatively on the line below:
+      // same-event-loop, so the posting page never gets a window in which
+      // it could redirect this tab (reverse tabnabbing).
+      const opened = window.open(job.url, '_blank');
+      if (opened) opened.opener = null;
       if (!opened) {
         notify('The browser blocked the posting tab — allow popups for this site, or open the link from the job details');
         return;
