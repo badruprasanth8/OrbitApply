@@ -15,7 +15,7 @@ const SPINE_PRESENT_RE = '(?:present|current|now|today|heute|présent|actuel|pre
 // numeric months constrained to 01-12: unconstrained, the us full-date form
 // '05/15/2020' scans a false anchor at '15/2020' — an impossible month.
 const SPINE_NUM_MONTH = '(?:1[0-2]|0?[1-9])';
-const SPINE_MONTH_PREFIX = `(?:${SPINE_MONTH_STEM}[a-zà-ü]*\\.?\\s+|${SPINE_NUM_MONTH}[\\/\\.])`;
+const SPINE_MONTH_PREFIX = `(?:${SPINE_MONTH_STEM}[a-zà-ü]*\\.?\\s+|(?<![\\d\\/.])${SPINE_NUM_MONTH}[\\/\\.])`;
 // year-first numeric (2021/03, 2021.03) is the standard ordering across east
 // asia — the trailing month digits glue onto the year, so allow them after it.
 const SPINE_YEAR = `(?:19|20)\\d{2}(?:[\\/\\.]${SPINE_NUM_MONTH})?`;
@@ -157,19 +157,15 @@ export const reconcileExperienceSpine = (profile, text) => {
     });
     if (cleaned.length !== llmExpPre.length) llmExp = cleaned;
   }
-  if (segments.length === 0 || segments.length <= llmExp.length) {
-    return { experience: llmExp, rescued: false };
-  }
   const lines = String(text).split(/\r?\n/);
   const seen = new Set();
   const spineRoles = segments.map((seg) => spineRoleFromSegment(lines, seg)).filter(Boolean)
     .filter((sr) => {
-      const key = (sr.role + '|' + sr.company).toLowerCase();
+      const key = (sr.role + '|' + sr.company + '|' + sr.duration).toLowerCase();
       if (seen.has(key)) return false;
       seen.add(key);
       return true;
     });
-  if (spineRoles.length <= llmExp.length) return { experience: llmExp, rescued: false };
   const tokenOverlap = (a, b) => {
     const ta = new Set(String(a).toLowerCase().split(/\W+/).filter((w) => w.length > 2));
     const tb = new Set(String(b).toLowerCase().split(/\W+/).filter((w) => w.length > 2));
@@ -177,17 +173,121 @@ export const reconcileExperienceSpine = (profile, text) => {
     for (const w of ta) if (tb.has(w)) n++;
     return n;
   };
-  const rescued = spineRoles.map((sr) => {
-    let best = null; let bestScore = 0;
-    for (const le of llmExp) {
-      const score = tokenOverlap(sr.role + ' ' + sr.company, (le.role ?? '') + ' ' + (le.company ?? ''));
-      if (score > bestScore) { bestScore = score; best = le; }
+  // even when role counts agree, small models truncate dates — 'January
+  // 2021 - Present' extracted as just 'Present', verified on the production
+  // 0.5b model across the locale matrix. when the model's duration carries
+  // no year at all and the best-overlapping spine segment's does, the
+  // spine's is strictly better. conservative: never overwrite a duration
+  // that already has a year, never pair on weak overlap.
+  // rows whose duration was borrowed from the spine are tracked: borrowed
+  // years are spine evidence, not model evidence — counting them again in
+  // grafting is circular (review-caught: a wrong borrow suppresses the
+  // correct pairing downstream).
+  const borrowedYears = new Set();
+  if (spineRoles.length > 0) {
+    let repaired = false;
+    const repairedExp = llmExp.map((le, li) => {
+      const dur = String(le?.duration ?? '');
+      if (/(19|20)\d{2}/.test(dur)) return le;
+      let best = null; let bestScore = 0; let tied = false;
+      for (const sr of spineRoles) {
+        const score = tokenOverlap(sr.role + ' ' + sr.company, String(le?.role ?? '') + ' ' + String(le?.company ?? ''));
+        if (score > bestScore) { bestScore = score; best = sr; tied = false; }
+        else if (score === bestScore && score > 0) tied = true;
+      }
+      if (!best || bestScore < 2 || tied || !/(19|20)\d{2}/.test(String(best.duration ?? ''))) return le;
+      repaired = true;
+      borrowedYears.add(li);
+      return { ...le, duration: best.duration };
+    });
+    if (repaired) llmExp = repairedExp;
+  }
+  if (spineRoles.length <= llmExp.length) return { experience: llmExp, rescued: false };
+  // highlight grafting is a matching problem, not per-role best-pick: one
+  // model row's highlights belong to exactly one job, so a row consumed by
+  // one spine role must never graft onto another (review-caught: repeat
+  // stints at the same employer both copied the first stint's highlights).
+  // greedy assignment by overlap score, ties broken by shared duration years
+  // — a model row whose years corroborate the segment's is the likelier pair.
+  // written-year-set comparison misfires on ranges: a bare '2019' inside a
+  // '2018 - 2020' stint is the same job, but the endpoint sets are disjoint.
+  // compare as intervals instead — first to last written year, open-ended
+  // when the range runs to present.
+  const yearRange = (d) => {
+    const ys = (String(d ?? '').match(/(?:19|20)\d{2}/g) ?? []).map(Number);
+    if (ys.length === 0) return null;
+    const open = /present|current|now|today|heute|présent|actuel|presente|actualidad|atual|heden|huidig|nuvarande|obecnie|laufend/i.test(String(d ?? ''));
+    return [Math.min(...ys), open ? 9999 : Math.max(...ys)];
+  };
+  const rangesOverlap = (a, b) => {
+    if (!a || !b) return true; // unknown never excludes
+    return a[0] <= b[1] && b[0] <= a[1];
+  };
+  // how much of the model's interval sits inside the spine's, 0..1 — the
+  // pairing discriminator when token overlap ties across same-title stints.
+  // contiguous stints share boundary years, so a binary overlap check can't
+  // rank them; an exact date match must beat a boundary-touching neighbor.
+  const CURRENT_YEAR = new Date().getFullYear() + 1;
+  const overlapCoverage = (spine, model) => {
+    if (!spine || !model) return 0;
+    const sHi = Math.min(spine[1], CURRENT_YEAR); const mHi = Math.min(model[1], CURRENT_YEAR);
+    const overlap = Math.max(0, Math.min(sHi, mHi) - Math.max(spine[0], model[0]) + 1);
+    const modelLen = Math.max(1, mHi - model[0] + 1);
+    return overlap / modelLen;
+  };
+  const pairs = [];
+  spineRoles.forEach((sr, si) => {
+    llmExp.forEach((le, li) => {
+      const score = tokenOverlap(sr.role + ' ' + sr.company, String(le?.role ?? '') + ' ' + String(le?.company ?? ''));
+      if (score < 2) return;
+      // disjoint date intervals can never be the same job — token overlap
+      // across promotions at one employer is strong (shared company words)
+      // and would otherwise pair a row with the wrong stint. rows whose
+      // years were borrowed from the spine contribute no evidence either way.
+      const lr = borrowedYears.has(li) ? null : yearRange(le?.duration);
+      if (!rangesOverlap(yearRange(sr.duration), lr)) return;
+      // open/closed concordance ranks before coverage: a model row running
+      // to present IS the current stint — long closed stints otherwise win
+      // on coverage alone and current work lands under a former job.
+      const openRe = /present|current|now|today|heute|présent|actuel|presente|actualidad|atual|heden|huidig|nuvarande|obecnie|laufend/i;
+      const concordant = openRe.test(String(le?.duration ?? '')) === openRe.test(String(sr.duration ?? '')) ? 1 : 0;
+      pairs.push({ si, li, score, years: concordant + overlapCoverage(yearRange(sr.duration), lr) });
+    });
+  });
+  pairs.sort((a, b) => b.score - a.score || b.years - a.years);
+  const graft = new Map();
+  const usedS = new Set(); const usedL = new Set();
+  for (const p of pairs) {
+    if (usedS.has(p.si) || usedL.has(p.li)) continue;
+    graft.set(p.si, llmExp[p.li]);
+    usedS.add(p.si); usedL.add(p.li);
+  }
+  const rescued = spineRoles.map((sr, si) => {
+    const best = graft.get(si) ?? null;
+    // unmatched spine roles can still be missing fields the model did find —
+    // a non-exclusive weak-overlap fallback fills role/company/duration only
+    // (never highlights: those need the strong exclusive pairing above).
+    let fallback = null;
+    if (!best && (!sr.role || !sr.company || !sr.duration)) {
+      // same discipline as duration repair: a strictly unique best, and never
+      // a donor whose dates conflict — a wrong employer is corruption, a
+      // blank one is honest.
+      let fbScore = 0; let fbTied = false;
+      llmExp.forEach((le, li) => {
+        const lr = borrowedYears.has(li) ? null : yearRange(le?.duration);
+        if (!rangesOverlap(yearRange(sr.duration), lr)) return;
+        const score = tokenOverlap(sr.role + ' ' + sr.company, String(le?.role ?? '') + ' ' + String(le?.company ?? ''));
+        if (score > fbScore) { fbScore = score; fallback = le; fbTied = false; }
+        else if (score === fbScore && score > 0) fbTied = true;
+      });
+      if (fbTied) fallback = null;
     }
+    const donor = best ?? fallback;
     return {
-      role: sr.role || (best?.role ?? ''),
-      company: sr.company || (best?.company ?? ''),
-      duration: sr.duration || (best?.duration ?? ''),
-      highlights: bestScore >= 2 && Array.isArray(best?.highlights) ? best.highlights : [],
+      role: sr.role || (donor?.role ?? ''),
+      company: sr.company || (donor?.company ?? ''),
+      duration: sr.duration || (donor?.duration ?? ''),
+      highlights: Array.isArray(best?.highlights) ? best.highlights : [],
     };
   });
   return { experience: rescued, rescued: true };
