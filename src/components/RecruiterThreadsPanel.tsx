@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { MessageSquarePlus, Trash2 } from 'lucide-react';
-import { loadThreads, persistThreads, threadUrgency, unansweredHours, type RecruiterThread } from '../lib/recruiterThreads';
+import { loadThreads, persistThreads, threadUrgency, unansweredHours, postReplySilenceHours, type RecruiterThread } from '../lib/recruiterThreads';
 import { formatRelativeDate } from '../lib/format';
 
 /**
@@ -16,9 +16,17 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
   const [channel, setChannel] = useState('linkedin');
   const [arrivedAt, setArrivedAt] = useState('');
   const [persistFailed, setPersistFailed] = useState(false);
+  // when the user clicks mark-replied / they-replied, we ask WHEN it happened
+  // before writing — logging time is not event time, and a backfilled reply
+  // stamped at logging time would delay silence reminders already due.
+  const [pendingAction, setPendingAction] = useState<{ id: string; kind: 'replied' | 'inbound' } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingDate, setPendingDate] = useState('');
 
   const sorted = useMemo(
-    () => [...threads].filter((t) => !t.deleted).sort((a, b) => unansweredHours(b) - unansweredHours(a)),
+    () => [...threads].filter((t) => !t.deleted).sort((a, b) =>
+      Math.max(unansweredHours(b), postReplySilenceHours(b) >= 72 ? postReplySilenceHours(b) : 0) -
+      Math.max(unansweredHours(a), postReplySilenceHours(a) >= 72 ? postReplySilenceHours(a) : 0)),
     [threads]
   );
 
@@ -66,9 +74,72 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
     notify?.('Thread logged — reply within 24h while the interest is warm; the screening-reply drafter is in the AI editor');
   };
 
-  const markReplied = (t: RecruiterThread) => {
+  const eventTime = (dateStr: string): string => {
+    const parsed = dateStr ? new Date(dateStr + 'T12:00:00').getTime() : NaN;
+    // same honesty rule as thread creation: clamp future/unparseable to now
+    return Number.isFinite(parsed) && parsed <= Date.now() ? new Date(parsed).toISOString() : new Date().toISOString();
+  };
+
+  const confirmAction = () => {
+    if (!pendingAction) return;
+    const t = threads.find((x) => x.id === pendingAction.id);
+    // date-only input synthesizes noon — an afternoon event backfilled to the
+    // same date inverts causality (reply stamped BEFORE the inbound it
+    // answers, so the loop never closes). the click itself is the ordering
+    // assertion: a reply comes after the inbound it answers, a new inbound
+    // after the reply it follows. clamp within-day inversions forward by a
+    // minute — off by hours at most, never across days.
+    // only SAME-CALENDAR-DAY inversions clamp — a date-only input synthesizes
+    // noon, so an afternoon event backfilled to its own day can invert by
+    // hours. an inversion across days is not rounding error: the user either
+    // misread the date or the thread history is wrong, and silently rewriting
+    // their entry to a different day would be fabricated data. cross-day
+    // inversions are refused honestly instead.
+    const clampAfter = (priorIso: string | null | undefined, iso: string): string | null => {
+      if (!priorIso) return iso;
+      const prior = Date.parse(priorIso);
+      const at = Date.parse(iso);
+      if (Number.isNaN(prior) || Number.isNaN(at) || at > prior) return iso;
+      const sameDay = new Date(at).toDateString() === new Date(prior).toDateString();
+      if (!sameDay) return null;
+      return new Date(prior + 60_000).toISOString();
+    };
+    let when = eventTime(pendingDate);
     const now = new Date().toISOString();
-    save(threads.map((x) => (x.id === t.id ? { ...x, lastReplyAt: now, updatedAt: now } : x)));
+    if (pendingAction.kind === 'replied') {
+      const clamped = clampAfter(t?.lastInboundAt, when);
+      if (clamped === null) {
+        // inline, not a toast: the drawer does not always pass notify, and a
+        // silent close would read as a successful save. the editor stays open
+        // so the user corrects the date instead of re-clicking everything.
+        setActionError('That date is before the recruiter message it answers — check the date; nothing was saved');
+        return;
+      }
+      save(threads.map((x) => (x.id === pendingAction.id ? { ...x, lastReplyAt: clamped, updatedAt: now } : x)));
+    } else {
+      const clamped = clampAfter(t?.lastReplyAt, when);
+      if (clamped === null) {
+        setActionError('That date is before your own reply — check the date; nothing was saved');
+        return;
+      }
+      save(threads.map((x) => (x.id === pendingAction.id ? { ...x, lastInboundAt: clamped, lastReplyAt: null, updatedAt: now } : x)));
+      notify?.(`Inbound logged for ${t?.recruiterName ?? 'thread'} — reply within 24h while it is warm`);
+    }
+    setPendingAction(null);
+    setPendingDate('');
+    setActionError(null);
+  };
+
+  const markReplied = (t: RecruiterThread) => {
+    setPendingAction({ id: t.id, kind: 'replied' });
+    setPendingDate('');
+  };
+
+  const logNewInbound = (t: RecruiterThread) => {
+    // the recruiter wrote back — ask when, since backfilled logging must not
+    // restart a decay clock that is already running.
+    setPendingAction({ id: t.id, kind: 'inbound' });
+    setPendingDate('');
   };
 
   const removeThread = (t: RecruiterThread) => {
@@ -150,6 +221,7 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
       {sorted.map((t) => {
         const urgency = threadUrgency(t);
         const hours = unansweredHours(t);
+        const silence = postReplySilenceHours(t);
         const rel = formatRelativeDate(t.lastInboundAt);
         return (
           <div key={t.id} className="mt-2 flex items-start justify-between gap-2 rounded bg-white/60 px-2 py-1.5">
@@ -173,8 +245,13 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
                 {urgency === 'fresh' && hours > 0 && (
                   <span className="px-1 py-0.5 rounded bg-emerald-400/15 text-[#047857] text-[10px] font-mono">WARM</span>
                 )}
-                {urgency === 'fresh' && hours === 0 && (
+                {urgency === 'fresh' && hours === 0 && silence < 72 && (
                   <span className="px-1 py-0.5 rounded bg-slate-400/15 text-[#475569] text-[10px] font-mono">REPLIED</span>
+                )}
+                {silence >= 72 && (
+                  <span className="px-1 py-0.5 rounded bg-amber-400/15 text-[#B45309] text-[10px] font-mono" title="You replied, they went quiet 3+ days. The honest play: exactly one short polite follow-up — then let it go. Chasing beyond that does not convert.">
+                    SILENT {Math.floor(silence / 24)}d
+                  </span>
                 )}
               </div>
             </div>
@@ -187,10 +264,40 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
                   mark replied
                 </button>
               )}
+              {hours === 0 && t.lastReplyAt && (
+                <button
+                  onClick={() => logNewInbound(t)}
+                  className="px-2 py-1 rounded bg-emerald-500/10 text-[#047857] text-[10px] font-semibold hover:bg-emerald-500/20"
+                  title="The recruiter wrote back — log it so decay tracking resumes on the new message"
+                >
+                  they replied
+                </button>
+              )}
               <button onClick={() => removeThread(t)} className="text-[#475569] hover:text-[#B91C1C] p-1" title="Remove thread">
                 <Trash2 size={12} />
               </button>
             </div>
+            {pendingAction?.id === t.id && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <input
+                  type="date"
+                  value={pendingDate}
+                  onChange={(e) => setPendingDate(e.target.value)}
+                  title={pendingAction.kind === 'replied' ? 'When did you actually reply? Blank means just now' : 'When did their message actually arrive? Blank means just now'}
+                  className="px-1.5 py-1 rounded border border-[#E2E8F0] text-[10px] bg-white"
+                />
+                <button
+                  onClick={confirmAction}
+                  className="px-2 py-1 rounded bg-[#0052CC] text-white text-[10px] font-semibold"
+                >
+                  {pendingDate ? 'save' : 'just now'}
+                </button>
+                <button onClick={() => { setPendingAction(null); setActionError(null); }} className="text-[#475569] text-[10px] px-1">cancel</button>
+              </div>
+            )}
+            {pendingAction?.id === t.id && actionError && (
+              <div className="w-full mt-1 rounded bg-red-400/10 px-2 py-1 text-[10px] text-[#B91C1C]">{actionError}</div>
+            )}
           </div>
         );
       })}

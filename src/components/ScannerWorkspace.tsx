@@ -149,15 +149,33 @@ export function ScannerWorkspace({
             return (now - inbound) / 3_600_000 >= 24;
           })
           .sort((a, b) => Date.parse(a.lastInboundAt) - Date.parse(b.lastInboundAt));
-        if (decaying.length === 0) return;
-        const signature = decaying.map((t) => t.id).join(',');
+        const silent = threads.filter((t) => {
+          if (!t || t.deleted || typeof t.lastInboundAt !== 'string' || !t.lastReplyAt) return false;
+          const reply = Date.parse(t.lastReplyAt);
+          const inbound = Date.parse(t.lastInboundAt);
+          if (Number.isNaN(reply) || Number.isNaN(inbound) || reply < inbound) return false;
+          return (now - reply) / 3_600_000 >= 72;
+        });
+        if (decaying.length === 0 && silent.length === 0) return;
+        const signature = decaying.concat(silent).map((t) => `${t.id}:${t.lastInboundAt}:${t.lastReplyAt ?? ''}`).join('|');
         if (sessionStorage.getItem('resume-scan-decay-surfaced') === signature) return;
         sessionStorage.setItem('resume-scan-decay-surfaced', signature);
-        const names = decaying.slice(0, 2).map((t) => {
-          const h = Math.floor((now - Date.parse(t.lastInboundAt)) / 3_600_000);
-          return `${t.recruiterName}${t.company ? ` (${t.company})` : ''} ${h >= 24 ? `${Math.floor(h / 24)}d` : `${h}h`} unanswered`;
-        }).join(', ');
-        notify(`${decaying.length} recruiter thread${decaying.length === 1 ? '' : 's'} unanswered 24h+ — ${names}. Reply rates collapse as threads age; the screening-reply drafter is in the AI editor.`);
+        const parts: string[] = [];
+        if (decaying.length > 0) {
+          const names = decaying.slice(0, 2).map((t) => {
+            const h = Math.floor((now - Date.parse(t.lastInboundAt)) / 3_600_000);
+            return `${t.recruiterName}${t.company ? ` (${t.company})` : ''} ${h >= 24 ? `${Math.floor(h / 24)}d` : `${h}h`} unanswered`;
+          }).join(', ');
+          parts.push(`${decaying.length} recruiter thread${decaying.length === 1 ? '' : 's'} unanswered 24h+ — ${names}. Reply rates collapse as threads age; the screening-reply drafter is in the AI editor.`);
+        }
+        if (silent.length > 0) {
+          const names = silent.slice(0, 2).map((t) => {
+            const d = Math.floor((now - Date.parse(t.lastReplyAt)) / 86_400_000);
+            return `${t.recruiterName}${t.company ? ` (${t.company})` : ''} silent ${d}d`;
+          }).join(', ');
+          parts.push(`${silent.length} thread${silent.length === 1 ? '' : 's'} quiet since your reply — ${names}. One short polite follow-up is the honest play; beyond that, let it go.`);
+        }
+        notify(parts.join(' '));
       } catch { /* malformed storage — nothing to surface */ }
     };
     check();
