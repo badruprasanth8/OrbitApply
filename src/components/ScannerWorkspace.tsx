@@ -506,6 +506,18 @@ export function ScannerWorkspace({
         notify('This listing has no apply URL — it may be an index entry without a live posting');
         return;
       }
+      // duplicate-application guard: re-applying to the same posting reads as
+      // carelessness to exactly the recruiter you already impressed — and ATS
+      // dedupes can bin both copies. warn, never block: a reposted role or a
+      // closed-out rejection are legitimate re-applies, and only the user
+      // knows which this is.
+      const prior = applications.find((a) => a.jobId === job.id && a.status !== 'failed');
+      if (prior) {
+        const when = prior.appliedAt ? new Date(prior.appliedAt).toLocaleDateString() : 'earlier';
+        if (!window.confirm(`You already have an application recorded for this exact posting (${when}). Applying twice rarely helps — dedupe logic can bin both copies. Proceed anyway?`)) {
+          return;
+        }
+      }
       // anti-rejection gate (#214): applying blind to a low-fit job is how
       // rejection statistics accumulate. the user can still proceed — it is
       // their call — but never unknowingly.
