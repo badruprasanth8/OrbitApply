@@ -174,9 +174,17 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     // as a citation — but a quote that IS an entire corpus line (the prompt
     // now invites exactly this for short lines like 'QA Lead') is maximally
     // verifiable: exact normalized equality with the line, not containment.
-    const grounded = evidence.length >= 8
-      ? quoteIsGrounded(evidence, corpus.normalized)
-      : evidence.length > 0 && (corpus.lines ?? []).some((l) => normalize(l) === normalize(evidence));
+    // all validation runs on the NORMALIZED form — it is what verification
+    // actually compares. raw length lies twice: 'Go / SQL' is 8 raw chars
+    // but 6 normalized (misroutes past the exact-line check), and a
+    // punctuation-only citation normalizes to EMPTY — and empty strings are
+    // trivially 'contained' in everything, validating a verdict on nothing.
+    const evNorm = normalize(evidence);
+    const grounded = evNorm.length === 0
+      ? false
+      : evNorm.length >= 8
+        ? quoteIsGrounded(evidence, corpus.normalized)
+        : (corpus.lines ?? []).some((l) => normalize(l) === evNorm);
     let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
     let finalEvidence = grounded ? evidence : '';
     if (grounded) {
