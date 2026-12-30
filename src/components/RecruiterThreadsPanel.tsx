@@ -88,21 +88,41 @@ export function RecruiterThreadsPanel({ notify }: { notify?: (msg: string) => vo
     // assertion: a reply comes after the inbound it answers, a new inbound
     // after the reply it follows. clamp within-day inversions forward by a
     // minute — off by hours at most, never across days.
-    const clampAfter = (priorIso: string | null | undefined, iso: string): string => {
+    // only SAME-CALENDAR-DAY inversions clamp — a date-only input synthesizes
+    // noon, so an afternoon event backfilled to its own day can invert by
+    // hours. an inversion across days is not rounding error: the user either
+    // misread the date or the thread history is wrong, and silently rewriting
+    // their entry to a different day would be fabricated data. cross-day
+    // inversions are refused honestly instead.
+    const clampAfter = (priorIso: string | null | undefined, iso: string): string | null => {
       if (!priorIso) return iso;
       const prior = Date.parse(priorIso);
       const at = Date.parse(iso);
       if (Number.isNaN(prior) || Number.isNaN(at) || at > prior) return iso;
+      const sameDay = new Date(at).toDateString() === new Date(prior).toDateString();
+      if (!sameDay) return null;
       return new Date(prior + 60_000).toISOString();
     };
     let when = eventTime(pendingDate);
     const now = new Date().toISOString();
     if (pendingAction.kind === 'replied') {
-      when = clampAfter(t?.lastInboundAt, when);
-      save(threads.map((x) => (x.id === pendingAction.id ? { ...x, lastReplyAt: when, updatedAt: now } : x)));
+      const clamped = clampAfter(t?.lastInboundAt, when);
+      if (clamped === null) {
+        notify?.('That date is before the recruiter message it answers — check the date; nothing was saved');
+        setPendingAction(null);
+        setPendingDate('');
+        return;
+      }
+      save(threads.map((x) => (x.id === pendingAction.id ? { ...x, lastReplyAt: clamped, updatedAt: now } : x)));
     } else {
-      when = clampAfter(t?.lastReplyAt, when);
-      save(threads.map((x) => (x.id === pendingAction.id ? { ...x, lastInboundAt: when, lastReplyAt: null, updatedAt: now } : x)));
+      const clamped = clampAfter(t?.lastReplyAt, when);
+      if (clamped === null) {
+        notify?.('That date is before your own reply — check the date; nothing was saved');
+        setPendingAction(null);
+        setPendingDate('');
+        return;
+      }
+      save(threads.map((x) => (x.id === pendingAction.id ? { ...x, lastInboundAt: clamped, lastReplyAt: null, updatedAt: now } : x)));
       notify?.(`Inbound logged for ${t?.recruiterName ?? 'thread'} — reply within 24h while it is warm`);
     }
     setPendingAction(null);
