@@ -219,7 +219,7 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
       if (!evidence) {
         note = 'No supporting line found in your resume.';
       } else if (grounded && !topical) {
-        note = 'The AI cited a real resume line — but that line does not mention this requirement, so the claim was voided.';
+        note = 'The AI cited a real resume line — but the checker could not verify that the line is about this requirement (it may use different wording), so the claim was voided rather than trusted';
       } else {
         // three distinct failure modes, three honest notes. a quote can fail
         // per-line grounding because it is absent entirely, because it exists
