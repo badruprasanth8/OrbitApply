@@ -519,9 +519,16 @@ export const handlers = {
     // one thanks for a conversation that happened, the other must not
     // reference one. default to interview only when the message actually
     // mentions one — application language or silence means application.
-    const msgLower = String(ctx.message ?? '').toLowerCase();
-    const interviewContext = /\binterview\b|\binterviewer\b|\bthank/.test(msgLower)
-      && !/\bapplication\b|\bapplied\b|\bapplying\b/.test(msgLower);
+    // the attached posting is not the user's words — 'application deadline'
+    // inside a pasted job description must not flip an explicit post-interview
+    // request into an application receipt check.
+    const msgLower = cleanMessageWithoutJd(String(ctx.message ?? '')).toLowerCase();
+    const hasInterview = /\binterview\w*\b|\bphone screen\w*\b|\bscreening call\b|\bhiring manager call\b|\bthank/.test(msgLower);
+    const hasApplicationOnly = /\bapplication\b|\bapplied\b|\bapplying\b/.test(msgLower) && !hasInterview;
+    // when both appear ('after my interview for the role I applied for') the
+    // interview wins: the conversation is the more recent event, and the
+    // follow-up must reference what actually happened last.
+    const interviewContext = hasInterview || !hasApplicationOnly;
     let body = interviewContext ? generateFollowupNote(ctx.profile) : generateApplicationFollowup(ctx.profile);
     if (recipient) {
       body = body.replace(/^Hi,/, `Hi ${recipient},`);
