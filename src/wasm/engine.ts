@@ -1,4 +1,5 @@
 import type { JobListing, ResumeAnalysis, ResumeProfile } from '../types';
+import { locationsOverlap } from '../lib/geoMatch';
 
 interface WasmExports {
   memory: WebAssembly.Memory;
@@ -343,18 +344,21 @@ export function scoreJobsWithWasm(
     else if (profile.workMode === 'onsite') remoteFit = raw.remote ? 40 : 100;
     else remoteFit = 80; // hybrid: most jobs acceptable
 
-    const placeTokens = (profile.preferredLocations ?? [])
-      .flatMap((loc) => String(loc).toLowerCase().split(/[\s,\/]+/))
-      .filter((t) => t.length > 2 && !['the', 'and', 'any', 'remote'].includes(t));
-    if (placeTokens.length > 0 && profile.workMode !== 'remote' && profile.workMode !== 'any') {
-      const jobPlace = String(raw.location ?? '').toLowerCase();
-      const placeHit = placeTokens.some((t) => jobPlace.includes(t));
-      if (!raw.remote) {
-        // onsite/hybrid job in the wrong geography caps hard — this is the
-        // signal that was entirely absent before
-        remoteFit = placeHit ? remoteFit : Math.min(remoteFit, 25);
-      } else if (!placeHit) {
-        remoteFit = Math.min(remoteFit, 70);
+    // geography grade uses the SAME implementation as the apply-time fit
+    // gate (#230) — before, the scorer's naive substring tokenization and the
+    // gate's hardened parsing diverged: a job could sink in the ranking as
+    // location-crushed while the gate correctly saw no mismatch. null (no
+    // judgment possible — remote, unknown, or unstructured) never penalizes.
+    if (profile.workMode !== 'remote' && profile.workMode !== 'any') {
+      const overlap = locationsOverlap(profile.preferredLocations ?? [], String(raw.location ?? ''), Boolean(raw.remote));
+      if (overlap === false) {
+        if (!raw.remote) {
+          // onsite/hybrid job in the wrong geography caps hard — this is the
+          // signal that was entirely absent before
+          remoteFit = Math.min(remoteFit, 25);
+        } else {
+          remoteFit = Math.min(remoteFit, 70);
+        }
       }
     }
 
