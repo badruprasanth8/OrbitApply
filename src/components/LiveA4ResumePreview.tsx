@@ -243,22 +243,20 @@ export function LiveA4ResumePreview({
           : parity === 'false'
             ? `PDF downloaded — page count differs from preview (${pdfPages} vs ${pageCount})`
             : 'PDF downloaded — 100% selectable text');
-        // anti-rejection pre-flight (#214): an unparseable resume is a silent
-        // rejection. round-trip the exact export and warn honestly — fire and
-        // forget, the download itself never waits on it.
-        fetch('/api/export/ats-self-check', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ profile, design: d, customization }),
-        }).then((r) => r.json()).then((j) => {
-          if (!j?.ok) return;
-          if (j.pass) {
-            notify?.('ATS pre-flight passed — your exported resume round-trips cleanly (roles, contact, skills all parse)');
-          } else {
-            const failed = (j.checks ?? []).filter((c: { pass: boolean }) => !c.pass).map((c: { detail: string }) => c.detail).slice(0, 2).join(' · ');
-            notify?.(`ATS pre-flight warning — ${failed}`);
-          }
-        }).catch(() => { /* pre-flight is advisory — silence is fine */ });
+        // anti-rejection pre-flight (#214): the export route round-trips the
+        // REAL pdf bytes server-side and reports through X-Resume-Ats-Check —
+        // the authoritative check. an unparseable resume is a silent rejection.
+        const atsHeader = res.headers.get('X-Resume-Ats-Check');
+        if (atsHeader) {
+          try {
+            const ats = JSON.parse(atsHeader) as { pass: boolean; details?: string[] };
+            if (ats.pass) {
+              notify?.('ATS pre-flight passed — verified against the actual PDF bytes (roles, contact, skills all parse)');
+            } else {
+              notify?.(`ATS pre-flight warning — ${(ats.details ?? []).slice(0, 2).join(' · ')}`);
+            }
+          } catch { /* malformed header — advisory only, silence is fine */ }
+        }
       } else {
         notify?.('Editable Word document downloaded — open in Word or Google Docs');
       }

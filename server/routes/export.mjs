@@ -48,16 +48,18 @@ const validateExportProfile = (profile) => {
 // parse is a silent rejection — the worst kind. the honest verification is
 // a round-trip: compile the exact export document, reduce it to its text
 // layer, and check the structure survives. deterministic, no model.
+// ATS-parse safety pre-check (#214): an application whose resume fails to
+// parse is a silent rejection — the worst kind. this endpoint checks the
+// markup text layer (pre-download proxy); the pdf route itself verifies the
+// REAL pdf bytes and reports through response headers — that is the
+// authoritative check.
 app.post('/api/export/ats-self-check', express.json({ limit: '2mb' }), async (req, res) => {
   try {
     const { compileSheetHtml, resolveServerCustomization } = await import('../services/parametricExporter.mjs');
-    const { segmentExperienceSpine } = await import('../extraction/spine.mjs');
+    const { runAtsChecks } = await import('../services/atsRoundTrip.mjs');
     const profile = req.body?.profile;
     if (!profile || typeof profile !== 'object') return res.status(400).json({ ok: false, error: 'profile object required' });
     const html = compileSheetHtml(profile, resolveServerCustomization(req.body));
-    // text-layer reduction: block tags become newlines, inline markup drops.
-    // the exported pdf carries a real text layer laid out from this same
-    // markup — the round-trip is a close proxy, and the check says so.
     const text = html
       .replace(/<script[\s\S]*?<\/script>/gi, '')
       .replace(/<style[\s\S]*?<\/style>/gi, '')
@@ -68,45 +70,8 @@ app.post('/api/export/ats-self-check', express.json({ limit: '2mb' }), async (re
       .replace(/[ \t]+/g, ' ')
       .replace(/\n\s*\n+/g, '\n')
       .trim();
-
-    const checks = [];
-    // 1. roles survive the round-trip — exclusion-aware count
-    const expectedRoles = (Array.isArray(profile.experience) ? profile.experience : []).filter((e) => !e?.excluded).length;
-    const segments = segmentExperienceSpine(text);
-    checks.push({
-      id: 'roles-parse',
-      pass: expectedRoles === 0 || segments.length >= expectedRoles,
-      detail: expectedRoles === 0
-        ? 'no experience entries to verify'
-        : segments.length >= expectedRoles
-          ? `${segments.length}/${expectedRoles} roles parse with date anchors`
-          : `only ${segments.length}/${expectedRoles} roles parse — a real ATS would lose the rest`,
-    });
-    // 2. contact channel present — silence is impossible without one
-    const hasContact = /[\w.+-]+@[\w-]+\.[\w.]+/.test(text) || /\+?[\d][\d\s().-]{7,}/.test(text);
-    checks.push({ id: 'contact-parse', pass: hasContact, detail: hasContact ? 'contact channel survives the text layer' : 'no email or phone survives — recruiters could not reach you even if they wanted to' });
-    // 3. skills survive verbatim
-    const skills = (Array.isArray(profile.skills) ? profile.skills : []).map((s) => String(s?.name ?? s ?? '').toLowerCase()).filter((s) => s.length > 1);
-    const lower = text.toLowerCase();
-    const missingSkills = skills.filter((s) => !lower.includes(s));
-    checks.push({
-      id: 'skills-parse',
-      pass: skills.length === 0 || missingSkills.length / Math.max(1, skills.length) < 0.3,
-      detail: skills.length === 0 ? 'no skills to verify' : missingSkills.length === 0 ? `all ${skills.length} skills survive verbatim` : `${skills.length - missingSkills.length}/${skills.length} skills survive — missing: ${missingSkills.slice(0, 4).join(', ')}`,
-    });
-    // 4. text-layer length sanity — a degenerate export is a silent rejection
-    checks.push({ id: 'text-density', pass: text.length > 300, detail: text.length > 300 ? `${text.length} chars of parseable text` : 'almost no parseable text — the document would read as blank to an ATS' });
-
-    const passCount = checks.filter((c) => c.pass).length;
-    res.json({
-      ok: true,
-      pass: passCount === checks.length,
-      checks,
-      summary: passCount === checks.length
-        ? 'round-trip verified — the exported resume parses cleanly'
-        : `${checks.length - passCount}/${checks.length} checks failed — fix these before submitting; an unparseable resume is a silent rejection`,
-      proxyDisclosure: 'verified against the text layer of the exact export markup — the same layout the pdf text layer is laid out from',
-    });
+    const result = runAtsChecks(profile, text);
+    res.json({ ok: true, ...result, proxyDisclosure: 'markup text layer — the authoritative check runs on the real pdf bytes during export and arrives in the X-Resume-Ats-Check header' });
   } catch (err) {
     res.status(500).json({ ok: false, error: String(err?.message ?? err) });
   }
@@ -136,7 +101,22 @@ app.post('/api/export/pdf', express.json({ limit: '2mb' }), async (req, res) => 
     res.setHeader('X-Resume-Page-Count', String(result.pdfPages));
     res.setHeader('X-Resume-Rendered-Pages', String(result.renderedPages));
     res.setHeader('X-Resume-Page-Parity', result.parity ? 'true' : 'false');
-    res.setHeader('Access-Control-Expose-Headers', 'X-Resume-Page-Count, X-Resume-Rendered-Pages, X-Resume-Page-Parity');
+    // the authoritative ATS round-trip (#214): extract the text layer back
+    // out of the REAL pdf bytes — not the source markup — and verify the
+    // structure survives. what an ats will parse is this text layer.
+    try {
+      const { extractTextFromFile } = await import('../services/resumeFileExtractor.mjs');
+      const { runAtsChecks } = await import('../services/atsRoundTrip.mjs');
+      const extraction = await extractTextFromFile({ fileName: 'resume.pdf', bytes: Buffer.from(result.pdf) });
+      const roundTripText = String(extraction?.text ?? extraction?.raw ?? '');
+      if (roundTripText.length > 0) {
+        const ats = runAtsChecks(profile, roundTripText);
+        // compact json, header-safe (latin-1, single line, capped)
+        const compact = JSON.stringify({ pass: ats.pass, failed: ats.checks.filter((c) => !c.pass).map((c) => c.id), details: ats.checks.filter((c) => !c.pass).map((c) => c.detail.slice(0, 120)) }).replace(/[^\x20-\x7E]/g, '-');
+        res.setHeader('X-Resume-Ats-Check', compact.slice(0, 800));
+      }
+    } catch { /* the pre-flight is advisory — export must never fail because of it */ }
+    res.setHeader('Access-Control-Expose-Headers', 'X-Resume-Page-Count, X-Resume-Rendered-Pages, X-Resume-Page-Parity, X-Resume-Ats-Check');
     res.send(Buffer.from(result.pdf));
   } catch (err) {
     res.status(500).json({ ok: false, error: String(err?.message ?? err) });
