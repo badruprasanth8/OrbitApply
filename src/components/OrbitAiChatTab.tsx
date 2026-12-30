@@ -513,14 +513,14 @@ export function OrbitAiChatTab({
           <button
             onClick={() => setSubagentsOpen(true)}
             data-testid="open-manage-subagents"
-            className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
+            className="flex items-center gap-1 px-2 py-2.5 md:py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
           >
             <Sparkles size={11} /> Subagents
           </button>
           <button
             onClick={() => setManageOpen(true)}
             data-testid="open-manage-skills"
-            className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
+            className="flex items-center gap-1 px-2 py-2.5 md:py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
           >
             <SlidersHorizontal size={11} /> Skills
           </button>
@@ -528,7 +528,7 @@ export function OrbitAiChatTab({
             onClick={() => setCapabilitiesOpen(true)}
             data-testid="open-capability-browser"
             title="Browse every declarative Trust-Shield-validated AI capability"
-            className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
+            className="flex items-center gap-1 px-2 py-2.5 md:py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
           >
             <ShieldCheck size={11} /> Capabilities
           </button>
@@ -538,7 +538,7 @@ export function OrbitAiChatTab({
             rel="noopener"
             data-testid="open-docs-portal"
             title="Docs & Guides — interactive workflow documentation"
-            className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
+            className="flex items-center gap-1 px-2 py-2.5 md:py-1 rounded-lg border border-[#E2E8F0] text-[10.5px] font-medium text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC] transition-colors"
           >
             <FileText size={11} /> Guides ↗
           </a>
