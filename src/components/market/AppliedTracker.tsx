@@ -108,7 +108,7 @@ export function AppliedTracker({
     if (idx >= PIPELINE_STAGES.length - 1) return;
     const next = PIPELINE_STAGES[idx + 1].key;
     const key = card.application?.id ?? card.id;
-    const updated = { ...loadStageOverrides(), ...overrides, [key]: next };
+    const updated = { ...loadStageOverrides(), [key]: next };
     if (!persistStageOverrides(updated)) {
       notify('Browser storage rejected the write — this move is not saved.');
       return;
@@ -126,7 +126,7 @@ export function AppliedTracker({
     const key = card.application?.id ?? card.id;
     // merge against live storage, not the render-time snapshot — a second
     // tab's outcomes must survive this write.
-    const updated = { ...loadStageOverrides(), ...overrides, [key]: outcome };
+    const updated = { ...loadStageOverrides(), [key]: outcome };
     const persisted = persistStageOverrides(updated);
     if (!persisted) {
       notify('Browser storage rejected the write — this outcome is not saved. Free up storage or export your data first.');
