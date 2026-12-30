@@ -241,6 +241,10 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     requirements,
     summary: typeof parsed.overallFit === 'string' ? parsed.overallFit.slice(0, 300) : '',
     counts: { met, partly, missing: requirements.length - met - partly, mustMissing, total: requirements.length },
+    // truncation is disclosed, never silent: evidence past the input cap can
+    // produce false 'missing' verdicts, and the user deserves to know the
+    // check saw only part of their resume.
+    inputTruncated,
   };
   if (result.counts.total > 0) {
     if (checkCache.size >= CACHE_MAX) {
