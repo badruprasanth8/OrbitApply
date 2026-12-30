@@ -5,6 +5,7 @@ import type { ApplicationRecord, JobListing, ResumeProfile } from '../../types';
 import { buildInterviewPrep, type InterviewPrepBrief } from '../../lib/interviewPrep';
 import { InterviewPrepModal } from '../InterviewPrepModal';
 import { AnimatePresence } from 'framer-motion';
+import { isLikelyDelisted } from '../../lib/delisting';
 import {
   PIPELINE_STAGES,
   loadStageOverrides,
@@ -183,6 +184,14 @@ export function AppliedTracker({
                     </div>
                     <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
                       <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[11px] font-mono text-[#475569]">{card.source}</span>
+                      {isLikelyDelisted(card.jobId) && (
+                        <span
+                          className="px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[10px] font-medium text-[#B45309]"
+                          title="This posting has not appeared in 2+ consecutive scans whose sources still return inventory — most likely filled or closed. Honest closure beats false hope: record the outcome and redirect the energy."
+                        >
+                          no longer listed
+                        </span>
+                      )}
                       {typeof card.matchScore === 'number' && !Number.isNaN(card.matchScore) && card.matchScore > 0 ? (
                         <span className="font-mono text-[11px] font-bold tabular-nums text-[#0052CC]">{Math.round(card.matchScore)}%</span>
                       ) : null}

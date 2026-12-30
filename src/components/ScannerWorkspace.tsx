@@ -30,6 +30,7 @@ import { AppliedTracker } from './market/AppliedTracker';
 import type { MarketSubTab } from './market/marketTypes';
 import { detectReposts, isReposted, isNewestVersion } from '../lib/repost';
 import { loadStageOverrides } from './market/marketTypes';
+import { recordScanResults } from '../lib/delisting';
 import { RESUME_TEMPLATES, DEFAULT_RESUME_DESIGN, clampDesignConfig, estimateA4PageFillPct } from '../lib/resumeDesign';
 import { isProfileEmpty } from '../lib/onboarding';
 import { AnalyticsDashboard } from './AnalyticsDashboard';
@@ -394,6 +395,10 @@ export function ScannerWorkspace({
       try {
         detectReposts(scored);
       } catch { /* repost detection is advisory */ }
+      try {
+        const trackedIds = Object.keys(loadStageOverrides());
+        recordScanResults(scored, trackedIds);
+      } catch { /* absence tracking is advisory — never breaks a scan */ }
       const liveCount = scored.filter((j) => j.dataOrigin === 'live-api').length;
       setScanMeta({ liveApiCount: liveCount, total: scored.length });
       try { localStorage.setItem('orbit-scan-meta', JSON.stringify({ liveApiCount: liveCount, total: scored.length })); } catch { /* quota */ }
