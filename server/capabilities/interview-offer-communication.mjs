@@ -18,6 +18,7 @@ import {
   extractAttachedJd,
   extractJdKeywords,
   generateFollowupNote,
+  generateApplicationFollowup,
   generateInterviewPrep,
   keywordCoverage,
 } from './shared.mjs';
@@ -531,15 +532,106 @@ export const handlers = {
     const recipient = extractRecipient(ctx.message);
     const company = extractCompanyName(ctx.message, extractAttachedJd(ctx.message));
     const askSend = requestsExternalSend(ctx.message) && !ctx.approved;
-    let body = generateFollowupNote(ctx.profile);
+    // interview or application? the two letters are fundamentally different:
+    // one thanks for a conversation that happened, the other must not
+    // reference one. default to interview only when the message actually
+    // mentions one — application language or silence means application.
+    // the attached posting is not the user's words — 'application deadline'
+    // inside a pasted job description must not flip an explicit post-interview
+    // request into an application receipt check.
+    const msgLower = cleanMessageWithoutJd(String(ctx.message ?? '')).toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-');
+    // negated interviews are not interviews: 'i haven't interviewed yet' must
+    // never read as evidence of a completed conversation.
+    const negStripped = msgLower
+      // response-negations are not interview-negations: 'no response after
+      // interviewing' means the interview HAPPENED — strip the response
+      // clause itself out of the way first so the interview survives.
+      .replace(/(?:no|haven'?t received any|never got|without any)\s+(?:response|reply|answer|word|news)\w*\s+(?:after|since|from)\b/g, ' after ')
+      // 'haven't heard back' IS a response-negation — hearing is the
+      // response channel. without this the interview dies in the generic
+      // event-negation strip below.
+      .replace(/(?:haven'?t|didn'?t|have not|did not|never)\s+heard\s+(?:back|anything|a word|from \w+)?\s*(?:after|since)\b/g, ' after ')
+      .replace(/(?:haven'?t|have not|had no|no|not yet|never|without)(?:\s+\w+){0,2}\s+(?:interview\w*|phone screen\w*|screening call)/g, ' ')
+      // process-vocabulary is not event-evidence: invitations, invites and
+      // scheduling reference the process — no conversation has happened.
+      .replace(/interview\w*\s+(?:invitation\w*|invite\w*|scheduling|date\w*)/gi, ' ')
+      // arrangements are not occurrences: an interview 'lined up' or
+      // 'booked' has not happened — same class as invitations.
+      .replace(/(?<!(?:completed|finished|aced|nailed|had)\s+(?:the\s+|my\s+)?)(?:interview\w*|phone screen\w*|screening call)\s+(?:was\s+|is\s+)?(?:lined up|scheduled|booked|planned|arranged)\w*\s+for\s+\w+/gi, ' ')
+      .replace(/(?<!(?:completed|finished|aced|nailed|had)\s+(?:the\s+|my\s+)?)(?:interview\w*|phone screen\w*|screening call)\s+(?:was\s+|is\s+)?(?:lined up|scheduled|booked|planned|arranged)\w*/gi, ' ');
+    // 'thanks' as a closing is not interview evidence — only a reference to
+    // the conversation itself is. bare thank-yous appear in every polite
+    // message, including application follow-ups.
+    // tense is the dimension that decides truth: only a COMPLETED
+    // conversation can be followed up on. interview vocabulary alone proves
+    // nothing — 'my interview is tomorrow' and 'no word on interview dates'
+    // reference events that have not happened, and thanking for them is the
+    // false-premise failure. evidence requires past-orientation: a past
+    // marker within reach of the reference, or vocabulary that is itself
+    // past-tense. explicit future markers veto even when past markers appear.
+    const interviewVocab = /\binterview\w*\b|\bphone screen\w*\b|\bscreening call\b|\bhiring manager call\b|\bcall\w*\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer|team)|\bmet\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer)/i;
+    const pastOriented = new RegExp('(?:after|following|post[- ]|completed|finished|had|was|went|last week|yesterday|earlier)[\\s\\w-]{0,40}' + interviewVocab.source + '|' + interviewVocab.source + '[\\s\\w-]{0,30}(?:ago|last week|yesterday|earlier today|this morning)', 'i');
+    const futureVetoPattern = /(?:interview\w*|call\w*|phone screen\w*)[\s\w-]{0,30}(?:tomorrow|next week|upcoming|is scheduled|is planned|hasn'?t happened|not happened yet)|(?:tomorrow|next week|upcoming|scheduled for)[\s\w-]{0,25}(?:interview\w*|call\w*)/i;
+    // proximity cannot cross clause boundaries: 'i interviewed yesterday —
+    // next week they'll decide' dates the DECISION, not the interview. the
+    // veto only fires when the marker shares a clause with the event.
+    const futureVetoInClause = (text) => {
+      const raw = text.split(/[.!?;]\s+|\s+-\s+/);
+      const clauses = [];
+      for (const clause of raw) {
+        // a fragment of pure date-preposition ('for tomorrow', 'on friday')
+        // is not its own clause — it attaches backward to the event it dates.
+        if (clauses.length && /interview\w*|call\w*|screen\w*/.test(clauses[clauses.length - 1]) && /^\s*(?:for|on|at|in)\s+(?:tomorrow|next\s+\w+|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d)/.test(clause) && !/\b(?:i|they|we|she|he|the recruiter|the manager)\b/.test(clause)) {
+          clauses[clauses.length - 1] += ' ' + clause;
+        } else clauses.push(clause);
+      }
+      return clauses.some((clause) => futureVetoPattern.test(clause));
+    };
+    // cancellation is anti-evidence: 'interviewing was postponed' means the
+    // conversation never happened — 'after' + vocab is not enough when the
+    // event was cancelled, rescheduled or never held.
+    const cancellationVeto = /(?:interview\w*|call\w*|phone screen\w*)[\s\w-]{0,25}(?:postponed|cancelled|canceled|rescheduled|didn'?t happen|never happened|fell through)|(?:postponed|cancelled|canceled|rescheduled)[\s\w-]{0,20}(?:interview\w*|call\w*)/i;
+    // explicit completion outranks future mentions: 'finished round 1 — the
+    // next round is tomorrow' describes a COMPLETED conversation plus a
+    // future one; the follow-up correctly references what completed. the
+    // veto exists for 'had a screening call scheduled for tomorrow' — where
+    // the only event never happened — not to erase completed rounds.
+    // completion claims can themselves be negated or future-framed:
+    // 'haven't finished round 1 yet' and 'once I've finished tomorrow' are
+    // not completions. strip those frames before testing, and bound 'screen'
+    // — 'completed the screening questionnaire' is paperwork, not a
+    // conversation.
+    const completionStripped = negStripped
+      .replace(/(?:haven'?t|have not|not yet|never|didn'?t)\s+(?:finished|completed|wrapped up|aced|nailed)\w*\s+(?:the\s+|my\s+)?[\w-]{0,15}(?:\s+(?:or|and)\s+(?:finished|completed|wrapped up|aced|nailed)\w*\s+(?:the\s+|my\s+)?(?:first\s+|second\s+|final\s+)?(?:rounds?\s*\d?|interview\w*|loop|panel|screen(?!\w)))?(?:\s+yet)?/gi, ' ')
+      .replace(/(?:once|when|after)\s+i'?ve?\s+(?:finished|completed)\w*[\s\w-]{0,30}/gi, ' ');
+    const explicitCompletion = /(?:finished|completed|went well|aced|nailed|wrapped up)\s+(?:the\s+|my\s+)?(?:first\s+|second\s+|final\s+)?(?:rounds?\s*\d|rounds?|interview\w*|loop|panel|screen(?!\w))(?!\w)|(?:first|second|final|round\s*\d)\s+(?:round\s+)?(?:interview\w*\s+)?(?:is\s+done|went|is behind)/i;
+    // completed screening CALLS count — paperwork does not
+    const completedScreen = /(?:finished|completed|had|went well)\s+(?:the\s+|my\s+)?(?:phone\s+)?screen(?:ing)?\s+call(?!\w)/i;
+    const pastEvidence = interviewVocab.test(negStripped) && pastOriented.test(negStripped) && !cancellationVeto.test(negStripped);
+    const completed = explicitCompletion.test(completionStripped) || completedScreen.test(completionStripped);
+    const hasInterview = completed || (pastEvidence && (!futureVetoInClause(negStripped) || completed))
+      || /\bmet\s+with\s+(?:the\s+)?(?:hiring manager|recruiter|interviewer)/.test(negStripped)
+      || /thank\w*\s+(?:you\s+)?(?:for\s+)?(?:the\s+)?(?:interview|conversation|call|chat|meeting)/.test(negStripped);
+    const hasApplicationLanguage = /\bapplication\b|\bapplied\b|\bapplying\b|\bresume\b|\bcv\b/.test(msgLower);
+    // when both appear the interview wins — the conversation is the more
+    // recent event. when NEITHER appears the default is the application
+    // variant: its premise (you applied) is verifiably true for users of a
+    // job-application tracker, while the interview variant thanks them for a
+    // conversation that may never have happened — the false-premise failure
+    // this product exists to prevent.
+    const interviewContext = hasInterview;
+    let body = interviewContext ? generateFollowupNote(ctx.profile) : generateApplicationFollowup(ctx.profile);
     if (recipient) {
       body = body.replace(/^Hi,/, `Hi ${recipient},`);
     }
-    const subject = company ? `Following up on our interview — ${company}` : 'Following up on our recent interview';
+    const subject = interviewContext
+      ? (company ? `Following up on our interview — ${company}` : 'Following up on our recent interview')
+      : (company ? `Following up on my application — ${company}` : 'Following up on my application');
 
     const summary = askSend
       ? '[Deterministic follow-up draft — approval required for external send] Drafted your post-interview follow-up note locally. resume-scan does not send external emails without your explicit review and send action.'
-      : `[Deterministic follow-up draft] Drafted a grounded post-interview follow-up note${recipient ? ` for ${recipient}` : ''}. Review before sending.`;
+      : `[Deterministic follow-up draft] Drafted a grounded ${interviewContext ? 'post-interview' : 'application'} follow-up note${recipient ? ` for ${recipient}` : ''}. Review before sending.`;
 
     return capabilityText(capability, summary, {
       ...(askSend ? { approvalRequired: true } : {}),
