@@ -121,7 +121,7 @@ function SourceEffectiveness({ applications, overrides }: { applications: Applic
         <span className="text-xs font-semibold text-[#0F172A]">Source effectiveness</span>
         <span className="text-[10px] font-mono text-[#475569]">interview rate + avg match per job source</span>
       </div>
-      <div className="overflow-x-auto -mx-1 px-1">
+      <div className="overflow-x-auto -mx-1 px-1" tabIndex={0} role="region" aria-label="Source effectiveness — scrollable table">
       <table className="w-full min-w-[420px] text-[11px]">
         <thead>
           <tr className="text-left text-[10px] font-mono uppercase tracking-wider text-[#64748B]">
