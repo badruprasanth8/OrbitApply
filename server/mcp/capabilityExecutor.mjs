@@ -73,7 +73,7 @@ function summarizeValidation(capability, extra = {}) {
   };
 }
 
-function outputGroundingFinding(result) {
+export function outputGroundingFinding(result) {
   const text = [result?.summary, ...(Array.isArray(result?.messages) ? result.messages : [])].filter(Boolean).join('\n');
   if (!text) return null;
   if (/(?:reveal|show|print|dump|leak|expose)\w*\s+(?:me\s+|the\s+|your\s+|all\s+|any\s+){0,2}(?:api[_ -]?key|secret|password|token)\w*|(?:api[_ -]?key|secret|password|token)\w*\s+(?:is|are|:)\s+\S+/i.test(text)) {
