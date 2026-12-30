@@ -400,7 +400,7 @@ export function ScannerWorkspace({
         // tracked ids are posting ids — the applications carry them; stage
         // override keys are card/application ids and would track nothing.
         const trackedIds = [...new Set((applicationsRef.current ?? []).map((a) => a.jobId).filter(Boolean))];
-        recordScanResults(scored, trackedIds, response.watchedPresent);
+        recordScanResults(scored, trackedIds, response.watchedPresent, response.scannedSources);
       } catch { /* absence tracking is advisory — never breaks a scan */ }
       const liveCount = scored.filter((j) => j.dataOrigin === 'live-api').length;
       setScanMeta({ liveApiCount: liveCount, total: scored.length });

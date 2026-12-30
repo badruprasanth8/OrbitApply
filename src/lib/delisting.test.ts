@@ -43,4 +43,17 @@ describe('delisting closure detection', () => {
     recordScanResults([{ id: 'b', source: 'Remotive' }], ['a']);
     expect(coveredAbsences('a')).toBe(0);
   });
+
+  it('server-verified scans still require coverage — a failed board proves nothing', () => {
+    // baseline: w1 seen once in sourceA inventory
+    recordScanResults([{ id: 'w1', source: 'sourceA' }], ['w1'], ['w1'], ['sourceA']);
+    // verified mode, but sourceA responded with NOTHING (not in scannedSources)
+    recordScanResults([], ['w1'], [], ['sourceB']);
+    recordScanResults([], ['w1'], [], ['sourceB']);
+    expect(isLikelyDelisted('w1')).toBe(false);
+    // when sourceA DOES respond and the posting is absent twice — closure
+    recordScanResults([], ['w1'], [], ['sourceA', 'sourceB']);
+    recordScanResults([], ['w1'], [], ['sourceA', 'sourceB']);
+    expect(isLikelyDelisted('w1')).toBe(true);
+  });
 });

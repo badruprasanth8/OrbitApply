@@ -37,7 +37,7 @@ function read(): AbsenceState {
  * ids worth watching (applied/queued tracker entries); a scan that never
  * tracked a job tells us nothing about it.
  */
-export function recordScanResults(scanJobs: Array<{ id: string; source?: string }>, trackedIds: string[], watchedPresent?: string[]): void {
+export function recordScanResults(scanJobs: Array<{ id: string; source?: string }>, trackedIds: string[], watchedPresent?: string[], scannedSources?: string[]): void {
   try {
     const state = read();
     // server-verified presence (pre-truncation inventory) outranks the
@@ -47,7 +47,7 @@ export function recordScanResults(scanJobs: Array<{ id: string; source?: string 
     const presentIds = serverVerified
       ? new Set([...scanJobs.map((j) => j.id), ...watchedPresent])
       : new Set(scanJobs.map((j) => j.id));
-    const coveredSources = new Set(scanJobs.map((j) => String(j.source ?? '')).filter(Boolean));
+    const coveredSources = new Set(scannedSources ?? scanJobs.map((j) => String(j.source ?? '')).filter(Boolean));
     for (const id of trackedIds) {
       if (presentIds.has(id)) {
         delete state.absences[id];
@@ -60,9 +60,11 @@ export function recordScanResults(scanJobs: Array<{ id: string; source?: string 
       const scanned = scanJobs.find((j) => j.id === id);
       if (scanned?.source) state.sources[id] = String(scanned.source);
       if (!source) continue; // never seen in inventory — no baseline, no signal
-      // coverage is a legacy-fallback heuristic only: server-verified scans
-      // checked the FULL inventory, so absence needs no coverage proxy.
-      if (!serverVerified && !coveredSources.has(source)) continue;
+      // coverage is ALWAYS required — a board that failed or returned nothing
+      // proves nothing about its postings. the difference is only the evidence:
+      // server-verified scans report coverage from the full inventory, so
+      // rank-truncation can't blind it; legacy falls back to the ranked cut.
+      if (!coveredSources.has(source)) continue;
       state.absences[id] = (state.absences[id] ?? 0) + 1;
     }
     // jobs present in the scan teach us their sources even before tracking

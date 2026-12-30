@@ -35,6 +35,7 @@ export interface ScanResponse {
   scannedAt: string;
   /** watchedIds verified present in the full inventory — the delisting ground truth */
   watchedPresent?: string[];
+  scannedSources?: string[];
 }
 
 // intentionally keeps the pre-rename key — renaming would orphan existing users' backups
