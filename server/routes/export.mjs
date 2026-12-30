@@ -44,6 +44,39 @@ const validateExportProfile = (profile) => {
   return null;
 };
 
+// ATS-parse safety pre-check (#214): an application whose resume fails to
+// parse is a silent rejection — the worst kind. the honest verification is
+// a round-trip: compile the exact export document, reduce it to its text
+// layer, and check the structure survives. deterministic, no model.
+// ATS-parse safety pre-check (#214): an application whose resume fails to
+// parse is a silent rejection — the worst kind. this endpoint checks the
+// markup text layer (pre-download proxy); the pdf route itself verifies the
+// REAL pdf bytes and reports through response headers — that is the
+// authoritative check.
+app.post('/api/export/ats-self-check', express.json({ limit: '2mb' }), async (req, res) => {
+  try {
+    const { compileSheetHtml, resolveServerCustomization } = await import('../services/parametricExporter.mjs');
+    const { runAtsChecks } = await import('../services/atsRoundTrip.mjs');
+    const profile = req.body?.profile;
+    if (!profile || typeof profile !== 'object') return res.status(400).json({ ok: false, error: 'profile object required' });
+    const html = compileSheetHtml(profile, resolveServerCustomization(req.body));
+    const text = html
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<style[\s\S]*?<\/style>/gi, '')
+      .replace(/<\/(div|p|h[1-6]|li|section|header|tr)>/gi, '\n')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+      .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, ' ')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n\s*\n+/g, '\n')
+      .trim();
+    const result = runAtsChecks(profile, text);
+    res.json({ ok: true, ...result, proxyDisclosure: 'markup text layer — the authoritative check runs on the real pdf bytes during export and arrives in the X-Resume-Ats-Check header' });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: String(err?.message ?? err) });
+  }
+});
+
 app.post('/api/export/pdf', express.json({ limit: '2mb' }), async (req, res) => {
   try {
     const { exportParametricPdf, resolveServerCustomization } = await import('../services/parametricExporter.mjs');
@@ -68,7 +101,26 @@ app.post('/api/export/pdf', express.json({ limit: '2mb' }), async (req, res) => 
     res.setHeader('X-Resume-Page-Count', String(result.pdfPages));
     res.setHeader('X-Resume-Rendered-Pages', String(result.renderedPages));
     res.setHeader('X-Resume-Page-Parity', result.parity ? 'true' : 'false');
-    res.setHeader('Access-Control-Expose-Headers', 'X-Resume-Page-Count, X-Resume-Rendered-Pages, X-Resume-Page-Parity');
+    // the authoritative ATS round-trip (#214): extract the text layer back
+    // out of the REAL pdf bytes — not the source markup — and verify the
+    // structure survives. what an ats will parse is this text layer.
+    try {
+      const { extractTextFromFile } = await import('../services/resumeFileExtractor.mjs');
+      const { runAtsChecks } = await import('../services/atsRoundTrip.mjs');
+      const extraction = await extractTextFromFile({ fileName: 'resume.pdf', bytes: Buffer.from(result.pdf) });
+      const roundTripText = String(extraction?.text ?? extraction?.raw ?? '');
+      if (roundTripText.length > 0) {
+        const ats = runAtsChecks(profile, roundTripText);
+        // compact json, header-safe (latin-1, single line, capped)
+        const compact = JSON.stringify({ pass: ats.pass, failed: ats.checks.filter((c) => !c.pass).map((c) => c.id), details: ats.checks.filter((c) => !c.pass).map((c) => c.detail.slice(0, 120)) }).replace(/[^\x20-\x7E]/g, '-');
+        res.setHeader('X-Resume-Ats-Check', compact.slice(0, 800));
+      } else {
+        // silence is never honest here: a pdf with no extractable text layer
+        // is exactly the silent-rejection case this check exists to catch.
+        res.setHeader('X-Resume-Ats-Check', JSON.stringify({ pass: false, failed: ['text-layer'], details: ['no extractable text layer in the produced pdf — an ats would read this as blank'] }));
+      }
+    } catch { /* the pre-flight is advisory — export must never fail because of it */ }
+    res.setHeader('Access-Control-Expose-Headers', 'X-Resume-Page-Count, X-Resume-Rendered-Pages, X-Resume-Page-Parity, X-Resume-Ats-Check');
     res.send(Buffer.from(result.pdf));
   } catch (err) {
     res.status(500).json({ ok: false, error: String(err?.message ?? err) });
