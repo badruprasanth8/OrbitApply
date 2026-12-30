@@ -43,6 +43,8 @@ export function applyCopilotPatchToProfile(profile: ResumeProfile, patch: Copilo
             company: op.company ?? experience[i].company,
             duration: op.duration ?? experience[i].duration,
             highlights: op.highlights?.length ? op.highlights : experience[i].highlights,
+            // exclusion indices bind to the replaced content's positions — reset on wholesale replacement
+            ...(op.highlights?.length ? { excludedHighlights: [] } : {}),
           };
         } else {
           experience.push({ id: op.id, role: op.role, company: op.company ?? '', duration: op.duration ?? '', highlights: op.highlights ?? [] });

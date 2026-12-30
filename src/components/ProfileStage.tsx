@@ -576,7 +576,19 @@ export function ProfileStage({
                     }
                   />
                   <button
-                    onClick={() => updateExp(exp.id, { highlights: exp.highlights.filter((_, xi) => xi !== i) })}
+                    onClick={() => {
+                      // remap exclusion indices: positions after the deleted bullet shift down by one
+                      const cur = new Set(exp.excludedHighlights ?? []);
+                      const remapped = [];
+                      for (const x of cur) {
+                        if (x === i) continue; // exclusion on the deleted bullet goes with it
+                        remapped.push(x > i ? x - 1 : x);
+                      }
+                      updateExp(exp.id, {
+                        highlights: exp.highlights.filter((_, xi) => xi !== i),
+                        excludedHighlights: remapped,
+                      });
+                    }}
                     className="px-1 text-[#475569] hover:text-[#BE123C]"
                   >
                     <X size={12} />
