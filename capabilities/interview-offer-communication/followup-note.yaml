@@ -35,7 +35,11 @@ routing:
   - draft a recruiter outreach message on linkedin
   - respond to a job rejection email gracefully
   - write a cover note for this role
+  - the recruiter emailed me asking for my availability
+  - reply to the recruiter who reached out about my application
   - answer the recruiter screening questions
+  - write a follow-up email responding to the recruiter who reached out
+  - follow up on the recruiters questions about my application
   priority: 0
 trust:
   validators:
