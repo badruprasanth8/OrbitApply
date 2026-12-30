@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { LogOut, Settings2, Download, User } from 'lucide-react';
+import { LogOut, Settings2, Download, User, ShieldCheck } from 'lucide-react';
 
 // In hosted (multi-tenant cloud) mode the workspace runs behind the resume-scan
 // cloud service, which owns authentication with a session cookie. The tenant
@@ -78,6 +78,15 @@ export function HostedAccountMenu() {
             className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
           >
             <Download size={13} /> Download my data
+          </a>
+          <a
+            href="/privacy"
+            target="_blank"
+            rel="noreferrer"
+            data-testid="privacy-policy-link"
+            className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
+          >
+            <ShieldCheck size={13} /> Privacy policy
           </a>
           <button
             onClick={() => void signOut()}
