@@ -5,6 +5,8 @@
 // a quote that is not there converts the verdict to missing: no line, no claim.
 
 import { chatCompletion } from './llmClient.mjs';
+import { activeLlmProvider } from '../config/platformConfig.mjs';
+import crypto from 'node:crypto';
 
 const normalize = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -51,9 +53,26 @@ function quoteIsGrounded(quote, corpusNormalized) {
 // about that quote instead of a free-floating guess.
 const EXEMPLAR = `{"requirements":[{"requirement":"5+ years of Go experience","importance":"must-have","evidence":"Built payment pipeline in Go for 6 years","verdict":"met","note":"resume shows 6 years in Go"},{"requirement":"Kubernetes in production","importance":"nice-to-have","evidence":"","verdict":"missing","note":"resume does not mention kubernetes"}],"overallFit":"strong match on core requirements"}`;
 
+// result cache: the verdict set is a pure function of (job text, profile
+// corpus) — the model config is fixed for the process lifetime. caching the
+// result gives users the resumescanner-style guarantee for free: same resume
+// + same job = same check, instantly, no inference burned. bounded map; the
+// tenant is single-user so 200 entries is generations of use.
+const checkCache = new Map();
+const CACHE_MAX = 200;
+
+function cacheKey(jdText, corpusRaw) {
+  const provider = activeLlmProvider();
+  const inferenceId = `${provider?.id ?? 'unknown'}:${provider?.model ?? ''}`;
+  return crypto.createHash('sha256').update(inferenceId + '\u0000' + jdText + '\u0000' + corpusRaw).digest('hex');
+}
+
 export async function deepCheckJob(job, profile, { timeoutMs = 90000 } = {}) {
   const corpus = resumeCorpus(profile);
   const jdText = `${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`.slice(0, 6000);
+  const key = cacheKey(jdText, corpus.raw);
+  const hit = checkCache.get(key);
+  if (hit) return { ...hit, cached: true };
   const system = `You compare a resume against a job description. Output ONLY valid json, no commentary.
 The json shape is exactly like this example:
 ${EXEMPLAR}
@@ -127,12 +146,20 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
   const met = requirements.filter((r) => r.verdict === 'met').length;
   const partly = requirements.filter((r) => r.verdict === 'partly-met').length;
   const mustMissing = requirements.filter((r) => r.importance === 'must-have' && r.verdict === 'missing').length;
-  return {
+  const result = {
     ok: true,
     requirements,
     summary: typeof parsed.overallFit === 'string' ? parsed.overallFit.slice(0, 300) : '',
     counts: { met, partly, missing: requirements.length - met - partly, mustMissing, total: requirements.length },
   };
+  if (result.counts.total > 0) {
+    if (checkCache.size >= CACHE_MAX) {
+      // evict oldest-inserted — Map iterates in insertion order
+      checkCache.delete(checkCache.keys().next().value);
+    }
+    checkCache.set(key, result);
+  }
+  return result;
 }
 
 export { quoteIsGrounded, normalize as normalizeForCheck };
