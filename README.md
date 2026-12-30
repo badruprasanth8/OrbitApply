@@ -1,12 +1,14 @@
 # resume-scan
 
-[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml) [![Documentation](../../actions/workflows/docs.yml/badge.svg)](../../actions/workflows/docs.yml) [![Release](../../actions/workflows/release.yml/badge.svg)](../../actions/workflows/release.yml)
+[![Website](https://img.shields.io/badge/website-resume--scan.com-0052CC)](https://resume-scan.com) [![Hosted app](https://img.shields.io/badge/try_hosted-app.resume--scan.com-10B981)](https://app.resume-scan.com) [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml) [![Documentation](../../actions/workflows/docs.yml/badge.svg)](../../actions/workflows/docs.yml) [![Release](../../actions/workflows/release.yml/badge.svg)](../../actions/workflows/release.yml)
 
 <p align="left">
   <img src="docs/assets/brand/resume-scan-social.png" alt="resume-scan — local-first AI resume scanning and trusted job application workflows" width="720" />
 </p>
 
 **Open-source, local-first AI resume workspace — for job seekers and recruiters.** Everything runs on your machine: parsing, ATS scoring, matching, and the optional local LLM. No cloud, no API keys, no career data leaving your disk.
+
+**[resume-scan.com](https://resume-scan.com) — product tour, live demos and the 75-second video walkthrough · [Try the hosted app](https://app.resume-scan.com/signup) — free, no setup**
 
 ## What you can do with it
 
