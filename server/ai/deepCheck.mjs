@@ -157,8 +157,22 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
       : evNorm.length >= 8
         ? linesNorm.some((ln) => (` ${ln} `).includes(` ${evNorm} `))
         : linesNorm.some((ln) => ln === evNorm);
+    // topicality enforcement: a verbatim quote from the WRONG line is still a
+    // wrong citation — observed live: the PostgreSQL verdict citing the
+    // Kubernetes line. the citation contract already requires the phrase to
+    // mention the requirement topic, so enforcement is aligned with the
+    // contract, not stricter than it. conservative: any shared content token
+    // passes; stopwords (experience/years/skills…) don't count as topic.
+    const TOPIC_STOP = new Set(['years', 'year', 'experience', 'experienced', 'strong', 'skill', 'skills', 'knowledge', 'plus', 'familiarity', 'familiar', 'understanding', 'ability', 'work', 'working', 'team', 'teams', 'production', 'senior', 'junior', 'good', 'great', 'solid', 'proven', 'deep', 'expertise', 'expert', 'proficiency', 'proficient', 'least', 'minimum', 'required', 'requirements', 'nice', 'have', 'must', 'with', 'and', 'the', 'for', 'you', 'our', 'are']);
+    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 2 && !TOPIC_STOP.has(t));
+    const reqTopics = topicTokens(r.requirement ?? '');
+    const evTokens = new Set(topicTokens(evidence));
+    const topical = reqTopics.length === 0 || reqTopics.some((t) => evTokens.has(t) || (t.length > 4 && [...evTokens].some((e) => e.startsWith(t) || t.startsWith(e))));
+    // reqTopics empty means the requirement itself carries no topic vocabulary
+    // (pure filler like 'strong experience') — nothing to enforce against.
+    const topicalGrounded = grounded && topical;
     let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
-    let finalEvidence = grounded ? evidence : '';
+    let finalEvidence = topicalGrounded ? evidence : '';
     if (grounded) {
       // the model is instructed to anchor short; expand the anchor to its
       // full source line for display. ONLY when exactly one line contains it:
@@ -175,7 +189,7 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // contradiction ("missing" beside "resume shows 6 years in Go"). the
     // downgrade reason replaces it: that the cited line is absent IS the
     // trust story, and it is the only honest thing to say.
-    const flipped = verdict !== 'missing' && !grounded;
+    const flipped = verdict !== 'missing' && !topicalGrounded;
     if (flipped) {
       verdict = 'missing';
       // the note must never lie about why: a quote can fail grounding two
@@ -185,6 +199,8 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
       // thing.
       if (!evidence) {
         note = 'No supporting line found in your resume.';
+      } else if (grounded && !topical) {
+        note = 'The AI cited a real resume line — but that line does not mention this requirement, so the claim was voided.';
       } else {
         // three distinct failure modes, three honest notes. a quote can fail
         // per-line grounding because it is absent entirely, because it exists
