@@ -474,7 +474,7 @@ export function draftScreeningReply(profile, message, marketSalary = null) {
   // declarative sponsorship statements are not questions: 'we cannot offer
   // sponsorship' informs — it does not ask. stripped before probe matching so
   // the drafter never volunteers an answer to a question nobody posed.
-  const probeText = text.replace(/(?:we|the company|the organization|this role|this position|they)\s+(?:\w+\s+){0,2}(?:cannot|can'?t|are unable|do not|don't|won't|will not)\s+(?:offer|provide)\w*\s+(?:visa\s+)?sponsor\w*[^.!?]*/gi, ' ');
+  const probeText = text.replace(/(?:we|the company|the organization|this role|this position|they)\s+(?:\w+\s+){0,2}(?:cannot|can'?t|are unable|do not|don't|won't|will not)\s+(?:offer|provide)\w*\s+(?:visa\s+)?sponsor\w*[^.!?,\n]*/gi, ' ');
   for (const probe of SCREENING_PROBES) {
     if (!probe.rx.test(probeText)) continue;
     asked.push(probe.type);
