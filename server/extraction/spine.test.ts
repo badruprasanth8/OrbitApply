@@ -146,6 +146,33 @@ describe('spine date anchoring', () => {
     expect(lead.company).toBe('Acme Corp');
   });
 
+  it('bare year inside a range still pairs — interval overlap, not written years', () => {
+    // model wrote only '2019' for a 2018-2020 stint: endpoint year sets are
+    // disjoint but the intervals overlap — same job, highlights must survive.
+    const text = header + 'Dev — Acme Corp\n2018 - 2020\n• x\nSenior Dev — Beta Inc\n2021 - Present\n• y\nIntern — Gamma\n2017 - 2017\n• z' + edu;
+    const out = reconcileExperienceSpine({ experience: [
+      { role: 'Dev', company: 'Acme Corp', duration: '2019', highlights: ['acme work'] },
+      { role: 'Senior Dev', company: 'Beta Inc', duration: '2021 - Present', highlights: ['beta work'] },
+    ] }, text);
+    expect(out.rescued).toBe(true);
+    const acme = out.experience.find((e) => e.company.includes('Acme'));
+    expect(acme.highlights).toEqual(['acme work']);
+  });
+
+  it('fallback never copies an employer across ambiguous same-title jobs', () => {
+    // two 'Manager' roles; if one spine segment loses its employer, the
+    // fallback must not borrow the other job's — blank is honest, wrong is
+    // corruption. tied overlap means no fill.
+    const text = header + 'Manager\nJanuary 2021 - Present\n• x\nManager — Beta Inc\n2018 - 2020\n• y\nIntern — Gamma\n2017 - 2017\n• z' + edu;
+    const out = reconcileExperienceSpine({ experience: [
+      { role: 'Manager', company: 'Beta Inc', duration: '2018 - 2020', highlights: ['beta work'] },
+    ] }, text);
+    expect(out.rescued).toBe(true);
+    const first = out.experience[0];
+    // the present-day manager stint must not inherit Beta Inc
+    expect(first.company).not.toBe('Beta Inc');
+  });
+
   it('does not anchor education date rows', () => {
     const text = header + 'Dev — Acme\nJan 2021 – Present\n• x\nEducation\nBS Computer Science\n2013 - 2017';
     expect(segmentExperienceSpine(text).length).toBe(1);

@@ -179,9 +179,14 @@ export const reconcileExperienceSpine = (profile, text) => {
   // no year at all and the best-overlapping spine segment's does, the
   // spine's is strictly better. conservative: never overwrite a duration
   // that already has a year, never pair on weak overlap.
+  // rows whose duration was borrowed from the spine are tracked: borrowed
+  // years are spine evidence, not model evidence — counting them again in
+  // grafting is circular (review-caught: a wrong borrow suppresses the
+  // correct pairing downstream).
+  const borrowedYears = new Set();
   if (spineRoles.length > 0) {
     let repaired = false;
-    const repairedExp = llmExp.map((le) => {
+    const repairedExp = llmExp.map((le, li) => {
       const dur = String(le?.duration ?? '');
       if (/(19|20)\d{2}/.test(dur)) return le;
       let best = null; let bestScore = 0; let tied = false;
@@ -192,6 +197,7 @@ export const reconcileExperienceSpine = (profile, text) => {
       }
       if (!best || bestScore < 2 || tied || !/(19|20)\d{2}/.test(String(best.duration ?? ''))) return le;
       repaired = true;
+      borrowedYears.add(li);
       return { ...le, duration: best.duration };
     });
     if (repaired) llmExp = repairedExp;
@@ -203,24 +209,33 @@ export const reconcileExperienceSpine = (profile, text) => {
   // stints at the same employer both copied the first stint's highlights).
   // greedy assignment by overlap score, ties broken by shared duration years
   // — a model row whose years corroborate the segment's is the likelier pair.
-  const yearSet = (d) => new Set(String(d ?? '').match(/(?:19|20)\d{2}/g) ?? []);
-  const sharedYears = (a, b) => {
-    const ya = yearSet(a); const yb = yearSet(b);
-    let n = 0;
-    for (const y of ya) if (yb.has(y)) n++;
-    return n;
+  // written-year-set comparison misfires on ranges: a bare '2019' inside a
+  // '2018 - 2020' stint is the same job, but the endpoint sets are disjoint.
+  // compare as intervals instead — first to last written year, open-ended
+  // when the range runs to present.
+  const yearRange = (d) => {
+    const ys = (String(d ?? '').match(/(?:19|20)\d{2}/g) ?? []).map(Number);
+    if (ys.length === 0) return null;
+    const open = /present|current|now|today|heute|présent|actuel|presente|actualidad|atual|heden|huidig|nuvarande|obecnie|laufend/i.test(String(d ?? ''));
+    return [Math.min(...ys), open ? 9999 : Math.max(...ys)];
+  };
+  const rangesOverlap = (a, b) => {
+    if (!a || !b) return true; // unknown never excludes
+    return a[0] <= b[1] && b[0] <= a[1];
   };
   const pairs = [];
   spineRoles.forEach((sr, si) => {
     llmExp.forEach((le, li) => {
       const score = tokenOverlap(sr.role + ' ' + sr.company, String(le?.role ?? '') + ' ' + String(le?.company ?? ''));
       if (score < 2) return;
-      // disjoint non-empty year sets can never be the same job — token
-      // overlap across promotions at one employer is strong (shared company
-      // words) and would otherwise pair a row with the wrong stint.
-      const ya = yearSet(sr.duration); const yb = yearSet(le?.duration);
-      if (ya.size > 0 && yb.size > 0 && sharedYears(sr.duration, le?.duration) === 0) return;
-      pairs.push({ si, li, score, years: sharedYears(sr.duration, le?.duration) });
+      // disjoint date intervals can never be the same job — token overlap
+      // across promotions at one employer is strong (shared company words)
+      // and would otherwise pair a row with the wrong stint. rows whose
+      // years were borrowed from the spine contribute no evidence either way.
+      const lr = borrowedYears.has(li) ? null : yearRange(le?.duration);
+      if (!rangesOverlap(yearRange(sr.duration), lr)) return;
+      const corroborated = lr && yearRange(sr.duration) ? 1 : 0;
+      pairs.push({ si, li, score, years: corroborated });
     });
   });
   pairs.sort((a, b) => b.score - a.score || b.years - a.years);
@@ -238,11 +253,18 @@ export const reconcileExperienceSpine = (profile, text) => {
     // (never highlights: those need the strong exclusive pairing above).
     let fallback = null;
     if (!best && (!sr.role || !sr.company || !sr.duration)) {
-      let fbScore = 0;
-      for (const le of llmExp) {
+      // same discipline as duration repair: a strictly unique best, and never
+      // a donor whose dates conflict — a wrong employer is corruption, a
+      // blank one is honest.
+      let fbScore = 0; let fbTied = false;
+      llmExp.forEach((le, li) => {
+        const lr = borrowedYears.has(li) ? null : yearRange(le?.duration);
+        if (!rangesOverlap(yearRange(sr.duration), lr)) return;
         const score = tokenOverlap(sr.role + ' ' + sr.company, String(le?.role ?? '') + ' ' + String(le?.company ?? ''));
-        if (score > fbScore) { fbScore = score; fallback = le; }
-      }
+        if (score > fbScore) { fbScore = score; fallback = le; fbTied = false; }
+        else if (score === fbScore && score > 0) fbTied = true;
+      });
+      if (fbTied) fallback = null;
     }
     const donor = best ?? fallback;
     return {
