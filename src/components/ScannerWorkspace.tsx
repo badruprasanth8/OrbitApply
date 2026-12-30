@@ -440,13 +440,51 @@ export function ScannerWorkspace({
   // click comes from — the automation path is not a bypass (finding 3).
   // the score is scan-time truth: tailoring since then does not update it,
   // and the warning must say so rather than imply gaps still stand (finding 2).
+  // anti-rejection geo-fit (#214): an onsite/hybrid job outside the user's
+  // selected locations is a near-guaranteed rejection or ghosting no matter
+  // how high the skill match is. judged against the locations the user
+  // selected in market setup — never guessed from the profile, and remote
+  // jobs always fit.
+  const CITY_ALIASES: Record<string, string> = {
+    bangalore: 'bengaluru', bombay: 'mumbai', madras: 'chennai',
+    calcutta: 'kolkata', gurgaon: 'gurugram', poona: 'pune',
+  };
+  const canonCity = (raw: string): string => {
+    const c = raw.split(',')[0].trim().toLowerCase();
+    return CITY_ALIASES[c] ?? c;
+  };
+  const geoMismatchReason = (job: JobListing): string => {
+    const jobLoc = (job.location ?? '').toLowerCase();
+    if (!jobLoc) return '';
+    const jobRemote = job.remote || /\bremote\b|anywhere|work from home/.test(jobLoc);
+    if (jobRemote) return '';
+    const locs = (profile.preferredLocations ?? []).map(canonCity).filter(Boolean);
+    if (!locs.length) return '';
+    const jobCity = canonCity(jobLoc);
+    const matches = locs.some((l) => jobCity.includes(l) || l.includes(jobCity) || jobLoc.includes(l));
+    return matches ? '' : (job.location ?? '');
+  };
+
   const confirmFitGate = (job: JobListing): boolean => {
     const score = job.matchScore ?? 0;
-    if (!(score > 0 && score < 40)) return true;
-    const missing = (job.missingSkills ?? []).slice(0, 4).join(', ');
+    const lowFit = score > 0 && score < 40;
+    const geo = geoMismatchReason(job);
+    if (!lowFit && !geo) return true;
+    const parts: string[] = [];
+    if (lowFit) {
+      const missing = (job.missingSkills ?? []).slice(0, 4).join(', ');
+      parts.push(
+        `Low fit (${score}%) — applying here is very likely a rejection.${missing ? ` Missing at scan time: ${missing}.` : ''}`
+      );
+    }
+    if (geo) {
+      parts.push(
+        `Location mismatch — this role appears onsite/hybrid in ${geo}, outside your selected locations. Onsite-location mismatches rarely convert; they mostly produce silence.`
+      );
+    }
     return window.confirm(
-      `Low fit (${score}%) — applying here is very likely a rejection.${missing ? ` Missing at scan time: ${missing}.` : ''}\n\n` +
-      'This score is from scan time — if you have tailored since, deep-check the current fit first. Apply anyway?'
+      parts.join('\n\n') + '\n\n' +
+      (lowFit ? 'This score is from scan time — if you have tailored since, deep-check the current fit first. Apply anyway?' : 'Apply anyway?')
     );
   };
 
