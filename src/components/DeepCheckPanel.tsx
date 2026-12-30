@@ -95,11 +95,15 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
             continue;
           }
           if (judged.inputTruncated) anyTruncated = true;
+          // rows pin back by requirement TEXT, never position — the server
+          // aligns verdicts textually because small models skip and reorder.
+          // rows the judge didn't return stay pending, honestly unchecked.
           setRows((prev) => {
             const next = [...prev];
-            judged.requirements.forEach((v: RequirementVerdict, k: number) => {
-              if (i + k < next.length) next[i + k] = { ...next[i + k], verdict: v };
-            });
+            for (const v of judged.requirements as RequirementVerdict[]) {
+              const idx = next.findIndex((row, k) => k >= i && k < i + 3 && row.requirement === v.requirement && row.verdict === null);
+              if (idx >= 0) next[idx] = { ...next[idx], verdict: v };
+            }
             return next;
           });
         } catch {

@@ -378,13 +378,29 @@ export async function judgeRequirementBatch(job, profile, batch, { timeoutMs = 1
   if (!Array.isArray(batch) || batch.length === 0) {
     return { ok: false, error: 'no requirements to judge', requirements: [] };
   }
+  // caller-supplied requirement text is inference input — unbounded text is a
+  // resource-amplification hole on the model service. cap each item at the
+  // same scale extraction itself produces.
+  const items = batch.slice(0, 3).map((r) => ({
+    requirement: String(r.requirement ?? '').slice(0, 300).trim(),
+    importance: r.importance === 'must-have' ? 'must-have' : 'nice-to-have',
+  })).filter((r) => r.requirement.length > 0);
+  if (items.length === 0) return { ok: false, error: 'no requirements to judge', requirements: [] };
+
   const corpus = resumeCorpus(profile);
+  // cache identity = inference identity (provider+model+logic, same as the
+  // single-shot path) + corpus + the requirement/importance PAIRS — a priority
+  // change is a different judgment, and a provider switch must never inherit
+  // the previous model's verdicts.
+  const provider = activeLlmProvider();
+  const inferenceId = `${provider?.id ?? 'unknown'}:${provider?.model ?? ''}:${LOGIC_VERSION}`;
   const batchKey = crypto.createHash('sha256')
-    .update(JSON.stringify(batch.map((b) => b.requirement)) + '|' + corpus.raw)
+    .update(inferenceId + '\u0000' + JSON.stringify(items) + '\u0000' + corpus.raw)
     .digest('hex');
   const hit = batchCache.get(batchKey);
   if (hit) return { ...hit, cached: true };
-  const reqList = batch.slice(0, 3).map((r, i) => `${i + 1}. [${r.importance ?? 'nice-to-have'}] ${r.requirement}`).join('\n');
+
+  const reqList = items.map((r, i) => `${i + 1}. [${r.importance}] ${r.requirement}`).join('\n');
   const resumeText = corpus.raw.slice(0, 3500);
   const inputTruncated = corpus.raw.length > 3500;
   const user = `REQUIREMENTS TO JUDGE:\n${reqList}\n\nRESUME TEXT:\n${resumeText}`;
@@ -403,26 +419,51 @@ export async function judgeRequirementBatch(job, profile, batch, { timeoutMs = 1
   // THE SAME enforcement layer as the single-shot path — verdicts mean the
   // same thing however they were produced.
   const enforced = enforceVerdicts(rawReqs, corpus, skillsList, 3);
-  // alignment: the model judges by position, but small models drift. pin the
-  // enforced verdicts back onto the REQUESTED requirements by order — the
-  // requirement text the user sees is the one extraction produced, never a
-  // paraphrase the judge invented.
-  const requirements = batch.slice(0, 3).map((req, i) => {
-    const e = enforced[i];
-    if (!e) {
-      return {
-        requirement: req.requirement,
-        importance: req.importance === 'must-have' ? 'must-have' : 'nice-to-have',
-        verdict: 'missing',
-        evidence: '',
-        evidenceKind: 'none',
-        note: 'The model did not return a verdict for this requirement.',
-      };
-    }
-    return { ...e, requirement: req.requirement, importance: req.importance === 'must-have' ? 'must-have' : 'nice-to-have' };
-  });
-  const result = { ok: true, requirements, inputTruncated };
-  if (batchCache.size >= BATCH_CACHE_MAX) batchCache.delete(batchCache.keys().next().value);
-  batchCache.set(batchKey, result);
+
+  // alignment is by REQUIREMENT TEXT, never position: small models skip and
+  // reorder rows, and a positional read would pin a verified Go quote onto
+  // the Kubernetes row. a batch item no verdict text-matches is UNJUDGED —
+  // omitted from the response so the client keeps it pending, never recorded
+  // as a false missing (and never cached as one: incomplete batches are not
+  // cached at all).
+  const used = new Set();
+  const matchVerdict = (reqText) => {
+    const want = normalize(reqText);
+    let best = -1;
+    let bestScore = 0;
+    enforced.forEach((e, idx) => {
+      if (used.has(idx)) return;
+      const got = normalize(e.requirement ?? '');
+      if (!got) return;
+      let score = 0;
+      if (got === want) score = 100;
+      else if (want.includes(got) || got.includes(want)) score = 60 + Math.min(got.length, want.length) / 100;
+      else {
+        // token overlap as a weak last resort — small models lightly rephrase
+        const wt = new Set(want.split(' ').filter((t) => t.length > 2));
+        const gt = new Set(got.split(' ').filter((t) => t.length > 2));
+        const overlap = [...wt].filter((t) => gt.has(t)).length;
+        if (wt.size > 0 && overlap / wt.size >= 0.6) score = 30 + overlap;
+      }
+      if (score > bestScore) { bestScore = score; best = idx; }
+    });
+    if (best >= 0 && bestScore >= 30) { used.add(best); return enforced[best]; }
+    return null;
+  };
+
+  const requirements = [];
+  let unjudged = 0;
+  for (const req of items) {
+    const e = matchVerdict(req.requirement);
+    if (!e) { unjudged += 1; continue; }
+    requirements.push({ ...e, requirement: req.requirement, importance: req.importance });
+  }
+  const result = { ok: true, requirements, inputTruncated, unjudged };
+  // only COMPLETE batches cache — a partial result cached would freeze the
+  // unjudged rows out of every retry.
+  if (unjudged === 0 && requirements.length > 0) {
+    if (batchCache.size >= BATCH_CACHE_MAX) batchCache.delete(batchCache.keys().next().value);
+    batchCache.set(batchKey, result);
+  }
   return result;
 }
