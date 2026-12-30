@@ -124,7 +124,7 @@ function cacheKey(jdText, corpusRaw) {
 
 export async function deepCheckJob(job, profile, { timeoutMs = 180000 } = {}) {
   const corpus = resumeCorpus(profile);
-  const jdText = stripModelDirectives(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`).text.slice(0, 6000);
+  const jdText = stripModelDirectives(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`).text.slice(0, 3500);
   const key = cacheKey(jdText, corpus.raw);
   const hit = checkCache.get(key);
   if (hit) return { ...hit, cached: true };
@@ -132,7 +132,9 @@ export async function deepCheckJob(job, profile, { timeoutMs = 180000 } = {}) {
 The json shape is exactly like this example:
 ${EXEMPLAR}
 Rules: verdict is one of met, partly-met, missing. importance is one of must-have, nice-to-have. For each requirement: FIRST find the single resume line that best matches it and copy that line verbatim into evidence — the line must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Extract 4 to 10 requirements from the actual job description, most important first. Do not copy the example requirements — analyze the real inputs.`;
-  const user = `JOB DESCRIPTION:\n${jdText}\n\nRESUME TEXT:\n${corpus.raw.slice(0, 3500)}`;
+  const resumeText = corpus.raw.slice(0, 3500);
+  const inputTruncated = corpus.raw.length > 3500 || `${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`.length > 3500;
+  const user = `JOB DESCRIPTION:\n${jdText}\n\nRESUME TEXT:\n${resumeText}`;
   const out = await chatCompletion(
     [
       { role: 'system', content: system },
