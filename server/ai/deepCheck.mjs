@@ -28,7 +28,8 @@ function resumeCorpus(profile) {
     profile.education ?? '',
     ...(profile.extraSections ?? []).flatMap((s) => (s.items ?? []).flatMap((it) => [it.heading, it.subheading, it.description].filter(Boolean))),
   ];
-  return { raw: parts.filter(Boolean).join('\n'), normalized: normalize(parts.join(' ')), lines: parts.filter(Boolean) };
+  const lines = parts.filter(Boolean).flatMap((p) => String(p).split('\n').map((l) => l.trim()).filter(Boolean));
+  return { raw: parts.filter(Boolean).join('\n'), normalized: normalize(parts.join(' ')), lines };
 }
 
 /** quote verification: the evidence line must exist in the resume corpus.
@@ -131,7 +132,7 @@ export async function deepCheckJob(job, profile, { timeoutMs = 180000 } = {}) {
   const system = `You compare a resume against a job description. Output ONLY valid json, no commentary.
 The json shape is exactly like this example:
 ${EXEMPLAR}
-Rules: verdict is one of met, partly-met, missing. importance is one of must-have, nice-to-have. For each requirement: FIRST find the single resume line that best matches it and copy a short distinctive phrase of 4 to 8 consecutive words from that line verbatim into evidence — the phrase must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Keep each note under 12 words. Extract 4 to 8 requirements from the actual job description, most important first. Do not copy the example requirements — analyze the real inputs.`;
+Rules: verdict is one of met, partly-met, missing. importance is one of must-have, nice-to-have. For each requirement: FIRST find the single resume line that best matches it and copy a short distinctive phrase of 3 to 8 consecutive words from that line verbatim into evidence (the whole line when the line itself is short) — the phrase must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Keep each note under 12 words. Extract 4 to 8 requirements from the actual job description, most important first. Do not copy the example requirements — analyze the real inputs.`;
   const resumeText = corpus.raw.slice(0, 3500);
   const inputTruncated = corpus.raw.length > 3500 || `${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`.length > 3500;
   const user = `JOB DESCRIPTION:\n${jdText}\n\nRESUME TEXT:\n${resumeText}`;
@@ -174,11 +175,13 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     let finalEvidence = grounded ? evidence : '';
     if (grounded) {
       // the model is instructed to anchor short; expand the anchor to its
-      // full source line for display. matching runs on the raw corpus lines
-      // so the expansion shows the user's own formatting.
+      // full source line for display. ONLY when exactly one line contains it:
+      // an anchor repeated across lines cannot be honestly attributed to one
+      // of them, and quoting the wrong line against the verdict is worse than
+      // showing the verified anchor fragment as-is.
       const anchorNorm = normalize(evidence);
-      const line = corpus.lines?.find((l) => corpusHasVerbatim(normalize(l), anchorNorm));
-      if (line && normalize(line) !== anchorNorm) finalEvidence = line.trim();
+      const matching = (corpus.lines ?? []).filter((l) => corpusHasVerbatim(normalize(l), anchorNorm));
+      if (matching.length === 1 && normalize(matching[0]) !== anchorNorm) finalEvidence = matching[0].trim();
     }
     let evidenceKind = 'quote';
     // coherence under enforcement: when the verdict flips to missing, the
