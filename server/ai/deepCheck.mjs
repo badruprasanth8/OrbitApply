@@ -39,10 +39,19 @@ function resumeCorpus(profile) {
  * includes() instead of a synchronous o(n*m) scan that blocked the event
  * loop on large resumes.
  */
+// word-boundary-aware containment: normalize() collapses everything to
+// single-space-separated words, so padding both sides makes includes()
+// exact-word matching. without it 'go' matches inside 'django' and an
+// empty quote matches everything.
+function corpusHasVerbatim(corpusNormalized, normalizedQuote) {
+  if (!normalizedQuote) return false;
+  return ` ${corpusNormalized} `.includes(` ${normalizedQuote} `);
+}
+
 function quoteIsGrounded(quote, corpusNormalized) {
   const q = normalize(quote);
   if (q.length < 8) return false;
-  return corpusNormalized.includes(q);
+  return corpusHasVerbatim(corpusNormalized, q);
 }
 
 // few-shot exemplar, not schema-with-enums: small models copy enum strings
@@ -132,7 +141,7 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
       if (!evidence) {
         note = 'No supporting line found in your resume.';
       } else {
-        const present = corpus.normalized.includes(normalize(evidence));
+        const present = corpusHasVerbatim(corpus.normalized, normalize(evidence));
         note = present
           ? 'The AI cited a line too short to verify — evidence must be a substantial verbatim resume line.'
           : 'The AI cited a line for this — but that line is not in your resume, so the claim was voided.';
@@ -186,4 +195,4 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
   return result;
 }
 
-export { quoteIsGrounded, normalize as normalizeForCheck };
+export { quoteIsGrounded, corpusHasVerbatim, normalize as normalizeForCheck };
