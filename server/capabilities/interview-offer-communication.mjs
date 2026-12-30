@@ -522,7 +522,8 @@ export const handlers = {
     // the attached posting is not the user's words — 'application deadline'
     // inside a pasted job description must not flip an explicit post-interview
     // request into an application receipt check.
-    const msgLower = cleanMessageWithoutJd(String(ctx.message ?? '')).toLowerCase();
+    const msgLower = cleanMessageWithoutJd(String(ctx.message ?? '')).toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-');
     // negated interviews are not interviews: 'i haven't interviewed yet' must
     // never read as evidence of a completed conversation.
     const negStripped = msgLower
@@ -559,7 +560,7 @@ export const handlers = {
     // — 'completed the screening questionnaire' is paperwork, not a
     // conversation.
     const completionStripped = negStripped
-      .replace(/(?:haven'?t|have not|not yet|never|didn'?t)\s+(?:finished|completed|wrapped up|aced|nailed)\w*\s+(?:the\s+|my\s+)?(?:first\s+|second\s+|final\s+)?(?:rounds?\s*\d?|interview\w*|loop|panel|screen(?!\w))\s*(?:yet)?/gi, ' ')
+      .replace(/(?:haven'?t|have not|not yet|never|didn'?t)\s+(?:finished|completed|wrapped up|aced|nailed)\w*\s+(?:the\s+|my\s+)?[\w-]{0,15}(?:\s+(?:or|and)\s+(?:finished|completed|wrapped up|aced|nailed)\w*\s+(?:the\s+|my\s+)?(?:first\s+|second\s+|final\s+)?(?:rounds?\s*\d?|interview\w*|loop|panel|screen(?!\w)))?(?:\s+yet)?/gi, ' ')
       .replace(/(?:once|when|after)\s+i'?ve?\s+(?:finished|completed)\w*[\s\w-]{0,30}/gi, ' ');
     const explicitCompletion = /(?:finished|completed|went well|aced|nailed|wrapped up)\s+(?:the\s+|my\s+)?(?:first\s+|second\s+|final\s+)?(?:rounds?\s*\d|rounds?|interview\w*|loop|panel|screen(?!\w))(?!\w)|(?:first|second|final|round\s*\d)\s+(?:round\s+)?(?:interview\w*\s+)?(?:is\s+done|went|is behind)/i;
     // completed screening CALLS count — paperwork does not
