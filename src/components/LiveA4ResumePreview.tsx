@@ -262,8 +262,8 @@ export function LiveA4ResumePreview({
       '',
       profile.summary ? `SUMMARY\n${profile.summary}` : '',
       profile.skills.length > 0 ? `SKILLS\n${profile.skills.join(' · ')}` : '',
-      ...profile.experience.map(
-        (e) => `${e.role}${e.company ? ` — ${e.company}` : ''} (${e.duration})\n${e.highlights.filter(Boolean).map((h) => `• ${h}`).join('\n')}`
+      ...profile.experience.filter((e) => !e.excluded).map(
+        (e) => `${e.role}${e.company ? ` — ${e.company}` : ''} (${e.duration})\n${e.highlights.filter((x, hi) => x && !(Array.isArray(e.excludedHighlights) ? e.excludedHighlights : []).includes(hi)).map((h) => `• ${h}`).join('\n')}`
       ),
       profile.education ? `EDUCATION\n${profile.education}` : '',
       ...(profile.extraSections ?? []).map(

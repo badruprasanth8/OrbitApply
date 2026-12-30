@@ -52,6 +52,7 @@ export async function exportDocxBuffer(profile, design = {}) {
   if ((profile.experience ?? []).length > 0) {
     expParas.push(sectionHead('Experience'));
     for (const e of profile.experience) {
+      if (e.excluded) continue;
       expParas.push(new Paragraph({
         children: [
           new TextRun({ text: `${e.role ?? ''}${e.company ? ` — ${e.company}` : ''}`, bold: true, size, font }),
@@ -59,7 +60,8 @@ export async function exportDocxBuffer(profile, design = {}) {
         ],
         spacing: { before: 120, after: 40 },
       }));
-      for (const h of (e.highlights ?? []).filter(Boolean)) {
+      const excl = Array.isArray(e.excludedHighlights) ? e.excludedHighlights : [];
+      for (const h of (e.highlights ?? []).filter((x, hi) => x && !excl.includes(hi))) {
         expParas.push(new Paragraph({
           children: [new TextRun({ text: h, size, font })],
           bullet: { level: 0 },
