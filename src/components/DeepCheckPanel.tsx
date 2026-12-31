@@ -245,16 +245,22 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
       <div className="space-y-1.5">
         {rows.map((row, i) => {
           if (!row.verdict) {
-            // pending row — the skeleton the progressive path exists for
+            // pending row — the skeleton the progressive path exists for. once
+            // the run is done (failed batches leave rows unverdicted forever)
+            // the spinner must die too: a terminal unchecked state reads
+            // honestly instead of as still-running.
+            const terminal = state === 'done';
             return (
               <div key={i} className="rounded-lg px-2.5 py-2 bg-[#F1F5F9]" data-testid={`deep-check-req-${i}`}>
                 <div className="flex items-start gap-2">
-                  <Loader2 size={13} className="text-[#94A3B8] mt-0.5 shrink-0 animate-spin" />
+                  {terminal
+                    ? <AlertCircle size={13} className="text-[#94A3B8] mt-0.5 shrink-0" />
+                    : <Loader2 size={13} className="text-[#94A3B8] mt-0.5 shrink-0 animate-spin" />}
                   <div className="min-w-0 flex-1">
                     <div className="text-xs text-[#475569] font-medium">
                       {row.requirement}
                       {row.importance === 'must-have' && <span className="ml-1.5 text-[9px] font-mono text-rose-500 align-middle">MUST</span>}
-                      <span className="ml-1.5 text-[9px] font-mono text-[#94A3B8] align-middle">checking…</span>
+                      <span className="ml-1.5 text-[9px] font-mono text-[#94A3B8] align-middle">{terminal ? 'unchecked — close and rerun to retry' : 'checking…'}</span>
                     </div>
                   </div>
                 </div>
