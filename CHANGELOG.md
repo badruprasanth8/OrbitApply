@@ -1,5 +1,24 @@
 # Unreleased
 
+# v1.1.62 — scan precision + automotive oem
+
+- fix(scan): head-noun title precision — 'cloud architect' no longer matches 'Account Executive - Cloud'; the technology-word noise path is closed, and genuine rows stop being crowded out of per-company slice caps (#343)
+- feat(scan): lucid motors — 618 live automotive oem postings (#342); traditional oems probed and documented structurally unavailable
+
+# v1.1.61 — tiered watchlist architecture
+
+- **The scan inventory transformation**: 12 → 186 live-verified employers across tiers 1–5 and thirteen domains — defence (thales/rtx/bae/spacex/anduril…), automobile (bosch/continental/valeo/lucid/waymo…), gccs (target/lowe's/mastercard/adobe/samsung/hitachi…), unicorns (sarvam/cred/meesho/swiggy…), services, product, fintech, banking, pharma, consumer, industrial, telecom. every entry probed live before seeding.
+- **Domain and tier targeting in the scan ui** — persistent segment chips with icons plus t1–t5 tier chips; selections survive across scans and combine correctly (defence+t1 yields only tier-1 defence employers).
+- **Resume-driven domain inference** — a defence/aerospace background preselects the defence chip, automotive preselects automobile; explicit user choice always wins. fixed a dead-on-arrival effect that fired before profile hydration.
+- **Company favicons** in scan results via duckduckgo's icon service (privacy-aligned).
+- feat(scan): adzuna adapter activated — india inventory with inr salaries; fixed a silent throw that meant it had never returned a row (#325)
+- test(scan): scan-boundary tests narrowed with domain filters — honest ci budgets at 150+ employer scale (#340, #338)
+
+# v1.1.59 — inference migration + deploy integrity
+
+- tenant inference on groq across the fleet — interactive-speed deep-checks for hosted users
+- fix(deploy): image-id comparison — tenants created with ':latest' were stranded forever while appearing current (cloud #18)
+
 # v1.1.58 — red hat watchlist
 
 - feat(scan): red hat company-careers entry — wd5 workday tenant, 75 architect postings verified live (#322)
