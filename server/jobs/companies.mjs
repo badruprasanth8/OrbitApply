@@ -166,7 +166,7 @@ export const COMPANY_WATCHLIST = [
   // defence-tech new wave — all greenhouse/ashby-verified live jan-1. spacex
   // 3,653 + anduril 2,637 make defence the deepest domain by raw openings;
   // helsing is the european defence-ai flagship.
-  { company: 'SpaceX', ats: 'greenhouse', board: 'spacex', tier: 1, domains: ['defence', 'automobile'], siteDomain: 'spacex.com' },
+  { company: 'SpaceX', ats: 'greenhouse', board: 'spacex', tier: 1, domains: ['defence'], siteDomain: 'spacex.com' },
   { company: 'Anduril', ats: 'greenhouse', board: 'andurilindustries', tier: 2, domains: ['defence', 'unicorn'], siteDomain: 'anduril.com' },
   { company: 'Rocket Lab', ats: 'greenhouse', board: 'rocketlab', tier: 2, domains: ['defence'], siteDomain: 'rocketlabusa.com' },
   { company: 'Saronic', ats: 'ashby', ashbyBoard: 'saronic', tier: 4, domains: ['defence', 'startup'], siteDomain: 'saronic.com' },
