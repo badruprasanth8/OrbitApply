@@ -248,4 +248,10 @@ export const COMPANY_WATCHLIST = [
   { company: 'Sumo Logic', ats: 'greenhouse', board: 'sumologic', tier: 2, domains: ['product'], siteDomain: 'sumologic.com' },
   { company: 'Greenhouse', ats: 'greenhouse', board: 'greenhouse', tier: 3, domains: ['product'], siteDomain: 'greenhouse.com' },
   { company: 'Iterable', ats: 'ashby', ashbyBoard: 'iterable', tier: 3, domains: ['product', 'unicorn'], siteDomain: 'iterable.com' },
+  // careers-page-discovery batch — workday tenants recovered from employer
+  // careers html (the proven method, not blind guessing). jci 2,880 is the
+  // largest industrial inventory in the watchlist.
+  { company: 'Johnson Controls', ats: 'workday', tenant: 'jci', wdHost: 'wd5', site: 'JCI', tier: 1, domains: ['industrial', 'gcc'], siteDomain: 'johnsoncontrols.com' },
+  { company: 'Nike', ats: 'workday', tenant: 'nike', wdHost: 'wd1', site: 'nke', tier: 1, domains: ['consumer', 'gcc'], siteDomain: 'nike.com' },
+  { company: 'Valtech', ats: 'greenhouse', board: 'valtech', tier: 2, domains: ['services'], siteDomain: 'valtech.com' },
 ];
