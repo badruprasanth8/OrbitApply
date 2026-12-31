@@ -55,6 +55,18 @@ function JobSignalBadges({ job }: { job: JobListing }) {
 /** employer favicon — duckduckgo's icon service rather than google's, in
  * line with the product's privacy posture. renders nothing when the row
  * carries no employer domain; broken icons degrade to nothing visually. */
+function TierBadge({ tier }: { tier?: number }) {
+  if (!tier) return null;
+  return (
+    <span
+      title={`Tier ${tier} employer`}
+      className="inline-flex items-center px-1 rounded text-[9px] font-bold leading-3 border border-[#CBD5E1] text-[#64748B] mr-1 align-middle"
+    >
+      T{tier}
+    </span>
+  );
+}
+
 function CompanyIcon({ site, company }: { site?: string; company: string }) {
   const [failed, setFailed] = useState(false);
   if (!site || failed) return null;
@@ -689,7 +701,7 @@ export function ResultsStage({
                       <JobSignalBadges job={job} />
                     </div>
                     <div className="text-xs text-[#475569] mt-0.5">
-                      <CompanyIcon site={job.companySite} company={job.company} />{job.company} · {job.location} {job.remote && <span className="text-[#10B981]">· Remote</span>} · <span className="text-[#D97706]/90 tabular-nums">{formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel, normalizeCurrency(profile.currency))}</span>
+                      <TierBadge tier={job.companyTier} /><CompanyIcon site={job.companySite} company={job.company} />{job.company} · {job.location} {job.remote && <span className="text-[#10B981]">· Remote</span>} · <span className="text-[#D97706]/90 tabular-nums">{formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel, normalizeCurrency(profile.currency))}</span>
                     </div>
                     {jobMetaRow(job)}
                     <div className="flex flex-wrap gap-1 mt-2">
@@ -758,7 +770,7 @@ export function ResultsStage({
                       <td className={`py-2.5 px-2 font-mono text-xs font-bold tabular-nums ${matchColor}`}>{Math.round(job.matchScore)}%</td>
                       <td className="py-2.5 px-2 max-w-[280px]">
                         <div className="text-xs font-medium text-[#0F172A] truncate">{job.title}</div>
-                        <div className="text-[11px] text-[#475569] truncate"><CompanyIcon site={job.companySite} company={job.company} />{job.company} · {job.location}{job.remote ? ' · Remote' : ''}</div>
+                        <div className="text-[11px] text-[#475569] truncate"><TierBadge tier={job.companyTier} /><CompanyIcon site={job.companySite} company={job.company} />{job.company} · {job.location}{job.remote ? ' · Remote' : ''}</div>
                       </td>
                       <td className="py-2.5 px-2 font-mono text-[11px] text-[#D97706]/90 tabular-nums whitespace-nowrap">
                         {formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel, normalizeCurrency(profile.currency))}

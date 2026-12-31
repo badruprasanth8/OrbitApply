@@ -82,6 +82,8 @@ export const COMPANY_WATCHLIST = [
   // hyderabad saas unicorn — 58 postings verified on greenhouse.
   { company: 'HighRadius', ats: 'greenhouse', board: 'highradius', tier: 3, domains: ['unicorn', 'fintech'], siteDomain: 'highradius.com' },
   { company: 'Oyster', ats: 'ashby', ashbyBoard: 'oyster', tier: 4, domains: ['startup', 'product'], siteDomain: 'oysterhr.com' },
+  // groww: india fintech unicorn, greenhouse-verified 9 postings.
+  { company: 'Groww', ats: 'greenhouse', board: 'groww', tier: 3, domains: ['unicorn', 'fintech'], siteDomain: 'groww.in' },
   // batch-3 verified live dec-31 — keyless boards with posting counts:
   { company: 'Paytm', ats: 'lever', leverSlug: 'paytm', tier: 2, domains: ['unicorn', 'fintech'], siteDomain: 'paytm.com' },
   { company: 'Okta', ats: 'greenhouse', board: 'okta', tier: 1, domains: ['product'], siteDomain: 'okta.com' },
