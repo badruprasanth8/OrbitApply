@@ -55,7 +55,10 @@ export const segmentExperienceSpine = (text) => {
 // dec-30): 'EXPERIENCE' directly above a role line was picked as the role and
 // the real role line demoted to company. known-section vocabulary, matched
 // case-insensitively against the whole line (a bare header on its own line).
-const isSectionHeader = (x) => /^(?:(?:work|professional|employment)\s+)?(?:experience|history|career)(?:\s+(?:summary|history))?$/i.test(x) || /^(?:skills|summary|profile|objective|education|certifications?|projects?|achievements?|awards?|references?|languages?|interests?|erfahrung|berufserfahrung|ausbildung|studium|formation|formación|educación|educação|expérience|experiencia|compétences|habilidades|competenze|competências|kenntnisse|fähigkeiten)$/i.test(x);
+// bare 'WORK'/'EMPLOYMENT' included: two-column PDFs split 'WORK EXPERIENCE'
+// across the column break and the first half lands on its own line (production
+// dogfood, v1.1.52, dec-31: bare 'WORK' parsed as a role title — issue #303).
+const isSectionHeader = (x) => /^(?:(?:work|professional|employment)\s+)?(?:experience|history|career)(?:\s+(?:summary|history))?$/i.test(x) || /^(?:work|employment)$/i.test(x) || /^(?:skills|summary|profile|objective|education|certifications?|projects?|achievements?|awards?|references?|languages?|interests?|erfahrung|berufserfahrung|ausbildung|studium|formation|formación|educación|educação|expérience|experiencia|compétences|habilidades|competenze|competências|kenntnisse|fähigkeiten)$/i.test(x);
 
 const spineRoleFromSegment = (lines, seg) => {
   // header = the anchor line's pre-date text plus up to 2 lines above it
