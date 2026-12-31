@@ -42,8 +42,12 @@ function daysSince(iso: string): number {
  * the header total excludes them, so the drawer must label them or the counts
  * read as a bug (#266) */
 export function isPracticeApplication(a: ApplicationRecord): boolean {
+  // url signals only — they are unambiguous. a title/company text match
+  // false-positives on real jobs ('Sandbox' is an actual employer name,
+  // 'sandbox environments' a real role), and exclusion anywhere this
+  // predicate is used would silently drop real applications from analytics.
   const url = String(a.applyUrl ?? '');
-  return url.startsWith('/api/test-ats') || /\bexample\.(com|org|net)\b/.test(url) || /sandbox/i.test(String(a.jobTitle) + String(a.company));
+  return url.startsWith('/api/test-ats') || /\bexample\.(com|org|net)\b/.test(url);
 }
 
 export function ApplicationsDrawer({
