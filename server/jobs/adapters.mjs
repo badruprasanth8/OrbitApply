@@ -264,10 +264,81 @@ async function scanWorkdayCompany(entry, roles) {
   );
 }
 
+async function scanSmartrecruitersCompany(entry, roles) {
+  // same multi-role shape as workday: one query per role, merged unique,
+  // bounded at 3 queries and 8 rows per company per scan.
+  const queries = (roles ?? []).filter(Boolean).slice(0, 3);
+  if (queries.length === 0) queries.push('');
+  const byId = new Map();
+  for (const q of queries) {
+    const data = await fetchJson(`https://api.smartrecruiters.com/v1/companies/${entry.srCompany}/postings?q=${encodeURIComponent(q)}&limit=100`);
+    for (const posting of data.content ?? []) {
+      if (!byId.has(posting.id)) byId.set(posting.id, posting);
+    }
+  }
+  // smartrecruiters' q ranking is loose to the point of noise — an 'ai
+  // architect' query leads with kubernetes engineers while the literal
+  // principal-ai-architect posting sits outside the first page (verified
+  // live, tieto, dec-31). relevance must be ours: score each row by how
+  // many distinct role words its title carries, best-first, then cap.
+  const roleWords = [...new Set((roles ?? []).flatMap((r) => String(r).toLowerCase().split(/\s+/)).filter((w) => w.length > 1))];
+  const wordScore = (title) => {
+    const t = String(title ?? '').toLowerCase();
+    return roleWords.filter((w) => t.includes(w)).length;
+  };
+  const seenTitles = new Set();
+  const postings = [...byId.values()]
+    .filter((p) => titleMatches(p.name ?? '', roles))
+    .sort((a, b) => wordScore(b.name) - wordScore(a.name))
+    .filter((p) => {
+      const key = String(p.name ?? '').toLowerCase();
+      if (seenTitles.has(key)) return false;
+      seenTitles.add(key);
+      return true;
+    })
+    .slice(0, 8);
+  return Promise.all(
+    postings.map(async (p, i) => {
+      let description = '';
+      if (i < 3) {
+        try {
+          const detail = await fetchJson(`https://api.smartrecruiters.com/v1/companies/${entry.srCompany}/postings/${p.id}`);
+          const sections = detail.jobAd?.sections ?? {};
+          description = [sections.jobDescription?.text, sections.qualifications?.text].filter(Boolean).join('\n');
+        } catch {
+          description = '';
+        }
+      }
+      const city = p.location?.city ?? '';
+      const country = String(p.location?.country ?? '').toUpperCase();
+      return normalizeJob(
+        {
+          id: `sr-${entry.srCompany}-${p.id}`,
+          title: p.name,
+          company: entry.company,
+          location: [city, country].filter(Boolean).join(', ') || 'Unspecified',
+          remote: /remote/i.test(city),
+          // jobs.smartrecruiters.com/{company}/{id} is the public apply route —
+          // verified live: 200 for tieto postings (dec-31)
+          url: `https://jobs.smartrecruiters.com/${entry.srCompany}/${p.id}`,
+          postedAt: '',
+          description,
+          tags: [],
+        },
+        'CompanyCareers'
+      );
+    })
+  );
+}
+
 export async function scanCompanyCareers(targetRoles) {
   const settled = await Promise.allSettled(
     COMPANY_WATCHLIST.map((entry) =>
-      entry.ats === 'greenhouse' ? scanGreenhouseCompany(entry, targetRoles) : scanWorkdayCompany(entry, targetRoles)
+      entry.ats === 'greenhouse'
+        ? scanGreenhouseCompany(entry, targetRoles)
+        : entry.ats === 'smartrecruiters'
+          ? scanSmartrecruitersCompany(entry, targetRoles)
+          : scanWorkdayCompany(entry, targetRoles)
     )
   );
   // no total cap: per-company caps already bound volume, and a global slice

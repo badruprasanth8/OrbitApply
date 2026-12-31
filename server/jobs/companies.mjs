@@ -20,4 +20,7 @@ export const COMPANY_WATCHLIST = [
   { company: 'Airbnb', ats: 'greenhouse', board: 'airbnb' },
   { company: 'Genpact', ats: 'workday', tenant: 'genpact', wdHost: 'wd108', site: 'External_Careers' },
   { company: 'Mavenir', ats: 'workday', tenant: 'mavenir', wdHost: 'wd1', site: 'Mavenir_Careers' },
+  // tieto's smartrecruiters company identifier is 'Tieto2' — discovered from
+  // the careers page my-applications link; bare 'tieto' answers 200-empty.
+  { company: 'Tieto', ats: 'smartrecruiters', srCompany: 'Tieto2' },
 ];

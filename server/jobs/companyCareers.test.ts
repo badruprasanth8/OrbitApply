@@ -98,4 +98,31 @@ describe('scanCompanyCareers', () => {
     expect(jobs.filter((j) => j.title === 'Principal AI Architect' && j.company === 'Genpact')).toHaveLength(1);
     expect(jobs.filter((j) => j.title === 'Principal AI Architect' && j.company === 'Mavenir')).toHaveLength(1);
   });
+
+  it('smartrecruiters rows rank by role-word coverage and carry apply urls', async () => {
+    const srList = {
+      content: [
+        { id: '1', name: 'Cloud Native Systems Engineer', location: { city: 'Ostrava', country: 'cz' } },
+        { id: '2', name: 'Principal AI Architect / AI Practice Lead', location: { city: 'Bangalore', country: 'in' } },
+        { id: '3', name: 'Principal AI Architect / AI Practice Lead', location: { city: 'Helsinki', country: 'fi' } },
+      ],
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('boards-api.greenhouse.io')) return new Response(JSON.stringify({ jobs: [] }), { status: 200 });
+      if (url.includes('smartrecruiters') && /postings\/\d/.test(url)) {
+        return new Response(JSON.stringify({ jobAd: { sections: { jobDescription: { text: 'Lead AI architecture.' } } } }), { status: 200 });
+      }
+      if (url.includes('smartrecruiters')) return new Response(JSON.stringify(srList), { status: 200 });
+      if (url.includes('/wday/cxs/')) return new Response(JSON.stringify({ jobPostings: [] }), { status: 200 });
+      return new Response('not found', { status: 404 });
+    });
+    const jobs = await scanCompanyCareers(['principal architect', 'ai architect']);
+    const sr = jobs.filter((j) => String(j.id).startsWith('sr-'));
+    // best-coverage row first; same-title requisition collapsed to one row
+    expect(sr.length).toBeGreaterThan(0);
+    expect(sr[0].title).toContain('Principal AI Architect');
+    expect(sr.filter((j) => j.title.includes('Principal AI Architect'))).toHaveLength(1);
+    expect(sr[0].url).toMatch(/^https:\/\/jobs\.smartrecruiters\.com\//);
+  });
 });
