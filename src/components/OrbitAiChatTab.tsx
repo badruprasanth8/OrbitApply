@@ -407,14 +407,15 @@ export function OrbitAiChatTab({
               typeof r.revision !== 'number' || r.revision > (persisted.current?.appliedRevision ?? 0));
             const { merged, summaries } = applyServerResults(unseen);
             if (Object.keys(merged).length > 0) set(merged);
+            const appliedSomething = Object.keys(merged).length > 0;
             const replyText = typeof status.lastRun.message === 'string' && status.lastRun.message.trim()
               ? status.lastRun.message
-              : (summaries.join(' · ') || 'Resume updated');
+              : (summaries.join(' · ') || (appliedSomething ? 'Resume updated' : 'No edit needed'));
             msgId += 1;
             setMessages((m) => [...m, {
               id: msgId,
               role: 'assistant',
-              text: replyText + (unseen.length > 0 || Object.keys(merged).length > 0 ? ' — applied while you were away' : ' — answered while you were away'),
+              text: replyText + (appliedSomething ? ' — applied while you were away' : ' — answered while you were away'),
               engine: status.lastRun.engine,
             }]);
             if (persisted.current) {
@@ -468,6 +469,7 @@ export function OrbitAiChatTab({
   const send = async (rawMessage: string) => {
     let message = rawMessage.trim();
     if (!message || thinking) return;
+    const sentProfileId = activeRef.current;
     setInput('');
     setPlusOpen(false);
     msgId += 1;
@@ -507,6 +509,12 @@ export function OrbitAiChatTab({
       // trace — recovery belongs to the remount's rehydration, which CAN
       // actually reach the live draft. see mountedRef above.
       if (!mountedRef.current) return;
+      // same discipline across a profile switch: the closure belongs to the
+      // profile it was sent from. completing into the destination profile
+      // would apply the source profile's patches to the wrong draft and
+      // watermark the wrong session blob — each profile's own rehydration
+      // recovers the outcome honestly instead.
+      if (activeRef.current !== sentProfileId) return;
 
       if (!out.json?.ok) {
         msgId += 1;
