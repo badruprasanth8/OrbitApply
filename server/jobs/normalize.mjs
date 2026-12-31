@@ -23,6 +23,16 @@ const SKILL_DICTIONARY = [
  * dec 31: inventory deep-checks failed fast on exactly this shape). handles
  * the named five plus numeric/hex references; anything unknown passes through
  * unchanged, since a wrong decode is worse than a visible artifact. */
+/** strip REAL html tags only — a bare /<[^>]+>/ eats legitimate angle-bracket
+ * text in pasted or plain-text descriptions ('C++ template <iostream> args',
+ * 'senior <staff> engineer' bullet notation), deleting the requirement itself
+ * (review-verified). matching only known tag names keeps html stripping honest
+ * and leaves every other bracket pair intact. */
+const HTML_TAG_RE = /<\/?(?:p|div|span|br|hr|b|i|em|strong|u|ul|ol|li|h[1-6]|a|img|table|thead|tbody|tr|td|th|section|article|header|footer|nav|blockquote|pre|code|figure|figcaption|dl|dt|dd|small|sub|sup|font|center)\b[^>]*>/gi;
+export function stripHtmlTags(text) {
+  return String(text || '').replace(HTML_TAG_RE, ' ');
+}
+
 export function decodeHtmlEntities(text) {
   if (!text || text.indexOf('&') === -1) return text || '';
   const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', bull: '•', middot: '·', copy: '©', reg: '®', trade: '™', euro: '€', pound: '£' };
@@ -265,7 +275,7 @@ export function normalizeJob(partial, source) {
     postedAtSource: partial.postedAt ? 'adapter' : 'unknown',
     // decode entities FIRST, then strip the now-real tags: double-encoded
     // feeds survive a bare tag-strip unchanged.
-    description: decodeHtmlEntities(partial.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 6000),
+    description: stripHtmlTags(decodeHtmlEntities(partial.description || '')).replace(/\s+/g, ' ').slice(0, 6000),
     requiredSkills: skills,
   };
 }
