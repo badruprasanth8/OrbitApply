@@ -39,14 +39,18 @@ model = "claude-haiku-4-5"
 # AWS Bedrock — pay-per-token managed inference, no instance to run. the cheap
 # memoryless answer for hardware that can't carry local inference: SigV4-signed
 # Converse API calls, keys never written to this file (env interpolation).
-# model ids: e.g. "meta.llama3-1-8b-instruct-v1:0", "us.meta.llama3-2-3b-instruct-v1:0",
-# "qwen.qwen3-32b-v1:0" — check your Bedrock console for access-granted models.
+# default is amazon.nova-micro-v1:0 — the cheapest text model on the platform
+# ($0.035/M input tokens: a full deep-check costs a fraction of a cent).
+# other ids: "meta.llama3-1-8b-instruct-v1:0", "qwen.qwen3-32b-v1:0",
+# "amazon.nova-lite-v1:0" — check the Bedrock model catalog for your region.
+# note: brand-new AWS accounts can hit "Error 002" (zero on-demand quota) —
+# resolve through a free Account-and-billing support case before first use.
 [llm.bedrock]
 api_key = "${AWS_ACCESS_KEY_ID}"
 secret_key = "${AWS_SECRET_ACCESS_KEY}"
 session_token = ""
 region = "us-east-1"
-model = "meta.llama3-1-8b-instruct-v1:0"
+model = "amazon.nova-micro-v1:0"
 
 [automation]
 max_workers = "auto"

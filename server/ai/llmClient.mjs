@@ -102,6 +102,17 @@ function fromAnthropicResponse(json) {
 }
 
 /** AWS SigV4 signing — the canonical-request/signing-key chain, no SDK needed. */
+// SigV4 canonical path: AWS double-encodes every path segment for all
+// services except S3 — the service expects the id in the URL already encoded
+// once, so the canonical form encodes the percent signs themselves
+// (verified against the error echo: v1%3A0 canonically signs as v1%253A0).
+function sigv4EncodeSegment(segment) {
+  return encodeURIComponent(segment).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+}
+function sigv4CanonicalPath(path) {
+  return path.split('/').map((seg) => sigv4EncodeSegment(seg)).join('/');
+}
+
 function sigv4Sign({ method, host, path, service, region, payload, accessKey, secretKey, sessionToken }) {
   const now = new Date();
   const amzDate = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
@@ -115,7 +126,7 @@ function sigv4Sign({ method, host, path, service, region, payload, accessKey, se
   const headerString = canonicalHeaders.sort().map((h) => h + '\n').join('');
   const canonicalRequest = [
     method,
-    path,
+    sigv4CanonicalPath(path),
     '',
     headerString,
     signedHeadersList.join(';'),
