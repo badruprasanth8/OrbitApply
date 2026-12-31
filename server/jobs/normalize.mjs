@@ -260,6 +260,9 @@ export function normalizeJob(partial, source) {
     company: partial.company || 'Undisclosed',
     location: partial.location || (partial.remote ? 'Remote' : 'Unspecified'),
     remote: Boolean(partial.remote),
+    // structured iso country when the source knows it — free-text location
+    // matching can never answer 'bangalore, in' == india without ambiguity
+    countryCode: typeof partial.countryCode === 'string' ? partial.countryCode.toLowerCase() : undefined,
     salaryMin,
     salaryMax,
     // adapter currency wins; the salary text's own signals (₹, LPA) are the

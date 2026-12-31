@@ -317,6 +317,7 @@ async function scanSmartrecruitersCompany(entry, roles) {
           title: p.name,
           company: entry.company,
           location: [city, country].filter(Boolean).join(', ') || 'Unspecified',
+          countryCode: p.location?.country ?? undefined,
           remote: /remote/i.test(city),
           // jobs.smartrecruiters.com/{company}/{id} is the public apply route —
           // verified live: 200 for tieto postings (dec-31)

@@ -54,7 +54,13 @@ export function rankJobsForUser(jobs, body) {
     if (workMode === 'onsite' && !job.remote) rank += 6;
     if (minSalary > 0 && job.salaryMin >= minSalary) rank += 10;
     const jobPlace = `${job.location ?? ''}`.toLowerCase();
-    if (allPlaceTokens.some((t) => jobPlace.includes(t))) rank += 15;
+    // structured country evidence first: 'bangalore, in' carries no 'india'
+    // substring, and bare two-letter codes cannot substring-match safely —
+    // without this the exact-match bangalore posting ranked 53/57 for an
+    // india user below worldwide-remote noise (verified live, dec-31).
+    const userIso = String(body.country ?? '').trim().toLowerCase();
+    const structuredHit = userIso.length === 2 && typeof job.countryCode === 'string' && job.countryCode === userIso;
+    if (structuredHit || allPlaceTokens.some((t) => jobPlace.includes(t))) rank += 15;
     else if (job.remote && allPlaceTokens.length > 0) rank += 4;
     // restricted-market listings: "us only", "uk only", "usa only" are hard
     // eligibility constraints, not preferences — a bengaluru user legally
