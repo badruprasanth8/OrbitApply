@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CheckCircle2, Clock, XCircle, Users, TrendingUp, Gauge, Filter, BarChart3, Target, Building2 } from 'lucide-react';
 import type { ApplicationRecord, JobListing, ResumeProfile, WorkerLaneState } from '../types';
 import { computeFunnelMetrics, readStageOverrides, classifyApplication } from '../lib/journey';
+import { isPracticeApplication } from './ApplicationsDrawer';
 import { AppliedTracker } from './market/AppliedTracker';
 import { ProfileActivityTab } from './ProfileActivityTab';
 
@@ -96,6 +97,10 @@ function SourceEffectiveness({ applications, overrides }: { applications: Applic
     const now = Date.now();
     const bySource = new Map<string, { total: number; interviewing: number; failed: number; scores: number[]; pastHorizon: number; responded: number }>();
     for (const a of applications) {
+      // practice runs (sandbox ATS, example.com) never get answers by
+      // construction — counting them manufactures ghosting that never
+      // happened and makes real sources look unresponsive.
+      if (isPracticeApplication(a)) continue;
       const key = a.source || 'Unknown';
       const row = bySource.get(key) ?? { total: 0, interviewing: 0, failed: 0, scores: [], pastHorizon: 0, responded: 0 };
       row.total += 1;
@@ -103,11 +108,17 @@ function SourceEffectiveness({ applications, overrides }: { applications: Applic
       if (st === 'interviewing') row.interviewing += 1;
       if (st === 'failed') row.failed += 1;
       const t = Date.parse(a.appliedAt);
-      if (!Number.isNaN(t) && now - t >= GHOST_HORIZON_MS) {
+      const override = (overrides[a.id] ?? '').toLowerCase();
+      // never-sent records cannot be ghosted: opened/queued never reached an
+      // employer, and a submission-failed status is a delivery failure, not
+      // an answer. the override is the only honest outcome signal — its
+      // presence means the user engaged with this as a real application.
+      const wasSent = a.status === 'submitted' || override.length > 0;
+      if (wasSent && !Number.isNaN(t) && now - t >= GHOST_HORIZON_MS) {
         row.pastHorizon += 1;
         // a rejection IS a response — the ghost dimension measures whether
         // the channel answers at all, not whether the answer was yes.
-        if (st === 'interviewing' || st === 'failed') row.responded += 1;
+        if (st === 'interviewing' || override.includes('reject')) row.responded += 1;
       }
       if (typeof a.matchScore === 'number' && a.matchScore > 0) row.scores.push(a.matchScore);
       bySource.set(key, row);
