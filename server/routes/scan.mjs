@@ -27,6 +27,13 @@ app.post('/api/jobs/scan', async (req, res) => {
   if (body.country != null && (typeof body.country !== 'string' || !/^[A-Za-z]{2}$/.test(body.country))) {
     return res.status(400).json({ ok: false, code: 'invalid', error: 'country must be a two-letter iso code' });
   }
+  const KNOWN_DOMAINS = ['gcc', 'services', 'defence', 'automobile', 'product', 'unicorn', 'startup', 'fintech', 'telecom'];
+  if (body.domains != null && (!Array.isArray(body.domains) || body.domains.some((d) => typeof d !== 'string' || !KNOWN_DOMAINS.includes(d)))) {
+    return res.status(400).json({ ok: false, code: 'invalid', error: `domains must be a subset of: ${KNOWN_DOMAINS.join(', ')}` });
+  }
+  if (body.tiers != null && (!Array.isArray(body.tiers) || body.tiers.some((t) => typeof t !== 'number' || t < 1 || t > 5))) {
+    return res.status(400).json({ ok: false, code: 'invalid', error: 'tiers must be numbers between 1 and 5' });
+  }
   if (body.currency != null && (typeof body.currency !== 'string' || !/^[A-Z]{3}$/.test(body.currency))) {
     return res.status(400).json({ ok: false, code: 'invalid', error: 'currency must be an iso-4217 code' });
   }
@@ -45,7 +52,14 @@ app.post('/api/jobs/scan', async (req, res) => {
     { name: 'Arbeitnow', fn: scanArbeitnow },
     { name: 'Jobicy', fn: scanJobicy },
     { name: 'RemoteOK', fn: scanRemoteOk },
-    { name: 'CompanyCareers', fn: scanCompanyCareers },
+    {
+      name: 'CompanyCareers',
+      fn: (roles) =>
+        scanCompanyCareers(
+          roles,
+          body.domains?.length || body.tiers?.length ? { domains: body.domains, tiers: body.tiers } : undefined
+        ),
+    },
     ...(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY
       ? [{ name: 'Adzuna', fn: (roles) => scanAdzuna(roles, scanCountry) }]
       : []),

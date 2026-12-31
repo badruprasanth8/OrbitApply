@@ -5,25 +5,67 @@
 // (the adapter treats any error as zero jobs from that company).
 //
 // ats shapes:
-//   greenhouse: { board } — GET boards-api.greenhouse.io/v1/boards/{board}/jobs
-//   workday:    { tenant, wdHost, site } — POST {tenant}.{wdHost}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs
+//   greenhouse:      { board } — GET boards-api.greenhouse.io/v1/boards/{board}/jobs
+//   workday:         { tenant, wdHost, site } — POST {tenant}.{wdHost}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/jobs
+//   smartrecruiters: { srCompany } — GET api.smartrecruiters.com/v1/companies/{srCompany}/postings
+//   lever:           { leverSlug } — GET api.lever.co/v0/postings/{leverSlug}?mode=json
+//   phenom:          { phHost } — POST {phHost}/widgets (phenompeople platform:
+//                    the dominant GCC/defence ATS — verified dec-31: thales 3400+,
+//                    rtx 3200+, lowe's 3400+ total openings)
 // finding your own workday tenant: open the company's careers page, the
 // hostname is {tenant}.{wdHost}.myworkdayjobs.com and the site is the first
 // path segment.
+//
+// segmentation metadata:
+//   tier:    1 = global giant, 2 = major, 3 = strong mid, 4 = emerging, 5 = niche
+//   domains: which market segments the employer belongs to — gcc (global
+//            capability center), services, defence, automobile, product,
+//            unicorn, startup, banking/fintech. a user scanning 'defence'
+//            targets exactly the employers whose inventory is defence work.
+//   site:    the company's public web domain — the client renders the
+//            employer's favicon beside scan rows.
 export const COMPANY_WATCHLIST = [
-  { company: 'GitLab', ats: 'greenhouse', board: 'gitlab' },
-  { company: 'Canonical', ats: 'greenhouse', board: 'canonical' },
-  { company: 'Stripe', ats: 'greenhouse', board: 'stripe' },
-  { company: 'Databricks', ats: 'greenhouse', board: 'databricks' },
-  { company: 'Figma', ats: 'greenhouse', board: 'figma' },
-  { company: 'Mozilla', ats: 'greenhouse', board: 'mozilla' },
-  { company: 'Airbnb', ats: 'greenhouse', board: 'airbnb' },
-  { company: 'Genpact', ats: 'workday', tenant: 'genpact', wdHost: 'wd108', site: 'External_Careers' },
-  { company: 'Mavenir', ats: 'workday', tenant: 'mavenir', wdHost: 'wd1', site: 'Mavenir_Careers' },
+  // --- product / platform companies (mostly remote-first inventory) ---
+  { company: 'GitLab', ats: 'greenhouse', board: 'gitlab', tier: 2, domains: ['product'], siteDomain: 'gitlab.com' },
+  { company: 'Canonical', ats: 'greenhouse', board: 'canonical', tier: 2, domains: ['product'], siteDomain: 'canonical.com' },
+  { company: 'Stripe', ats: 'greenhouse', board: 'stripe', tier: 1, domains: ['product', 'fintech'], siteDomain: 'stripe.com' },
+  { company: 'Databricks', ats: 'greenhouse', board: 'databricks', tier: 1, domains: ['product'], siteDomain: 'databricks.com' },
+  { company: 'Figma', ats: 'greenhouse', board: 'figma', tier: 2, domains: ['product'], siteDomain: 'figma.com' },
+  { company: 'Mozilla', ats: 'greenhouse', board: 'mozilla', tier: 2, domains: ['product'], siteDomain: 'mozilla.org' },
+  { company: 'Airbnb', ats: 'greenhouse', board: 'airbnb', tier: 1, domains: ['product'], siteDomain: 'airbnb.com' },
+  // verified live dec-31 — keyless greenhouse boards, full counts observed:
+  { company: 'Anthropic', ats: 'greenhouse', board: 'anthropic', tier: 1, domains: ['product', 'startup'], siteDomain: 'anthropic.com' },
+  { company: 'Cloudflare', ats: 'greenhouse', board: 'cloudflare', tier: 1, domains: ['product'], siteDomain: 'cloudflare.com' },
+  { company: 'MongoDB', ats: 'greenhouse', board: 'mongodb', tier: 1, domains: ['product'], siteDomain: 'mongodb.com' },
+  { company: 'Datadog', ats: 'greenhouse', board: 'datadog', tier: 1, domains: ['product'], siteDomain: 'datadoghq.com' },
+  { company: 'Elastic', ats: 'greenhouse', board: 'elastic', tier: 2, domains: ['product'], siteDomain: 'elastic.co' },
+  { company: 'Twilio', ats: 'greenhouse', board: 'twilio', tier: 2, domains: ['product'], siteDomain: 'twilio.com' },
+  // lever boards — verified live dec-31:
+  { company: 'Palantir', ats: 'lever', leverSlug: 'palantir', tier: 1, domains: ['product', 'defence'], siteDomain: 'palantir.com' },
+  { company: 'CRED', ats: 'lever', leverSlug: 'cred', tier: 3, domains: ['unicorn', 'fintech'], siteDomain: 'cred.club' },
+  { company: 'Meesho', ats: 'lever', leverSlug: 'meesho', tier: 3, domains: ['unicorn', 'startup'], siteDomain: 'meesho.com' },
+  // smartrecruiters — swiggy verified 122 live postings dec-31. tieto's
+  // identifier is 'Tieto2' — bare 'tieto' answers 200-empty.
+  { company: 'Tieto', ats: 'smartrecruiters', srCompany: 'Tieto2', tier: 2, domains: ['services'], siteDomain: 'tietoevry.com' },
+  { company: 'Swiggy', ats: 'smartrecruiters', srCompany: 'Swiggy', tier: 2, domains: ['unicorn', 'product'], siteDomain: 'swiggy.com' },
+  // --- workday tenants (india-heavy senior inventory) ---
+  { company: 'Genpact', ats: 'workday', tenant: 'genpact', wdHost: 'wd108', siteDomain: 'External_Careers', tier: 2, domains: ['services'], siteDomain: 'genpact.com' },
+  { company: 'Mavenir', ats: 'workday', tenant: 'mavenir', wdHost: 'wd1', siteDomain: 'Mavenir_Careers', tier: 3, domains: ['product', 'telecom'], siteDomain: 'mavenir.com' },
   // red hat: wd5 tenant, verified live dec-31 — 75 architect postings globally,
   // public apply urls under /en-US/jobs. india inventory is thin but present.
-  { company: 'Red Hat', ats: 'workday', tenant: 'redhat', wdHost: 'wd5', site: 'jobs' },
-  // tieto's smartrecruiters company identifier is 'Tieto2' — discovered from
-  // the careers page my-applications link; bare 'tieto' answers 200-empty.
-  { company: 'Tieto', ats: 'smartrecruiters', srCompany: 'Tieto2' },
+  { company: 'Red Hat', ats: 'workday', tenant: 'redhat', wdHost: 'wd5', siteDomain: 'jobs', tier: 1, domains: ['product'], siteDomain: 'redhat.com' },
+  // airbus: the defence/aerospace anchor — wd3 tenant 'ag', verified live
+  // dec-31 (2000+ openings reported by the tenant api).
+  { company: 'Airbus', ats: 'workday', tenant: 'ag', wdHost: 'wd3', siteDomain: 'Airbus', tier: 1, domains: ['defence', 'automobile'], siteDomain: 'airbus.com' },
+  // accenture: services major — wd103, verified live dec-31.
+  { company: 'Accenture', ats: 'workday', tenant: 'accenture', wdHost: 'wd103', siteDomain: 'AccentureCareers', tier: 1, domains: ['services', 'gcc'], siteDomain: 'accenture.com' },
+  // target: gcc india anchor — wd5, verified live dec-31.
+  { company: 'Target', ats: 'workday', tenant: 'target', wdHost: 'wd5', siteDomain: 'targetcareers', tier: 1, domains: ['gcc'], siteDomain: 'target.com' },
+  // --- phenompeople fleets: the dominant GCC/defence ATS. verified live
+  // dec-31 with total opening counts observed (unfiltered global totals):
+  { company: 'Thales', ats: 'phenom', phHost: 'careers.thalesgroup.com', tier: 1, domains: ['defence'], siteDomain: 'thalesgroup.com' },
+  { company: 'RTX', ats: 'phenom', phHost: 'careers.rtx.com', tier: 1, domains: ['defence'], siteDomain: 'rtx.com' },
+  { company: "Lowe's", ats: 'phenom', phHost: 'talent.lowes.com', tier: 1, domains: ['gcc'], siteDomain: 'lowes.com' },
+  { company: 'Mastercard', ats: 'phenom', phHost: 'careers.mastercard.com', tier: 1, domains: ['gcc', 'fintech'], siteDomain: 'mastercard.com' },
+  { company: 'Adobe', ats: 'phenom', phHost: 'careers.adobe.com', tier: 1, domains: ['gcc', 'product'], siteDomain: 'adobe.com' },
 ];

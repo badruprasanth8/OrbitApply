@@ -52,6 +52,26 @@ function JobSignalBadges({ job }: { job: JobListing }) {
   );
 }
 
+/** employer favicon — duckduckgo's icon service rather than google's, in
+ * line with the product's privacy posture. renders nothing when the row
+ * carries no employer domain; broken icons degrade to nothing visually. */
+function CompanyIcon({ site, company }: { site?: string; company: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!site || failed) return null;
+  return (
+    <img
+      src={`https://icons.duckduckgo.com/ip3/${site}.ico`}
+      alt=""
+      width={16}
+      height={16}
+      className="inline-block rounded-sm align-[-3px] mr-1"
+      loading="lazy"
+      onError={() => setFailed(true)}
+      title={company}
+    />
+  );
+}
+
 function MatchRing({ score, size = 48 }: { score: number; size?: number }) {
   const color = score >= 75 ? '#34d399' : score >= 55 ? '#22d3ee' : score >= 40 ? '#fbbf24' : '#64748b';
   const r = 17;
@@ -669,7 +689,7 @@ export function ResultsStage({
                       <JobSignalBadges job={job} />
                     </div>
                     <div className="text-xs text-[#475569] mt-0.5">
-                      {job.company} · {job.location} {job.remote && <span className="text-[#10B981]">· Remote</span>} · <span className="text-[#D97706]/90 tabular-nums">{formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel, normalizeCurrency(profile.currency))}</span>
+                      <CompanyIcon site={job.companySite} company={job.company} />{job.company} · {job.location} {job.remote && <span className="text-[#10B981]">· Remote</span>} · <span className="text-[#D97706]/90 tabular-nums">{formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel, normalizeCurrency(profile.currency))}</span>
                     </div>
                     {jobMetaRow(job)}
                     <div className="flex flex-wrap gap-1 mt-2">
@@ -738,7 +758,7 @@ export function ResultsStage({
                       <td className={`py-2.5 px-2 font-mono text-xs font-bold tabular-nums ${matchColor}`}>{Math.round(job.matchScore)}%</td>
                       <td className="py-2.5 px-2 max-w-[280px]">
                         <div className="text-xs font-medium text-[#0F172A] truncate">{job.title}</div>
-                        <div className="text-[11px] text-[#475569] truncate">{job.company} · {job.location}{job.remote ? ' · Remote' : ''}</div>
+                        <div className="text-[11px] text-[#475569] truncate"><CompanyIcon site={job.companySite} company={job.company} />{job.company} · {job.location}{job.remote ? ' · Remote' : ''}</div>
                       </td>
                       <td className="py-2.5 px-2 font-mono text-[11px] text-[#D97706]/90 tabular-nums whitespace-nowrap">
                         {formatSalaryRange(job.salaryMin, job.salaryMax, job.salaryLabel, normalizeCurrency(profile.currency))}

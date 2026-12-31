@@ -221,6 +221,12 @@ export interface JobListing {
   matchScore: number;
   matchedSkills: string[];
   missingSkills: string[];
+  /** employer segmentation metadata (company-careers rows): tier 1-5 and
+   * market domains — the scan can target segments and the ui groups by them */
+  companyTier?: number;
+  companyDomains?: string[];
+  /** employer web domain — drives the favicon rendered beside the company name */
+  companySite?: string;
   status: 'new' | 'saved' | 'queued' | 'applying' | 'applied' | 'skipped' | 'failed';
   tailoredCoverNote?: string;
 }
