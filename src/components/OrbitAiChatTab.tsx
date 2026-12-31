@@ -134,7 +134,8 @@ function computeMarketSalarySummary(): { count: number; median: number; low: num
   }
 }
 
-interface PersistedSession { sessionId: string; revision: number | null; appliedRevision: number }
+interface PersistedMessage { role: 'user' | 'assistant'; text: string; engine?: string }
+interface PersistedSession { sessionId: string; revision: number | null; appliedRevision: number; transcript?: PersistedMessage[]; seenRunAt?: number }
 
 function loadSession(storageKey: string): PersistedSession {
   try {
@@ -145,6 +146,13 @@ function loadSession(storageKey: string): PersistedSession {
         sessionId: parsed.sessionId,
         revision: typeof parsed.revision === 'number' ? parsed.revision : null,
         appliedRevision: typeof parsed.appliedRevision === 'number' ? parsed.appliedRevision : 0,
+        seenRunAt: typeof parsed.seenRunAt === 'number' ? parsed.seenRunAt : 0,
+        transcript: Array.isArray(parsed.transcript)
+          ? parsed.transcript.filter((m: unknown) =>
+              m && typeof m === 'object'
+              && ((m as PersistedMessage).role === 'user' || (m as PersistedMessage).role === 'assistant')
+              && typeof (m as PersistedMessage).text === 'string').slice(-30)
+          : undefined,
       };
     }
   } catch { /* corrupted or blocked storage — fresh session */ }
@@ -208,6 +216,19 @@ export function OrbitAiChatTab({
       // discard every edit at or below it. reload under the new key.
       persisted.current = loadSession(`copilot-session:${profileId}`);
       revisionRef.current = persisted.current.revision;
+      // the transcript is per-profile too: leaving the old profile's messages
+      // in state would (a) show the wrong conversation and (b) let the
+      // persistence effect overwrite the destination profile's saved chat
+      // with it. restore the destination transcript — or a clean slate.
+      const savedTranscript = persisted.current.transcript;
+      if (savedTranscript && savedTranscript.length > 0) {
+        setMessages(savedTranscript.map((m) => {
+          msgId += 1;
+          return { id: msgId, role: m.role, text: m.text, engine: m.engine };
+        }));
+      } else {
+        setMessages([]);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId]);
@@ -379,18 +400,28 @@ export function OrbitAiChatTab({
           return;
         }
         if (status.lastRun && Array.isArray(status.lastRun.results)) {
-          const unseen = status.lastRun.results.filter((r: { revision?: number }) =>
-            typeof r.revision !== 'number' || r.revision > (persisted.current?.appliedRevision ?? 0));
-          if (unseen.length > 0) {
+          const runAt = typeof status.lastRun.at === 'number' ? status.lastRun.at : 0;
+          const runUnseen = runAt > (persisted.current?.seenRunAt ?? 0);
+          if (runUnseen) {
+            const unseen = status.lastRun.results.filter((r: { revision?: number }) =>
+              typeof r.revision !== 'number' || r.revision > (persisted.current?.appliedRevision ?? 0));
             const { merged, summaries } = applyServerResults(unseen);
             if (Object.keys(merged).length > 0) set(merged);
+            const appliedSomething = Object.keys(merged).length > 0;
+            const replyText = typeof status.lastRun.message === 'string' && status.lastRun.message.trim()
+              ? status.lastRun.message
+              : (summaries.join(' · ') || (appliedSomething ? 'Resume updated' : 'No edit needed'));
             msgId += 1;
             setMessages((m) => [...m, {
               id: msgId,
               role: 'assistant',
-              text: (summaries.join(' · ') || 'Resume updated') + ' — applied while you were away',
+              text: replyText + (appliedSomething ? ' — applied while you were away' : ' — answered while you were away'),
               engine: status.lastRun.engine,
             }]);
+            if (persisted.current) {
+              persisted.current.seenRunAt = Math.max(persisted.current.seenRunAt ?? 0, runAt);
+              persistSession();
+            }
           }
         }
         setThinking(false);
@@ -398,16 +429,53 @@ export function OrbitAiChatTab({
     };
     void rehydrate();
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
+    // profileId, not just mount: the editor stays mounted across save-as-copy
+    // profile switches, so a run that completed on profile A while the user
+    // was in profile B would never be recovered — the closure guard correctly
+    // discards cross-profile completions, and THIS refire is what picks them
+    // up when the user switches back. the probe is watermark/revision-guarded,
+    // so refiring is idempotent.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [profileId]);
 
   useEffect(() => {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, thinking]);
 
+  // Transcript continuity — the surviving half of the #285 complaint: even
+  // when patches rehydrated silently, the conversation itself reset to a
+  // pristine idle chat on every navigation, so the user had zero evidence
+  // anything happened. The transcript rides inside the same localStorage
+  // blob (bounded to the last 30 messages — display pieces only), restored
+  // on mount exactly once.
+  const transcriptRestoredRef = useRef(false);
+  useEffect(() => {
+    if (transcriptRestoredRef.current) {
+      if (persisted.current) {
+        persisted.current.transcript = messages
+          .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string')
+          .slice(-30)
+          .map((m) => ({ role: m.role as 'user' | 'assistant', text: m.text, engine: m.engine }));
+        persistSession();
+      }
+      return;
+    }
+    transcriptRestoredRef.current = true;
+    const saved = persisted.current?.transcript;
+    if (saved && saved.length > 0) {
+      const restored = saved.map((m) => {
+        msgId += 1;
+        return { id: msgId, role: m.role, text: m.text, engine: m.engine };
+      });
+      setMessages((current) => (current.length <= 1 ? [...restored] : current));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages]);
+
   const send = async (rawMessage: string) => {
     let message = rawMessage.trim();
     if (!message || thinking) return;
+    const sentProfileId = activeRef.current;
     setInput('');
     setPlusOpen(false);
     msgId += 1;
@@ -447,11 +515,25 @@ export function OrbitAiChatTab({
       // trace — recovery belongs to the remount's rehydration, which CAN
       // actually reach the live draft. see mountedRef above.
       if (!mountedRef.current) return;
+      // same discipline across a profile switch: the closure belongs to the
+      // profile it was sent from. completing into the destination profile
+      // would apply the source profile's patches to the wrong draft and
+      // watermark the wrong session blob — each profile's own rehydration
+      // recovers the outcome honestly instead.
+      if (activeRef.current !== sentProfileId) return;
 
       if (!out.json?.ok) {
         msgId += 1;
         setMessages((m) => [...m, { id: msgId, role: 'assistant', text: out.json?.error ?? 'AI editor request failed — is the server running?', failed: true }]);
         return;
+      }
+
+      // watermark this turn as seen — the server stamps every terminal run
+      // with runAt; rehydration only reports runs newer than the watermark,
+      // so a turn the live closure already rendered is never duplicated.
+      if (typeof out.json.runAt === 'number' && persisted.current) {
+        persisted.current.seenRunAt = Math.max(persisted.current.seenRunAt ?? 0, out.json.runAt);
+        persistSession();
       }
 
       const steps: StepTrace[] | undefined = Array.isArray(out.json.steps) ? out.json.steps : undefined;
