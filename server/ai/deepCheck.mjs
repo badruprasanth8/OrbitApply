@@ -248,18 +248,28 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // ranges floor at the FIRST number: '3-5 years' is satisfied at three —
     // scanning for the single-number pattern finds the upper bound instead
     // and rejects honest evidence at the floor.
+    // ranges flatten to their FLOOR before any scanning: '3-5 years'
+    // establishes three years, never five — the upper bound is a hope, not
+    // evidence. flattening first means the single-number scan never sees
+    // the upper bound at all.
+    const flattenRanges = (txt) => String(txt).replace(new RegExp(TENURE_RANGE_RE.source, 'gi'), '$1 years');
+    const tenureNumbers = (txt) =>
+      [...flattenRanges(txt).matchAll(new RegExp(TENURE_RE.source, 'gi'))].map((m) => parseFloat(m[1]));
+    // requirement side reads the STRICTEST floor present: a requirement
+    // mixing overall tenure with a specialty range ('10 years with 3-5 in
+    // python') is not satisfied by meeting only the specialty minimum.
     const tenureFloor = (txt) => {
-      const range = String(txt).match(TENURE_RANGE_RE);
-      if (range) return range[1];
-      return (String(txt).match(TENURE_RE) ?? [])[1];
+      const all = tenureNumbers(txt);
+      return all.length > 0 ? String(Math.max(...all)) : undefined;
     };
-    // evidence reads the MAXIMUM duration claim: a line holding several
-    // durations ('8 years of python … a 2-year migration') honestly carries
-    // the larger one, and a quote repeated across lines is supported when
-    // any matched line carries it. the requirement side never uses this —
-    // floors stay conservative there.
+    // evidence reads the MAXIMUM claim for a different reason: enforcement
+    // voids only what is verified-wrong. a line holding several durations
+    // ('8 years of python … a 2-year migration') is ambiguous, not false —
+    // it is verified-insufficient only when even its best reading falls
+    // short. a quote repeated across lines is supported when any matched
+    // line carries it.
     const tenureMax = (txt) => {
-      const all = [...String(txt).matchAll(new RegExp(TENURE_RE.source, 'gi'))].map((m) => parseFloat(m[1]));
+      const all = tenureNumbers(txt);
       return all.length > 0 ? String(Math.max(...all)) : undefined;
     };
     const tenureN = tenureFloor(r.requirement ?? '');
