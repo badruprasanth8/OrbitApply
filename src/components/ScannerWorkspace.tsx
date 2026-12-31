@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Shield, Car, Building2, Cpu, Banknote, Landmark, ShoppingCart, Factory, Pill, Rocket, Radio, Briefcase, Sparkles } from 'lucide-react';
 import { deepLink } from '../lib/deepLink';
 import { loadThreads, persistThreads } from '../lib/recruiterThreads';
 import type {
@@ -55,6 +56,22 @@ import type { ScannerStageCompositionProps } from '../motion/ScannerStageComposi
 function timeStamp(): string {
   return new Date().toLocaleTimeString('en-US', { hour12: false });
 }
+
+const SEGMENT_ICONS: Record<string, typeof Shield> = {
+  defence: Shield,
+  automobile: Car,
+  gcc: Building2,
+  product: Cpu,
+  fintech: Banknote,
+  banking: Landmark,
+  consumer: ShoppingCart,
+  industrial: Factory,
+  pharma: Pill,
+  unicorn: Rocket,
+  telecom: Radio,
+  services: Briefcase,
+  startup: Sparkles,
+};
 
 export function ScannerWorkspace({
   mode,
@@ -1692,6 +1709,7 @@ export function ScannerWorkspace({
                           : 'bg-white border-[#CBD5E1] text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC]'
                       }`}
                     >
+                      {(() => { const Icon = SEGMENT_ICONS[d]; return Icon ? <Icon className="inline w-3 h-3 mr-1 -mt-px" /> : null; })()}
                       {d === 'gcc' ? 'GCCs' : d.charAt(0).toUpperCase() + d.slice(1)}
                     </button>
                   ))}
@@ -1828,6 +1846,7 @@ export function ScannerWorkspace({
                               : 'bg-white border-[#CBD5E1] text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC]'
                           }`}
                         >
+                          {(() => { const Icon = SEGMENT_ICONS[d]; return Icon ? <Icon className="inline w-2.5 h-2.5 mr-0.5 -mt-px" /> : null; })()}
                           {d === 'gcc' ? 'GCCs' : d.charAt(0).toUpperCase() + d.slice(1)}
                         </button>
                       ))}
