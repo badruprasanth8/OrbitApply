@@ -165,13 +165,13 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // contract, not stricter than it. conservative: any shared content token
     // passes; stopwords (experience/years/skills…) don't count as topic.
     const TOPIC_STOP = new Set(['years', 'year', 'experience', 'experienced', 'strong', 'skill', 'skills', 'knowledge', 'plus', 'familiarity', 'familiar', 'understanding', 'ability', 'work', 'working', 'team', 'teams', 'production', 'senior', 'junior', 'good', 'great', 'solid', 'proven', 'deep', 'expertise', 'expert', 'proficiency', 'proficient', 'least', 'minimum', 'required', 'requirements', 'nice', 'have', 'must', 'with', 'and', 'the', 'for', 'you', 'our', 'are', 'in', 'of', 'to', 'at', 'on', 'we', 'is', 'it', 'be', 'or', 'an', 'as', 'by', 'us', 'using', 'use', 'used', 'etc']);
-    // pure-digit tokens are never topic evidence: tenure requirements carry
-    // the duration as a token ('10+' normalizes to '10'), and a line merely
-    // containing the same number — ten years in RETAIL — would otherwise
-    // pass as topical for ten years in enterprise architecture. versions
-    // still match semantically through the inflection stemmer, which pairs
-    // them with their technology token rather than standing alone.
-    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t) && !/^\d+$/.test(t));
+    // short pure-digit tokens are never topic evidence: tenure requirements
+    // carry the duration as a token ('10+' normalizes to '10'), and a line
+    // merely containing the same number — ten years in RETAIL — would
+    // otherwise pass as topical for ten years in enterprise architecture.
+    // long digit strings are a different species — standards identifiers
+    // like 27001 in 'ISO 27001', where the number IS the topic — and stay.
+    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t) && !/^\d{1,2}$/.test(t));
     const reqTopics = topicTokens(r.requirement ?? '');
     // topicality is evaluated against the matched LINE, not the quoted
     // fragment — the citation contract makes the fragment a line-LOCATOR
@@ -210,9 +210,26 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
         return INFLECTIONS.test(longer.slice(shorter.length));
       });
     };
-    const topical = reqTopics.length === 0 || reqTopics.some((t) => evTokens.has(t) || stemMatch(t));
+    let topical = reqTopics.length === 0 || reqTopics.some((t) => evTokens.has(t) || stemMatch(t));
     // reqTopics empty means the requirement itself carries no topic vocabulary
-    // (pure filler like 'strong experience') — nothing to enforce against.
+    // — with one exception: pure-tenure requirements ('10+ years of work
+    // experience') are ALL stopwords and digits, so the topic test is empty
+    // and anything passes. there the duration IS the topic: the evidence must
+    // carry a years-duration at least as large, or a three-year line evidences
+    // a ten-year claim. unparseable durations (date ranges) fail closed —
+    // the conservative direction, recoverable by better anchoring.
+    if (reqTopics.length === 0) {
+      const tenureN = (normalize(r.requirement ?? '').match(/(\d+)\s*years?/) ?? [])[1];
+      if (tenureN != null) {
+        const evText = normalize(evidence);
+        const evYears = (evText.match(/(\d+)\s*years?/) ?? [])[1];
+        // the fragment alone rarely carries the duration — the line does
+        const lineYears = grounded && evNorm.length >= 8
+          ? (normalize(linesNorm.filter((ln) => (` ${ln} `).includes(` ${evNorm} `))[0] ?? '').match(/(\d+)\s*years?/) ?? [])[1]
+          : undefined;
+        topical = [evYears, lineYears].some((y) => y != null && parseInt(y, 10) >= parseInt(tenureN, 10));
+      }
+    }
     const topicalGrounded = grounded && topical;
     let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
     let finalEvidence = topicalGrounded ? evidence : '';
