@@ -171,7 +171,7 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // otherwise pass as topical for ten years in enterprise architecture.
     // long digit strings are a different species — standards identifiers
     // like 27001 in 'ISO 27001', where the number IS the topic — and stay.
-    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t) && !/^\d{1,2}$/.test(t));
+    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t) && !/^\d{1,2}$/.test(t) && !/^(19|20)\d{2}$/.test(t));
     const reqTopics = topicTokens(r.requirement ?? '');
     // topicality is evaluated against the matched LINE, not the quoted
     // fragment — the citation contract makes the fragment a line-LOCATOR
@@ -219,15 +219,19 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // a ten-year claim. unparseable durations (date ranges) fail closed —
     // the conservative direction, recoverable by better anchoring.
     if (reqTopics.length === 0) {
-      const tenureN = (normalize(r.requirement ?? '').match(/(\d+)\s*years?/) ?? [])[1];
+      // raw text, not normalized: normalization deletes the decimal point
+      // ('1.5 years' -> '1 5 years') and an integer regex would read five.
+      const TENURE_RE = /(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)\b/i;
+      const tenureN = (String(r.requirement ?? '').match(TENURE_RE) ?? [])[1];
       if (tenureN != null) {
-        const evText = normalize(evidence);
-        const evYears = (evText.match(/(\d+)\s*years?/) ?? [])[1];
-        // the fragment alone rarely carries the duration — the line does
+        const evYears = (String(evidence).match(TENURE_RE) ?? [])[1];
+        // the fragment alone rarely carries the duration — the line does.
+        // the line is only available normalized, where decimals are already
+        // destroyed, but integer durations survive normalization intact.
         const lineYears = grounded && evNorm.length >= 8
-          ? (normalize(linesNorm.filter((ln) => (` ${ln} `).includes(` ${evNorm} `))[0] ?? '').match(/(\d+)\s*years?/) ?? [])[1]
+          ? ((linesNorm.filter((ln) => (` ${ln} `).includes(` ${evNorm} `))[0] ?? '').match(/(\d+)\s*years?/) ?? [])[1]
           : undefined;
-        topical = [evYears, lineYears].some((y) => y != null && parseInt(y, 10) >= parseInt(tenureN, 10));
+        topical = [evYears, lineYears].some((y) => y != null && parseFloat(y) >= parseFloat(tenureN));
       }
     }
     const topicalGrounded = grounded && topical;
