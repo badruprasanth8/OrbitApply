@@ -116,8 +116,8 @@
       chip.style.cssText = 'position:fixed;bottom:24px;right:24px;z-index:9999;display:flex;gap:8px;font-family:inherit;';
       document.body.appendChild(chip);
     }
-    if (chip.dataset.for === name + latest.text.length) return; // unchanged thread state
-    chip.dataset.for = name + latest.text.length;
+    if (chip.dataset.for === name + latest.text.length + latest.stamp) return; // unchanged thread state — the stamp is part of the identity: same-length consecutive messages must not freeze the arrival time
+    chip.dataset.for = name + latest.text.length + latest.stamp;
     chip.innerHTML = '';
     const mk = (label, url, primary) => {
       const a = document.createElement('a');
