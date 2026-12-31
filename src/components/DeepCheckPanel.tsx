@@ -72,7 +72,16 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
       });
       const ext = await extRes.json();
       if (!extRes.ok || !ext?.ok || !Array.isArray(ext.requirements) || ext.requirements.length === 0) {
-        setErrorMsg(ext?.error ?? `check failed (${extRes.status})`);
+        // honesty over diagnostics-opaque status codes: 'check failed (200)'
+        // told the user nothing. say what actually happened in the shape of
+        // the failure — server error text verbatim when present, the empty-
+        // extraction meaning when not.
+        setErrorMsg(
+          ext?.error
+            ?? (!extRes.ok
+              ? `the extraction request itself failed (http ${extRes.status}) — the service may be restarting; try again in a moment`
+              : 'could not extract any requirements from this job description — it may be too short, mostly images, or missing its requirements section'),
+        );
         setState('error');
         return;
       }
