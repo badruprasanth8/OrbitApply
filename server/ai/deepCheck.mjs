@@ -243,8 +243,12 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // ('1.5 years' -> '1 5 years') and an integer regex would read five.
     // the dash class covers unicode hyphen variants — '10-year' written
     // with a nonbreaking hyphen (U+2011) still reads as a duration.
-    const TENURE_RE = /(\d+(?:\.\d+)?)\s*\+?\s*[-‐‑‒–—]?\s*(?:years?|yrs?)\b/i;
-    const TENURE_RANGE_RE = /(\d+(?:\.\d+)?)\s*(?:[-‐‑‒–—]|to)\s*\d+(?:\.\d+)?\s*(?:years?|yrs?)\b/i;
+    // tenure numbers are 1-2 digits — no career spans three. without the
+    // width constraint a standards identifier adjacent to a duration reads
+    // as a range floor: 'ISO 27001 – 5 years of audit experience' would
+    // demand 27001 years.
+    const TENURE_RE = /(\d{1,2}(?:\.\d+)?)\s*\+?\s*[-‐‑‒–—]?\s*(?:years?|yrs?)\b/i;
+    const TENURE_RANGE_RE = /(\d{1,2}(?:\.\d+)?)\s*(?:[-‐‑‒–—]|to)\s*\d{1,2}(?:\.\d+)?\s*(?:years?|yrs?)\b/i;
     // ranges floor at the FIRST number: '3-5 years' is satisfied at three —
     // scanning for the single-number pattern finds the upper bound instead
     // and rejects honest evidence at the floor.
