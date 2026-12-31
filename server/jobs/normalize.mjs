@@ -17,6 +17,37 @@ const SKILL_DICTIONARY = [
   'accounting', 'finance', 'fp&a', 'analytics', 'statistics', 'r', 'matlab', 'scala', 'haskell', 'elixir',
 ];
 
+/** decode the standard HTML entity layer — job-board feeds double-encode
+ * descriptions (&lt;p&gt; arrives literally, so the tag-strip regex never
+ * matches and the extraction model drowns in entity junk — production-verified
+ * dec 31: inventory deep-checks failed fast on exactly this shape). handles
+ * the named five plus numeric/hex references; anything unknown passes through
+ * unchanged, since a wrong decode is worse than a visible artifact. */
+/** strip REAL html tags only — a bare /<[^>]+>/ eats legitimate angle-bracket
+ * text in pasted or plain-text descriptions ('C++ template <iostream> args',
+ * 'senior <staff> engineer' bullet notation), deleting the requirement itself
+ * (review-verified). matching only known tag names keeps html stripping honest
+ * and leaves every other bracket pair intact. */
+const HTML_TAG_RE = /<\/?(?:p|div|span|br|hr|b|i|em|strong|u|ul|ol|li|h[1-6]|a|img|table|thead|tbody|tr|td|th|section|article|header|footer|nav|blockquote|pre|code|figure|figcaption|dl|dt|dd|small|sub|sup|font|center|mark|wbr|abbr|time|details|summary|kbd|ins|del)\b[^>]*>/gi;
+// html comments are unambiguous — no legitimate job-description text uses
+// the <!-- --> shape, so unlike angle brackets they strip unconditionally.
+const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g;
+export function stripHtmlTags(text) {
+  return String(text || '').replace(HTML_COMMENT_RE, ' ').replace(HTML_TAG_RE, ' ');
+}
+
+export function decodeHtmlEntities(text) {
+  if (!text || text.indexOf('&') === -1) return text || '';
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', bull: '•', middot: '·', copy: '©', reg: '®', trade: '™', euro: '€', pound: '£' };
+  return String(text).replace(/&(#[0-9]{1,6}|#x[0-9a-fA-F]{1,5}|[a-zA-Z]{2,10});/g, (m, body) => {
+    if (body[0] === '#') {
+      const cp = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      return cp >= 32 && cp <= 0x10FFFF ? String.fromCodePoint(cp) : m;
+    }
+    return Object.prototype.hasOwnProperty.call(named, body) ? named[body] : m;
+  });
+}
+
 export function extractSkills(text) {
   const lower = ` ${text.toLowerCase()} `;
   const found = new Set();
@@ -245,7 +276,9 @@ export function normalizeJob(partial, source) {
     url: partial.url,
     postedAt: partial.postedAt ?? null,
     postedAtSource: partial.postedAt ? 'adapter' : 'unknown',
-    description: (partial.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 6000),
+    // decode entities FIRST, then strip the now-real tags: double-encoded
+    // feeds survive a bare tag-strip unchanged.
+    description: stripHtmlTags(decodeHtmlEntities(partial.description || '')).replace(/\s+/g, ' ').slice(0, 6000),
     requiredSkills: skills,
   };
 }

@@ -5,6 +5,7 @@
 // a quote that is not there converts the verdict to missing: no line, no claim.
 
 import { chatCompletion } from './llmClient.mjs';
+import { decodeHtmlEntities, stripHtmlTags } from '../jobs/normalize.mjs';
 import { activeLlmProvider } from '../config/platformConfig.mjs';
 import crypto from 'node:crypto';
 
@@ -280,7 +281,7 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
 
 export async function deepCheckJob(job, profile, { timeoutMs = 180000 } = {}) {
   const corpus = resumeCorpus(profile);
-  const jdText = stripModelDirectives(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`).text.slice(0, 3500);
+  const jdText = stripModelDirectives(stripHtmlTags(decodeHtmlEntities(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`))).text.slice(0, 3500);
   const key = cacheKey(jdText, corpus.raw);
   const hit = checkCache.get(key);
   if (hit) return { ...hit, cached: true };
@@ -455,7 +456,7 @@ The json shape is exactly: {"requirements":[{"requirement":"5+ years of Go exper
 Rules: importance is one of must-have, nice-to-have. Extract 4 to 8 concrete, checkable requirements from the actual job description, most important first — skills, experience, qualifications. Skip generic filler (team player, fast-paced environment). Do not copy the examples — analyze the real input.`;
 
 export async function extractJobRequirements(job, { timeoutMs = 150000 } = {}) {
-  const jdText = stripModelDirectives(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`).text.slice(0, 3500);
+  const jdText = stripModelDirectives(stripHtmlTags(decodeHtmlEntities(`${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`))).text.slice(0, 3500);
   // heuristic-first: requirement lines are usually literal JD sentences, and
   // the deterministic pass costs milliseconds. the LLM is the fallback for
   // unstructured JDs — three rounds of browser e2e proved extraction-as-an-
