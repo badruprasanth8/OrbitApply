@@ -134,6 +134,23 @@ function computeMarketSalarySummary(): { count: number; median: number; low: num
   }
 }
 
+interface PersistedSession { sessionId: string; revision: number | null; appliedRevision: number }
+
+function loadSession(storageKey: string): PersistedSession {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed.sessionId === 'string') {
+      return {
+        sessionId: parsed.sessionId,
+        revision: typeof parsed.revision === 'number' ? parsed.revision : null,
+        appliedRevision: typeof parsed.appliedRevision === 'number' ? parsed.appliedRevision : 0,
+      };
+    }
+  } catch { /* corrupted or blocked storage — fresh session */ }
+  return { sessionId: crypto.randomUUID(), revision: null, appliedRevision: 0 };
+}
+
 export function OrbitAiChatTab({
   profile,
   profileId,
@@ -149,8 +166,32 @@ export function OrbitAiChatTab({
   notify?: (msg: string) => void;
   onConfigureAi?: () => void;
 }) {
-  /* ---- session + history ---- */
-  const sessionId = useMemo(() => crypto.randomUUID(), []);
+  /* ---- session + history ----
+     Session state persists per profile across navigation — the #285 bug:
+     sessionId regenerated per mount (orphaning the server revision chain
+     into 409 cascades) and an in-flight request's pending state died with
+     the unmount, so the UI looked idle while inference kept running and
+     finished patches could be lost. localStorage continuity + the server
+     execution journal fix both. */
+  const storageKey = `copilot-session:${profileId}`;
+  const persisted = useRef<PersistedSession | null>(null);
+  if (persisted.current === null) {
+    persisted.current = loadSession(storageKey);
+  }
+  const persistSession = () => {
+    try { localStorage.setItem(storageKey, JSON.stringify(persisted.current)); } catch { /* storage blocked — continuity degrades, editing still works */ }
+  };
+  // mounted guard — the dead-closure poison: a fetch that completes AFTER
+  // unmount must not apply or record anything. its set() writes into a dead
+  // history stack yet appliedRevision would still be persisted, so the
+  // rehydration guard would then skip the edit forever. dropping everything
+  // here leaves recovery entirely to the remount — where it actually works.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  const sessionId = persisted.current.sessionId;
   const [history, setHistory] = useState(() => createHistoryStack(profile));
   // mobile-first: below md the chat and preview panes are mutually exclusive
   // full-height surfaces behind a segmented toggle, instead of a scroll-hunt.
@@ -161,6 +202,12 @@ export function OrbitAiChatTab({
       activeRef.current = profileId;
       netEdits.current = 0;
       setHistory(createHistoryStack(profile));
+      // session state is per-profile: save-as-copy switches profileId, and
+      // the copy's server-side revision chain starts fresh — carrying the
+      // original profile's appliedRevision across would make the guard
+      // discard every edit at or below it. reload under the new key.
+      persisted.current = loadSession(`copilot-session:${profileId}`);
+      revisionRef.current = persisted.current.revision;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId]);
@@ -278,8 +325,81 @@ export function OrbitAiChatTab({
   const [mode, setMode] = useState<'edit' | 'ask'>('edit');
   const [jdText, setJdText] = useState<string | null>(null);
   const [comparing, setComparing] = useState<ResumeProfile | null>(null);
-  const revisionRef = useRef<number | null>(null);
+  const revisionRef = useRef<number | null>(persisted.current.revision);
   const threadRef = useRef<HTMLDivElement>(null);
+
+  // Revision-guarded merged application — the idempotency key shared by the
+  // live path and navigation rehydration. A mutation whose revision was
+  // already applied is skipped, so a patch can never land twice even when
+  // both the original closure and the remount see it. Returns the merged
+  // patch (applied as ONE history entry) plus display pieces.
+  const applyServerResults = (results: Array<{ revision?: number; error?: string; noOp?: boolean; patch?: object; summary?: string; tool?: string }>) => {
+    let merged: Partial<ResumeProfile> = {};
+    const summaries: string[] = [];
+    let latestRevision: number | null = null;
+    let working = present;
+    for (const r of results) {
+      if (typeof r.revision === 'number') latestRevision = r.revision;
+      if (r.error) continue;
+      const alreadyApplied = typeof r.revision === 'number' && r.revision <= (persisted.current?.appliedRevision ?? 0);
+      if (!r.noOp && r.patch && Object.keys(r.patch).length > 0 && !alreadyApplied) {
+        const step = applyCopilotPatchToProfile(working, r.patch as CopilotPatch);
+        merged = { ...merged, ...step };
+        working = { ...working, ...step } as ResumeProfile;
+        if (typeof r.revision === 'number' && persisted.current) {
+          persisted.current.appliedRevision = Math.max(persisted.current.appliedRevision, r.revision);
+        }
+      }
+      if (r.summary) summaries.push(r.summary);
+    }
+    if (latestRevision !== null) revisionRef.current = latestRevision;
+    if (persisted.current) {
+      persisted.current.revision = revisionRef.current;
+      persistSession();
+    }
+    return { merged, summaries };
+  };
+
+  // Navigation rehydration: ask the server whether this session has work in
+  // flight or results the unmount cost us. Poll while in-flight — honestly
+  // showing the pending state the user expected — then apply exactly the
+  // mutations missed, never twice.
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const rehydrate = async () => {
+      try {
+        const res = await fetch(`/api/ai/resume-copilot/status?sessionId=${encodeURIComponent(sessionId)}&profileId=${encodeURIComponent(profileId)}`);
+        if (!res.ok) return;
+        const status = await res.json();
+        if (cancelled) return;
+        if (status.inflight) {
+          setThinking(true);
+          timer = setTimeout(rehydrate, 2500);
+          return;
+        }
+        if (status.lastRun && Array.isArray(status.lastRun.results)) {
+          const unseen = status.lastRun.results.filter((r: { revision?: number }) =>
+            typeof r.revision !== 'number' || r.revision > (persisted.current?.appliedRevision ?? 0));
+          if (unseen.length > 0) {
+            const { merged, summaries } = applyServerResults(unseen);
+            if (Object.keys(merged).length > 0) set(merged);
+            msgId += 1;
+            setMessages((m) => [...m, {
+              id: msgId,
+              role: 'assistant',
+              text: (summaries.join(' · ') || 'Resume updated') + ' — applied while you were away',
+              engine: status.lastRun.engine,
+            }]);
+          }
+        }
+        setThinking(false);
+      } catch { /* status probe failed — editing still works live */ }
+    };
+    void rehydrate();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: 'smooth' });
@@ -323,6 +443,11 @@ export function OrbitAiChatTab({
       let out = await fire(true);
       if (out.status === 409) out = await fire(false);
 
+      // dead-closure poison guard: completing after unmount must leave zero
+      // trace — recovery belongs to the remount's rehydration, which CAN
+      // actually reach the live draft. see mountedRef above.
+      if (!mountedRef.current) return;
+
       if (!out.json?.ok) {
         msgId += 1;
         setMessages((m) => [...m, { id: msgId, role: 'assistant', text: out.json?.error ?? 'AI editor request failed — is the server running?', failed: true }]);
@@ -339,21 +464,10 @@ export function OrbitAiChatTab({
       }
 
       // Apply every tool patch as ONE history entry so a single undo restores
-      // the exact pre-command state.
+      // the exact pre-command state — revision-guarded so the rehydration
+      // path can never double-apply what this closure already applied.
       const snapshot = present;
-      let merged: Partial<ResumeProfile> = {};
-      const summaries: string[] = [];
-      let latestRevision: number | null = null;
-      for (const r of results) {
-        if (typeof r.revision === 'number') latestRevision = r.revision;
-        if (r.error) continue;
-        if (!r.noOp && r.patch && Object.keys(r.patch).length > 0) {
-          const step = applyCopilotPatchToProfile({ ...present, ...merged } as ResumeProfile, r.patch as CopilotPatch);
-          merged = { ...merged, ...step };
-        }
-        if (r.summary) summaries.push(r.summary);
-      }
-      if (latestRevision !== null) revisionRef.current = latestRevision;
+      const { merged, summaries } = applyServerResults(results);
 
       if (Object.keys(merged).length > 0) {
         set(merged);
