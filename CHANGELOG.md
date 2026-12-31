@@ -1,5 +1,10 @@
 # Unreleased
 
+# v1.1.63 — scan reliability under the proxy ceiling
+
+- fix(scan): bounded fanout + hard per-employer cap — scans finish inside cloudflare's 100s ceiling (#348). production-verified: full 186-employer scan completes in 18.3s inside the tenant network (previously never completed — user-visible 504s)
+- ci(release): native per-arch image builds — release train wall-clock cut from ~90 to ~25 minutes (#347, closes #346)
+
 # v1.1.62 — scan precision + automotive oem
 
 - fix(scan): head-noun title precision — 'cloud architect' no longer matches 'Account Executive - Cloud'; the technology-word noise path is closed, and genuine rows stop being crowded out of per-company slice caps (#343)
