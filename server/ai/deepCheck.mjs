@@ -152,7 +152,8 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // adjacent skills-list entries after normalization. every verification
     // path runs per line: containment for long quotes, exact equality for
     // short whole-line citations.
-    const linesNorm = (corpus.lines ?? []).map((l) => normalize(l)).filter((l) => l.length > 0);
+    const linePairs = (corpus.lines ?? []).map((raw) => ({ raw: String(raw ?? ''), norm: normalize(raw) })).filter((p) => p.norm.length > 0);
+    const linesNorm = linePairs.map((p) => p.norm);
     const grounded = evNorm.length === 0
       ? false
       : evNorm.length >= 8
@@ -171,7 +172,7 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // otherwise pass as topical for ten years in enterprise architecture.
     // long digit strings are a different species — standards identifiers
     // like 27001 in 'ISO 27001', where the number IS the topic — and stay.
-    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t) && !/^\d{1,2}$/.test(t) && !/^(19|20)\d{2}$/.test(t));
+    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t) && !/^\d{1,2}$/.test(t));
     const reqTopics = topicTokens(r.requirement ?? '');
     // topicality is evaluated against the matched LINE, not the quoted
     // fragment — the citation contract makes the fragment a line-LOCATOR
@@ -210,7 +211,19 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
         return INFLECTIONS.test(longer.slice(shorter.length));
       });
     };
-    let topical = reqTopics.length === 0 || reqTopics.some((t) => evTokens.has(t) || stemMatch(t));
+    // alphabetic topics govern when they exist: a coincidental digit —
+    // above all a calendar year, which every line written that year carries —
+    // must never evidence an unrelated requirement ('customer service in
+    // 2024' vs the 2024 building code). digit tokens are evidence only for
+    // requirements with no alphabetic topic at all, where the number IS the
+    // topic ('AS 1940' — 'as' is a stopword). exact match only for digits:
+    // stemming a number is meaningless.
+    const alphaReq = reqTopics.filter((t) => /\p{L}/u.test(t));
+    const digitReq = reqTopics.filter((t) => !/\p{L}/u.test(t));
+    let topical = reqTopics.length === 0
+      || (alphaReq.length > 0
+        ? alphaReq.some((t) => evTokens.has(t) || stemMatch(t))
+        : digitReq.some((t) => evTokens.has(t)));
     // reqTopics empty means the requirement itself carries no topic vocabulary
     // — with one exception: pure-tenure requirements ('10+ years of work
     // experience') are ALL stopwords and digits, so the topic test is empty
@@ -221,15 +234,19 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     if (reqTopics.length === 0) {
       // raw text, not normalized: normalization deletes the decimal point
       // ('1.5 years' -> '1 5 years') and an integer regex would read five.
-      const TENURE_RE = /(\d+(?:\.\d+)?)\s*\+?\s*(?:years?|yrs?)\b/i;
+      const TENURE_RE = /(\d+(?:\.\d+)?)\s*\+?\s*-?\s*(?:years?|yrs?)\b/i;
       const tenureN = (String(r.requirement ?? '').match(TENURE_RE) ?? [])[1];
       if (tenureN != null) {
         const evYears = (String(evidence).match(TENURE_RE) ?? [])[1];
         // the fragment alone rarely carries the duration — the line does.
         // the line is only available normalized, where decimals are already
         // destroyed, but integer durations survive normalization intact.
+        // raw line, not normalized — same decimal destruction as the
+        // requirement: '1.2 years' normalizes to '1 2 years' and an integer
+        // regex reads two. only the unambiguous single matched line counts,
+        // consistent with the expansion rule above.
         const lineYears = grounded && evNorm.length >= 8
-          ? ((linesNorm.filter((ln) => (` ${ln} `).includes(` ${evNorm} `))[0] ?? '').match(/(\d+)\s*years?/) ?? [])[1]
+          ? ((linePairs.filter((p) => (` ${p.norm} `).includes(` ${evNorm} `))[0]?.raw ?? '').match(TENURE_RE) ?? [])[1]
           : undefined;
         topical = [evYears, lineYears].some((y) => y != null && parseFloat(y) >= parseFloat(tenureN));
       }
