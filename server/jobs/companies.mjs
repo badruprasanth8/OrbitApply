@@ -99,7 +99,7 @@ export const COMPANY_WATCHLIST = [
   // batch-3 verified live dec-31 — keyless boards with posting counts:
   { company: 'Paytm', ats: 'lever', leverSlug: 'paytm', tier: 2, domains: ['unicorn', 'fintech'], siteDomain: 'paytm.com' },
   { company: 'Okta', ats: 'greenhouse', board: 'okta', tier: 1, domains: ['product'], siteDomain: 'okta.com' },
-  { company: 'Pure Storage', ats: 'greenhouse', board: 'purestorage', tier: 2, domains: ['product'], siteDomain: 'purestorage.com' },
+  { company: 'Pure Storage', ats: 'greenhouse', board: 'purestorage', tier: 2, domains: ['product', 'gcc'], siteDomain: 'purestorage.com' },
   { company: 'Rubrik', ats: 'greenhouse', board: 'rubrik', tier: 2, domains: ['product'], siteDomain: 'rubrik.com' },
   { company: 'Zscaler', ats: 'greenhouse', board: 'zscaler', tier: 2, domains: ['product'], siteDomain: 'zscaler.com' },
   { company: 'Endava', ats: 'smartrecruiters', srCompany: 'Endava', tier: 3, domains: ['services'], siteDomain: 'endava.com' },
@@ -219,4 +219,21 @@ export const COMPANY_WATCHLIST = [
   { company: 'Webflow', ats: 'ashby', ashbyBoard: 'webflow', tier: 3, domains: ['product', 'unicorn'], siteDomain: 'webflow.com' },
   { company: 'Gusto', ats: 'greenhouse', board: 'gusto', tier: 2, domains: ['fintech', 'product'], siteDomain: 'gusto.com' },
   { company: 'Secureframe', ats: 'ashby', ashbyBoard: 'secureframe', tier: 4, domains: ['startup'], siteDomain: 'secureframe.com' },
+  // semiconductor/storage batch — verified live jan-1. pure storage 451 is the
+  // deepest storage-infra inventory; tenstorrent is the ai-silicon flagship.
+  { company: 'Tenstorrent', ats: 'greenhouse', board: 'tenstorrent', tier: 3, domains: ['startup', 'product'], siteDomain: 'tenstorrent.com' },
+  { company: 'Graphcore', ats: 'greenhouse', board: 'graphcore', tier: 4, domains: ['startup', 'product'], siteDomain: 'graphcore.ai' },
+  // logistics/biotech batch — verified live jan-1.
+  { company: 'Flexport', ats: 'greenhouse', board: 'flexport', tier: 3, domains: ['product', 'unicorn'], siteDomain: 'flexport.com' },
+  { company: 'Uber Freight', ats: 'greenhouse', board: 'uberfreight', tier: 2, domains: ['product'], siteDomain: 'uberfreight.com' },
+  { company: 'Benchling', ats: 'ashby', ashbyBoard: 'benchling', tier: 3, domains: ['pharma', 'startup', 'product'], siteDomain: 'benchling.com' },
+  { company: 'Insitro', ats: 'ashby', ashbyBoard: 'insitro', tier: 4, domains: ['pharma', 'startup'], siteDomain: 'insitro.com' },
+  { company: 'Porter', ats: 'greenhouse', board: 'porter', tier: 4, domains: ['startup', 'consumer'], siteDomain: 'porter.in' },
+  { company: 'FourKites', ats: 'greenhouse', board: 'fourkites', tier: 4, domains: ['product', 'startup'], siteDomain: 'fourkites.com' },
+  // data-cloud + gaming majors — verified live jan-1. snowflake runs one of the
+  // largest india data-engineering centers (pune).
+  { company: 'Snowflake', ats: 'ashby', ashbyBoard: 'snowflake', tier: 1, domains: ['product', 'gcc'], siteDomain: 'snowflake.com' },
+  { company: 'Roblox', ats: 'greenhouse', board: 'roblox', tier: 2, domains: ['consumer', 'product'], siteDomain: 'roblox.com' },
+  { company: 'Riot Games', ats: 'greenhouse', board: 'riotgames', tier: 2, domains: ['consumer', 'product'], siteDomain: 'riotgames.com' },
+  { company: 'Epic Games', ats: 'greenhouse', board: 'epicgames', tier: 2, domains: ['consumer', 'product'], siteDomain: 'epicgames.com' },
 ];
