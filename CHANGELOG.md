@@ -1,5 +1,13 @@
 # Unreleased
 
+# v1.1.51 — AI editor continuity batch
+
+- **Navigation no longer loses the AI editor conversation** — the transcript rides inside the per-profile session blob (last 30 messages), restores on mount, and swaps correctly across save-as-copy profile switches. Returning mid-edit shows the pending state honestly, waits for completion, applies exactly the edits it missed, and says so: "applied/answered while you were away".
+- **Ask-only answers survive navigation too** — the execution journal records the reply message and stamps terminal runs with a server-clock watermark; questions asked before navigating away rehydrate with their answers.
+- **Cross-profile in-flight guard** — a request completing after a profile switch can no longer apply the wrong profile's patches or watermark the wrong session; each profile's own rehydration recovers the outcome instead.
+- **Honest labels** — "applied" vs "answered" key off whether a patch actually merged; no-op completions read "No edit needed" rather than claiming a resume update.
+
+
 ## Date-aware resume library with expiring resumes
 
 - **Expirable resumes** — uploads can expire in 7/30/90 days or on a custom date. Expired resumes drop out of matching, FTS search, the people list and both CSV exports, but are never hard-deleted: extend +30 days or mark never-expire from the candidate drawer and they re-enter the pool. Reverting the clock back works too — expiry is a filter, not a deletion.
