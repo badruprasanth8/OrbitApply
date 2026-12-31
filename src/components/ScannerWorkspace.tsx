@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { deepLink } from '../lib/deepLink';
+import { loadThreads, persistThreads } from '../lib/recruiterThreads';
 import type {
   AccountItem,
   ApplicationRecord,
@@ -130,6 +132,58 @@ export function ScannerWorkspace({
     const t = window.setTimeout(() => { void putScanJobs(jobs); }, 2000);
     return () => window.clearTimeout(t);
   }, [jobs]);
+
+  // extension log-thread deep link (#226): the browser extension's linkedin
+  // messaging chip lands here with a base64url payload. same honesty rules as
+  // manual logging: arrival time is the recruiter's, clamped to now; a repeat
+  // message from the same recruiter+company refreshes the existing thread's
+  // clock instead of duplicating — that IS the decay semantics.
+  useEffect(() => {
+    if (!deepLink.logThread) return;
+    try {
+      const json = JSON.parse(decodeURIComponent(escape(window.atob(deepLink.logThread.replace(/-/g, '+').replace(/_/g, '/')))));
+      const recruiterName = String(json.recruiterName ?? '').trim();
+      if (!recruiterName) {
+        notify?.('Extension thread log arrived without a recruiter name — nothing logged');
+        return;
+      }
+      const now = new Date().toISOString();
+      const parsed = Date.parse(String(json.lastInboundAt ?? ''));
+      const arrived = Number.isFinite(parsed) && parsed <= Date.now() ? new Date(parsed).toISOString() : now;
+      const existing = loadThreads();
+      const dupe = existing.find((t) =>
+        t.recruiterName.toLowerCase() === recruiterName.toLowerCase()
+        && String(t.company ?? '').toLowerCase() === String(json.company ?? '').trim().toLowerCase());
+      if (dupe) {
+        const next = existing.map((t) => t.id === dupe.id
+          ? { ...t, lastInboundAt: arrived > t.lastInboundAt ? arrived : t.lastInboundAt, updatedAt: now }
+          : t);
+        persistThreads(next);
+        notify?.(`Thread refreshed — ${recruiterName}${json.company ? ' / ' + json.company : ''} messaged again; the decay clock restarted`);
+      } else {
+        persistThreads([
+          ...existing,
+          {
+            id: `t-${Date.now().toString(36)}`,
+            recruiterName,
+            company: String(json.company ?? '').trim(),
+            channel: String(json.channel ?? 'linkedin'),
+            lastInboundAt: arrived,
+            lastReplyAt: null,
+            note: String(json.note ?? '').slice(0, 500),
+            createdAt: now,
+            updatedAt: now,
+          },
+        ]);
+        notify?.(`Thread logged — ${recruiterName}${json.company ? ' / ' + json.company : ''}; reply within 24h while the interest is warm`);
+      }
+    } catch {
+      notify?.('Extension thread log arrived malformed — nothing logged');
+    }
+    // fire-once: the param is scrubbed at capture, but the effect must not
+    // double-log on a strict-mode remount — the dedupe path makes a second
+    // firing harmless (it refreshes rather than duplicates).
+  }, []);
 
   // anti-ghosting surfacing (#214): decaying recruiter threads are invisible
   // inside a closed drawer — surface them when the decaying set CHANGES, not

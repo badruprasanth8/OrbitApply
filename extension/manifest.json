@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "resume-scan Form Fill",
   "version": "0.2.0",
-  "description": "Persistent browser extension for job applications — live match analysis, one-click pinning, guided form fill. You always click submit.",
+  "description": "Persistent browser extension for job applications \u2014 live match analysis, one-click pinning, guided form fill. You always click submit.",
   "permissions": [
     "storage",
     "activeTab",
@@ -30,7 +30,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "resume-scan Form Fill — open side panel"
+    "default_title": "resume-scan Form Fill \u2014 open side panel"
   },
   "side_panel": {
     "default_path": "sidepanel.html"
@@ -61,6 +61,15 @@
         "content.css"
       ],
       "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.linkedin.com/messaging/*"
+      ],
+      "js": [
+        "messaging.js"
+      ],
       "run_at": "document_idle"
     }
   ]
