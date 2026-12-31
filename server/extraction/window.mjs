@@ -7,7 +7,10 @@
 // computed against credentials the user actually has.
 const HEAD_BUDGET = 6000;
 const TAIL_BUDGET = 2500;
-const TAIL_SECTION = /\b(education|academic|qualifications|certifications?|licenses?)\b/i;
+// heading-shaped: the keyword must open a line and close it (or carry a
+// colon/dash) — otherwise prose like 'customer education' spends the tail
+// budget and the real section is never reached.
+const TAIL_SECTION = /(?:^|\n)\s*(education|academic\s+background|qualifications|certifications?|licenses?)\s*[:\n\-—]/i;
 
 export function extractionWindow(text) {
   const safe = String(text ?? '');
