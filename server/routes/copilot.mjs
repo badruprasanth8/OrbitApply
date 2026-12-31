@@ -90,7 +90,12 @@ export function registerCopilotRoutes(app) {
         const entry = executionJournal.get(jKey);
         if (!entry) return;
         entry.inflightSince = null;
-        if (Array.isArray(terminalResults) && terminalResults.length > 0) {
+        // Record the terminal run even when results is empty — an ask-only or
+        // no-op reply is still the run's outcome. Dropping it left the journal
+        // claiming the previous state while the revision chain had moved, so
+        // navigation rehydration found nothing to report and the user saw a
+        // pristine chat with zero evidence anything happened.
+        if (Array.isArray(terminalResults)) {
           entry.lastRun = { results: terminalResults, engine: terminalEngine ?? 'unknown', at: Date.now() };
         }
         executionJournal.set(jKey, entry);

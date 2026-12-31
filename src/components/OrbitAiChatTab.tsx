@@ -134,7 +134,8 @@ function computeMarketSalarySummary(): { count: number; median: number; low: num
   }
 }
 
-interface PersistedSession { sessionId: string; revision: number | null; appliedRevision: number }
+interface PersistedMessage { role: 'user' | 'assistant'; text: string; engine?: string }
+interface PersistedSession { sessionId: string; revision: number | null; appliedRevision: number; transcript?: PersistedMessage[] }
 
 function loadSession(storageKey: string): PersistedSession {
   try {
@@ -145,6 +146,12 @@ function loadSession(storageKey: string): PersistedSession {
         sessionId: parsed.sessionId,
         revision: typeof parsed.revision === 'number' ? parsed.revision : null,
         appliedRevision: typeof parsed.appliedRevision === 'number' ? parsed.appliedRevision : 0,
+        transcript: Array.isArray(parsed.transcript)
+          ? parsed.transcript.filter((m: unknown) =>
+              m && typeof m === 'object'
+              && ((m as PersistedMessage).role === 'user' || (m as PersistedMessage).role === 'assistant')
+              && typeof (m as PersistedMessage).text === 'string').slice(-30)
+          : undefined,
       };
     }
   } catch { /* corrupted or blocked storage — fresh session */ }
@@ -404,6 +411,36 @@ export function OrbitAiChatTab({
   useEffect(() => {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, thinking]);
+
+  // Transcript continuity — the surviving half of the #285 complaint: even
+  // when patches rehydrated silently, the conversation itself reset to a
+  // pristine idle chat on every navigation, so the user had zero evidence
+  // anything happened. The transcript rides inside the same localStorage
+  // blob (bounded to the last 30 messages — display pieces only), restored
+  // on mount exactly once.
+  const transcriptRestoredRef = useRef(false);
+  useEffect(() => {
+    if (transcriptRestoredRef.current) {
+      if (persisted.current) {
+        persisted.current.transcript = messages
+          .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string')
+          .slice(-30)
+          .map((m) => ({ role: m.role as 'user' | 'assistant', text: m.text, engine: m.engine }));
+        persistSession();
+      }
+      return;
+    }
+    transcriptRestoredRef.current = true;
+    const saved = persisted.current?.transcript;
+    if (saved && saved.length > 0) {
+      const restored = saved.map((m) => {
+        msgId += 1;
+        return { id: msgId, role: m.role, text: m.text, engine: m.engine };
+      });
+      setMessages((current) => (current.length <= 1 ? [...restored] : current));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages]);
 
   const send = async (rawMessage: string) => {
     let message = rawMessage.trim();
