@@ -429,8 +429,14 @@ export function OrbitAiChatTab({
     };
     void rehydrate();
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
+    // profileId, not just mount: the editor stays mounted across save-as-copy
+    // profile switches, so a run that completed on profile A while the user
+    // was in profile B would never be recovered — the closure guard correctly
+    // discards cross-profile completions, and THIS refire is what picks them
+    // up when the user switches back. the probe is watermark/revision-guarded,
+    // so refiring is idempotent.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [profileId]);
 
   useEffect(() => {
     threadRef.current?.scrollTo({ top: threadRef.current.scrollHeight, behavior: 'smooth' });
