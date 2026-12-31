@@ -112,6 +112,8 @@ The API binds loopback by default. See `SECURITY.md` and `docs/security-and-priv
 | Extension | Settings → download package → load unpacked in Chromium developer mode |
 | Offline | Pull a local model while online (`ollama pull qwen2.5:1.5b`), then disconnect — everything except external discovery keeps working |
 
+Choosing a model or provider? `npm run eval:judge` runs the judge-quality evaluation — known-truth fixtures where the correct verdicts are unambiguous — against whatever inference you have configured, in seconds. A model that fails it will misjudge your real deep-checks; one that passes (groq's free tier does, 5/5 in ~1s) is safe to trust.
+
 ## Compatibility
 
 See `docs-site/content/compatibility.md` for the full matrix. Summary: Node 20 LTS, Docker Compose v2, Chromium MV3 extension, Linux/macOS/Windows, PDF/DOCX/TXT plus supported scanned images.
