@@ -61,7 +61,7 @@ const DEFAULTS = {
   hardware: { low_spec_total_ram_gb: 8, low_spec_free_ram_gb: 3.5, low_spec_cpu_cores: 4 },
 };
 
-export const LLM_PROVIDERS = ['local_model_server', 'azure_openai', 'openai', 'anthropic', 'byo_hbs_paste'];
+export const LLM_PROVIDERS = ['local_model_server', 'azure_openai', 'openai', 'anthropic', 'bedrock', 'byo_hbs_paste'];
 
 /** Recursively interpolate ${ENV_VAR} placeholders in string values. */
 function interpolateEnv(value, missing = []) {
@@ -151,6 +151,11 @@ export function activeLlmProvider() {
     deployment: providerConfig.deployment ?? '',
     apiVersion: providerConfig.api_version ?? '',
     apiKey: providerConfig.api_key ?? '',
+    // bedrock carries AWS-shaped credentials through the same TOML block —
+    // env interpolation (${AWS_ACCESS_KEY_ID} etc.) keeps secrets out of the file
+    secretKey: providerConfig.secret_key ?? '',
+    sessionToken: providerConfig.session_token ?? '',
+    region: providerConfig.region ?? '',
     timeoutMs: config.llm.timeout_ms,
     maxTokens: config.llm.max_tokens,
     configured: id === 'byo_hbs_paste' || id === 'local_model_server' || Boolean(providerConfig.api_key),

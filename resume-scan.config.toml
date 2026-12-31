@@ -36,6 +36,22 @@ base_url = "https://api.anthropic.com"
 api_key = "${ANTHROPIC_API_KEY}"
 model = "claude-haiku-4-5"
 
+# AWS Bedrock — pay-per-token managed inference, no instance to run. the cheap
+# memoryless answer for hardware that can't carry local inference: SigV4-signed
+# Converse API calls, keys never written to this file (env interpolation).
+# default is amazon.nova-micro-v1:0 — the cheapest text model on the platform
+# ($0.035/M input tokens: a full deep-check costs a fraction of a cent).
+# other ids: "meta.llama3-1-8b-instruct-v1:0", "qwen.qwen3-32b-v1:0",
+# "amazon.nova-lite-v1:0" — check the Bedrock model catalog for your region.
+# note: brand-new AWS accounts can hit "Error 002" (zero on-demand quota) —
+# resolve through a free Account-and-billing support case before first use.
+[llm.bedrock]
+api_key = "${AWS_ACCESS_KEY_ID}"
+secret_key = "${AWS_SECRET_ACCESS_KEY}"
+session_token = ""
+region = "us-east-1"
+model = "amazon.nova-micro-v1:0"
+
 [automation]
 max_workers = "auto"
 per_domain_mutex = true

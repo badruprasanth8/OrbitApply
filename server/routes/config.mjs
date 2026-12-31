@@ -12,8 +12,14 @@ app.get('/api/config/platform', (req, res) => {
   const { config } = loaded;
   const redacted = JSON.parse(JSON.stringify(config));
   for (const key of Object.keys(redacted.llm ?? {})) {
-    if (redacted.llm[key] && typeof redacted.llm[key] === 'object' && redacted.llm[key].api_key) {
-      redacted.llm[key].api_key = redacted.llm[key].api_key.startsWith('${') ? redacted.llm[key].api_key : '***configured***';
+    if (redacted.llm[key] && typeof redacted.llm[key] === 'object') {
+      // every credential material the providers carry — bedrock added
+      // secret_key/session_token alongside api_key, and the masking has to
+      // cover all of them regardless of which provider is active
+      for (const field of ['api_key', 'secret_key', 'session_token']) {
+        const v = redacted.llm[key][field];
+        if (v) redacted.llm[key][field] = v.startsWith('${') ? v : '***configured***';
+      }
     }
   }
   res.json({ ok: true, config: redacted, missingEnv: loaded.missingEnv, source: loaded.source, providers: describeProviders(), hosted: process.env.RESUMESCAN_HOSTED === 'true' });
@@ -25,8 +31,10 @@ app.put('/api/config/platform', express.json(), (req, res) => {
     if (!patch || typeof patch !== 'object') return res.status(400).json({ ok: false, error: 'patch object required' });
     const clean = JSON.parse(JSON.stringify(patch));
     for (const key of Object.keys(clean.llm ?? {})) {
-      if (clean.llm[key] && typeof clean.llm[key] === 'object' && clean.llm[key].api_key === '***configured***') {
-        delete clean.llm[key].api_key;
+      if (clean.llm[key] && typeof clean.llm[key] === 'object') {
+        for (const field of ['api_key', 'secret_key', 'session_token']) {
+          if (clean.llm[key][field] === '***configured***') delete clean.llm[key][field];
+        }
       }
     }
     const loaded = updatePlatformConfig(clean);
@@ -47,8 +55,64 @@ app.post('/api/config/platform/test-provider', async (req, res) => {
     const { config } = loadPlatformConfig();
     const pc = config.llm[providerId] ?? {};
     const activeProvider = activeLlmProvider();
+    // bedrock has no base URL — the endpoint is region-derived. probe with a
+    // signed converse request carrying an empty body: inference never runs so
+    // the probe costs nothing, and the error class tells the honest truth —
+    // signature/scope rejections mean bad keys, validation errors mean the
+    // credentials were accepted, access-denied surfaces the account gate.
+    if (providerId === 'bedrock') {
+      const region = pc.region || 'us-east-1';
+      const host = `bedrock-runtime.${region}.amazonaws.com`;
+      const model = pc.model || 'amazon.nova-micro-v1:0';
+      if (!pc.api_key || !pc.secret_key) return res.json({ ok: true, reachable: false, detail: 'AWS access key or secret key not configured yet.' });
+      try {
+        const { sigv4Sign } = await import('../ai/llmClient.mjs');
+        const path = `/model/${encodeURIComponent(model)}/converse`;
+        const headers = sigv4Sign({ method: 'POST', host, path, service: 'bedrock', region, payload: '{}', accessKey: pc.api_key, secretKey: pc.secret_key, sessionToken: pc.session_token });
+        const r = await fetch(`https://${host}${path}`, { method: 'POST', headers, body: '{}' });
+        const json = await r.json().catch(() => null);
+        const msg = json?.message ?? '';
+        if (r.status === 403 && /signature|credential|unrecognized|security token/i.test(msg)) {
+          return res.json({ ok: true, reachable: true, authenticated: false, detail: `AWS rejected the credentials — check the access key pair. (${msg.slice(0, 120)})` });
+        }
+        if (/error 002|use case|access denied|not authorized/i.test(msg) || r.status === 403) {
+          return res.json({ ok: true, reachable: true, authenticated: true, detail: `Credentials accepted, but the account cannot invoke this model yet — ${msg.slice(0, 140) || 'new AWS accounts need a service-quota approval for Bedrock'}` });
+        }
+        return res.json({ ok: true, reachable: true, authenticated: true, detail: `Credentials accepted by AWS (probe validation response: HTTP ${r.status}).` });
+      } catch (err) {
+        return res.json({ ok: true, reachable: false, detail: `Could not reach AWS — ${err?.cause?.code ?? err?.message ?? 'connection failed'}` });
+      }
+    }
     const baseUrl = String((providerId === activeProvider.id ? activeProvider.baseUrl : pc.base_url) ?? '').replace(/\/$/, '');
-    if (!baseUrl) return res.json({ ok: true, reachable: false, detail: 'No Base URL configured yet — enter one first.' });
+        // bedrock has no base URL — the endpoint is region-derived. probe with a
+    // signed converse request carrying an empty body: inference never runs so
+    // the probe costs nothing, and the error class tells the honest truth —
+    // signature/scope rejections mean bad keys, validation errors mean the
+    // credentials were accepted, access-denied surfaces the account gate.
+    if (providerId === 'bedrock') {
+      const region = pc.region || 'us-east-1';
+      const host = `bedrock-runtime.${region}.amazonaws.com`;
+      const model = pc.model || 'amazon.nova-micro-v1:0';
+      if (!pc.api_key || !pc.secret_key) return res.json({ ok: true, reachable: false, detail: 'AWS access key or secret key not configured yet.' });
+      try {
+        const { sigv4Sign } = await import('../ai/llmClient.mjs');
+        const path = `/model/${encodeURIComponent(model)}/converse`;
+        const headers = sigv4Sign({ method: 'POST', host, path, service: 'bedrock', region, payload: '{}', accessKey: pc.api_key, secretKey: pc.secret_key, sessionToken: pc.session_token });
+        const r = await fetch(`https://${host}${path}`, { method: 'POST', headers, body: '{}' });
+        const json = await r.json().catch(() => null);
+        const msg = json?.message ?? '';
+        if (r.status === 403 && /signature|credential|unrecognized|security token/i.test(msg)) {
+          return res.json({ ok: true, reachable: true, authenticated: false, detail: `AWS rejected the credentials — check the access key pair. (${msg.slice(0, 120)})` });
+        }
+        if (r.status === 403) {
+          return res.json({ ok: true, reachable: true, authenticated: true, detail: `Credentials accepted, but the account cannot invoke this model yet — ${msg.slice(0, 140) || 'new AWS accounts need a service-quota approval for Bedrock'}` });
+        }
+        return res.json({ ok: true, reachable: true, authenticated: true, detail: `Credentials accepted by AWS (probe validation response: HTTP ${r.status}).` });
+      } catch (err) {
+        return res.json({ ok: true, reachable: false, detail: `Could not reach AWS — ${err?.cause?.code ?? err?.message ?? 'connection failed'}` });
+      }
+    }
+if (!baseUrl) return res.json({ ok: true, reachable: false, detail: 'No Base URL configured yet — enter one first.' });
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
     const started = Date.now();
