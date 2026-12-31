@@ -122,6 +122,10 @@ describe('resume-scan api', () => {
   });
 });
 
+// the scan boundary fan-out scales with the watchlist — 150+ verified
+// employers each answering real network probes in ci. four malformed-input
+// iterations × worst-case adapter timeouts legitimately exceed a minute now;
+// the assertion (never a 500) is unchanged, only the harness budget grew.
 describe('scan watchedIds boundary (regression: #262 round-2 security finding)', () => {
   it('malformed watchedIds shapes never crash the scan boundary', async () => {
     for (const malformed of [
@@ -142,5 +146,5 @@ describe('scan watchedIds boundary (regression: #262 round-2 security finding)',
       // never a 500: malformed input must not crash the endpoint.
       expect(res.status).not.toBe(500);
     }
-  }, 60_000);
+  }, 150_000);
 });
