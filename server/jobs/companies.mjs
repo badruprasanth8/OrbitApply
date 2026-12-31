@@ -68,6 +68,8 @@ export const COMPANY_WATCHLIST = [
   { company: "Lowe's", ats: 'phenom', phHost: 'talent.lowes.com', tier: 1, domains: ['gcc'], siteDomain: 'lowes.com' },
   { company: 'Mastercard', ats: 'phenom', phHost: 'careers.mastercard.com', tier: 1, domains: ['gcc', 'fintech'], siteDomain: 'mastercard.com' },
   { company: 'Adobe', ats: 'phenom', phHost: 'careers.adobe.com', tier: 1, domains: ['gcc', 'product'], siteDomain: 'adobe.com' },
+  // ge aerospace: 621 openings verified live dec-31 — defence/aerospace anchor.
+  { company: 'GE Aerospace', ats: 'phenom', phHost: 'careers.geaerospace.com', tier: 1, domains: ['defence', 'automobile'], siteDomain: 'geaerospace.com' },
   // nvidia: wd5 verified live dec-31 — 1,592 openings reported.
   { company: 'NVIDIA', ats: 'workday', tenant: 'nvidia', wdHost: 'wd5', site: 'NVIDIAExternalCareerSite', tier: 1, domains: ['product', 'gcc'], siteDomain: 'nvidia.com' },
   // --- ashby: the ai-lab/startup platform. verified live dec-31 with posting
