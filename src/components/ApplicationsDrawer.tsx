@@ -89,10 +89,14 @@ export function ApplicationsDrawer({
   // the header total must agree with the Applications button count that
   // opened this drawer — real applications only; practice rows stay visible
   // below with their badge rather than inflating the number.
-  const realCount = valid.filter((a) => !isPracticeApplication(a)).length;
+  const realRows = valid.filter((a) => !isPracticeApplication(a));
+  const realCount = realRows.length;
   const practiceCount = valid.length - realCount;
-  const autoCount = valid.filter((a) => a.mode === 'auto').length;
-  const avgMatch = valid.length > 0 ? Math.round(valid.reduce((n, a) => n + (typeof a.matchScore === 'number' ? a.matchScore : 0), 0) / valid.length) : 0;
+  // subtotals count the same real set the total does — a practice run's
+  // auto-mode row must not inflate AUTO-APPLIED past TOTAL APPLIED, and
+  // practice match scores must not dilute the average.
+  const autoCount = realRows.filter((a) => a.mode === 'auto').length;
+  const avgMatch = realRows.length > 0 ? Math.round(realRows.reduce((n, a) => n + (typeof a.matchScore === 'number' ? a.matchScore : 0), 0) / realRows.length) : 0;
 
   const exportJson = () => download('orbit-applications.json', JSON.stringify(applications, null, 2), 'application/json');
   const exportCsv = () => {
