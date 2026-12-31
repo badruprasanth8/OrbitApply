@@ -12,8 +12,14 @@ app.get('/api/config/platform', (req, res) => {
   const { config } = loaded;
   const redacted = JSON.parse(JSON.stringify(config));
   for (const key of Object.keys(redacted.llm ?? {})) {
-    if (redacted.llm[key] && typeof redacted.llm[key] === 'object' && redacted.llm[key].api_key) {
-      redacted.llm[key].api_key = redacted.llm[key].api_key.startsWith('${') ? redacted.llm[key].api_key : '***configured***';
+    if (redacted.llm[key] && typeof redacted.llm[key] === 'object') {
+      // every credential material the providers carry — bedrock added
+      // secret_key/session_token alongside api_key, and the masking has to
+      // cover all of them regardless of which provider is active
+      for (const field of ['api_key', 'secret_key', 'session_token']) {
+        const v = redacted.llm[key][field];
+        if (v) redacted.llm[key][field] = v.startsWith('${') ? v : '***configured***';
+      }
     }
   }
   res.json({ ok: true, config: redacted, missingEnv: loaded.missingEnv, source: loaded.source, providers: describeProviders(), hosted: process.env.RESUMESCAN_HOSTED === 'true' });
@@ -25,8 +31,10 @@ app.put('/api/config/platform', express.json(), (req, res) => {
     if (!patch || typeof patch !== 'object') return res.status(400).json({ ok: false, error: 'patch object required' });
     const clean = JSON.parse(JSON.stringify(patch));
     for (const key of Object.keys(clean.llm ?? {})) {
-      if (clean.llm[key] && typeof clean.llm[key] === 'object' && clean.llm[key].api_key === '***configured***') {
-        delete clean.llm[key].api_key;
+      if (clean.llm[key] && typeof clean.llm[key] === 'object') {
+        for (const field of ['api_key', 'secret_key', 'session_token']) {
+          if (clean.llm[key][field] === '***configured***') delete clean.llm[key][field];
+        }
       }
     }
     const loaded = updatePlatformConfig(clean);
