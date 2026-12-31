@@ -1811,6 +1811,43 @@ export function ScannerWorkspace({
                     </div>
                   )}
 
+                  <div className="mb-3 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-medium text-[#475569] mr-1">Segments</span>
+                      {['gcc', 'services', 'defence', 'automobile', 'product', 'unicorn', 'startup', 'fintech', 'telecom', 'banking', 'consumer', 'industrial', 'pharma'].map((d) => (
+                        <button
+                          key={d}
+                          type="button"
+                          onClick={() => toggleScanDomain(d)}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-medium border transition-colors ${
+                            scanDomains.includes(d)
+                              ? 'bg-[#0052CC] border-[#0052CC] text-white'
+                              : 'bg-white border-[#CBD5E1] text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC]'
+                          }`}
+                        >
+                          {d === 'gcc' ? 'GCCs' : d.charAt(0).toUpperCase() + d.slice(1)}
+                        </button>
+                      ))}
+                      <span className="text-[10px] font-medium text-[#475569] ml-2 mr-1">Tiers</span>
+                      {[1, 2, 3, 4, 5].map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => toggleScanTier(t)}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-medium border transition-colors ${
+                            scanTiers.includes(t)
+                              ? 'bg-[#0052CC] border-[#0052CC] text-white'
+                              : 'bg-white border-[#CBD5E1] text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC]'
+                          }`}
+                        >
+                          T{t}
+                        </button>
+                      ))}
+                      {(scanDomains.length > 0 || scanTiers.length > 0) && (
+                        <span className="text-[9px] text-[#94A3B8] ml-auto">rescan applies changes</span>
+                      )}
+                    </div>
+                  </div>
                   <ResultsStage
                     jobs={jobs}
                     insights={insights}
