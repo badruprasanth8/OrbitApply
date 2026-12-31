@@ -4,7 +4,32 @@
 // cheap to load and each subsystem initializes on first use.
 import { activeLlmProvider } from '../config/platformConfig.mjs';
 
+/* Execution journal — the fix for navigation-orphaned requests. A copilot
+   request keeps running server-side when the user navigates away, but the
+   component's pending state died with the unmount: on return the UI looked
+   idle while inference was still burning budget, and the finished patches
+   could be lost entirely. The journal records in-flight state and the last
+   completed results per `${sessionId}:${profileId}` so a remounted client
+   can honestly rehydrate: show the pending state, wait for completion, and
+   apply any mutations it missed (revision-guarded against double-apply).
+   In-memory by design: a server restart kills in-flight work anyway, and
+   completed mutations live in the profile history stack, not here. */
+const executionJournal = new Map();
+const INFLIGHT_STALE_MS = 5 * 60 * 1000;
+
+function journalKey(sessionId, profileId) {
+  return `${sessionId}:${profileId}`;
+}
+
 export function registerCopilotRoutes(app) {
+  app.get('/api/ai/resume-copilot/status', (req, res) => {
+    const key = journalKey(String(req.query.sessionId ?? ''), String(req.query.profileId ?? ''));
+    const entry = executionJournal.get(key);
+    if (!entry) return res.json({ ok: true, inflight: false, lastRun: null });
+    const inflight = Boolean(entry.inflightSince && Date.now() - entry.inflightSince < INFLIGHT_STALE_MS);
+    res.json({ ok: true, inflight, lastRun: entry.lastRun ?? null });
+  });
+
   app.post('/api/ai/resume-copilot', async (req, res) => {
     try {
       const { executeTool, routeLocalCommand, toolsForCategory, RevisionConflictError, UnknownToolError, ValidationError } = await import('../mcp/resumeTools.mjs');
@@ -56,10 +81,28 @@ export function registerCopilotRoutes(app) {
       if (subagentMeta) steps.push({ label: `Subagent: ${subagentMeta.title}${subagentMeta.autoRouted ? ' (auto-routed)' : ''}`, status: 'done' });
       if (hydration.roleMatch) steps.push({ label: `Role pack: ${hydration.roleMatch.pack.title}`, status: 'done' });
 
+      // journal: mark in-flight from here — every exit path below responds
+      // through the intercepted res.json, which clears the mark and records
+      // the terminal state for rehydration
+      const jKey = journalKey(sessionId, profileId);
+      executionJournal.set(jKey, { inflightSince: Date.now(), lastRun: executionJournal.get(jKey)?.lastRun ?? null });
+      const clearInflight = (terminalResults, terminalEngine) => {
+        const entry = executionJournal.get(jKey);
+        if (!entry) return;
+        entry.inflightSince = null;
+        if (Array.isArray(terminalResults) && terminalResults.length > 0) {
+          entry.lastRun = { results: terminalResults, engine: terminalEngine ?? 'unknown', at: Date.now() };
+        }
+        executionJournal.set(jKey, entry);
+      };
+
       // response interceptor: attach pipeline metadata + Stage-5 validation
       const { validateMutation } = await import('../mcp/ruleEngine.mjs');
       const jsonOriginal = res.json.bind(res);
       res.json = (payload) => {
+        if (payload && typeof payload === 'object') {
+          clearInflight(payload.results, payload.engine);
+        }
         if (payload && typeof payload === 'object' && payload.ok) {
           payload.subagent = subagentMeta;
           payload.rolePack = hydration.roleMatch ? { id: hydration.roleMatch.pack.id, title: hydration.roleMatch.pack.title } : null;

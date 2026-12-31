@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, RotateCcw, RefreshCcw, Send, Check, AlertTriangle } from 'lucide-react';
 import { FlockingDotsCanvas } from './FlockingDotsCanvas';
@@ -51,16 +51,97 @@ export function OrbitAiCopilot({
   canUndo: boolean;
   canRedo: boolean;
 }) {
-  // One session per mounted copilot instance per profile — server-side the
-  // revision/undo state is keyed `${sessionId}:${profileId}`, so two open
-  // profiles can never share mutation state.
-  const sessionId = useMemo(() => crypto.randomUUID(), []);
+  // Session state persists per profile across navigation — the original bug:
+  // sessionId regenerated on every mount, orphaning the server-side revision
+  // chain (every later request 409-resynced), and an in-flight request's
+  // pending state died with the unmount so the UI looked idle while inference
+  // was still running. localStorage continuity + the server execution journal
+  // fix both: same session, honest pending state, revision-guarded recovery.
+  const storageKey = `copilot-session:${profileId}`;
+  const persisted = useRef<{ sessionId: string; revision: number | null; appliedRevision: number } | null>(null);
+  if (persisted.current === null) {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      const parsed = raw ? JSON.parse(raw) : null;
+      persisted.current = parsed && typeof parsed.sessionId === 'string'
+        ? { sessionId: parsed.sessionId, revision: typeof parsed.revision === 'number' ? parsed.revision : null, appliedRevision: typeof parsed.appliedRevision === 'number' ? parsed.appliedRevision : 0 }
+        : { sessionId: crypto.randomUUID(), revision: null, appliedRevision: 0 };
+    } catch {
+      persisted.current = { sessionId: crypto.randomUUID(), revision: null, appliedRevision: 0 };
+    }
+  }
+  const sessionId = persisted.current.sessionId;
+  const persistSession = () => {
+    try { localStorage.setItem(storageKey, JSON.stringify(persisted.current)); } catch { /* storage full/blocked — continuity degrades, editing still works */ }
+  };
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [runs, setRuns] = useState<ToolRun[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const revisionRef = useRef<number | null>(null);
+  const revisionRef = useRef<number | null>(persisted.current.revision);
   const runCounter = useRef(0);
+
+  const pushRun = (summary: string, engine: string, ok: boolean) => {
+    runCounter.current += 1;
+    setRuns((prev) => [{ id: runCounter.current, summary, engine, ok }, ...prev.slice(0, 2)]);
+  };
+
+  // Revision-guarded application — the idempotency key. Both the live path
+  // and the rehydration path funnel through here, so a patch can never be
+  // applied twice even when the original closure AND the remount both see it.
+  const applyResults = (results: Array<{ revision?: number; error?: string; noOp?: boolean; patch?: object; summary?: string; tool?: string }>, engine: string): boolean => {
+    let anyError = false;
+    for (const r of results) {
+      if (typeof r.revision === 'number') revisionRef.current = r.revision;
+      if (r.error) { setError(r.error); anyError = true; continue; }
+      const alreadyApplied = typeof r.revision === 'number' && r.revision <= (persisted.current?.appliedRevision ?? 0);
+      if (!r.noOp && r.patch && Object.keys(r.patch).length > 0 && !alreadyApplied) {
+        applyPatch(r.patch as CopilotPatch);
+        if (typeof r.revision === 'number' && persisted.current) {
+          persisted.current.appliedRevision = Math.max(persisted.current.appliedRevision, r.revision);
+        }
+      }
+      pushRun(r.summary ?? r.tool ?? 'done', engine, !r.error);
+    }
+    if (persisted.current) {
+      persisted.current.revision = revisionRef.current;
+      persistSession();
+    }
+    return anyError;
+  };
+
+  // Rehydration on mount: ask the server whether this session has work in
+  // flight or results we never saw. Poll while in-flight; when terminal,
+  // apply anything the navigation cost us.
+  useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const rehydrate = async () => {
+      try {
+        const res = await fetch(`/api/ai/resume-copilot/status?sessionId=${encodeURIComponent(sessionId)}&profileId=${encodeURIComponent(profileId)}`);
+        if (!res.ok) return;
+        const status = await res.json();
+        if (cancelled) return;
+        if (status.inflight) {
+          setThinking(true);
+          timer = setTimeout(rehydrate, 2500);
+          return;
+        }
+        if (status.lastRun && Array.isArray(status.lastRun.results)) {
+          const unseen = status.lastRun.results.filter((r: { revision?: number }) =>
+            typeof r.revision !== 'number' || r.revision > (persisted.current?.appliedRevision ?? 0));
+          if (unseen.length > 0) {
+            applyResults(unseen, status.lastRun.engine ?? 'unknown');
+            pushRun('Session restored — edits made while you were away are applied', 'none', true);
+          }
+        }
+        setThinking(false);
+      } catch { /* status probe failed — editing still works live */ }
+    };
+    void rehydrate();
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const send = async (rawMessage: string) => {
     const message = rawMessage.trim();
@@ -93,27 +174,9 @@ export function OrbitAiCopilot({
       }
 
       if (Array.isArray(out.json.results) && out.json.results.length > 0) {
-        for (const r of out.json.results) {
-          if (typeof r.revision === 'number') revisionRef.current = r.revision;
-          if (r.error) {
-            setError(r.error);
-            continue;
-          }
-          if (!r.noOp && r.patch && Object.keys(r.patch).length > 0) {
-            applyPatch(r.patch as CopilotPatch);
-          }
-          runCounter.current += 1;
-          setRuns((prev) => [
-            { id: runCounter.current, summary: r.summary ?? r.tool, engine: out.json.engine, ok: !r.error },
-            ...prev.slice(0, 2),
-          ]);
-        }
+        applyResults(out.json.results, out.json.engine);
       } else if (out.json.message) {
-        runCounter.current += 1;
-        setRuns((prev) => [
-          { id: runCounter.current, summary: out.json.message, engine: 'none', ok: true },
-          ...prev.slice(0, 2),
-        ]);
+        pushRun(out.json.message, 'none', true);
       }
     } catch {
       setError('AI editor unreachable — is the resume-scan server running?');
