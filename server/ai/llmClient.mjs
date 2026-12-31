@@ -204,7 +204,11 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
     }
     const region = provider.region || 'us-east-1';
     const host = `bedrock-runtime.${region}.amazonaws.com`;
-    const path = `/model/${encodeURIComponent(provider.model)}/converse`;
+    // blank model falls back to the documented cheapest-tier default — the
+    // connection probe in config.mjs uses the same fallback, so test and
+    // inference always validate the same target
+    const model = provider.model || 'amazon.nova-micro-v1:0';
+    const path = `/model/${encodeURIComponent(model)}/converse`;
     const payload = JSON.stringify(toBedrockPayload(messages, provider, maxTokens, temperature));
     const headers = sigv4Sign({
       method: 'POST', host, path, service: 'bedrock', region, payload,
@@ -327,7 +331,7 @@ function providerSettings(id) {
 export async function bedrockToolCall({ provider, messages, tools, maxTokens = 400, timeoutMs = 20000 }) {
   const region = provider.region || 'us-east-1';
   const host = `bedrock-runtime.${region}.amazonaws.com`;
-  const path = `/model/${encodeURIComponent(provider.model)}/converse`;
+  const path = `/model/${encodeURIComponent(provider.model || 'amazon.nova-micro-v1:0')}/converse`;
   const system = messages.filter((m) => m.role === 'system').map((m) => ({ text: m.content }));
   const convo = messages.filter((m) => m.role !== 'system').map((m) => ({
     role: m.role === 'assistant' ? 'assistant' : 'user',
