@@ -18,7 +18,7 @@ export function decodeHtmlEntities(text: string): string {
   });
 }
 
-const HTML_TAG_RE = /<\/?(?:p|div|span|br|hr|b|i|em|strong|u|ul|ol|li|h[1-6]|a|img|table|thead|tbody|tr|td|th|section|article|header|footer|nav|blockquote|pre|code|figure|figcaption|dl|dt|dd|small|sub|sup|font|center|mark|wbr|abbr|time|details|summary|kbd|ins|del)\b[^>]*>/gi;
+const HTML_TAG_RE = /<\/?(?:p|div|span|br|hr|b|i|em|strong|u|ul|ol|li|h[1-6]|a|img|table|thead|tbody|tr|td|th|section|article|header|footer|nav|blockquote|pre|code|figure|figcaption|dl|dt|dd|small|sub|sup|font|center|mark|wbr|abbr|time|details|summary|kbd|ins|del)(?=[\s/>])[^>]*>/gi;
 const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g;
 
 export function displayJobDescription(text: string): string {
