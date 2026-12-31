@@ -1,5 +1,9 @@
 # Unreleased
 
+# v1.1.58 — red hat watchlist
+
+- feat(scan): red hat company-careers entry — wd5 workday tenant, 75 architect postings verified live (#322)
+
 # v1.1.57 — linkedin messaging companion
 
 - feat(extension): recruiter-shaped inbound detection on linkedin messaging — one-click log thread (in-app confirm) + draft reply in the copilot (#318, closes #226)
