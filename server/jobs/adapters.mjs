@@ -218,7 +218,9 @@ async function scanWorkdayCompany(entry, roles) {
   return Promise.all(
     postings.map(async (p, i) => {
       let description = '';
-      if (i < 3) {
+      // feed-controlled path: pin to the job-detail shape before it selects
+      // a backend request — anything else is treated as no detail available
+      if (i < 3 && typeof p.externalPath === 'string' && p.externalPath.startsWith('/job/')) {
         try {
           const detail = await fetchJson(`${cxs}${p.externalPath}`);
           description = detail.jobPostingInfo?.jobDescription ?? '';
@@ -233,7 +235,7 @@ async function scanWorkdayCompany(entry, roles) {
           company: entry.company,
           location: p.locationsText || 'Unspecified',
           remote: /remote/i.test(p.locationsText ?? ''),
-          url: `${base}${p.externalPath}`,
+          url: `${base}/en-US/${entry.site}${p.externalPath}`,
           postedAt: '',
           description,
           tags: [],
@@ -250,5 +252,8 @@ export async function scanCompanyCareers(targetRoles) {
       entry.ats === 'greenhouse' ? scanGreenhouseCompany(entry, targetRoles) : scanWorkdayCompany(entry, targetRoles)
     )
   );
-  return settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).slice(0, 40);
+  // no total cap: per-company caps already bound volume, and a global slice
+  // here would cut in watchlist order — before location ranking runs — so the
+  // employers at the end of the list would never reach the results at all.
+  return settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
 }
