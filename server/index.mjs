@@ -580,6 +580,18 @@ export function createApp() {
         }
       }
       const configured = provider.id !== 'byo_hbs_paste' && provider.configured;
+      // service-managed detection for the hosted cloud's byo-key gate: in the
+      // managed multi-tenant deployment the operator injects their own key as a
+      // container env var, and the toml placeholder resolves to it. a tenant
+      // connecting their own key writes a DIFFERENT value into the config file.
+      // comparing resolved-vs-env never exposes the key — only the boolean —
+      // but it is the only honest signal distinguishing 'tenant brought their
+      // own groq key' from 'tenant rides the operator key while claiming byo'.
+      const providerEnvKeys = { groq: 'GROQ_API_KEY', openai: 'OPENAI_API_KEY', anthropic: 'ANTHROPIC_API_KEY' };
+      const envKeyName = providerEnvKeys[provider.id];
+      const serviceManaged = Boolean(
+        envKeyName && process.env[envKeyName] && provider.apiKey && provider.apiKey === process.env[envKeyName],
+      );
       res.json({
         ok: true,
         providerId: provider.id,
@@ -588,6 +600,7 @@ export function createApp() {
         configured,
         reachable,
         connected: configured && reachable,
+        serviceManaged,
         detail,
       });
     } catch (err) {

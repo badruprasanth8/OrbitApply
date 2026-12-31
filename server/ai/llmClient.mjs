@@ -15,6 +15,7 @@
 import crypto from 'node:crypto';
 
 import { activeLlmProvider, loadPlatformConfig } from '../config/platformConfig.mjs';
+import { checkBudget, recordUsage, estimateTokens, usageFromResponse } from './usageBudget.mjs';
 
 // Local quantized CPU inference does not scale horizontally: concurrent
 // requests thrash cores and every request becomes slower. Serialize local
@@ -197,6 +198,12 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
   if (!provider.configured) {
     return { ok: false, provider: provider.id, error: `provider ${provider.id} not configured (missing api key)` };
   }
+  // shared-key protection: meter every cloud provider when the operator sets a
+  // daily budget. local inference runs on the user's own hardware — unmetered.
+  if (provider.id !== 'local_model_server') {
+    const budgetError = checkBudget();
+    if (budgetError) return { ok: false, provider: provider.id, error: budgetError, budgetExhausted: true };
+  }
   // bedrock bypasses the static-header resolver entirely: SigV4 signs each
   // request with a fresh timestamp, so url/headers/body are built per call.
   if (provider.id === 'bedrock') {
@@ -225,6 +232,7 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
       }
       const normalized = fromBedrockResponse(json);
       const content = normalized?.choices?.[0]?.message?.content ?? '';
+      recordUsage(usageFromResponse(normalized) || estimateTokens(messages, content));
       return { ok: true, provider: provider.id, content, raw: normalized };
     } catch (err) {
       return { ok: false, provider: provider.id, error: String(err?.message ?? err) };
@@ -308,6 +316,12 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
     }
     const normalized = provider.id === 'anthropic' ? fromAnthropicResponse(json) : json;
     const content = normalized?.choices?.[0]?.message?.content ?? '';
+    // local inference runs on the user's own hardware — it must not drain a
+    // budget that exists to protect a shared cloud key, or enough local work
+    // would block cloud requests until midnight.
+    if (provider.id !== 'local_model_server') {
+      recordUsage(usageFromResponse(normalized) || estimateTokens(messages, content));
+    }
     return { ok: true, provider: provider.id, content, raw: normalized };
   } catch (err) {
     return { ok: false, provider: provider.id, error: String(err?.message ?? err) };
@@ -335,6 +349,8 @@ function providerSettings(id) {
  * choices[0].message.tool_calls entries with JSON-stringified arguments.
  */
 export async function bedrockToolCall({ provider, messages, tools, maxTokens = 400, timeoutMs = 20000 }) {
+  const budgetError = checkBudget();
+  if (budgetError) return { ok: false, error: budgetError, budgetExhausted: true };
   const region = provider.region || 'us-east-1';
   const host = `bedrock-runtime.${region}.amazonaws.com`;
   const path = `/model/${encodeURIComponent(provider.model || 'amazon.nova-micro-v1:0')}/converse`;
@@ -369,6 +385,7 @@ export async function bedrockToolCall({ provider, messages, tools, maxTokens = 4
       type: 'function',
       function: { name: b.toolUse.name, arguments: JSON.stringify(b.toolUse.input ?? {}) },
     }));
+    recordUsage(usageFromResponse(json) || estimateTokens(messages, JSON.stringify(toolCalls)));
     return { ok: true, toolCalls };
   } catch (err) {
     return { ok: false, error: String(err?.message ?? err) };

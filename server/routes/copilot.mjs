@@ -291,6 +291,11 @@ export function registerCopilotRoutes(app) {
               if (out.ok) toolCalls = out.toolCalls;
               else providerError = out.error;
             } else {
+              const { checkBudget, recordUsage, usageFromResponse, estimateTokens } = await import('../ai/usageBudget.mjs');
+              const budgetError = provider.id === 'local_model_server' ? null : checkBudget();
+              if (budgetError) {
+                providerError = budgetError;
+              } else {
               const controller = new AbortController();
               const timeout = setTimeout(() => controller.abort(), 20000);
               const r = await fetch(req2.url, {
@@ -310,6 +315,10 @@ export function registerCopilotRoutes(app) {
               if (r.ok) {
                 const data = await r.json();
                 toolCalls = data?.choices?.[0]?.message?.tool_calls ?? [];
+                if (provider.id !== 'local_model_server') {
+                  recordUsage(usageFromResponse(data) || estimateTokens(toolMessages, JSON.stringify(toolCalls)));
+                }
+              }
               }
             }
             if (toolCalls.length > 0) {
