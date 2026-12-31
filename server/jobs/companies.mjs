@@ -254,4 +254,13 @@ export const COMPANY_WATCHLIST = [
   { company: 'Johnson Controls', ats: 'workday', tenant: 'jci', wdHost: 'wd5', site: 'JCI', tier: 1, domains: ['industrial', 'gcc'], siteDomain: 'johnsoncontrols.com' },
   { company: 'Nike', ats: 'workday', tenant: 'nike', wdHost: 'wd1', site: 'nke', tier: 1, domains: ['consumer', 'gcc'], siteDomain: 'nike.com' },
   { company: 'Valtech', ats: 'greenhouse', board: 'valtech', tier: 2, domains: ['services'], siteDomain: 'valtech.com' },
+  // discovery wave-2 — careers-html recovery, all verified live on cxs jan-1.
+  // pharma/biotech is now the second-deepest inventory: thermo fisher 3031,
+  // amgen 1582, novartis 823, sanofi 764, msd 733, medtronic 612, pfizer 517,
+  // gilead 354, moderna 252.
+  { company: 'Amgen', ats: 'workday', tenant: 'amgen', wdHost: 'wd1', site: 'Careers', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'amgen.com' },
+  { company: 'Visa', ats: 'workday', tenant: 'visa', wdHost: 'wd5', site: 'Visa', tier: 1, domains: ['fintech', 'banking', 'gcc'], siteDomain: 'visa.com' },
+  { company: 'MSD', ats: 'workday', tenant: 'msd', wdHost: 'wd5', site: 'SearchJobs', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'msd.com' },
+  { company: 'Gilead', ats: 'workday', tenant: 'gilead', wdHost: 'wd1', site: 'gileadcareers', tier: 1, domains: ['pharma'], siteDomain: 'gilead.com' },
+  { company: 'Moderna', ats: 'workday', tenant: 'modernatx', wdHost: 'wd1', site: 'M_tx', tier: 2, domains: ['pharma'], siteDomain: 'modernatx.com' },
 ];
