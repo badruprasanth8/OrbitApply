@@ -254,29 +254,43 @@ async function scanWorkdayCompany(entry, roles) {
   // first-seen order keeps earlier (higher-priority) roles' matches first.
   const queries = (roles ?? []).filter(Boolean).slice(0, 3);
   if (queries.length === 0) queries.push('');
+  // workday edge throttles per-ip across ALL tenants cumulatively — verified
+  // in production: a full scan fires hundreds of cxs requests and the edge
+  // answers 429 for ~90% of workday majors, silently draining exactly the
+  // gcc/enterprise inventory the watchlist was built for. pressure per
+  // employer must be minimal: ONE search, never one-per-role. when every
+  // role shares a head noun (the common case — 'principal architect' /
+  // 'enterprise architect' / 'ai architect') the noun alone is the query and
+  // recalls every variant; otherwise the first role stands alone. client-side
+  // titleMatches then applies the full role list exactly as before.
+  const headNoun = (r) => {
+    const words = String(r ?? '').toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+    return words.length ? words[words.length - 1] : '';
+  };
+  const heads = new Set(queries.map(headNoun).filter(Boolean));
+  const searchText = heads.size === 1 ? [...heads][0] : (queries[0] ?? '');
+  const data = await postJson(`${cxs}/jobs`, { searchText, limit: 20 }, { 'User-Agent': WORKDAY_UA });
   const postingsByPath = new Map();
-  // role queries in parallel — serial looping tripled the worst-case time
-  // budget of every workday employer (3 x 5.5s timeout) and dominated the
-  // production scan wall-clock.
-  const searchResults = await Promise.all(
-    queries.map((searchText) => postJson(`${cxs}/jobs`, { searchText, limit: 12 }, { 'User-Agent': WORKDAY_UA }))
-  );
-  for (const data of searchResults) {
-    for (const posting of data.jobPostings ?? []) {
-      const key = String(posting.externalPath ?? posting.title ?? '');
-      if (!postingsByPath.has(key)) postingsByPath.set(key, posting);
-    }
+  for (const posting of data.jobPostings ?? []) {
+    const key = String(posting.externalPath ?? posting.title ?? '');
+    if (!postingsByPath.has(key)) postingsByPath.set(key, posting);
   }
-  const postings = [...postingsByPath.values()].slice(0, 8);
+  // client-side title filter: the single broad query recalls the whole
+  // role family, and head-noun matching keeps exactly the rows the user
+  // asked for — same contract the other ats adapters honor.
+  const postings = [...postingsByPath.values()]
+    .filter((p) => titleMatches(p.title ?? '', roles))
+    .slice(0, 8);
   // the list endpoint carries no description — fetch detail for the first
   // few so deep-checks have real requirement text. detail failures degrade
-  // to title-only rows rather than dropping the job.
+  // to title-only rows rather than dropping the job. capped at 2: every
+  // request counts against the shared workday edge throttle.
   return Promise.all(
     postings.map(async (p, i) => {
       let description = '';
       // feed-controlled path: pin to the job-detail shape before it selects
       // a backend request — anything else is treated as no detail available
-      if (i < 3 && typeof p.externalPath === 'string' && p.externalPath.startsWith('/job/')) {
+      if (i < 2 && typeof p.externalPath === 'string' && p.externalPath.startsWith('/job/')) {
         try {
           const detail = await fetchJson(`${cxs}${p.externalPath}`, { 'User-Agent': WORKDAY_UA });
           description = detail.jobPostingInfo?.jobDescription ?? '';
