@@ -167,7 +167,24 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     const TOPIC_STOP = new Set(['years', 'year', 'experience', 'experienced', 'strong', 'skill', 'skills', 'knowledge', 'plus', 'familiarity', 'familiar', 'understanding', 'ability', 'work', 'working', 'team', 'teams', 'production', 'senior', 'junior', 'good', 'great', 'solid', 'proven', 'deep', 'expertise', 'expert', 'proficiency', 'proficient', 'least', 'minimum', 'required', 'requirements', 'nice', 'have', 'must', 'with', 'and', 'the', 'for', 'you', 'our', 'are', 'in', 'of', 'to', 'at', 'on', 'we', 'is', 'it', 'be', 'or', 'an', 'as', 'by', 'us', 'using', 'use', 'used', 'etc']);
     const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t));
     const reqTopics = topicTokens(r.requirement ?? '');
+    // topicality is evaluated against the matched LINE, not the quoted
+    // fragment — the citation contract makes the fragment a line-LOCATOR
+    // ('copy a phrase from that line'), so the line is the evidence and the
+    // phrase only identifies it. fragment-level topicality produced a real
+    // false-negative class in production: tenure requirements ('10+ years of
+    // enterprise architecture') were voided because the model anchored on the
+    // duration half of a line whose enterprise-transformation half carried
+    // the topic — the quote was verbatim, the verdict correct, and
+    // enforcement inverted it. only the unambiguous single-line case expands:
+    // an anchor repeated across lines cannot be honestly attributed, so the
+    // fragment stands alone there (conservative).
     const evTokens = new Set(topicTokens(evidence));
+    if (grounded && evNorm.length >= 8) {
+      const matched = linesNorm.filter((ln) => (` ${ln} `).includes(` ${evNorm} `));
+      if (matched.length === 1) {
+        for (const t of topicTokens(matched[0])) evTokens.add(t);
+      }
+    }
     // plural-and-version-only stemming — the endgame after 8 adversarial
     // review rounds: every richer inflection set produced a false-positive
     // in the danger direction (rest+ful admitted rest/restaurant-shaped
