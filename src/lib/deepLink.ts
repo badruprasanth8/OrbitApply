@@ -12,10 +12,14 @@ export interface OrbitDeepLink {
   mode: string | null;
   cat: string | null;
   prompt: string | null;
+  /** base64url-encoded JSON thread payload from the browser extension's
+   * linkedin-messaging "Log thread" action — decoded by the consumer, never
+   * here: capture must stay synchronous and total */
+  logThread: string | null;
 }
 
 function capture(): OrbitDeepLink {
-  if (typeof window === 'undefined') return { persona: null, mode: null, cat: null, prompt: null };
+  if (typeof window === 'undefined') return { persona: null, mode: null, cat: null, prompt: null, logThread: null };
   const params = new URLSearchParams(window.location.search);
   const rawMode = params.get('mode');
   const link = {
@@ -23,11 +27,12 @@ function capture(): OrbitDeepLink {
     mode: rawMode === 'orbitai' ? 'ai-editor' : rawMode,
     cat: params.get('cat'),
     prompt: params.get('prompt'),
+    logThread: params.get('logThread'),
   };
-  if (link.persona || link.mode || link.cat || link.prompt) {
+  if (link.persona || link.mode || link.cat || link.prompt || link.logThread) {
     // Scrub only the consumed keys — unrelated params (e.g. the hiring workspace's
     // ?page= deep link) must survive or they can never reach their reader.
-    for (const key of ['persona', 'mode', 'cat', 'prompt']) params.delete(key);
+    for (const key of ['persona', 'mode', 'cat', 'prompt', 'logThread']) params.delete(key);
     const rest = params.toString();
     window.history.replaceState({}, '', rest ? `${window.location.pathname}?${rest}` : window.location.pathname);
   }

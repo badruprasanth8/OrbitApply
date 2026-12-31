@@ -71,6 +71,7 @@
     "concurrently": "9.1.2",
     "electron": "35.1.5",
     "electron-builder": "^26.18.0",
+    "happy-dom": "^21.0.4",
     "lightningcss": "1.33.0",
     "postcss": "8.5.3",
     "tailwindcss": "3.4.17",

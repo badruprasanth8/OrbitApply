@@ -511,7 +511,7 @@ export function createApp() {
       });
       archive.pipe(res);
       // Only the runtime artifacts a user needs to load unpacked — never dev/test debris.
-      const INCLUDE = ['manifest.json', 'background.js', 'content.js', 'content.css', 'sidepanel.html', 'sidepanel.js', 'popup.html', 'popup.js', 'popup.css', 'icons'];
+      const INCLUDE = ['manifest.json', 'background.js', 'content.js', 'content.css', 'messaging.js', 'sidepanel.html', 'sidepanel.js', 'popup.html', 'popup.js', 'popup.css', 'icons'];
       for (const entry of INCLUDE) {
         const p = path.join(extDir, entry);
         if (!fs.existsSync(p)) continue;

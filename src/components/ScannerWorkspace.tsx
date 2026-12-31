@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { deepLink } from '../lib/deepLink';
+import { loadThreads, persistThreads } from '../lib/recruiterThreads';
 import type {
   AccountItem,
   ApplicationRecord,
@@ -130,6 +132,82 @@ export function ScannerWorkspace({
     const t = window.setTimeout(() => { void putScanJobs(jobs); }, 2000);
     return () => window.clearTimeout(t);
   }, [jobs]);
+
+  // extension log-thread deep link (#226): the browser extension's linkedin
+  // messaging chip lands here with a base64url payload. the write requires an
+  // in-app confirm — deep links are followable by anyone (a crafted link in a
+  // webpage or message could otherwise forge recruiter records in the user's
+  // own tracker silently). same honesty rules as manual logging: arrival time
+  // is the recruiter's, clamped to now; a repeat message refreshes the
+  // existing thread's clock instead of duplicating.
+  const [pendingThreadLog, setPendingThreadLog] = useState<{ recruiterName: string; company: string; channel: string; lastInboundAt: string; note: string; stampUnknown: boolean; isRefresh: boolean } | null>(null);
+  useEffect(() => {
+    if (!deepLink.logThread) return;
+    try {
+      const json = JSON.parse(decodeURIComponent(escape(window.atob(deepLink.logThread.replace(/-/g, '+').replace(/_/g, '/')))));
+      const recruiterName = String(json.recruiterName ?? '').trim();
+      if (!recruiterName) {
+        notify?.('Extension thread log arrived without a recruiter name — nothing logged');
+        return;
+      }
+      const parsed = Date.parse(String(json.lastInboundAt ?? ''));
+      const stampOk = Number.isFinite(parsed) && parsed <= Date.now();
+      const arrived = stampOk ? new Date(parsed).toISOString() : new Date().toISOString();
+      const company = String(json.company ?? '').trim();
+      // refresh vs new is decided here so the banner can be honest about what
+      // the write will do: a refresh restarts the clock but keeps the existing
+      // note — previewing the new excerpt as 'the note saved with it' would
+      // promise a write that never happens.
+      const isRefresh = loadThreads().some((t) =>
+        t.recruiterName.toLowerCase() === recruiterName.toLowerCase()
+        && String(t.company ?? '').toLowerCase() === company.toLowerCase());
+      setPendingThreadLog({
+        recruiterName,
+        company,
+        channel: String(json.channel ?? 'linkedin'),
+        lastInboundAt: arrived,
+        note: String(json.note ?? '').slice(0, 500),
+        stampUnknown: !stampOk,
+        isRefresh,
+      });
+    } catch {
+      notify?.('Extension thread log arrived malformed — nothing logged');
+    }
+  }, []);
+
+  const confirmThreadLog = (accept: boolean) => {
+    const payload = pendingThreadLog;
+    setPendingThreadLog(null);
+    if (!accept || !payload) return;
+    const now = new Date().toISOString();
+    const existing = loadThreads();
+    const dupe = existing.find((t) =>
+      t.recruiterName.toLowerCase() === payload.recruiterName.toLowerCase()
+      && String(t.company ?? '').toLowerCase() === payload.company.toLowerCase());
+    if (dupe) {
+      const next = existing.map((t) => t.id === dupe.id
+        ? { ...t, lastInboundAt: payload.lastInboundAt > t.lastInboundAt ? payload.lastInboundAt : t.lastInboundAt, updatedAt: now }
+        : t);
+      persistThreads(next);
+      notify?.(`Thread refreshed — ${payload.recruiterName}${payload.company ? ' / ' + payload.company : ''} messaged again; the decay clock restarted`);
+    } else {
+      persistThreads([
+        ...existing,
+        {
+          id: `t-${Date.now().toString(36)}`,
+          recruiterName: payload.recruiterName,
+          company: payload.company,
+          channel: payload.channel,
+          lastInboundAt: payload.lastInboundAt,
+          lastReplyAt: null,
+          note: payload.note,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]);
+      notify?.(`Thread logged — ${payload.recruiterName}${payload.company ? ' / ' + payload.company : ''}; reply within 24h while the interest is warm`);
+    }
+  };
 
   // anti-ghosting surfacing (#214): decaying recruiter threads are invisible
   // inside a closed drawer — surface them when the decaying set CHANGES, not
@@ -1098,6 +1176,21 @@ export function ScannerWorkspace({
 
   return (
     <div className="h-full overflow-y-auto px-6 py-5">
+      {pendingThreadLog && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm dark:border-blue-800 dark:bg-blue-950">
+          <span>
+            {pendingThreadLog.isRefresh ? 'Refresh' : 'Log'} recruiter thread — <strong>{pendingThreadLog.recruiterName}</strong>
+            {pendingThreadLog.company ? ` / ${pendingThreadLog.company}` : ''} via {pendingThreadLog.channel},{' '}
+            {pendingThreadLog.stampUnknown
+              ? 'arrival time unknown — logged as now; correct it in the threads panel if the message is older'
+              : `arrived ${new Date(pendingThreadLog.lastInboundAt).toLocaleString()}`}?
+            {!pendingThreadLog.isRefresh && pendingThreadLog.note ? <> The note saved with it: <em>"{pendingThreadLog.note.slice(0, 140)}{pendingThreadLog.note.length > 140 ? '…' : ''}"</em></> : null}
+            {pendingThreadLog.isRefresh ? ' The decay clock restarts; the existing note stays.' : ' The reply-decay clock starts from that arrival time.'}
+          </span>
+          <button type="button" className="rounded-md bg-blue-600 px-3 py-1 text-white" onClick={() => confirmThreadLog(true)}>Log thread</button>
+          <button type="button" className="rounded-md px-3 py-1" onClick={() => confirmThreadLog(false)}>Dismiss</button>
+        </div>
+      )}
       {mode === 'status' && wizardOpen && (
         <OnboardingWizard
           initialProfile={profile}
