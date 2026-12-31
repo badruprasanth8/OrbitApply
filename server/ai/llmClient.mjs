@@ -15,7 +15,7 @@
 import crypto from 'node:crypto';
 
 import { activeLlmProvider, loadPlatformConfig } from '../config/platformConfig.mjs';
-import { checkBudget, recordUsage, estimateTokens, usageFromResponse } from './usageBudget.mjs';
+import { checkBudget, estimateTokens, usageFromResponse, reserveForCall, settleReservation, releaseReservation } from './usageBudget.mjs';
 
 // Local quantized CPU inference does not scale horizontally: concurrent
 // requests thrash cores and every request becomes slower. Serialize local
@@ -222,6 +222,8 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
       method: 'POST', host, path, service: 'bedrock', region, payload,
       accessKey: provider.apiKey, secretKey: provider.secretKey, sessionToken: provider.sessionToken,
     });
+    const reserved = reserveForCall(messages, maxTokens ?? provider.maxTokens);
+    let meteredActual = null;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs ?? provider.timeoutMs ?? 30000);
     try {
@@ -232,12 +234,16 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
       }
       const normalized = fromBedrockResponse(json);
       const content = normalized?.choices?.[0]?.message?.content ?? '';
-      recordUsage(usageFromResponse(normalized) || estimateTokens(messages, content));
+      meteredActual = usageFromResponse(normalized) || estimateTokens(messages, content);
       return { ok: true, provider: provider.id, content, raw: normalized };
     } catch (err) {
       return { ok: false, provider: provider.id, error: String(err?.message ?? err) };
     } finally {
       clearTimeout(timer);
+      if (reserved) {
+        if (meteredActual != null) settleReservation(reserved, meteredActual);
+        else releaseReservation(reserved);
+      }
     }
   }
   const req = resolveProviderRequest(provider);
@@ -268,6 +274,10 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
     };
   }
   const usesLocalSlot = provider.id === 'local_model_server';
+  // reserve worst-case synchronously BEFORE the first metered await — the only
+  // race-free point in a single-threaded process. reconciled in finally.
+  const reserved = usesLocalSlot ? 0 : reserveForCall(messages, maxTokens ?? provider.maxTokens);
+  let meteredActual = null;
   if (usesLocalSlot) await acquireLocalSlot();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs ?? provider.timeoutMs ?? 30000);
@@ -316,18 +326,17 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
     }
     const normalized = provider.id === 'anthropic' ? fromAnthropicResponse(json) : json;
     const content = normalized?.choices?.[0]?.message?.content ?? '';
-    // local inference runs on the user's own hardware — it must not drain a
-    // budget that exists to protect a shared cloud key, or enough local work
-    // would block cloud requests until midnight.
-    if (provider.id !== 'local_model_server') {
-      recordUsage(usageFromResponse(normalized) || estimateTokens(messages, content));
-    }
+    meteredActual = usageFromResponse(normalized) || estimateTokens(messages, content);
     return { ok: true, provider: provider.id, content, raw: normalized };
   } catch (err) {
     return { ok: false, provider: provider.id, error: String(err?.message ?? err) };
   } finally {
     clearTimeout(timer);
     if (usesLocalSlot) releaseLocalSlot();
+    if (reserved) {
+      if (meteredActual != null) settleReservation(reserved, meteredActual);
+      else releaseReservation(reserved);
+    }
   }
 }
 
@@ -373,6 +382,8 @@ export async function bedrockToolCall({ provider, messages, tools, maxTokens = 4
     method: 'POST', host, path, service: 'bedrock', region, payload,
     accessKey: provider.apiKey, secretKey: provider.secretKey, sessionToken: provider.sessionToken,
   });
+  const reserved = reserveForCall(messages, maxTokens);
+  let meteredActual = null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -385,12 +396,16 @@ export async function bedrockToolCall({ provider, messages, tools, maxTokens = 4
       type: 'function',
       function: { name: b.toolUse.name, arguments: JSON.stringify(b.toolUse.input ?? {}) },
     }));
-    recordUsage(usageFromResponse(json) || estimateTokens(messages, JSON.stringify(toolCalls)));
+    meteredActual = usageFromResponse(json) || estimateTokens(messages, JSON.stringify(toolCalls));
     return { ok: true, toolCalls };
   } catch (err) {
     return { ok: false, error: String(err?.message ?? err) };
   } finally {
     clearTimeout(timer);
+    if (reserved) {
+      if (meteredActual != null) settleReservation(reserved, meteredActual);
+      else releaseReservation(reserved);
+    }
   }
 }
 

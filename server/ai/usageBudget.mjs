@@ -100,3 +100,46 @@ export function usageFromResponse(raw) {
   const output = u.completion_tokens ?? u.output_tokens ?? u.outputTokens ?? 0;
   return input + output;
 }
+
+/**
+ * Reservation accounting — closes the concurrent-overrun race.
+ *
+ * check-then-record has a race window the width of the network call: N
+ * parallel requests each pass the budget check before any of them records.
+ * A tenant scripting parallel batches could multiply their daily budget by
+ * the concurrency factor. node being single-threaded makes the fix simple:
+ * reserve the worst case (prompt estimate + maxTokens cap) SYNCHRONOUSLY
+ * before the first await, then settle to actuals when the response lands or
+ * release when the call fails. node never interleaves synchronous sections,
+ * so no two reservations can both pass against the same remaining budget.
+ * a crash mid-flight leaks at most one reservation — errs toward protection.
+ */
+function mutateToday(fn) {
+  const usage = readUsage();
+  const key = todayKey();
+  const day = usage[key] ?? { tokens: 0, requests: 0 };
+  fn(day);
+  day.tokens = Math.max(0, day.tokens);
+  usage[key] = day;
+  writeUsage(usage);
+}
+
+/** Reserve worst-case tokens synchronously. Returns the reservation (0 when unmetered). */
+export function reserveForCall(messages, maxTokens) {
+  if (!budgetConfig().enabled) return 0;
+  const tokens = Math.ceil(estimateTokens(messages) + (maxTokens ?? 1000));
+  mutateToday((day) => { day.tokens += tokens; day.requests += 1; });
+  return tokens;
+}
+
+/** Settle a reservation to the metered actual. */
+export function settleReservation(reserved, actual) {
+  if (!reserved || !budgetConfig().enabled) return;
+  mutateToday((day) => { day.tokens += Math.ceil(actual) - reserved; });
+}
+
+/** Release a reservation in full — the call never produced metered usage. */
+export function releaseReservation(reserved) {
+  if (!reserved || !budgetConfig().enabled) return;
+  mutateToday((day) => { day.tokens -= reserved; });
+}
