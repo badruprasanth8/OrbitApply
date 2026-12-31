@@ -399,6 +399,16 @@ export function ScannerWorkspace({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const [scanTiers, setScanTiers] = useState<number[]>(() => {
+    try { return JSON.parse(localStorage.getItem('orbit-scan-tiers') ?? '[]'); } catch { return []; }
+  });
+  const toggleScanTier = (t: number) => {
+    setScanTiers((prev) => {
+      const next = prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t].sort();
+      try { localStorage.setItem('orbit-scan-tiers', JSON.stringify(next)); } catch { /* quota */ }
+      return next;
+    });
+  };
   const toggleScanDomain = (d: string) => {
     setScanDomains((prev) => {
       const next = prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d];
@@ -513,6 +523,7 @@ export function ScannerWorkspace({
         currency: profile.currency || undefined,
         watchedIds: [...new Set((applicationsRef.current ?? []).map((a) => a.jobId).filter(Boolean))],
         ...(scanDomains.length ? { domains: scanDomains } : {}),
+        ...(scanTiers.length ? { tiers: scanTiers } : {}),
       });
 
       const { jobs: scored, computeTimeUs } = scoreJobsWithWasm(profile, response.jobs);
@@ -1679,6 +1690,25 @@ export function ScannerWorkspace({
                       }`}
                     >
                       {d === 'gcc' ? 'GCCs' : d.charAt(0).toUpperCase() + d.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="mb-4">
+                <div className="text-[11px] font-medium text-[#475569] mb-2">Company tiers <span className="text-[#94A3B8]">(empty scans all tiers — T1 global majors to T5 emerging startups)</span></div>
+                <div className="flex flex-wrap justify-center gap-1.5">
+                  {[1, 2, 3, 4, 5].map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => toggleScanTier(t)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                        scanTiers.includes(t)
+                          ? 'bg-[#0052CC] border-[#0052CC] text-white'
+                          : 'bg-white border-[#CBD5E1] text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC]'
+                      }`}
+                    >
+                      T{t}
                     </button>
                   ))}
                 </div>
