@@ -225,7 +225,9 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // issuer. year-shaped digits never supplement — the calendar collision
     // is exactly what alpha-priority exists to kill.
     const digitHit = (t) => evTokens.has(t);
-    const nonYearDigitHit = digitReq.filter((t) => !/^(19|20)\d{2}$/.test(t)).some(digitHit);
+    // 4+ digits only: three-digit numbers ('100') appear in every resume as
+    // budgets, percentages and counts, and would supplement-match anything.
+    const nonYearDigitHit = digitReq.filter((t) => t.length >= 4 && !/^(19|20)\d{2}$/.test(t)).some(digitHit);
     let topical = reqTopics.length === 0
       || (alphaReq.length > 0
         ? alphaReq.some((t) => evTokens.has(t) || stemMatch(t)) || nonYearDigitHit
@@ -242,15 +244,33 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // the dash class covers unicode hyphen variants — '10-year' written
     // with a nonbreaking hyphen (U+2011) still reads as a duration.
     const TENURE_RE = /(\d+(?:\.\d+)?)\s*\+?\s*[-‐‑‒–—]?\s*(?:years?|yrs?)\b/i;
-    const tenureN = (String(r.requirement ?? '').match(TENURE_RE) ?? [])[1];
+    const TENURE_RANGE_RE = /(\d+(?:\.\d+)?)\s*(?:[-‐‑‒–—]|to)\s*\d+(?:\.\d+)?\s*(?:years?|yrs?)\b/i;
+    // ranges floor at the FIRST number: '3-5 years' is satisfied at three —
+    // scanning for the single-number pattern finds the upper bound instead
+    // and rejects honest evidence at the floor.
+    const tenureFloor = (txt) => {
+      const range = String(txt).match(TENURE_RANGE_RE);
+      if (range) return range[1];
+      return (String(txt).match(TENURE_RE) ?? [])[1];
+    };
+    // evidence reads the MAXIMUM duration claim: a line holding several
+    // durations ('8 years of python … a 2-year migration') honestly carries
+    // the larger one, and a quote repeated across lines is supported when
+    // any matched line carries it. the requirement side never uses this —
+    // floors stay conservative there.
+    const tenureMax = (txt) => {
+      const all = [...String(txt).matchAll(new RegExp(TENURE_RE.source, 'gi'))].map((m) => parseFloat(m[1]));
+      return all.length > 0 ? String(Math.max(...all)) : undefined;
+    };
+    const tenureN = tenureFloor(r.requirement ?? '');
     if (tenureN != null) {
-      const evYears = (String(evidence).match(TENURE_RE) ?? [])[1];
+      const evYears = tenureMax(evidence);
       // the fragment alone rarely carries the duration — the raw line does
       // (raw, because normalization destroys decimals the same way). only
       // the unambiguous single matched line counts, consistent with the
       // expansion rule above.
       const lineYears = grounded && evNorm.length >= 8
-        ? ((linePairs.filter((p) => (` ${p.norm} `).includes(` ${evNorm} `))[0]?.raw ?? '').match(TENURE_RE) ?? [])[1]
+        ? tenureMax(linePairs.filter((p) => (` ${p.norm} `).includes(` ${evNorm} `)).map((p) => p.raw).join('\n'))
         : undefined;
       const durations = [evYears, lineYears].filter((y) => y != null).map((y) => parseFloat(y));
       const sufficient = durations.some((y) => y >= parseFloat(tenureN));
@@ -259,8 +279,11 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
         // stopwords and digits — the duration IS the topic and must be
         // evidenced. unparseable durations fail closed: the conservative
         // direction, recoverable by better anchoring.
-        topical = sufficient;
-      } else if (durations.length > 0 && !sufficient) {
+        // a citation carrying an insufficient duration is still honest
+        // PARTIAL evidence — it stands for a partly-met verdict; only a met
+        // overclaim is voided.
+        topical = sufficient || (verdict !== 'met' && durations.length > 0);
+      } else if (durations.length > 0 && !sufficient && verdict === 'met') {
         // mixed requirement with a tenure floor ('5+ years of kubernetes'):
         // a citation that actively shows FEWER years is verified-wrong.
         // absence of duration information is neutral — resume skill lines
