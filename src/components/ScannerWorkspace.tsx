@@ -390,7 +390,7 @@ export function ScannerWorkspace({
     // seed once per browser: only when the user has never made an explicit
     // choice (no stored array at all — an empty stored array IS a choice).
     if (localStorage.getItem('orbit-scan-domains') != null) return;
-    const blob = [profile.headline, profile.summary, ...(profile.experience ?? []).map((e) => `${e.title} ${e.company} ${e.description ?? ''}`)].filter(Boolean).join('\n');
+    const blob = [profile.headline, profile.summary, ...(profile.experience ?? []).map((e) => `${e.role} ${e.company} ${(e.highlights ?? []).join(' ')}`)].filter(Boolean).join('\n');
     const inferred = inferDomains(blob);
     if (inferred.length) {
       setScanDomains(inferred);
