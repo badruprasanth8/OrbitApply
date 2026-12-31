@@ -14,7 +14,7 @@ import { HiringIcon } from './hiring/icons';
 import { initWasmEngine, getWasmEngineState, analyzeResume } from './wasm/engine';
 import { ScannerWorkspace } from './components/ScannerWorkspace';
 import { AddAccountModal } from './components/AddAccountModal';
-import { ApplicationsDrawer } from './components/ApplicationsDrawer';
+import { ApplicationsDrawer, isPracticeApplication } from './components/ApplicationsDrawer';
 import { SettingsPage } from './components/SettingsPage';
 import { PluginSetupModal } from './components/PluginSetupModal';
 import { NotificationBellCenter } from './components/NotificationBellCenter';
@@ -597,10 +597,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
   const emailConnected = Boolean(emailAccount);
 
   // Real-applications count: practice runs (sandbox ATS, example.com, aggregators) never count.
-  const realApplicationCount = applications.filter((app) => {
-    const url = String(app.applyUrl ?? '');
-    return !(url.startsWith('/api/test-ats') || /\bexample\.(com|org|net)\b/.test(url) || /sandbox/i.test(String(app.jobTitle) + String(app.company)));
-  }).length;
+  const realApplicationCount = applications.filter((app) => !isPracticeApplication(app)).length;
 
   return (
     <div className="h-screen w-screen overflow-hidden relative bg-[#F8FAFC] text-[#0F172A] font-sans rs-mobile-scroll">

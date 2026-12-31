@@ -86,6 +86,11 @@ export function ApplicationsDrawer({
 
   // malformed rows (bad imports, legacy corruption) must not crash the render
   const valid = applications.filter((a) => a && typeof a.id === 'string' && typeof a.jobTitle === 'string' && typeof a.company === 'string');
+  // the header total must agree with the Applications button count that
+  // opened this drawer — real applications only; practice rows stay visible
+  // below with their badge rather than inflating the number.
+  const realCount = valid.filter((a) => !isPracticeApplication(a)).length;
+  const practiceCount = valid.length - realCount;
   const autoCount = valid.filter((a) => a.mode === 'auto').length;
   const avgMatch = valid.length > 0 ? Math.round(valid.reduce((n, a) => n + (typeof a.matchScore === 'number' ? a.matchScore : 0), 0) / valid.length) : 0;
 
@@ -137,7 +142,7 @@ export function ApplicationsDrawer({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 px-5 py-3 border-b border-[#E2E8F0]">
               {[
-                { label: 'TOTAL APPLIED', value: valid.length, color: 'text-[#0F172A]' },
+                { label: practiceCount > 0 ? `TOTAL APPLIED (+${practiceCount} practice)` : 'TOTAL APPLIED', value: realCount, color: 'text-[#0F172A]' },
                 { label: 'AUTO-APPLIED', value: autoCount, color: 'text-[#0052CC]' },
                 { label: 'AVG MATCH', value: `${avgMatch}%`, color: 'text-[#10B981]' },
               ].map((s) => (
