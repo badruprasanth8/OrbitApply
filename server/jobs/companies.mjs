@@ -19,4 +19,5 @@ export const COMPANY_WATCHLIST = [
   { company: 'Mozilla', ats: 'greenhouse', board: 'mozilla' },
   { company: 'Airbnb', ats: 'greenhouse', board: 'airbnb' },
   { company: 'Genpact', ats: 'workday', tenant: 'genpact', wdHost: 'wd108', site: 'External_Careers' },
+  { company: 'Mavenir', ats: 'workday', tenant: 'mavenir', wdHost: 'wd1', site: 'Mavenir_Careers' },
 ];

@@ -93,6 +93,9 @@ describe('scanCompanyCareers', () => {
       return new Response('not found', { status: 404 });
     });
     const jobs = await scanCompanyCareers(['architect']);
-    expect(jobs.filter((j) => j.title === 'Principal AI Architect')).toHaveLength(1);
+    // per-company dedupe: each tenant's sibling pair collapses to one row;
+    // different companies legitimately keep their own posting of the same title
+    expect(jobs.filter((j) => j.title === 'Principal AI Architect' && j.company === 'Genpact')).toHaveLength(1);
+    expect(jobs.filter((j) => j.title === 'Principal AI Architect' && j.company === 'Mavenir')).toHaveLength(1);
   });
 });

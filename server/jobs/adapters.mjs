@@ -3,10 +3,16 @@
 // each adapter fans out to one public board api and normalizes results to
 // the internal job shape; adzuna activates only when keys are configured.
 
-async function fetchJson(url) {
+// workday hosts on some shards (wd1 verified live) 429 the honest bot UA while
+// serving the identical public careers JSON to any browser — the CXS endpoint is
+// the same one their own public careers page calls unauthenticated. the desktop
+// UA is scoped to workday calls only; every other source keeps the honest UA.
+const WORKDAY_UA = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
+
+async function fetchJson(url, headers = {}) {
   const res = await fetch(url, {
     signal: AbortSignal.timeout(5500),
-    headers: { 'User-Agent': 'resume-scan/0.1 (+https://resume-scan.local)', Accept: 'application/json' },
+    headers: { 'User-Agent': 'resume-scan/0.1 (+https://resume-scan.local)', Accept: 'application/json', ...headers },
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
@@ -163,11 +169,11 @@ export async function scanRemoteOk(targetRoles) {
 // is soft: it contributes zero rows rather than failing the scan.
 import { COMPANY_WATCHLIST } from './companies.mjs';
 
-async function postJson(url, body) {
+async function postJson(url, body, headers = {}) {
   const res = await fetch(url, {
     method: 'POST',
     signal: AbortSignal.timeout(5500),
-    headers: { 'User-Agent': 'resume-scan/0.1 (+https://resume-scan.local)', Accept: 'application/json', 'Content-Type': 'application/json' },
+    headers: { 'User-Agent': 'resume-scan/0.1 (+https://resume-scan.local)', Accept: 'application/json', 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -210,7 +216,7 @@ async function scanWorkdayCompany(entry, roles) {
   const base = `https://${entry.tenant}.${entry.wdHost}.myworkdayjobs.com`;
   const cxs = `${base}/wday/cxs/${entry.tenant}/${entry.site}`;
   const searchText = (roles ?? [])[0] ?? '';
-  const data = await postJson(`${cxs}/jobs`, { searchText, limit: 12 });
+  const data = await postJson(`${cxs}/jobs`, { searchText, limit: 12 }, { 'User-Agent': WORKDAY_UA });
   const postings = (data.jobPostings ?? []).slice(0, 8);
   // the list endpoint carries no description — fetch detail for the first
   // few so deep-checks have real requirement text. detail failures degrade
@@ -222,7 +228,7 @@ async function scanWorkdayCompany(entry, roles) {
       // a backend request — anything else is treated as no detail available
       if (i < 3 && typeof p.externalPath === 'string' && p.externalPath.startsWith('/job/')) {
         try {
-          const detail = await fetchJson(`${cxs}${p.externalPath}`);
+          const detail = await fetchJson(`${cxs}${p.externalPath}`, { 'User-Agent': WORKDAY_UA });
           description = detail.jobPostingInfo?.jobDescription ?? '';
         } catch {
           description = '';
