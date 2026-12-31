@@ -41,6 +41,7 @@ function releaseLocalSlot() {
 /** Resolve the chat-completions endpoint + headers for the active provider. */
 export function resolveProviderRequest(provider = activeLlmProvider()) {
   switch (provider.id) {
+    case 'groq':
     case 'openai':
       return {
         url: `${provider.baseUrl.replace(/\/$/, '')}/v1/chat/completions`,
@@ -250,7 +251,12 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
       // the identical call without format enforcement returns complete valid
       // json in a sixth of the tokens). local extraction relies on prompt
       // instructions plus the parse-and-corrective-retry path instead.
-      ...(jsonMode && provider.id !== 'local_model_server' ? { response_format: { type: 'json_object' }, format: 'json' } : {}),
+      ...(jsonMode && provider.id !== 'local_model_server' ? { response_format: { type: 'json_object' } } : {}),
+      // groq's gpt-oss models are reasoning models: without an explicit low
+      // effort they spend the entire max_tokens budget on hidden reasoning
+      // and return empty content (observed 48/50 tokens reasoning, zero output).
+      // extraction and verdict shapes need the answer, not the deliberation.
+      ...(provider.id === 'groq' ? { reasoning_effort: 'low' } : {}),
     };
   }
   const usesLocalSlot = provider.id === 'local_model_server';
@@ -379,6 +385,7 @@ export function describeProviders() {
     openai: ['OpenAI', 'cloud', true],
     anthropic: ['Anthropic Claude', 'cloud', true],
     bedrock: ['AWS Bedrock', 'cloud · cheapest', true],
+    groq: ['Groq', 'free tier · cloud', true],
     byo_hbs_paste: ['Free Copy-Paste Mode (ChatGPT / Gemini Web)', 'free · manual', false],
   };
   return {

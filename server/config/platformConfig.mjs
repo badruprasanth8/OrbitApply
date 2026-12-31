@@ -61,7 +61,7 @@ const DEFAULTS = {
   hardware: { low_spec_total_ram_gb: 8, low_spec_free_ram_gb: 3.5, low_spec_cpu_cores: 4 },
 };
 
-export const LLM_PROVIDERS = ['local_model_server', 'azure_openai', 'openai', 'anthropic', 'bedrock', 'byo_hbs_paste'];
+export const LLM_PROVIDERS = ['local_model_server', 'azure_openai', 'openai', 'anthropic', 'bedrock', 'groq', 'byo_hbs_paste'];
 
 /** Recursively interpolate ${ENV_VAR} placeholders in string values. */
 function interpolateEnv(value, missing = []) {

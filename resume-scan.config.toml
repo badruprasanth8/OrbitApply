@@ -52,6 +52,16 @@ session_token = ""
 region = "us-east-1"
 model = "amazon.nova-micro-v1:0"
 
+# groq — free-tier Llama-class inference, zero-cost answer to the CPU judge
+# wall: ~30ms structured verdicts vs 90-150s on a contended local box. sign up
+# at console.groq.com (no approval gate), key starts with gsk_. openai/gpt-oss-20b
+# is the fast default; reasoning_effort is clamped low by the client for
+# extraction shapes. keys resolve from the environment, never write them here.
+[llm.groq]
+base_url = "https://api.groq.com/openai"
+api_key = "${GROQ_API_KEY}"
+model = "openai/gpt-oss-20b"
+
 [automation]
 max_workers = "auto"
 per_domain_mutex = true

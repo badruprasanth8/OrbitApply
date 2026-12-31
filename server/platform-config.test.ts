@@ -14,10 +14,10 @@ describe('platform config (resume-scan.config.toml)', () => {
     expect(config.services.job_runner_enabled).toBe(true);
   });
 
-  it('supports all 6 pluggable LLM providers', () => {
-    expect(LLM_PROVIDERS).toEqual(['local_model_server', 'azure_openai', 'openai', 'anthropic', 'bedrock', 'byo_hbs_paste']);
+  it('supports all 7 pluggable LLM providers', () => {
+    expect(LLM_PROVIDERS).toEqual(['local_model_server', 'azure_openai', 'openai', 'anthropic', 'bedrock', 'groq', 'byo_hbs_paste']);
     const described = describeProviders();
-    expect(described.providers).toHaveLength(6);
+    expect(described.providers).toHaveLength(7);
     expect(described.providers.map((p: { id: string }) => p.id)).toEqual(LLM_PROVIDERS);
   });
 
