@@ -77,6 +77,11 @@ export const COMPANY_WATCHLIST = [
   { company: 'Rubrik', ats: 'greenhouse', board: 'rubrik', tier: 2, domains: ['product'], siteDomain: 'rubrik.com' },
   { company: 'Zscaler', ats: 'greenhouse', board: 'zscaler', tier: 2, domains: ['product'], siteDomain: 'zscaler.com' },
   { company: 'Endava', ats: 'smartrecruiters', srCompany: 'Endava', tier: 3, domains: ['services'], siteDomain: 'endava.com' },
+  // automotive anchors on smartrecruiters — verified live dec-31: bosch
+  // 3,909 postings (the largest single-employer inventory in the watchlist),
+  // continental 529. both run major india engineering centers.
+  { company: 'Bosch', ats: 'smartrecruiters', srCompany: 'BoschGroup', tier: 1, domains: ['automobile', 'gcc'], siteDomain: 'bosch.com' },
+  { company: 'Continental', ats: 'smartrecruiters', srCompany: 'Continental', tier: 1, domains: ['automobile', 'gcc'], siteDomain: 'continental.com' },
   // nvidia: wd5 verified live dec-31 — 1,592 openings reported.
   { company: 'NVIDIA', ats: 'workday', tenant: 'nvidia', wdHost: 'wd5', site: 'NVIDIAExternalCareerSite', tier: 1, domains: ['product', 'gcc'], siteDomain: 'nvidia.com' },
   // --- ashby: the ai-lab/startup platform. verified live dec-31 with posting
