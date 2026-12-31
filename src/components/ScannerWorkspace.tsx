@@ -140,7 +140,7 @@ export function ScannerWorkspace({
   // own tracker silently). same honesty rules as manual logging: arrival time
   // is the recruiter's, clamped to now; a repeat message refreshes the
   // existing thread's clock instead of duplicating.
-  const [pendingThreadLog, setPendingThreadLog] = useState<{ recruiterName: string; company: string; channel: string; lastInboundAt: string; note: string } | null>(null);
+  const [pendingThreadLog, setPendingThreadLog] = useState<{ recruiterName: string; company: string; channel: string; lastInboundAt: string; note: string; stampUnknown: boolean; isRefresh: boolean } | null>(null);
   useEffect(() => {
     if (!deepLink.logThread) return;
     try {
@@ -151,13 +151,24 @@ export function ScannerWorkspace({
         return;
       }
       const parsed = Date.parse(String(json.lastInboundAt ?? ''));
-      const arrived = Number.isFinite(parsed) && parsed <= Date.now() ? new Date(parsed).toISOString() : new Date().toISOString();
+      const stampOk = Number.isFinite(parsed) && parsed <= Date.now();
+      const arrived = stampOk ? new Date(parsed).toISOString() : new Date().toISOString();
+      const company = String(json.company ?? '').trim();
+      // refresh vs new is decided here so the banner can be honest about what
+      // the write will do: a refresh restarts the clock but keeps the existing
+      // note — previewing the new excerpt as 'the note saved with it' would
+      // promise a write that never happens.
+      const isRefresh = loadThreads().some((t) =>
+        t.recruiterName.toLowerCase() === recruiterName.toLowerCase()
+        && String(t.company ?? '').toLowerCase() === company.toLowerCase());
       setPendingThreadLog({
         recruiterName,
-        company: String(json.company ?? '').trim(),
+        company,
         channel: String(json.channel ?? 'linkedin'),
         lastInboundAt: arrived,
         note: String(json.note ?? '').slice(0, 500),
+        stampUnknown: !stampOk,
+        isRefresh,
       });
     } catch {
       notify?.('Extension thread log arrived malformed — nothing logged');
@@ -1168,11 +1179,13 @@ export function ScannerWorkspace({
       {pendingThreadLog && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm dark:border-blue-800 dark:bg-blue-950">
           <span>
-            Log recruiter thread — <strong>{pendingThreadLog.recruiterName}</strong>
-            {pendingThreadLog.company ? ` / ${pendingThreadLog.company}` : ''} via {pendingThreadLog.channel},
-            arrived {new Date(pendingThreadLog.lastInboundAt).toLocaleString()}?
-            {pendingThreadLog.note ? <> The note saved with it: <em>"{pendingThreadLog.note.slice(0, 140)}{pendingThreadLog.note.length > 140 ? '…' : ''}"</em></> : null}
-            {' '}The reply-decay clock starts from that arrival time.
+            {pendingThreadLog.isRefresh ? 'Refresh' : 'Log'} recruiter thread — <strong>{pendingThreadLog.recruiterName}</strong>
+            {pendingThreadLog.company ? ` / ${pendingThreadLog.company}` : ''} via {pendingThreadLog.channel},{' '}
+            {pendingThreadLog.stampUnknown
+              ? 'arrival time unknown — logged as now; correct it in the threads panel if the message is older'
+              : `arrived ${new Date(pendingThreadLog.lastInboundAt).toLocaleString()}`}?
+            {!pendingThreadLog.isRefresh && pendingThreadLog.note ? <> The note saved with it: <em>"{pendingThreadLog.note.slice(0, 140)}{pendingThreadLog.note.length > 140 ? '…' : ''}"</em></> : null}
+            {pendingThreadLog.isRefresh ? ' The decay clock restarts; the existing note stays.' : ' The reply-decay clock starts from that arrival time.'}
           </span>
           <button type="button" className="rounded-md bg-blue-600 px-3 py-1 text-white" onClick={() => confirmThreadLog(true)}>Log thread</button>
           <button type="button" className="rounded-md px-3 py-1" onClick={() => confirmThreadLog(false)}>Dismiss</button>
