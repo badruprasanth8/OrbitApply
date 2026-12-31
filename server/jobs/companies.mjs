@@ -277,4 +277,8 @@ export const COMPANY_WATCHLIST = [
   { company: 'Cigna', ats: 'workday', tenant: 'cigna', wdHost: 'wd5', site: 'cignacareers', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'cigna.com' },
   { company: 'Elevance Health', ats: 'workday', tenant: 'elevancehealth', wdHost: 'wd1', site: 'ANT', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'elevancehealth.com' },
   { company: 'Zoetis', ats: 'workday', tenant: 'zoetis', wdHost: 'wd5', site: 'zoetis', tier: 2, domains: ['pharma'], siteDomain: 'zoetis.com' },
+  // insurance/electronics discovery — verified live jan-1.
+  { company: 'Samsung', ats: 'workday', tenant: 'sec', wdHost: 'wd3', site: 'Samsung_Careers', tier: 1, domains: ['product', 'gcc'], siteDomain: 'samsung.com' },
+  { company: 'Hitachi', ats: 'workday', tenant: 'hitachi', wdHost: 'wd1', site: 'hitachi', tier: 1, domains: ['industrial', 'gcc'], siteDomain: 'hitachi.com' },
+  { company: 'Prudential Financial', ats: 'workday', tenant: 'pru', wdHost: 'wd5', site: 'Careers', tier: 2, domains: ['banking', 'fintech'], siteDomain: 'prudential.com' },
 ];
