@@ -243,11 +243,13 @@ export function registerCopilotRoutes(app) {
         engine = 'llm';
       }
 
+      // hoisted above the if-blocks: the honest-degradation note below reads
+      // it outside the block where the assignment happens
+      let providerError = null;
       if (!calls) {
         // Try the configured LLM provider with tool-calling; any failure falls
         // through to an honest no-understanding response (never invented edits).
         const provider = activeLlmProvider();
-        let providerError = null;
         if (provider.configured && provider.id !== 'byo_hbs_paste') {
           try {
             const { TOOL_DEFS } = await import('../mcp/resumeTools.mjs');
