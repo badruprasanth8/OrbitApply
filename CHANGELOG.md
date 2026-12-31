@@ -1,5 +1,13 @@
 # Unreleased
 
+# v1.1.52 — scan quality, honesty + analytics batch
+
+- **HTML-noisy job descriptions no longer drown deep-checks** — ingestion decodes entities before tag-stripping (`&amp;#42;` bullets, `&amp;lt;` text), with the whitelist lookahead so legitimate `C++ <template>` / `<time.h>` text survives. The display layer decodes too, so inventory rows already stored with entity junk render clean. Deep-check prompts get the same clean text.
+- **Honest deep-check failures** — "check failed (200)" said nothing; now the actual reason surfaces: extraction HTTP errors, empty-requirement extraction, provider outages.
+- **PWA manifest 401 fixed** — the manifest fetch carries credentials on hosted workspaces (crossorigin="use-credentials").
+- **The ghost dimension** — analytics now measures which channels answer at all: applications 3+ weeks old split into answered (a rejection counts — silence is the enemy) vs ghosted, per source, with the same honest-cohort rules as response rates. Practice runs excluded from both — and practice detection now keys on unambiguous URLs only, so real jobs at employers literally named "Sandbox" survive.
+
+
 # v1.1.51 — AI editor continuity batch
 
 - **Navigation no longer loses the AI editor conversation** — the transcript rides inside the per-profile session blob (last 30 messages), restores on mount, and swaps correctly across save-as-copy profile switches. Returning mid-edit shows the pending state honestly, waits for completion, applies exactly the edits it missed, and says so: "applied/answered while you were away".
