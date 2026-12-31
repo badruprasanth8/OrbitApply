@@ -1,5 +1,9 @@
 # Unreleased
 
+# v1.1.57 — linkedin messaging companion
+
+- feat(extension): recruiter-shaped inbound detection on linkedin messaging — one-click log thread (in-app confirm) + draft reply in the copilot (#318, closes #226)
+
 # v1.1.56 — scan inventory + tailoring integrity batch
 
 - feat(scan): SmartRecruiters adapter — Tieto-class employer inventory, role-word scoring + per-city dedupe (#315)
