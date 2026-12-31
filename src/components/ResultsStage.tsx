@@ -8,6 +8,7 @@ import type { ApplicationRecord, JobListing, MarketInsights, ResumeProfile } fro
 import { generateTailoredCoverNote } from '../wasm/engine';
 import { DeepCheckPanel } from './DeepCheckPanel';
 import { formatRelativeDate, formatSalaryRange, normalizeCurrency } from '../lib/format';
+import { displayJobDescription } from '../lib/htmlEntities';
 import { analyzeJobSignals, LOW_FIT_THRESHOLD } from '../lib/jobSignals';
 import { RotatingChevron } from './ProcessIcon';
 import { JobInspectorDrawer } from './market/JobInspectorDrawer';
@@ -263,7 +264,7 @@ export function ResultsStage({
     <div className="mt-3 pt-3 border-t border-[#E2E8F0] grid grid-cols-1 lg:grid-cols-2 gap-3">
       <div>
         <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-1">DESCRIPTION</div>
-        <p className="text-xs text-[#475569] leading-relaxed max-h-40 overflow-y-auto">{job.description || 'No description available.'}</p>
+        <p className="text-xs text-[#475569] leading-relaxed max-h-40 overflow-y-auto">{job.description ? displayJobDescription(job.description) : 'No description available.'}</p>
       </div>
       <div>
         <div className="flex items-center justify-between mb-1">
