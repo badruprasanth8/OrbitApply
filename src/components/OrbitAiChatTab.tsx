@@ -134,6 +134,23 @@ function computeMarketSalarySummary(): { count: number; median: number; low: num
   }
 }
 
+interface PersistedSession { sessionId: string; revision: number | null; appliedRevision: number }
+
+function loadSession(storageKey: string): PersistedSession {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed.sessionId === 'string') {
+      return {
+        sessionId: parsed.sessionId,
+        revision: typeof parsed.revision === 'number' ? parsed.revision : null,
+        appliedRevision: typeof parsed.appliedRevision === 'number' ? parsed.appliedRevision : 0,
+      };
+    }
+  } catch { /* corrupted or blocked storage — fresh session */ }
+  return { sessionId: crypto.randomUUID(), revision: null, appliedRevision: 0 };
+}
+
 export function OrbitAiChatTab({
   profile,
   profileId,
@@ -157,22 +174,24 @@ export function OrbitAiChatTab({
      finished patches could be lost. localStorage continuity + the server
      execution journal fix both. */
   const storageKey = `copilot-session:${profileId}`;
-  const persisted = useRef<{ sessionId: string; revision: number | null; appliedRevision: number } | null>(null);
+  const persisted = useRef<PersistedSession | null>(null);
   if (persisted.current === null) {
-    try {
-      const raw = localStorage.getItem(storageKey);
-      const parsed = raw ? JSON.parse(raw) : null;
-      persisted.current = parsed && typeof parsed.sessionId === 'string'
-        ? { sessionId: parsed.sessionId, revision: typeof parsed.revision === 'number' ? parsed.revision : null, appliedRevision: typeof parsed.appliedRevision === 'number' ? parsed.appliedRevision : 0 }
-        : { sessionId: crypto.randomUUID(), revision: null, appliedRevision: 0 };
-    } catch {
-      persisted.current = { sessionId: crypto.randomUUID(), revision: null, appliedRevision: 0 };
-    }
+    persisted.current = loadSession(storageKey);
   }
-  const sessionId = persisted.current.sessionId;
   const persistSession = () => {
     try { localStorage.setItem(storageKey, JSON.stringify(persisted.current)); } catch { /* storage blocked — continuity degrades, editing still works */ }
   };
+  // mounted guard — the dead-closure poison: a fetch that completes AFTER
+  // unmount must not apply or record anything. its set() writes into a dead
+  // history stack yet appliedRevision would still be persisted, so the
+  // rehydration guard would then skip the edit forever. dropping everything
+  // here leaves recovery entirely to the remount — where it actually works.
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+  const sessionId = persisted.current.sessionId;
   const [history, setHistory] = useState(() => createHistoryStack(profile));
   // mobile-first: below md the chat and preview panes are mutually exclusive
   // full-height surfaces behind a segmented toggle, instead of a scroll-hunt.
@@ -183,6 +202,12 @@ export function OrbitAiChatTab({
       activeRef.current = profileId;
       netEdits.current = 0;
       setHistory(createHistoryStack(profile));
+      // session state is per-profile: save-as-copy switches profileId, and
+      // the copy's server-side revision chain starts fresh — carrying the
+      // original profile's appliedRevision across would make the guard
+      // discard every edit at or below it. reload under the new key.
+      persisted.current = loadSession(`copilot-session:${profileId}`);
+      revisionRef.current = persisted.current.revision;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId]);
@@ -417,6 +442,11 @@ export function OrbitAiChatTab({
     try {
       let out = await fire(true);
       if (out.status === 409) out = await fire(false);
+
+      // dead-closure poison guard: completing after unmount must leave zero
+      // trace — recovery belongs to the remount's rehydration, which CAN
+      // actually reach the live draft. see mountedRef above.
+      if (!mountedRef.current) return;
 
       if (!out.json?.ok) {
         msgId += 1;
