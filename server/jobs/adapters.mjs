@@ -205,12 +205,20 @@ async function postJson(url, body, headers = {}) {
   return res.json();
 }
 
+// head-noun precision: in a multi-word role phrase the final significant word
+// is the role's head noun ('architect' in 'cloud architect', 'engineer' in
+// 'principal engineer'). requiring it eliminates the dominant noise source —
+// technology words like 'cloud' matching non-role titles ('Account Executive -
+// Cloud', 'Senior Manager Cloud') — while keeping every genuine variant
+// ('solutions architect', 'staff ai engineer'). recall across the search is
+// protected because users pass several role phrases.
 const titleMatches = (title, roles) => {
   if (!roles?.length) return true;
   const t = String(title ?? '').toLowerCase();
   return roles.some((r) => {
     const words = String(r ?? '').toLowerCase().split(/\s+/).filter((w) => w.length > 3);
-    return words.length > 0 && words.some((w) => t.includes(w));
+    if (words.length === 0) return false;
+    return t.includes(words[words.length - 1]);
   });
 };
 
