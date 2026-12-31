@@ -1,5 +1,26 @@
 // scan ranking — moved verbatim from server/index.mjs as part of the
 // file-size decomposition (#160). pure move, zero behavior change.
+// iso country aliases shared by positive location ranking and market-restriction
+// matching — expansion must be identical in both directions or a job can be
+// boosted and yet treated as restricted for the same user.
+const countryAliases = {
+  us: ['us', 'usa', 'united states', 'america'],
+  gb: ['uk', 'gb', 'united kingdom', 'britain', 'england'],
+  uk: ['uk', 'gb', 'united kingdom', 'britain', 'england'],
+  in: ['in', 'india', 'bharat'],
+  ae: ['ae', 'uae', 'emirates'],
+  uae: ['ae', 'uae', 'emirates'],
+  ca: ['ca', 'canada'],
+  sg: ['sg', 'singapore'],
+  au: ['au', 'australia'],
+  de: ['de', 'germany', 'deutschland'],
+  fr: ['fr', 'france'],
+  nl: ['nl', 'netherlands', 'holland'],
+  ie: ['ie', 'ireland'],
+  jp: ['jp', 'japan'],
+  br: ['br', 'brazil', 'brasil'],
+};
+
 // role/location/market/restriction scoring for normalized job listings,
 // including the hard exclusion of restricted-market jobs for users whose
 // evidence contradicts the restriction.
@@ -15,6 +36,14 @@ export function rankJobsForUser(jobs, body) {
   const placeTokens = (body.preferredLocations || [])
     .flatMap((loc) => String(loc).toLowerCase().split(/[\s,\/]+/))
     .filter((t) => t.length > 2 && !['the', 'and', 'any'].includes(t));
+  // the controlled country field is positive location evidence too, not just
+  // restriction evidence: a scan with country=IN and no free-text locations
+  // ranked remote-us rows above bangalore inventory (verified live on the
+  // hosted service, dec-31). long-form aliases only — bare two-letter codes
+  // substring-match half the world's cities ('in' inside 'berlin').
+  const countryPlaceTokens = (countryAliases[String(body.country ?? '').trim().toLowerCase()] ?? [])
+    .filter((t) => t.length > 2);
+  const allPlaceTokens = [...placeTokens, ...countryPlaceTokens];
 
   const scored = jobs.map((job) => {
     let rank = 0;
@@ -25,8 +54,8 @@ export function rankJobsForUser(jobs, body) {
     if (workMode === 'onsite' && !job.remote) rank += 6;
     if (minSalary > 0 && job.salaryMin >= minSalary) rank += 10;
     const jobPlace = `${job.location ?? ''}`.toLowerCase();
-    if (placeTokens.some((t) => jobPlace.includes(t))) rank += 15;
-    else if (job.remote && placeTokens.length > 0) rank += 4;
+    if (allPlaceTokens.some((t) => jobPlace.includes(t))) rank += 15;
+    else if (job.remote && allPlaceTokens.length > 0) rank += 4;
     // restricted-market listings: "us only", "uk only", "usa only" are hard
     // eligibility constraints, not preferences — a bengaluru user legally
     // cannot take a us-only remote role, yet title matches ranked them above
@@ -40,23 +69,6 @@ export function rankJobsForUser(jobs, body) {
       // 'IN', 'AE') but restriction text says 'uk only'/'india only' —
       // unidirectional matching dropped eligible local jobs for exactly the
       // users the feature exists for (devin-review, dec-30).
-      const countryAliases = {
-        us: ['us', 'usa', 'united states', 'america'],
-        gb: ['uk', 'gb', 'united kingdom', 'britain', 'england'],
-        uk: ['uk', 'gb', 'united kingdom', 'britain', 'england'],
-        in: ['in', 'india', 'bharat'],
-        ae: ['ae', 'uae', 'emirates'],
-        uae: ['ae', 'uae', 'emirates'],
-        ca: ['ca', 'canada'],
-        sg: ['sg', 'singapore'],
-        au: ['au', 'australia'],
-        de: ['de', 'germany', 'deutschland'],
-        fr: ['fr', 'france'],
-        nl: ['nl', 'netherlands', 'holland'],
-        ie: ['ie', 'ireland'],
-        jp: ['jp', 'japan'],
-        br: ['br', 'brazil', 'brasil'],
-      };
       const rawUserText = [body.country ?? '', ...(body.preferredLocations ?? [])]
         .join(' ')
         .toLowerCase();
