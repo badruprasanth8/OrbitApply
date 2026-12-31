@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { CheckCircle2, Clock, XCircle, Users, TrendingUp, Gauge, Filter, BarChart3, Target, Building2 } from 'lucide-react';
 import type { ApplicationRecord, JobListing, ResumeProfile, WorkerLaneState } from '../types';
 import { computeFunnelMetrics, readStageOverrides, classifyApplication } from '../lib/journey';
+import { isPracticeApplication } from './ApplicationsDrawer';
 import { AppliedTracker } from './market/AppliedTracker';
 import { ProfileActivityTab } from './ProfileActivityTab';
 
@@ -88,14 +89,37 @@ function VelocityChart({ applications }: { applications: ApplicationRecord[] }) 
 
 function SourceEffectiveness({ applications, overrides }: { applications: ApplicationRecord[]; overrides: Record<string, string> }) {
   const rows = useMemo(() => {
-    const bySource = new Map<string, { total: number; interviewing: number; failed: number; scores: number[] }>();
+    // the ghost horizon: three weeks of silence after applying is the honest
+    // line past which 'still waiting' reads as 'never answering'. inside the
+    // horizon the outcome is genuinely unknown — counting it either way
+    // would invent data.
+    const GHOST_HORIZON_MS = 21 * 86_400_000;
+    const now = Date.now();
+    const bySource = new Map<string, { total: number; interviewing: number; failed: number; scores: number[]; pastHorizon: number; responded: number }>();
     for (const a of applications) {
+      // practice runs (sandbox ATS, example.com) never get answers by
+      // construction — counting them manufactures ghosting that never
+      // happened and makes real sources look unresponsive.
+      if (isPracticeApplication(a)) continue;
       const key = a.source || 'Unknown';
-      const row = bySource.get(key) ?? { total: 0, interviewing: 0, failed: 0, scores: [] };
+      const row = bySource.get(key) ?? { total: 0, interviewing: 0, failed: 0, scores: [], pastHorizon: 0, responded: 0 };
       row.total += 1;
       const st = classifyApplication(a, overrides);
       if (st === 'interviewing') row.interviewing += 1;
       if (st === 'failed') row.failed += 1;
+      const t = Date.parse(a.appliedAt);
+      const override = (overrides[a.id] ?? '').toLowerCase();
+      // never-sent records cannot be ghosted: opened/queued never reached an
+      // employer, and a submission-failed status is a delivery failure, not
+      // an answer. the override is the only honest outcome signal — its
+      // presence means the user engaged with this as a real application.
+      const wasSent = a.status === 'submitted' || override.length > 0;
+      if (wasSent && !Number.isNaN(t) && now - t >= GHOST_HORIZON_MS) {
+        row.pastHorizon += 1;
+        // a rejection IS a response — the ghost dimension measures whether
+        // the channel answers at all, not whether the answer was yes.
+        if (st === 'interviewing' || override.includes('reject')) row.responded += 1;
+      }
       if (typeof a.matchScore === 'number' && a.matchScore > 0) row.scores.push(a.matchScore);
       bySource.set(key, row);
     }
@@ -108,6 +132,9 @@ function SourceEffectiveness({ applications, overrides }: { applications: Applic
         rawRate: (r.interviewing / r.total) * 100,
         interviewRate: Math.round((r.interviewing / r.total) * 100),
         avgMatch: r.scores.length ? Math.round(r.scores.reduce((x, y) => x + y, 0) / r.scores.length) : null,
+        pastHorizon: r.pastHorizon,
+        responded: r.responded,
+        rawResponseRate: r.pastHorizon > 0 ? (r.responded / r.pastHorizon) * 100 : null,
       }))
       .sort((a, b) => b.total - a.total)
       .slice(0, 6);
@@ -130,6 +157,7 @@ function SourceEffectiveness({ applications, overrides }: { applications: Applic
             <th className="py-1 pr-2 font-medium text-right">Applied</th>
             <th className="py-1 pr-2 font-medium text-right">Interviews</th>
             <th className="py-1 pr-2 font-medium text-right">Rate</th>
+            <th className="py-1 pr-2 font-medium text-right" title="Of applications 3+ weeks old, the share that got any response — interview or rejection. Inside 3 weeks the outcome is genuinely unknown.">Response</th>
             <th className="py-1 font-medium text-right">Avg match</th>
           </tr>
         </thead>
@@ -140,6 +168,13 @@ function SourceEffectiveness({ applications, overrides }: { applications: Applic
               <td className="py-1.5 pr-2 text-right font-mono tabular-nums text-[#475569]">{r.total}</td>
               <td className="py-1.5 pr-2 text-right font-mono tabular-nums text-[#10B981]">{r.interviewing}</td>
               <td className="py-1.5 pr-2 text-right font-mono tabular-nums text-[#475569]">{r.interviewRate}%</td>
+              <td className="py-1.5 pr-2 text-right font-mono tabular-nums">
+                {r.pastHorizon >= 3 && r.rawResponseRate != null ? (
+                  <span className={r.rawResponseRate < 30 ? 'text-[#DC2626]' : 'text-[#475569]'} title={`${r.responded} of ${r.pastHorizon} applications 3+ weeks old got any response`}>{Math.round(r.rawResponseRate)}%</span>
+                ) : (
+                  <span className="text-[#94A3B8]" title={r.pastHorizon > 0 ? `only ${r.pastHorizon} application${r.pastHorizon === 1 ? '' : 's'} past the 3-week horizon — too few to say honestly` : 'nothing 3+ weeks old yet'}>—</span>
+                )}
+              </td>
               <td className="py-1.5 text-right font-mono tabular-nums text-[#0052CC]">{r.avgMatch != null ? `${r.avgMatch}%` : '—'}</td>
             </tr>
           ))}
@@ -154,7 +189,7 @@ function SourceEffectiveness({ applications, overrides }: { applications: Applic
 // the table shows numbers; the insight says what they mean — but only when
 // the data can honestly support a claim. minimum cohort sizes, self-selected
 // sample framing, and never a recommendation beyond what the delta shows.
-function SourceInsight({ rows }: { rows: { source: string; total: number; interviewing: number; failed: number; rawRate: number; interviewRate: number }[] }) {
+function SourceInsight({ rows }: { rows: { source: string; total: number; interviewing: number; failed: number; rawRate: number; interviewRate: number; pastHorizon?: number; responded?: number; rawResponseRate?: number | null }[] }) {
   const insight = useMemo(() => {
     const significant = rows.filter((r) => r.total >= 5);
     if (significant.length < 2) return null;
@@ -178,11 +213,37 @@ function SourceInsight({ rows }: { rows: { source: string; total: number; interv
     }
     return `${best.source} converts at ${best.interviewRate}% vs ${worst.source} at ${worst.interviewRate}% (n=${best.total}/${worst.total} — self-selected sample). Worth weighing when choosing where the next application goes.`;
   }, [rows]);
-  if (!insight) return null;
+
+  // the ghost dimension (#254): interview conversion measures whether the
+  // channel says yes — response rate measures whether it says ANYTHING. a
+  // channel that never answers is where applications go to die regardless
+  // of fit. same honesty rules: minimum cohorts, horizon-qualified, raw
+  // rates compared, self-selected framing.
+  const ghostInsight = useMemo(() => {
+    const qualified = rows.filter((r) => (r.pastHorizon ?? 0) >= 5 && typeof r.rawResponseRate === 'number');
+    if (qualified.length < 2) return null;
+    const most = [...qualified].sort((a, b) => (b.rawResponseRate ?? 0) - (a.rawResponseRate ?? 0))[0];
+    const least = [...qualified].sort((a, b) => (a.rawResponseRate ?? 0) - (b.rawResponseRate ?? 0))[0];
+    if (most.source === least.source) return null;
+    const delta = (most.rawResponseRate ?? 0) - (least.rawResponseRate ?? 0);
+    if (delta < 25) return null;
+    return `Of applications 3+ weeks old: ${most.source} answered ${Math.round(most.rawResponseRate ?? 0)}% of the time vs ${least.source} at ${Math.round(least.rawResponseRate ?? 0)}% (rejection counts as an answer — this measures silence, not success). n=${most.pastHorizon}/${least.pastHorizon}, self-selected sample — but silence at that gap is a pattern, not noise.`;
+  }, [rows]);
+
+  if (!insight && !ghostInsight) return null;
   return (
-    <p className="mt-2 text-[10.5px] leading-relaxed text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-2.5 py-1.5" data-testid="source-insight">
-      {insight}
-    </p>
+    <div className="mt-2 space-y-1.5">
+      {insight && (
+        <p className="text-[10.5px] leading-relaxed text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-2.5 py-1.5" data-testid="source-insight">
+          {insight}
+        </p>
+      )}
+      {ghostInsight && (
+        <p className="text-[10.5px] leading-relaxed text-[#92400E] bg-[#FFFBEB] border border-[#FDE68A] rounded-lg px-2.5 py-1.5" data-testid="ghost-insight">
+          {ghostInsight}
+        </p>
+      )}
+    </div>
   );
 }
 
