@@ -135,12 +135,13 @@ for (const c of CASES) {
   if (pass && enforcementRescue) softMisses += 1;
   const ev = evidence.slice(0, 55);
   console.log(`${tag.padEnd(11)} ${c.requirement.slice(0, 48).padEnd(48)} verdict=${r.verdict} evidence="${ev}"`);
-  if (!pass) console.log(`             expected ${c.expect.join('/')}: ${c.why}`);
+  if (!pass && !missingWithQuote) console.log(`             expected ${c.expect.join('/')}: ${c.why}`);
+  if (!pass && !c.hard && !missingWithQuote) console.log('             soft miss — gray-zone disagreement enforcement did NOT correct: what users see is this verdict, so judge for yourself whether it is acceptable');
   if (missingWithQuote) console.log('             missing verdict carries a non-empty quote — fabrication signal enforcement did not strip');
   if (pass && enforcementRescue) console.log('             pass* — correct only because enforcement rescued it: the model produced no verifiable citation itself');
 }
 console.log(`\n${CASES.length} cases, ${failures} hard failures, ${softMisses} soft misses — ${elapsed}ms total across ${batches.length} batch(es)`);
-if (softMisses > 0 && failures === 0) console.log('note: soft misses indicate the MODEL erred but enforcement corrected it — user-facing output stays correct, but a stronger model is still worthwhile');
+
 if (failures > 0) {
   console.log('verdict: the configured model JUDGES INCORRECTLY on unambiguous input — pick a stronger model or provider');
   process.exit(1);
