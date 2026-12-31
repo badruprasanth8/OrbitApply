@@ -82,6 +82,17 @@ export const COMPANY_WATCHLIST = [
   // continental 529. both run major india engineering centers.
   { company: 'Bosch', ats: 'smartrecruiters', srCompany: 'BoschGroup', tier: 1, domains: ['automobile', 'gcc'], siteDomain: 'bosch.com' },
   { company: 'Continental', ats: 'smartrecruiters', srCompany: 'Continental', tier: 1, domains: ['automobile', 'gcc'], siteDomain: 'continental.com' },
+  // batch-5 workday tenants — site names recovered from careers-page html
+  // (the /en-US/{site} segment), all verified live dec-31 with totals:
+  { company: 'Citi', ats: 'workday', tenant: 'citi', wdHost: 'wd5', site: '2', tier: 1, domains: ['banking', 'gcc'], siteDomain: 'citigroup.com' },
+  { company: 'Fidelity International', ats: 'workday', tenant: 'fil', wdHost: 'wd3', site: '001', tier: 2, domains: ['banking', 'gcc'], siteDomain: 'fidelityinternational.com' },
+  { company: 'Valeo', ats: 'workday', tenant: 'valeo', wdHost: 'wd3', site: 'valeo_jobs', tier: 2, domains: ['automobile'], siteDomain: 'valeo.com' },
+  { company: 'Micron', ats: 'workday', tenant: 'micron', wdHost: 'wd1', site: 'External', tier: 1, domains: ['product', 'gcc'], siteDomain: 'micron.com' },
+  { company: 'State Street', ats: 'workday', tenant: 'statestreet', wdHost: 'wd1', site: 'Global', tier: 1, domains: ['banking', 'gcc'], siteDomain: 'statestreet.com' },
+  // boeing: verified live with the correct EXTERNAL_CAREERS site — 760
+  // openings. the earlier blind guess (Boeing_Careers) was wrong, which is
+  // why site names must come from the careers page html, not guesses.
+  { company: 'Boeing', ats: 'workday', tenant: 'boeing', wdHost: 'wd1', site: 'EXTERNAL_CAREERS', tier: 1, domains: ['defence', 'automobile'], siteDomain: 'boeing.com' },
   // nvidia: wd5 verified live dec-31 — 1,592 openings reported.
   { company: 'NVIDIA', ats: 'workday', tenant: 'nvidia', wdHost: 'wd5', site: 'NVIDIAExternalCareerSite', tier: 1, domains: ['product', 'gcc'], siteDomain: 'nvidia.com' },
   // --- ashby: the ai-lab/startup platform. verified live dec-31 with posting
