@@ -429,12 +429,43 @@ async function scanPhenomCompany(entry, roles) {
     );
 }
 
+// ashby: the ai-lab/startup platform — keyless posting-api. verified live
+// dec-31: openai 875 postings. rows carry full plain descriptions, direct
+// apply urls and workplace/remote flags — the richest free feed in the set.
+async function scanAshbyCompany(entry, roles) {
+  const data = await fetchJson(`https://api.ashbyhq.com/posting-api/job-board/${entry.ashbyBoard}?includeCompensation=true`);
+  return (data.jobs ?? [])
+    .filter((j) => j.isListed !== false)
+    .filter((j) => titleMatches(j.title, roles))
+    .slice(0, 8)
+    .map((j) =>
+      withMeta(
+        normalizeJob(
+          {
+            id: `ash-${entry.ashbyBoard}-${j.id}`,
+            title: j.title,
+            company: entry.company,
+            location: typeof j.location === 'string' ? j.location : j.location?.name || 'Unspecified',
+            remote: Boolean(j.isRemote) || /remote/i.test(String(j.location ?? '')),
+            url: j.jobUrl || j.applyUrl,
+            postedAt: j.publishedAt ?? '',
+            description: j.descriptionPlain ?? '',
+            tags: [],
+          },
+          'CompanyCareers'
+        ),
+        entry
+      )
+    );
+}
+
 const SCANNERS_BY_ATS = {
   greenhouse: scanGreenhouseCompany,
   workday: scanWorkdayCompany,
   smartrecruiters: scanSmartrecruitersCompany,
   lever: scanLeverCompany,
   phenom: scanPhenomCompany,
+  ashby: scanAshbyCompany,
 };
 
 export async function scanCompanyCareers(targetRoles, segments) {

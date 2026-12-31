@@ -68,4 +68,19 @@ export const COMPANY_WATCHLIST = [
   { company: "Lowe's", ats: 'phenom', phHost: 'talent.lowes.com', tier: 1, domains: ['gcc'], siteDomain: 'lowes.com' },
   { company: 'Mastercard', ats: 'phenom', phHost: 'careers.mastercard.com', tier: 1, domains: ['gcc', 'fintech'], siteDomain: 'mastercard.com' },
   { company: 'Adobe', ats: 'phenom', phHost: 'careers.adobe.com', tier: 1, domains: ['gcc', 'product'], siteDomain: 'adobe.com' },
+  // nvidia: wd5 verified live dec-31 — 1,592 openings reported.
+  { company: 'NVIDIA', ats: 'workday', tenant: 'nvidia', wdHost: 'wd5', site: 'NVIDIAExternalCareerSite', tier: 1, domains: ['product', 'gcc'], siteDomain: 'nvidia.com' },
+  // --- ashby: the ai-lab/startup platform. verified live dec-31 with posting
+  // counts: openai 875, notion 174, ramp 175, perplexity 152, cohere 139,
+  // supabase 76, linear 31. keyless posting-api.
+  { company: 'OpenAI', ats: 'ashby', ashbyBoard: 'openai', tier: 1, domains: ['product', 'startup'], siteDomain: 'openai.com' },
+  { company: 'Cohere', ats: 'ashby', ashbyBoard: 'cohere', tier: 2, domains: ['product', 'startup'], siteDomain: 'cohere.com' },
+  { company: 'Perplexity', ats: 'ashby', ashbyBoard: 'perplexity', tier: 2, domains: ['product', 'startup'], siteDomain: 'perplexity.ai' },
+  { company: 'Notion', ats: 'ashby', ashbyBoard: 'notion', tier: 2, domains: ['product', 'startup'], siteDomain: 'notion.so' },
+  { company: 'Ramp', ats: 'ashby', ashbyBoard: 'ramp', tier: 2, domains: ['product', 'fintech', 'startup'], siteDomain: 'ramp.com' },
+  { company: 'Supabase', ats: 'ashby', ashbyBoard: 'supabase', tier: 3, domains: ['product', 'startup'], siteDomain: 'supabase.com' },
+  { company: 'Linear', ats: 'ashby', ashbyBoard: 'linear', tier: 3, domains: ['product', 'startup'], siteDomain: 'linear.app' },
+  // india fintech unicorns on lever — verified live dec-31:
+  { company: 'Zeta', ats: 'lever', leverSlug: 'zeta', tier: 3, domains: ['unicorn', 'fintech'], siteDomain: 'zeta.tech' },
+  { company: 'Fi Money', ats: 'lever', leverSlug: 'fi', tier: 4, domains: ['unicorn', 'fintech'], siteDomain: 'fi.money' },
 ];
