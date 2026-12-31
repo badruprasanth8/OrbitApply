@@ -3,6 +3,7 @@
 // everything heavy is dynamically imported inside the handler so this module stays
 // cheap to load and each subsystem initializes on first use.
 import { activeLlmProvider } from '../config/platformConfig.mjs';
+import { extractSkills } from '../jobs/normalize.mjs';
 
 /* Execution journal — the fix for navigation-orphaned requests. A copilot
    request keeps running server-side when the user navigates away, but the
@@ -263,9 +264,20 @@ export function registerCopilotRoutes(app) {
               }
               if (!bullets) { failed += 1; continue; }
               const srcDigits = new Set(exp.bullets.flatMap(digitTokens));
+              // entity gate, same enforcement philosophy as the digit gate:
+              // the classic tailoring fabrication is keyword-stuffing the JD —
+              // a rewrite that suddenly claims kubernetes or terraform the
+              // user's profile never mentions. grounding corpus is the FULL
+              // profile (not just this bullet): emphasis realignment may
+              // legitimately pull the user's own facts across sections.
+              // anything the dictionary knows that the profile does not is
+              // invented — the rewrite drops, the original survives.
+              const profileText = JSON.stringify(req.body.profile ?? {});
+              const srcSkills = new Set(extractSkills(profileText));
               bulletsByExperience[String(exp.idx)] = bullets.map((b, i) => {
                 const newDigits = digitTokens(b).filter((d) => !srcDigits.has(d));
-                if (newDigits.length > 0) { dropped += 1; return exp.bullets[i]; }
+                const newSkills = extractSkills(b).filter((s) => !srcSkills.has(s));
+                if (newDigits.length > 0 || newSkills.length > 0) { dropped += 1; return exp.bullets[i]; }
                 return b.trim() || exp.bullets[i];
               });
             }
