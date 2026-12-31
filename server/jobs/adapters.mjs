@@ -255,5 +255,16 @@ export async function scanCompanyCareers(targetRoles) {
   // no total cap: per-company caps already bound volume, and a global slice
   // here would cut in watchlist order — before location ranking runs — so the
   // employers at the end of the list would never reach the results at all.
-  return settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+  const jobs = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+  // employers post the same requisition text under sibling req ids for
+  // multi-headcount openings (verified live, genpact: JR10043325/JR10043326 —
+  // same title, same location, same description). the second row carries zero
+  // information for the applicant and reads as a scan bug.
+  const seen = new Set();
+  return jobs.filter((j) => {
+    const key = `${String(j.company ?? '').toLowerCase()}|${String(j.title ?? '').toLowerCase()}|${String(j.location ?? '').toLowerCase()}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
