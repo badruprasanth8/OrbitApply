@@ -2,7 +2,7 @@
 // pure move, zero behavior change.
 
 import { rankJobsForUser } from '../jobs/ranking.mjs';
-import { scanRemotive, scanAdzuna, scanArbeitnow, scanJobicy, scanRemoteOk } from '../jobs/adapters.mjs';
+import { scanRemotive, scanAdzuna, scanArbeitnow, scanJobicy, scanRemoteOk, scanCompanyCareers } from '../jobs/adapters.mjs';
 import { normalizeJob, convertSalary, extractSkills, detectSalaryCurrency, formatSalary } from '../jobs/normalize.mjs';
 import { loadState, saveState } from '../state/workspace.mjs';
 import { deepCheckJob, extractJobRequirements, judgeRequirementBatch } from '../ai/deepCheck.mjs';
@@ -45,6 +45,7 @@ app.post('/api/jobs/scan', async (req, res) => {
     { name: 'Arbeitnow', fn: scanArbeitnow },
     { name: 'Jobicy', fn: scanJobicy },
     { name: 'RemoteOK', fn: scanRemoteOk },
+    { name: 'CompanyCareers', fn: scanCompanyCareers },
     ...(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY
       ? [{ name: 'Adzuna', fn: (roles) => scanAdzuna(roles, scanCountry) }]
       : []),
