@@ -20,6 +20,9 @@ export const COMPANY_WATCHLIST = [
   { company: 'Airbnb', ats: 'greenhouse', board: 'airbnb' },
   { company: 'Genpact', ats: 'workday', tenant: 'genpact', wdHost: 'wd108', site: 'External_Careers' },
   { company: 'Mavenir', ats: 'workday', tenant: 'mavenir', wdHost: 'wd1', site: 'Mavenir_Careers' },
+  // red hat: wd5 tenant, verified live dec-31 — 75 architect postings globally,
+  // public apply urls under /en-US/jobs. india inventory is thin but present.
+  { company: 'Red Hat', ats: 'workday', tenant: 'redhat', wdHost: 'wd5', site: 'jobs' },
   // tieto's smartrecruiters company identifier is 'Tieto2' — discovered from
   // the careers page my-applications link; bare 'tieto' answers 200-empty.
   { company: 'Tieto', ats: 'smartrecruiters', srCompany: 'Tieto2' },
