@@ -243,8 +243,12 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // ('1.5 years' -> '1 5 years') and an integer regex would read five.
     // the dash class covers unicode hyphen variants — '10-year' written
     // with a nonbreaking hyphen (U+2011) still reads as a duration.
-    const TENURE_RE = /(\d+(?:\.\d+)?)\s*\+?\s*[-‐‑‒–—]?\s*(?:years?|yrs?)\b/i;
-    const TENURE_RANGE_RE = /(\d+(?:\.\d+)?)\s*(?:[-‐‑‒–—]|to)\s*\d+(?:\.\d+)?\s*(?:years?|yrs?)\b/i;
+    // tenure numbers are 1-2 digits — no career spans three. without the
+    // width constraint a standards identifier adjacent to a duration reads
+    // as a range floor: 'ISO 27001 – 5 years of audit experience' would
+    // demand 27001 years.
+    const TENURE_RE = /(?<!\d)(\d{1,2}(?:\.\d+)?)\s*\+?\s*[-‐‑‒–—]?\s*(?:years?|yrs?)\b/i;
+    const TENURE_RANGE_RE = /(?<!\d)(\d{1,2}(?:\.\d+)?)\s*(?:[-‐‑‒–—]|to)\s*\d{1,2}(?:\.\d+)?\s*(?:years?|yrs?)\b/i;
     // ranges floor at the FIRST number: '3-5 years' is satisfied at three —
     // scanning for the single-number pattern finds the upper bound instead
     // and rejects honest evidence at the floor.
@@ -255,12 +259,18 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     const flattenRanges = (txt) => String(txt).replace(new RegExp(TENURE_RANGE_RE.source, 'gi'), '$1 years');
     const tenureNumbers = (txt) =>
       [...flattenRanges(txt).matchAll(new RegExp(TENURE_RE.source, 'gi'))].map((m) => parseFloat(m[1]));
-    // requirement side reads the STRICTEST floor present: a requirement
-    // mixing overall tenure with a specialty range ('10 years with 3-5 in
-    // python') is not satisfied by meeting only the specialty minimum.
+    // requirement side reads the WEAKEST floor present, and the reason is
+    // the enforcement principle itself: void only the verified-wrong. a
+    // requirement mixing durations ('10 years with 3-5 in python', or '5
+    // required, 8 preferred') is a conjunction or a set of alternatives —
+    // a citation bearing one number cannot be PROVEN insufficient against
+    // the compound, only against the weakest reading. the strictest reading
+    // voided verified-RIGHT evidence: 5 years against '5 required, 8
+    // preferred' is a valid met that max-reading destroyed. single-duration
+    // requirements — the common case — are unaffected either way.
     const tenureFloor = (txt) => {
       const all = tenureNumbers(txt);
-      return all.length > 0 ? String(Math.max(...all)) : undefined;
+      return all.length > 0 ? String(Math.min(...all)) : undefined;
     };
     // evidence reads the MAXIMUM claim for a different reason: enforcement
     // voids only what is verified-wrong. a line holding several durations
