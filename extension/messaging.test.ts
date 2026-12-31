@@ -49,6 +49,9 @@ describe('linkedin messaging companion', () => {
     expect(payload.recruiterName).toBe('Priya Sharma');
     expect(payload.company).toBe('Tieto');
     expect(payload.channel).toBe('linkedin');
+    // the stamp must be the message's own datetime — clamping to click-time
+    // would start a days-old thread's decay clock fresh
+    expect(payload.lastInboundAt).toBe('2026-12-30T10:00:00Z');
     const reply = links.find((h) => h.includes('mode=ai-editor'));
     expect(reply).toBeTruthy();
     expect(decodeURIComponent(reply!)).toContain('screening reply');
@@ -56,6 +59,17 @@ describe('linkedin messaging companion', () => {
 
   it('stays silent on non-recruiter conversations — no false positives', async () => {
     await loadWith(NON_RECRUITER_HTML);
+    expect(document.getElementById('orbit-messaging-chip')).toBeNull();
+  });
+
+  it('stays silent when the latest message is the user\'s own reply', async () => {
+    await loadWith(`
+      <main><div class="msg-conversation-container">
+        <div class="msg-thread__link-to-profile"><span>Priya Sharma</span></div>
+        <ul><li class="msg-s-message-list__event msg-s-message-list__event--me">
+          <div class="msg-s-event-listitem__body">Thanks — yes, I am interested in the role, happy to discuss.</div>
+        </li></ul>
+      </div></main>`);
     expect(document.getElementById('orbit-messaging-chip')).toBeNull();
   });
 

@@ -49,14 +49,28 @@
   }
 
   function latestMessage(root) {
-    const items = root.querySelectorAll('.msg-s-message-list__event, li[class*="msg-s-message-list"] [class*="event"], .msg-s-event-listitem');
+    // container-level matches only: inner elements like the body div carry
+    // 'event' in their class too, so a loose selector returns nested elements
+    // AFTER their container — items[last] was the body div, whose subtree has
+    // no <time>, silently dropping the arrival stamp. filter to elements that
+    // are not themselves contained in another match.
+    const raw = [...root.querySelectorAll('.msg-s-message-list__event, li[class*="msg-s-message-list"] [class*="event"], .msg-s-event-listitem')];
+    const items = raw.filter((el) => !raw.some((other) => other !== el && other.contains(el)));
     if (!items.length) return null;
     const last = items[items.length - 1];
     const body = last.querySelector('.msg-s-event-listitem__body, [class*="message-body"], p');
     const text = textOf(body ?? last).slice(0, 1500);
     const timeEl = last.querySelector('time');
     const stamp = timeEl?.getAttribute('datetime') || textOf(timeEl) || '';
-    return { text, stamp };
+    // own-reply suppression: after the user replies, the latest message is
+    // theirs — offering 'log thread' would record their own reply as recruiter
+    // inbound and corrupt the decay clock. linkedin marks own messages with
+    // alignment/viewer modifiers; when any are detected the message is not
+    // inbound. absence of markers means unknown — the chip is a click-target,
+    // never a claim, so unknown still renders.
+    const own = Boolean(last.closest('[class*="--me"], [class*="--own"], [class*="viewer"]')
+      || last.querySelector('[class*="--me"], [class*="--own"]'));
+    return { text, stamp, own };
   }
 
   // company best-effort: recruiter headlines read 'recruiter at X' / 'talent
@@ -77,7 +91,7 @@
     const latest = root ? latestMessage(root) : null;
     const recruiterish = latest && RECRUITER_SIGNAL.test(latest.text);
 
-    if (!root || !name || !latest?.text || !recruiterish) {
+    if (!root || !name || !latest?.text || !recruiterish || latest.own) {
       if (chip) { chip.remove(); chip = null; }
       return;
     }
