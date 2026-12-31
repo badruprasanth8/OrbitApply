@@ -134,10 +134,13 @@ export function ScannerWorkspace({
   }, [jobs]);
 
   // extension log-thread deep link (#226): the browser extension's linkedin
-  // messaging chip lands here with a base64url payload. same honesty rules as
-  // manual logging: arrival time is the recruiter's, clamped to now; a repeat
-  // message from the same recruiter+company refreshes the existing thread's
-  // clock instead of duplicating — that IS the decay semantics.
+  // messaging chip lands here with a base64url payload. the write requires an
+  // in-app confirm — deep links are followable by anyone (a crafted link in a
+  // webpage or message could otherwise forge recruiter records in the user's
+  // own tracker silently). same honesty rules as manual logging: arrival time
+  // is the recruiter's, clamped to now; a repeat message refreshes the
+  // existing thread's clock instead of duplicating.
+  const [pendingThreadLog, setPendingThreadLog] = useState<{ recruiterName: string; company: string; channel: string; lastInboundAt: string; note: string } | null>(null);
   useEffect(() => {
     if (!deepLink.logThread) return;
     try {
@@ -147,43 +150,53 @@ export function ScannerWorkspace({
         notify?.('Extension thread log arrived without a recruiter name — nothing logged');
         return;
       }
-      const now = new Date().toISOString();
       const parsed = Date.parse(String(json.lastInboundAt ?? ''));
-      const arrived = Number.isFinite(parsed) && parsed <= Date.now() ? new Date(parsed).toISOString() : now;
-      const existing = loadThreads();
-      const dupe = existing.find((t) =>
-        t.recruiterName.toLowerCase() === recruiterName.toLowerCase()
-        && String(t.company ?? '').toLowerCase() === String(json.company ?? '').trim().toLowerCase());
-      if (dupe) {
-        const next = existing.map((t) => t.id === dupe.id
-          ? { ...t, lastInboundAt: arrived > t.lastInboundAt ? arrived : t.lastInboundAt, updatedAt: now }
-          : t);
-        persistThreads(next);
-        notify?.(`Thread refreshed — ${recruiterName}${json.company ? ' / ' + json.company : ''} messaged again; the decay clock restarted`);
-      } else {
-        persistThreads([
-          ...existing,
-          {
-            id: `t-${Date.now().toString(36)}`,
-            recruiterName,
-            company: String(json.company ?? '').trim(),
-            channel: String(json.channel ?? 'linkedin'),
-            lastInboundAt: arrived,
-            lastReplyAt: null,
-            note: String(json.note ?? '').slice(0, 500),
-            createdAt: now,
-            updatedAt: now,
-          },
-        ]);
-        notify?.(`Thread logged — ${recruiterName}${json.company ? ' / ' + json.company : ''}; reply within 24h while the interest is warm`);
-      }
+      const arrived = Number.isFinite(parsed) && parsed <= Date.now() ? new Date(parsed).toISOString() : new Date().toISOString();
+      setPendingThreadLog({
+        recruiterName,
+        company: String(json.company ?? '').trim(),
+        channel: String(json.channel ?? 'linkedin'),
+        lastInboundAt: arrived,
+        note: String(json.note ?? '').slice(0, 500),
+      });
     } catch {
       notify?.('Extension thread log arrived malformed — nothing logged');
     }
-    // fire-once: the param is scrubbed at capture, but the effect must not
-    // double-log on a strict-mode remount — the dedupe path makes a second
-    // firing harmless (it refreshes rather than duplicates).
   }, []);
+
+  const confirmThreadLog = (accept: boolean) => {
+    const payload = pendingThreadLog;
+    setPendingThreadLog(null);
+    if (!accept || !payload) return;
+    const now = new Date().toISOString();
+    const existing = loadThreads();
+    const dupe = existing.find((t) =>
+      t.recruiterName.toLowerCase() === payload.recruiterName.toLowerCase()
+      && String(t.company ?? '').toLowerCase() === payload.company.toLowerCase());
+    if (dupe) {
+      const next = existing.map((t) => t.id === dupe.id
+        ? { ...t, lastInboundAt: payload.lastInboundAt > t.lastInboundAt ? payload.lastInboundAt : t.lastInboundAt, updatedAt: now }
+        : t);
+      persistThreads(next);
+      notify?.(`Thread refreshed — ${payload.recruiterName}${payload.company ? ' / ' + payload.company : ''} messaged again; the decay clock restarted`);
+    } else {
+      persistThreads([
+        ...existing,
+        {
+          id: `t-${Date.now().toString(36)}`,
+          recruiterName: payload.recruiterName,
+          company: payload.company,
+          channel: payload.channel,
+          lastInboundAt: payload.lastInboundAt,
+          lastReplyAt: null,
+          note: payload.note,
+          createdAt: now,
+          updatedAt: now,
+        },
+      ]);
+      notify?.(`Thread logged — ${payload.recruiterName}${payload.company ? ' / ' + payload.company : ''}; reply within 24h while the interest is warm`);
+    }
+  };
 
   // anti-ghosting surfacing (#214): decaying recruiter threads are invisible
   // inside a closed drawer — surface them when the decaying set CHANGES, not
@@ -1152,6 +1165,16 @@ export function ScannerWorkspace({
 
   return (
     <div className="h-full overflow-y-auto px-6 py-5">
+      {pendingThreadLog && (
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm dark:border-blue-800 dark:bg-blue-950">
+          <span>
+            Log recruiter thread from the extension — <strong>{pendingThreadLog.recruiterName}</strong>
+            {pendingThreadLog.company ? ` / ${pendingThreadLog.company}` : ''}? The reply-decay clock starts from the message's arrival time.
+          </span>
+          <button type="button" className="rounded-md bg-blue-600 px-3 py-1 text-white" onClick={() => confirmThreadLog(true)}>Log thread</button>
+          <button type="button" className="rounded-md px-3 py-1" onClick={() => confirmThreadLog(false)}>Dismiss</button>
+        </div>
+      )}
       {mode === 'status' && wizardOpen && (
         <OnboardingWizard
           initialProfile={profile}
