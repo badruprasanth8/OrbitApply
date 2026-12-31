@@ -209,7 +209,7 @@ export function formatSalary(min, max, currency = 'USD') {
 // still vastly closer than the raw cross-currency number comparison it
 // replaces (₹12L vs $80k compared as 1200000 vs 80000).
 const FX_TO_USD = { USD: 1, INR: 0.012, EUR: 1.08, GBP: 1.27, SGD: 0.74, AED: 0.27, AUD: 0.66, CAD: 0.74 };
-const ADZUNA_MARKET_CURRENCY = { in: 'INR', us: 'USD', gb: 'GBP', de: 'EUR', sg: 'SGD', ae: 'AED', au: 'AUD', ca: 'CAD' };
+export const ADZUNA_MARKET_CURRENCY = { in: 'INR', us: 'USD', gb: 'GBP', de: 'EUR', sg: 'SGD', ae: 'AED', au: 'AUD', ca: 'CAD' };
 
 export function detectSalaryCurrency(salaryText, source, market) {
   const text = String(salaryText ?? '');
