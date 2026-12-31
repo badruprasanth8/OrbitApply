@@ -158,4 +158,9 @@ export const COMPANY_WATCHLIST = [
   { company: 'Cockroach Labs', ats: 'greenhouse', board: 'cockroachlabs', tier: 4, domains: ['startup', 'product'], siteDomain: 'cockroachlabs.com' },
   { company: 'JetBrains', ats: 'greenhouse', board: 'jetbrains', tier: 2, domains: ['product'], siteDomain: 'jetbrains.com' },
   { company: 'PlanetScale', ats: 'greenhouse', board: 'planetscale', tier: 4, domains: ['startup', 'product'], siteDomain: 'planetscale.com' },
+  // consumer delivery batch — verified live jan-1. gopuff 759 makes it one of
+  // the deepest single-company inventories in the watchlist.
+  { company: 'Gopuff', ats: 'lever', leverSlug: 'gopuff', tier: 3, domains: ['consumer', 'unicorn'], siteDomain: 'gopuff.com' },
+  { company: 'Deliveroo', ats: 'greenhouse', board: 'deliveroo', tier: 3, domains: ['consumer', 'product'], siteDomain: 'deliveroo.com' },
+  { company: 'Instacart', ats: 'greenhouse', board: 'instacart', tier: 2, domains: ['consumer', 'product'], siteDomain: 'instacart.com' },
 ];
