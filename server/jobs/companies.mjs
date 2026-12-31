@@ -263,4 +263,13 @@ export const COMPANY_WATCHLIST = [
   { company: 'MSD', ats: 'workday', tenant: 'msd', wdHost: 'wd5', site: 'SearchJobs', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'msd.com' },
   { company: 'Gilead', ats: 'workday', tenant: 'gilead', wdHost: 'wd1', site: 'gileadcareers', tier: 1, domains: ['pharma'], siteDomain: 'gilead.com' },
   { company: 'Moderna', ats: 'workday', tenant: 'modernatx', wdHost: 'wd1', site: 'M_tx', tier: 2, domains: ['pharma'], siteDomain: 'modernatx.com' },
+  // discovery wave-3/4/5 — careers-html recovery, verified live jan-1. medtech
+  // depth arrives: abbott 1,955 + stryker 1,336 + medtronic 612. t-mobile 1,973
+  // transforms telecom. bp is the first energy-domain employer.
+  { company: 'Abbott', ats: 'workday', tenant: 'abbott', wdHost: 'wd5', site: 'abbottcareers', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'abbott.com' },
+  { company: 'Stryker', ats: 'workday', tenant: 'stryker', wdHost: 'wd1', site: 'StrykerCareers', tier: 1, domains: ['pharma'], siteDomain: 'stryker.com' },
+  { company: 'T-Mobile', ats: 'workday', tenant: 'tmobile', wdHost: 'wd1', site: 'External', tier: 1, domains: ['telecom', 'gcc'], siteDomain: 't-mobile.com' },
+  { company: 'Home Depot', ats: 'workday', tenant: 'homedepot', wdHost: 'wd5', site: 'CareerDepot', tier: 1, domains: ['consumer', 'gcc'], siteDomain: 'homedepot.com' },
+  { company: 'BP', ats: 'workday', tenant: 'bpinternational', wdHost: 'wd3', site: 'bpCareers', tier: 1, domains: ['energy', 'gcc'], siteDomain: 'bp.com' },
+  { company: 'Coca-Cola', ats: 'workday', tenant: 'coke', wdHost: 'wd1', site: 'coca-cola-careers', tier: 1, domains: ['consumer', 'gcc'], siteDomain: 'coca-colacompany.com' },
 ];
