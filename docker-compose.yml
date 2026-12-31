@@ -55,6 +55,7 @@ services:
       - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN:-}
       - GROQ_API_KEY=${GROQ_API_KEY:-}
       - RESUMESCAN_LLM_PROVIDER=${RESUMESCAN_LLM_PROVIDER:-}
+      - RESUMESCAN_AI_DAILY_TOKEN_BUDGET=${RESUMESCAN_AI_DAILY_TOKEN_BUDGET:-}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:4177/api/system/resources').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
