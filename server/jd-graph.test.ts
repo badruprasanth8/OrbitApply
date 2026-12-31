@@ -250,6 +250,10 @@ Nice to have: redis, aws`;
       workMode: curatedProfile.workMode,
       preferredLocations: [],
       minSalary: 0,
+      // narrow the incidental fan-out: what is under test is the autopilot
+      // chain (analyze → curate → scan → apply), not inventory scale — at
+      // 150+ employers the real network fan-out outlasts any honest ci budget.
+      domains: ['telecom'],
     });
     expect(scan.body.ok).toBe(true);
     const sourceNames = scan.body.sourcesScanned.map((s: { name: string }) => s.name);
