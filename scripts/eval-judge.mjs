@@ -109,19 +109,38 @@ for (const c of CASES) {
     if (c.hard) failures += 1;
     continue;
   }
-  const pass = c.expect.includes(r.verdict);
-  const tag = pass ? 'pass' : c.hard ? 'FAIL' : 'soft-miss';
-  if (!pass && c.hard) failures += 1;
-  if (!pass && !c.hard) softMisses += 1;
-  const ev = String(r.evidence ?? '').slice(0, 55);
+  const evidence = String(r.evidence ?? '');
+  const rescued = evidence.startsWith('Listed in skills');
+  let pass = c.expect.includes(r.verdict);
+  // the enforcement layer corrects bad model output before it reaches users —
+  // which is exactly what it is for, but means a passing verdict can hide a
+  // model that got the case WRONG. two rescue signatures are visible in the
+  // output: skills-rescue evidence ('Listed in skills: …' — the model produced
+  // no verifiable citation, so enforcement fell back to the skills list) and
+  // voided citations on met/partly-met verdicts. surface them as soft misses:
+  // the user-facing answer was correct, but the model itself failed the case
+  // and a weaker enforcement layer would not have saved it.
+  const enforcementRescue = rescued && c.expect.includes('met');
+  // a missing verdict carrying a non-rescue quote means the model cited
+  // evidence for a requirement it simultaneously claims is absent — a
+  // fabrication-adjacent signal enforcement failed to strip. hard failure:
+  // the premise of the harness is that absent-technology cases have no
+  // legitimate evidence at all.
+  const missingWithQuote = c.expect.length === 1 && c.expect[0] === 'missing'
+    && evidence.trim().length > 0 && !rescued;
+  if (missingWithQuote) pass = false;
+  const tag = pass ? (enforcementRescue ? 'pass*' : 'pass') : c.hard || missingWithQuote ? 'FAIL' : 'soft-miss';
+  if (!pass && (c.hard || missingWithQuote)) failures += 1;
+  if (!pass && !c.hard && !missingWithQuote) softMisses += 1;
+  if (pass && enforcementRescue) softMisses += 1;
+  const ev = evidence.slice(0, 55);
   console.log(`${tag.padEnd(11)} ${c.requirement.slice(0, 48).padEnd(48)} verdict=${r.verdict} evidence="${ev}"`);
   if (!pass) console.log(`             expected ${c.expect.join('/')}: ${c.why}`);
-  // hallucination check on missing-expected cases: evidence must be empty
-  if (c.expect.length === 1 && c.expect[0] === 'missing' && String(r.evidence ?? '').trim().length > 0 && !String(r.evidence).startsWith('Listed in skills')) {
-    console.log(`             WARNING: non-empty evidence on an absent technology — inspect for fabrication`);
-  }
+  if (missingWithQuote) console.log('             missing verdict carries a non-empty quote — fabrication signal enforcement did not strip');
+  if (pass && enforcementRescue) console.log('             pass* — correct only because enforcement rescued it: the model produced no verifiable citation itself');
 }
 console.log(`\n${CASES.length} cases, ${failures} hard failures, ${softMisses} soft misses — ${elapsed}ms total across ${batches.length} batch(es)`);
+if (softMisses > 0 && failures === 0) console.log('note: soft misses indicate the MODEL erred but enforcement corrected it — user-facing output stays correct, but a stronger model is still worthwhile');
 if (failures > 0) {
   console.log('verdict: the configured model JUDGES INCORRECTLY on unambiguous input — pick a stronger model or provider');
   process.exit(1);
