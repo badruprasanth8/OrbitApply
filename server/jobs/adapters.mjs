@@ -18,7 +18,7 @@ async function fetchJson(url, headers = {}) {
   return res.json();
 }
 
-import { normalizeJob } from './normalize.mjs';
+import { ADZUNA_MARKET_CURRENCY, normalizeJob } from './normalize.mjs';
 
 export async function scanRemotive(targetRoles) {
   const role = (targetRoles ?? [])[0];
@@ -52,15 +52,40 @@ export async function scanAdzuna(targetRoles, country) {
   const appKey = process.env.ADZUNA_APP_KEY || '';
   if (!appId || !appKey) return [];
   const market = /^[a-z]{2}$/i.test(String(country ?? '').trim()) ? String(country).trim().toLowerCase() : 'in';
-  const role = (targetRoles ?? [])[0] ?? '';
-  const params = new URLSearchParams({
-    app_id: appId,
-    app_key: appKey,
-    results_per_page: '30',
-    ...(role ? { what: role } : {}),
-  });
-  const data = await fetchJson(`https://api.adzuna.com/v1/api/jobs/${market}/search/1?${params}`);
-  return (data.results || []).slice(0, 30).map((j) =>
+  // adzuna's free-tier backend pool is flaky in a way a single attempt
+  // cannot survive: identical requests intermittently return their chef-era
+  // html error page or a 401AUTH_FAIL burst, then succeed seconds later
+  // (verified dec-31 from two independent networks — 6/6 successes sitting
+  // right next to hard failures). retry-with-backoff on any failure or
+  // non-results payload is the difference between the source appearing in
+  // scans at all and silently contributing nothing.
+  // multi-role: one query per role (bounded at 2 — the free tier is
+  // rate-limited and a scan already costs calls across sources), merged
+  // unique by posting id, first-seen order keeps the priority role first.
+  const queries = (targetRoles ?? []).filter(Boolean).slice(0, 2);
+  if (queries.length === 0) queries.push('');
+  const byId = new Map();
+  for (const what of queries) {
+    const params = new URLSearchParams({
+      app_id: appId,
+      app_key: appKey,
+      results_per_page: '30',
+      ...(what ? { what } : {}),
+    });
+    const url = `https://api.adzuna.com/v1/api/jobs/${market}/search/1?${params}`;
+    let data = null;
+    for (let attempt = 0; attempt < 3 && !data; attempt++) {
+      try {
+        const resp = await fetchJson(url);
+        if (Array.isArray(resp?.results)) data = resp;
+      } catch { /* fall through to retry */ }
+      if (!data && attempt < 2) await new Promise((r) => setTimeout(r, 600 * (attempt + 1)));
+    }
+    for (const j of data?.results ?? []) {
+      if (!byId.has(j.id)) byId.set(j.id, j);
+    }
+  }
+  return [...byId.values()].slice(0, 30).map((j) =>
     normalizeJob(
       {
         id: `adzuna-${j.id}`,
