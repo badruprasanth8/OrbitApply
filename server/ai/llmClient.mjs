@@ -113,7 +113,7 @@ function sigv4CanonicalPath(path) {
   return path.split('/').map((seg) => sigv4EncodeSegment(seg)).join('/');
 }
 
-function sigv4Sign({ method, host, path, service, region, payload, accessKey, secretKey, sessionToken }) {
+export function sigv4Sign({ method, host, path, service, region, payload, accessKey, secretKey, sessionToken }) {
   const now = new Date();
   const amzDate = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
   const dateStamp = amzDate.slice(0, 8);

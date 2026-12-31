@@ -247,6 +247,7 @@ export function registerCopilotRoutes(app) {
         // Try the configured LLM provider with tool-calling; any failure falls
         // through to an honest no-understanding response (never invented edits).
         const provider = activeLlmProvider();
+        let providerError = null;
         if (provider.configured && provider.id !== 'byo_hbs_paste') {
           try {
             const { TOOL_DEFS } = await import('../mcp/resumeTools.mjs');
@@ -286,6 +287,7 @@ export function registerCopilotRoutes(app) {
               // response back to the OpenAI tool_calls shape parsed below
               const out = await bedrockToolCall({ provider, messages: toolMessages, tools: scopedDefs, maxTokens: 400, timeoutMs: 20000 });
               if (out.ok) toolCalls = out.toolCalls;
+              else providerError = out.error;
             } else {
               const controller = new AbortController();
               const timeout = setTimeout(() => controller.abort(), 20000);
@@ -320,11 +322,15 @@ export function registerCopilotRoutes(app) {
       }
 
       if (!calls || calls.length === 0) {
+        // honest-degradation rule: when the configured provider errored the user
+        // must learn THAT, not a generic capabilities list that hides the failure
+        const errNote = providerError ? ` Note: your AI provider did not run — ${String(providerError).slice(0, 120)}. Check the provider settings in AI Lab.` : '';
         return res.json({
           ok: true,
           engine: 'none',
           results: [],
-          message: 'I can restyle your resume (colors, fonts, layout), tighten it to one page, polish existing bullets, or toggle the photo. Content additions need your explicit facts — tell me the role, company, or skill and I will add exactly that.',
+          providerError: providerError ?? undefined,
+          message: errNote + 'I can restyle your resume (colors, fonts, layout), tighten it to one page, polish existing bullets, or toggle the photo. Content additions need your explicit facts — tell me the role, company, or skill and I will add exactly that.',
         });
       }
 
