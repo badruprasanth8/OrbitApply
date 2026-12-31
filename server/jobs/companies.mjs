@@ -272,4 +272,9 @@ export const COMPANY_WATCHLIST = [
   { company: 'Home Depot', ats: 'workday', tenant: 'homedepot', wdHost: 'wd5', site: 'CareerDepot', tier: 1, domains: ['consumer', 'gcc'], siteDomain: 'homedepot.com' },
   { company: 'BP', ats: 'workday', tenant: 'bpinternational', wdHost: 'wd3', site: 'bpCareers', tier: 1, domains: ['energy', 'gcc'], siteDomain: 'bp.com' },
   { company: 'Coca-Cola', ats: 'workday', tenant: 'coke', wdHost: 'wd1', site: 'coca-cola-careers', tier: 1, domains: ['consumer', 'gcc'], siteDomain: 'coca-colacompany.com' },
+  // healthcare-insurance discovery — verified live jan-1.
+  { company: 'BD', ats: 'workday', tenant: 'bdx', wdHost: 'wd1', site: 'EXTERNAL_CAREER_SITE_USA', tier: 1, domains: ['pharma'], siteDomain: 'bd.com' },
+  { company: 'Cigna', ats: 'workday', tenant: 'cigna', wdHost: 'wd5', site: 'cignacareers', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'cigna.com' },
+  { company: 'Elevance Health', ats: 'workday', tenant: 'elevancehealth', wdHost: 'wd1', site: 'ANT', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'elevancehealth.com' },
+  { company: 'Zoetis', ats: 'workday', tenant: 'zoetis', wdHost: 'wd5', site: 'zoetis', tier: 2, domains: ['pharma'], siteDomain: 'zoetis.com' },
 ];
