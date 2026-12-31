@@ -244,7 +244,7 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // the dash class covers unicode hyphen variants — '10-year' written
     // with a nonbreaking hyphen (U+2011) still reads as a duration.
     const TENURE_RE = /(\d+(?:\.\d+)?)\s*\+?\s*[-‐‑‒–—]?\s*(?:years?|yrs?)\b/i;
-    const TENURE_RANGE_RE = /(\d+(?:\.\d+)?)\s*[-‐‑‒–—]\s*\d+(?:\.\d+)?\s*(?:years?|yrs?)\b/i;
+    const TENURE_RANGE_RE = /(\d+(?:\.\d+)?)\s*(?:[-‐‑‒–—]|to)\s*\d+(?:\.\d+)?\s*(?:years?|yrs?)\b/i;
     // ranges floor at the FIRST number: '3-5 years' is satisfied at three —
     // scanning for the single-number pattern finds the upper bound instead
     // and rejects honest evidence at the floor.
@@ -253,15 +253,24 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
       if (range) return range[1];
       return (String(txt).match(TENURE_RE) ?? [])[1];
     };
+    // evidence reads the MAXIMUM duration claim: a line holding several
+    // durations ('8 years of python … a 2-year migration') honestly carries
+    // the larger one, and a quote repeated across lines is supported when
+    // any matched line carries it. the requirement side never uses this —
+    // floors stay conservative there.
+    const tenureMax = (txt) => {
+      const all = [...String(txt).matchAll(new RegExp(TENURE_RE.source, 'gi'))].map((m) => parseFloat(m[1]));
+      return all.length > 0 ? String(Math.max(...all)) : undefined;
+    };
     const tenureN = tenureFloor(r.requirement ?? '');
     if (tenureN != null) {
-      const evYears = tenureFloor(evidence);
+      const evYears = tenureMax(evidence);
       // the fragment alone rarely carries the duration — the raw line does
       // (raw, because normalization destroys decimals the same way). only
       // the unambiguous single matched line counts, consistent with the
       // expansion rule above.
       const lineYears = grounded && evNorm.length >= 8
-        ? tenureFloor(linePairs.filter((p) => (` ${p.norm} `).includes(` ${evNorm} `))[0]?.raw ?? '')
+        ? tenureMax(linePairs.filter((p) => (` ${p.norm} `).includes(` ${evNorm} `)).map((p) => p.raw).join('\n'))
         : undefined;
       const durations = [evYears, lineYears].filter((y) => y != null).map((y) => parseFloat(y));
       const sufficient = durations.some((y) => y >= parseFloat(tenureN));
