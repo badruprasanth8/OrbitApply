@@ -1,5 +1,9 @@
 # Unreleased
 
+# v1.1.64 — workday inventory pressure
+
+- fix(scan): workday pressure reduction — one search per employer using the roles' shared head noun, client-side filtering for the full role list, details capped at 2 (#350). production-verified: workday companies contributing per scan rise 10 → 14 with zero added wall time. structural remainder filed as #351 (inventory caching)
+
 # v1.1.63 — scan reliability under the proxy ceiling
 
 - fix(scan): bounded fanout + hard per-employer cap — scans finish inside cloudflare's 100s ceiling (#348). production-verified: full 186-employer scan completes in 18.3s inside the tenant network (previously never completed — user-visible 504s)
