@@ -250,7 +250,7 @@ export function registerCopilotRoutes(app) {
         if (provider.configured && provider.id !== 'byo_hbs_paste') {
           try {
             const { TOOL_DEFS } = await import('../mcp/resumeTools.mjs');
-            const { resolveProviderRequest } = await import('../ai/llmClient.mjs');
+            const { resolveProviderRequest, bedrockToolCall } = await import('../ai/llmClient.mjs');
             const req2 = resolveProviderRequest(provider);
             const scopedDefs = allowedTools ? TOOL_DEFS.filter((t) => allowedTools.includes(t.name)) : TOOL_DEFS;
             const CATEGORY_FOCUS = {
@@ -261,50 +261,59 @@ export function registerCopilotRoutes(app) {
               interview: 'The user is in the Interview & Offer workflow — focus on STAR interview preparation from verified bullets, gap defense, and offer/CTC review.',
             };
             const focusLine = category && CATEGORY_FOCUS[category] ? `${CATEGORY_FOCUS[category]} ` : '';
-            const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(), 20000);
-            const r = await fetch(req2.url, {
-              method: 'POST',
-              headers: req2.headers,
-              signal: controller.signal,
-              body: JSON.stringify({
-                model: req2.model,
-                messages: [
-                  { role: 'system', content: `${focusLine}You are the resume-scan AI resume editor. You may ONLY edit the resume by calling the provided tools. STRICT RULE: never invent companies, roles, metrics or facts — content edits use only what the user explicitly states. Styling commands (colors, fonts, layout) are always safe. If the request is not a resume edit, call no tools.` },
-                  { role: 'user', content: (() => {
-                    // the model cannot honestly rewrite content it cannot see —
-                    // ground it in the resume as it actually exists
-                    const prof = req.body?.profile;
-                    if (!prof || typeof prof !== 'object') return message;
-                    const parts = [];
-                    if (typeof prof.summary === 'string' && prof.summary.trim()) parts.push(`Current summary: ${prof.summary}`);
-                    if (Array.isArray(prof.experience)) {
-                      for (const e of prof.experience.slice(0, 4)) {
-                        if (!e) continue;
-                        const hs = Array.isArray(e.highlights) ? e.highlights.filter((h) => String(h).trim()).slice(0, 6) : [];
-                        parts.push(`Experience — ${e.role ?? ''} at ${e.company ?? ''}:${hs.length ? '\n' + hs.map((h) => '- ' + h).join('\n') : ' (no bullets)'}`);
-                      }
-                    }
-                    return parts.length > 0 ? `${message}\n\n[Current resume content — rewrite grounded ONLY in these facts]\n${parts.join('\n')}` : message;
-                  })() },
-                ],
-                tools: scopedDefs.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })),
-                tool_choice: 'auto',
-                max_tokens: 400,
-                temperature: 0.1,
-              }),
-            });
-            clearTimeout(timeout);
-            if (r.ok) {
-              const data = await r.json();
-              const toolCalls = data?.choices?.[0]?.message?.tool_calls ?? [];
-              if (toolCalls.length > 0) {
-                calls = toolCalls.map((tc) => ({
-                  tool: tc.function?.name,
-                  args: (() => { try { return JSON.parse(tc.function?.arguments ?? '{}'); } catch { return {}; } })(),
-                }));
-                engine = 'llm';
+            const toolMessages = [
+              { role: 'system', content: `${focusLine}You are the resume-scan AI resume editor. You may ONLY edit the resume by calling the provided tools. STRICT RULE: never invent companies, roles, metrics or facts — content edits use only what the user explicitly states. Styling commands (colors, fonts, layout) are always safe. If the request is not a resume edit, call no tools.` },
+              { role: 'user', content: (() => {
+                // the model cannot honestly rewrite content it cannot see —
+                // ground it in the resume as it actually exists
+                const prof = req.body?.profile;
+                if (!prof || typeof prof !== 'object') return message;
+                const parts = [];
+                if (typeof prof.summary === 'string' && prof.summary.trim()) parts.push(`Current summary: ${prof.summary}`);
+                if (Array.isArray(prof.experience)) {
+                  for (const e of prof.experience.slice(0, 4)) {
+                    if (!e) continue;
+                    const hs = Array.isArray(e.highlights) ? e.highlights.filter((h) => String(h).trim()).slice(0, 6) : [];
+                    parts.push(`Experience — ${e.role ?? ''} at ${e.company ?? ''}:${hs.length ? '\n' + hs.map((h) => '- ' + h).join('\n') : ' (no bullets)'}`);
+                  }
+                }
+                return parts.length > 0 ? `${message}\n\n[Current resume content — rewrite grounded ONLY in these facts]\n${parts.join('\n')}` : message;
+              })() },
+            ];
+            let toolCalls = [];
+            if (provider.id === 'bedrock') {
+              // converse-api tool calling — the signing helper adapts the
+              // response back to the OpenAI tool_calls shape parsed below
+              const out = await bedrockToolCall({ provider, messages: toolMessages, tools: scopedDefs, maxTokens: 400, timeoutMs: 20000 });
+              if (out.ok) toolCalls = out.toolCalls;
+            } else {
+              const controller = new AbortController();
+              const timeout = setTimeout(() => controller.abort(), 20000);
+              const r = await fetch(req2.url, {
+                method: 'POST',
+                headers: req2.headers,
+                signal: controller.signal,
+                body: JSON.stringify({
+                  model: req2.model,
+                  messages: toolMessages,
+                  tools: scopedDefs.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })),
+                  tool_choice: 'auto',
+                  max_tokens: 400,
+                  temperature: 0.1,
+                }),
+              });
+              clearTimeout(timeout);
+              if (r.ok) {
+                const data = await r.json();
+                toolCalls = data?.choices?.[0]?.message?.tool_calls ?? [];
               }
+            }
+            if (toolCalls.length > 0) {
+              calls = toolCalls.map((tc) => ({
+                tool: tc.function?.name,
+                args: (() => { try { return JSON.parse(tc.function?.arguments ?? '{}'); } catch { return {}; } })(),
+              }));
+              engine = 'llm';
             }
           } catch { /* fall through to honest no-op */ }
         }

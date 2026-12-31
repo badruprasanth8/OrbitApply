@@ -319,6 +319,54 @@ function providerSettings(id) {
   };
 }
 
+/**
+ * bedrockToolCall — Converse API with toolConfig, adapted back to the
+ * OpenAI tool_calls shape copilot already parses. toolUse blocks become
+ * choices[0].message.tool_calls entries with JSON-stringified arguments.
+ */
+export async function bedrockToolCall({ provider, messages, tools, maxTokens = 400, timeoutMs = 20000 }) {
+  const region = provider.region || 'us-east-1';
+  const host = `bedrock-runtime.${region}.amazonaws.com`;
+  const path = `/model/${encodeURIComponent(provider.model)}/converse`;
+  const system = messages.filter((m) => m.role === 'system').map((m) => ({ text: m.content }));
+  const convo = messages.filter((m) => m.role !== 'system').map((m) => ({
+    role: m.role === 'assistant' ? 'assistant' : 'user',
+    content: [{ text: m.content }],
+  }));
+  const payload = JSON.stringify({
+    ...(system.length ? { system } : {}),
+    messages: convo,
+    toolConfig: {
+      tools: tools.map((t) => ({
+        toolSpec: { name: t.name, description: t.description ?? '', inputSchema: { json: t.inputSchema ?? { type: 'object' } } },
+      })),
+    },
+    inferenceConfig: { maxTokens, temperature: 0.1 },
+  });
+  const headers = sigv4Sign({
+    method: 'POST', host, path, service: 'bedrock', region, payload,
+    accessKey: provider.apiKey, secretKey: provider.secretKey, sessionToken: provider.sessionToken,
+  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`https://${host}${path}`, { method: 'POST', headers, body: payload, signal: controller.signal });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) return { ok: false, error: `HTTP ${res.status}: ${json?.message ?? res.statusText}` };
+    const blocks = json?.output?.message?.content ?? [];
+    const toolCalls = blocks.filter((b) => b.toolUse).map((b, i) => ({
+      id: b.toolUse.toolUseId ?? `call_${i}`,
+      type: 'function',
+      function: { name: b.toolUse.name, arguments: JSON.stringify(b.toolUse.input ?? {}) },
+    }));
+    return { ok: true, toolCalls };
+  } catch (err) {
+    return { ok: false, error: String(err?.message ?? err) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function describeProviders() {
   const provider = activeLlmProvider();
   const labels = {
@@ -326,6 +374,7 @@ export function describeProviders() {
     azure_openai: ['Azure OpenAI', 'cloud', true],
     openai: ['OpenAI', 'cloud', true],
     anthropic: ['Anthropic Claude', 'cloud', true],
+    bedrock: ['AWS Bedrock', 'cloud · cheapest', true],
     byo_hbs_paste: ['Free Copy-Paste Mode (ChatGPT / Gemini Web)', 'free · manual', false],
   };
   return {
