@@ -70,6 +70,13 @@ export const COMPANY_WATCHLIST = [
   { company: 'Adobe', ats: 'phenom', phHost: 'careers.adobe.com', tier: 1, domains: ['gcc', 'product'], siteDomain: 'adobe.com' },
   // ge aerospace: 621 openings verified live dec-31 — defence/aerospace anchor.
   { company: 'GE Aerospace', ats: 'phenom', phHost: 'careers.geaerospace.com', tier: 1, domains: ['defence', 'automobile'], siteDomain: 'geaerospace.com' },
+  // batch-3 verified live dec-31 — keyless boards with posting counts:
+  { company: 'Paytm', ats: 'lever', leverSlug: 'paytm', tier: 2, domains: ['unicorn', 'fintech'], siteDomain: 'paytm.com' },
+  { company: 'Okta', ats: 'greenhouse', board: 'okta', tier: 1, domains: ['product'], siteDomain: 'okta.com' },
+  { company: 'Pure Storage', ats: 'greenhouse', board: 'purestorage', tier: 2, domains: ['product'], siteDomain: 'purestorage.com' },
+  { company: 'Rubrik', ats: 'greenhouse', board: 'rubrik', tier: 2, domains: ['product'], siteDomain: 'rubrik.com' },
+  { company: 'Zscaler', ats: 'greenhouse', board: 'zscaler', tier: 2, domains: ['product'], siteDomain: 'zscaler.com' },
+  { company: 'Endava', ats: 'smartrecruiters', srCompany: 'Endava', tier: 3, domains: ['services'], siteDomain: 'endava.com' },
   // nvidia: wd5 verified live dec-31 — 1,592 openings reported.
   { company: 'NVIDIA', ats: 'workday', tenant: 'nvidia', wdHost: 'wd5', site: 'NVIDIAExternalCareerSite', tier: 1, domains: ['product', 'gcc'], siteDomain: 'nvidia.com' },
   // --- ashby: the ai-lab/startup platform. verified live dec-31 with posting
