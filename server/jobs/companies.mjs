@@ -70,6 +70,18 @@ export const COMPANY_WATCHLIST = [
   { company: 'Adobe', ats: 'phenom', phHost: 'careers.adobe.com', tier: 1, domains: ['gcc', 'product'], siteDomain: 'adobe.com' },
   // ge aerospace: 621 openings verified live dec-31 — defence/aerospace anchor.
   { company: 'GE Aerospace', ats: 'phenom', phHost: 'careers.geaerospace.com', tier: 1, domains: ['defence', 'automobile'], siteDomain: 'geaerospace.com' },
+  // bae systems: 2,014 openings verified live dec-31 — the fourth 2000+ defence fleet.
+  { company: 'BAE Systems', ats: 'phenom', phHost: 'jobs.baesystems.com', tier: 1, domains: ['defence'], siteDomain: 'baesystems.com' },
+  // pharma/healthcare batch — workday tenants verified live dec-31. thermo
+  // fisher's 3,031 openings make it the largest single healthcare fleet;
+  // india gcc presence is strong across all four.
+  { company: 'Thermo Fisher', ats: 'workday', tenant: 'thermofisher', wdHost: 'wd5', site: 'thermofishercareers', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'thermofisher.com' },
+  { company: 'Novartis', ats: 'workday', tenant: 'novartis', wdHost: 'wd3', site: 'Novartis_Careers', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'novartis.com' },
+  { company: 'Sanofi', ats: 'workday', tenant: 'sanofi', wdHost: 'wd3', site: 'SanofiCareers', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'sanofi.com' },
+  { company: 'Medtronic', ats: 'workday', tenant: 'medtronic', wdHost: 'wd1', site: 'MedtronicCareers', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'medtronic.com' },
+  // hyderabad saas unicorn — 58 postings verified on greenhouse.
+  { company: 'HighRadius', ats: 'greenhouse', board: 'highradius', tier: 3, domains: ['unicorn', 'fintech'], siteDomain: 'highradius.com' },
+  { company: 'Oyster', ats: 'ashby', ashbyBoard: 'oyster', tier: 4, domains: ['startup', 'product'], siteDomain: 'oysterhr.com' },
   // batch-3 verified live dec-31 — keyless boards with posting counts:
   { company: 'Paytm', ats: 'lever', leverSlug: 'paytm', tier: 2, domains: ['unicorn', 'fintech'], siteDomain: 'paytm.com' },
   { company: 'Okta', ats: 'greenhouse', board: 'okta', tier: 1, domains: ['product'], siteDomain: 'okta.com' },
