@@ -1846,6 +1846,7 @@ export function ScannerWorkspace({
                               : 'bg-white border-[#CBD5E1] text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC]'
                           }`}
                         >
+                          {(() => { const Icon = SEGMENT_ICONS[d]; return Icon ? <Icon className="inline w-2.5 h-2.5 mr-0.5 -mt-px" /> : null; })()}
                           {d === 'gcc' ? 'GCCs' : d.charAt(0).toUpperCase() + d.slice(1)}
                         </button>
                       ))}
