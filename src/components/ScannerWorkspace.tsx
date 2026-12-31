@@ -386,18 +386,21 @@ export function ScannerWorkspace({
     for (const [d, re] of votes) if (re.test(t)) out.push(d);
     return out;
   };
+  const profileBlob = [profile.headline, profile.summary, ...(profile.experience ?? []).map((e) => `${e.role} ${e.company} ${(e.highlights ?? []).join(' ')}`)].filter(Boolean).join('\n');
   useEffect(() => {
     // seed once per browser: only when the user has never made an explicit
     // choice (no stored array at all — an empty stored array IS a choice).
+    // keyed on the blob because profiles hydrate asynchronously — at mount the
+    // text is empty and inference would never fire (verified in browser qa).
     if (localStorage.getItem('orbit-scan-domains') != null) return;
-    const blob = [profile.headline, profile.summary, ...(profile.experience ?? []).map((e) => `${e.role} ${e.company} ${(e.highlights ?? []).join(' ')}`)].filter(Boolean).join('\n');
-    const inferred = inferDomains(blob);
+    if (!profileBlob.trim()) return;
+    const inferred = inferDomains(profileBlob);
     if (inferred.length) {
       setScanDomains(inferred);
       try { localStorage.setItem('orbit-scan-domains', JSON.stringify(inferred)); } catch { /* quota */ }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [profileBlob]);
 
   const [scanTiers, setScanTiers] = useState<number[]>(() => {
     try { return JSON.parse(localStorage.getItem('orbit-scan-tiers') ?? '[]'); } catch { return []; }
