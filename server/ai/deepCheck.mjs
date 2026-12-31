@@ -247,8 +247,12 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // width constraint a standards identifier adjacent to a duration reads
     // as a range floor: 'ISO 27001 – 5 years of audit experience' would
     // demand 27001 years.
-    const TENURE_RE = /(?<!\d)(\d{1,2}(?:\.\d+)?)\s*\+?\s*[-‐‑‒–—]?\s*(?:years?|yrs?)\b/i;
-    const TENURE_RANGE_RE = /(?<!\d)(\d{1,2}(?:\.\d+)?)\s*(?:[-‐‑‒–—]|to)\s*\d{1,2}(?:\.\d+)?\s*(?:years?|yrs?)\b/i;
+    // the duration must start a free-standing numeric token: glued to
+    // letters or dots it is an identifier fragment, not a duration —
+    // 'EC2 - 8 years' is not a 2-to-8 range, and '1910.7 – 10 years' is a
+    // CFR section, not a seven-year floor.
+    const TENURE_RE = /(?<![\w.])(\d{1,2}(?:\.\d+)?)\s*\+?\s*[-‐‑‒–—]?\s*(?:years?|yrs?)\b/i;
+    const TENURE_RANGE_RE = /(?<![\w.])(\d{1,2}(?:\.\d+)?)\s*(?:[-‐‑‒–—]|to)\s*\d{1,2}(?:\.\d+)?\s*(?:years?|yrs?)\b/i;
     // ranges floor at the FIRST number: '3-5 years' is satisfied at three —
     // scanning for the single-number pattern finds the upper bound instead
     // and rejects honest evidence at the floor.
