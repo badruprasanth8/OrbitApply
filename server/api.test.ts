@@ -131,6 +131,10 @@ describe('scan watchedIds boundary (regression: #262 round-2 security finding)',
     // parallel by design: the serial loop quadrupled real fan-out duration for
     // no reason — the four shapes exercise the same boundary independently and
     // the server handles concurrent scans. wall time becomes one scan, not four.
+    // narrow the incidental fan-out with a domain filter: the watchedIds
+    // boundary is what is under test, not inventory scale — scanning every
+    // employer was never the point, and at 170+ employers the real network
+    // fan-out outlasts any honest ci budget. telecom is the smallest segment.
     const responses = await Promise.all([
       { watchedIds: 'not-an-array' },
       { watchedIds: 42 },
@@ -141,6 +145,7 @@ describe('scan watchedIds boundary (regression: #262 round-2 security finding)',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         targetRoles: [], skills: [], workMode: 'any', preferredLocations: [], minSalary: 0,
+        domains: ['telecom'],
         ...malformed,
       }),
     })));
