@@ -173,4 +173,17 @@ export const COMPANY_WATCHLIST = [
   { company: 'Helsing', ats: 'greenhouse', board: 'helsing', tier: 3, domains: ['defence', 'startup'], siteDomain: 'helsing.ai' },
   { company: 'Astranis', ats: 'greenhouse', board: 'astranis', tier: 4, domains: ['defence', 'startup'], siteDomain: 'astranis.com' },
   { company: 'Epirus', ats: 'greenhouse', board: 'epirus', tier: 4, domains: ['defence', 'startup'], siteDomain: 'epirusinc.com' },
+  // ai-infrastructure batch — ashby/greenhouse-verified live jan-1. the gpu-cloud
+  // and inference-platform sector: where ai architects are actually hired in 2026.
+  { company: 'CoreWeave', ats: 'greenhouse', board: 'coreweave', tier: 2, domains: ['product', 'unicorn'], siteDomain: 'coreweave.com' },
+  { company: 'Nebius', ats: 'greenhouse', board: 'nebius', tier: 2, domains: ['product'], siteDomain: 'nebius.com' },
+  { company: 'Crusoe', ats: 'ashby', ashbyBoard: 'crusoe', tier: 3, domains: ['startup', 'product'], siteDomain: 'crusoe.ai' },
+  { company: 'Scale AI', ats: 'greenhouse', board: 'scaleai', tier: 2, domains: ['unicorn', 'product'], siteDomain: 'scale.com' },
+  { company: 'Baseten', ats: 'ashby', ashbyBoard: 'baseten', tier: 4, domains: ['startup', 'product'], siteDomain: 'baseten.co' },
+  { company: 'Lambda', ats: 'ashby', ashbyBoard: 'lambda', tier: 3, domains: ['startup', 'product'], siteDomain: 'lambda.ai' },
+  { company: 'Cerebras', ats: 'ashby', ashbyBoard: 'cerebras', tier: 3, domains: ['startup', 'product'], siteDomain: 'cerebras.ai' },
+  { company: 'Fireworks AI', ats: 'ashby', ashbyBoard: 'fireworks', tier: 4, domains: ['startup', 'product'], siteDomain: 'fireworks.ai' },
+  { company: 'Together AI', ats: 'greenhouse', board: 'togetherai', tier: 3, domains: ['startup', 'product'], siteDomain: 'together.ai' },
+  { company: 'Modal', ats: 'ashby', ashbyBoard: 'modal', tier: 4, domains: ['startup', 'product'], siteDomain: 'modal.com' },
+  { company: 'Anyscale', ats: 'ashby', ashbyBoard: 'anyscale', tier: 4, domains: ['startup', 'product'], siteDomain: 'anyscale.com' },
 ];
