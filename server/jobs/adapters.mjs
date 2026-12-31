@@ -215,9 +215,21 @@ async function scanGreenhouseCompany(entry, roles) {
 async function scanWorkdayCompany(entry, roles) {
   const base = `https://${entry.tenant}.${entry.wdHost}.myworkdayjobs.com`;
   const cxs = `${base}/wday/cxs/${entry.tenant}/${entry.site}`;
-  const searchText = (roles ?? [])[0] ?? '';
-  const data = await postJson(`${cxs}/jobs`, { searchText, limit: 12 }, { 'User-Agent': WORKDAY_UA });
-  const postings = (data.jobPostings ?? []).slice(0, 8);
+  // one search per target role (bounded at 3): users target several roles and
+  // workday's relevance ranking only honors the query it is given — a single
+  // query meant roles 2+ contributed nothing. merged unique by externalPath,
+  // first-seen order keeps earlier (higher-priority) roles' matches first.
+  const queries = (roles ?? []).filter(Boolean).slice(0, 3);
+  if (queries.length === 0) queries.push('');
+  const postingsByPath = new Map();
+  for (const searchText of queries) {
+    const data = await postJson(`${cxs}/jobs`, { searchText, limit: 12 }, { 'User-Agent': WORKDAY_UA });
+    for (const posting of data.jobPostings ?? []) {
+      const key = String(posting.externalPath ?? posting.title ?? '');
+      if (!postingsByPath.has(key)) postingsByPath.set(key, posting);
+    }
+  }
+  const postings = [...postingsByPath.values()].slice(0, 8);
   // the list endpoint carries no description — fetch detail for the first
   // few so deep-checks have real requirement text. detail failures degrade
   // to title-only rows rather than dropping the job.
