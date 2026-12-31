@@ -220,10 +220,16 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // stemming a number is meaningless.
     const alphaReq = reqTopics.filter((t) => /\p{L}/u.test(t));
     const digitReq = reqTopics.filter((t) => !/\p{L}/u.test(t));
+    // non-year digit identifiers (27001 in ISO 27001) supplement alphabetic
+    // topics: 'led the 27001 audit' is honest evidence without naming the
+    // issuer. year-shaped digits never supplement — the calendar collision
+    // is exactly what alpha-priority exists to kill.
+    const digitHit = (t) => evTokens.has(t);
+    const nonYearDigitHit = digitReq.filter((t) => !/^(19|20)\d{2}$/.test(t)).some(digitHit);
     let topical = reqTopics.length === 0
       || (alphaReq.length > 0
-        ? alphaReq.some((t) => evTokens.has(t) || stemMatch(t))
-        : digitReq.some((t) => evTokens.has(t)));
+        ? alphaReq.some((t) => evTokens.has(t) || stemMatch(t)) || nonYearDigitHit
+        : digitReq.some(digitHit));
     // reqTopics empty means the requirement itself carries no topic vocabulary
     // — with one exception: pure-tenure requirements ('10+ years of work
     // experience') are ALL stopwords and digits, so the topic test is empty
@@ -231,24 +237,36 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // carry a years-duration at least as large, or a three-year line evidences
     // a ten-year claim. unparseable durations (date ranges) fail closed —
     // the conservative direction, recoverable by better anchoring.
-    if (reqTopics.length === 0) {
-      // raw text, not normalized: normalization deletes the decimal point
-      // ('1.5 years' -> '1 5 years') and an integer regex would read five.
-      const TENURE_RE = /(\d+(?:\.\d+)?)\s*\+?\s*-?\s*(?:years?|yrs?)\b/i;
-      const tenureN = (String(r.requirement ?? '').match(TENURE_RE) ?? [])[1];
-      if (tenureN != null) {
-        const evYears = (String(evidence).match(TENURE_RE) ?? [])[1];
-        // the fragment alone rarely carries the duration — the line does.
-        // the line is only available normalized, where decimals are already
-        // destroyed, but integer durations survive normalization intact.
-        // raw line, not normalized — same decimal destruction as the
-        // requirement: '1.2 years' normalizes to '1 2 years' and an integer
-        // regex reads two. only the unambiguous single matched line counts,
-        // consistent with the expansion rule above.
-        const lineYears = grounded && evNorm.length >= 8
-          ? ((linePairs.filter((p) => (` ${p.norm} `).includes(` ${evNorm} `))[0]?.raw ?? '').match(TENURE_RE) ?? [])[1]
-          : undefined;
-        topical = [evYears, lineYears].some((y) => y != null && parseFloat(y) >= parseFloat(tenureN));
+    // raw text, not normalized: normalization deletes the decimal point
+    // ('1.5 years' -> '1 5 years') and an integer regex would read five.
+    // the dash class covers unicode hyphen variants — '10-year' written
+    // with a nonbreaking hyphen (U+2011) still reads as a duration.
+    const TENURE_RE = /(\d+(?:\.\d+)?)\s*\+?\s*[-‐‑‒–—]?\s*(?:years?|yrs?)\b/i;
+    const tenureN = (String(r.requirement ?? '').match(TENURE_RE) ?? [])[1];
+    if (tenureN != null) {
+      const evYears = (String(evidence).match(TENURE_RE) ?? [])[1];
+      // the fragment alone rarely carries the duration — the raw line does
+      // (raw, because normalization destroys decimals the same way). only
+      // the unambiguous single matched line counts, consistent with the
+      // expansion rule above.
+      const lineYears = grounded && evNorm.length >= 8
+        ? ((linePairs.filter((p) => (` ${p.norm} `).includes(` ${evNorm} `))[0]?.raw ?? '').match(TENURE_RE) ?? [])[1]
+        : undefined;
+      const durations = [evYears, lineYears].filter((y) => y != null).map((y) => parseFloat(y));
+      const sufficient = durations.some((y) => y >= parseFloat(tenureN));
+      if (reqTopics.length === 0) {
+        // pure-tenure requirements ('10+ years of work experience') are ALL
+        // stopwords and digits — the duration IS the topic and must be
+        // evidenced. unparseable durations fail closed: the conservative
+        // direction, recoverable by better anchoring.
+        topical = sufficient;
+      } else if (durations.length > 0 && !sufficient) {
+        // mixed requirement with a tenure floor ('5+ years of kubernetes'):
+        // a citation that actively shows FEWER years is verified-wrong.
+        // absence of duration information is neutral — resume skill lines
+        // rarely restate years, so voiding them all would mass-produce
+        // false negatives.
+        topical = false;
       }
     }
     const topicalGrounded = grounded && topical;
