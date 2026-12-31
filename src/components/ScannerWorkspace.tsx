@@ -1667,7 +1667,7 @@ export function ScannerWorkspace({
               <div className="mb-4">
                 <div className="text-[11px] font-medium text-[#475569] mb-2">Target employer segments <span className="text-[#94A3B8]">(empty scans everything — preselected from your resume, adjust freely)</span></div>
                 <div className="flex flex-wrap justify-center gap-1.5">
-                  {['gcc', 'services', 'defence', 'automobile', 'product', 'unicorn', 'startup', 'fintech', 'telecom', 'banking', 'consumer', 'industrial'].map((d) => (
+                  {['gcc', 'services', 'defence', 'automobile', 'product', 'unicorn', 'startup', 'fintech', 'telecom', 'banking', 'consumer', 'industrial', 'pharma'].map((d) => (
                     <button
                       key={d}
                       type="button"
