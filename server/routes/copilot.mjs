@@ -86,7 +86,7 @@ export function registerCopilotRoutes(app) {
       // the terminal state for rehydration
       const jKey = journalKey(sessionId, profileId);
       executionJournal.set(jKey, { inflightSince: Date.now(), lastRun: executionJournal.get(jKey)?.lastRun ?? null });
-      const clearInflight = (terminalResults, terminalEngine) => {
+      const clearInflight = (terminalResults, terminalEngine, terminalMessage) => {
         const entry = executionJournal.get(jKey);
         if (!entry) return;
         entry.inflightSince = null;
@@ -98,6 +98,9 @@ export function registerCopilotRoutes(app) {
         if (Array.isArray(terminalResults)) {
           entry.lastRun = { results: terminalResults, engine: terminalEngine ?? 'unknown', at: Date.now() };
         }
+        if (typeof terminalMessage === 'string' && terminalMessage && entry.lastRun) {
+          entry.lastRun.message = terminalMessage;
+        }
         executionJournal.set(jKey, entry);
       };
 
@@ -106,7 +109,15 @@ export function registerCopilotRoutes(app) {
       const jsonOriginal = res.json.bind(res);
       res.json = (payload) => {
         if (payload && typeof payload === 'object') {
-          clearInflight(payload.results, payload.engine);
+          clearInflight(payload.results, payload.engine, payload.message ?? payload.reply);
+          // the run watermark: the client persists it per session and the
+          // rehydration probe only reports runs newer than it — server-clock
+          // stamped here so client/server clock skew can never corrupt the
+          // comparison.
+          if (payload.ok) {
+            const journaled = executionJournal.get(jKey)?.lastRun;
+            if (journaled) payload.runAt = journaled.at;
+          }
         }
         if (payload && typeof payload === 'object' && payload.ok) {
           payload.subagent = subagentMeta;
