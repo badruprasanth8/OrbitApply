@@ -86,8 +86,17 @@ export function ApplicationsDrawer({
 
   // malformed rows (bad imports, legacy corruption) must not crash the render
   const valid = applications.filter((a) => a && typeof a.id === 'string' && typeof a.jobTitle === 'string' && typeof a.company === 'string');
-  const autoCount = valid.filter((a) => a.mode === 'auto').length;
-  const avgMatch = valid.length > 0 ? Math.round(valid.reduce((n, a) => n + (typeof a.matchScore === 'number' ? a.matchScore : 0), 0) / valid.length) : 0;
+  // the header total must agree with the Applications button count that
+  // opened this drawer — real applications only; practice rows stay visible
+  // below with their badge rather than inflating the number.
+  const realRows = valid.filter((a) => !isPracticeApplication(a));
+  const realCount = realRows.length;
+  const practiceCount = valid.length - realCount;
+  // subtotals count the same real set the total does — a practice run's
+  // auto-mode row must not inflate AUTO-APPLIED past TOTAL APPLIED, and
+  // practice match scores must not dilute the average.
+  const autoCount = realRows.filter((a) => a.mode === 'auto').length;
+  const avgMatch = realRows.length > 0 ? Math.round(realRows.reduce((n, a) => n + (typeof a.matchScore === 'number' ? a.matchScore : 0), 0) / realRows.length) : 0;
 
   const exportJson = () => download('orbit-applications.json', JSON.stringify(applications, null, 2), 'application/json');
   const exportCsv = () => {
@@ -137,7 +146,7 @@ export function ApplicationsDrawer({
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 px-5 py-3 border-b border-[#E2E8F0]">
               {[
-                { label: 'TOTAL APPLIED', value: valid.length, color: 'text-[#0F172A]' },
+                { label: practiceCount > 0 ? `TOTAL APPLIED (+${practiceCount} practice)` : 'TOTAL APPLIED', value: realCount, color: 'text-[#0F172A]' },
                 { label: 'AUTO-APPLIED', value: autoCount, color: 'text-[#0052CC]' },
                 { label: 'AVG MATCH', value: `${avgMatch}%`, color: 'text-[#10B981]' },
               ].map((s) => (
