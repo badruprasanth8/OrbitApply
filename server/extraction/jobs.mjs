@@ -4,6 +4,7 @@
 // cloudflare 524 at 125s on production) — extractions run as polled jobs.
 
 import { activeLlmProvider } from '../config/platformConfig.mjs';
+import { extractionWindow } from './window.mjs';
 import { guardExtractedProfileFacts } from './factGuard.mjs';
 import { reconcileExperienceSpine } from './spine.mjs';
 
@@ -55,7 +56,7 @@ export const runLlmExtraction = async (rawText) => {
 };
   const messages = [
     { role: 'system', content: systemPrompt },
-    { role: 'user', content: text.slice(0, 6000) },
+    { role: 'user', content: extractionWindow(text) },
   ];
   const completion = await chatCompletion(messages, { jsonMode: true, maxTokens: 3500, timeoutMs: 240000, temperature: 0 });
   if (!completion.ok) {
@@ -68,7 +69,7 @@ export const runLlmExtraction = async (rawText) => {
     // the malformed answer visible recovers most invalid-json failures.
     const retry = await chatCompletion([
       { role: 'system', content: systemPrompt + ' Your previous reply was not valid JSON. Reply with ONLY the corrected JSON object — no prose, no markdown fences.' },
-      { role: 'user', content: text.slice(0, 6000) },
+      { role: 'user', content: extractionWindow(text) },
     ], { jsonMode: true, maxTokens: 3500, timeoutMs: 240000, temperature: 0 });
     if (retry.ok) parsed = parseJsonObject(retry.content);
     else if (retry.budgetExhausted) budgetError = retry.error;
@@ -91,8 +92,10 @@ export const runLlmExtraction = async (rawText) => {
     })),
     education: str(parsed.education),
 };
-  const guarded = guardExtractedProfileFacts(profile, text.slice(0, 6000));
-  const reconciled = reconcileExperienceSpine(guarded.profile, text.slice(0, 6000));
+  const guarded = guardExtractedProfileFacts(profile, extractionWindow(text));
+  // spine input is head-only: certification/education dates in the appended
+  // tail must not count as employment anchors. no-op for short documents.
+  const reconciled = reconcileExperienceSpine(guarded.profile, extractionWindow(text).slice(0, 6000));
   guarded.profile.experience = reconciled.experience;
   return { profile: guarded.profile, dropped: guarded.dropped, model: provider.model, spineRescued: reconciled.rescued };
 };

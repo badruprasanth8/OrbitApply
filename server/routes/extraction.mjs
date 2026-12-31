@@ -3,6 +3,7 @@
 
 import { activeLlmProvider } from '../config/platformConfig.mjs';
 import { extractionJobs, sweepExtractionJobs, runLlmExtraction, adoptExtractionPromise, newExtractionJobId, startExtractionJob } from '../extraction/jobs.mjs';
+import { extractionWindow } from '../extraction/window.mjs';
 import { guardExtractedProfileFacts } from '../extraction/factGuard.mjs';
 import { reconcileExperienceSpine, segmentExperienceSpine } from '../extraction/spine.mjs';
 
@@ -140,7 +141,7 @@ app.post('/api/resume/extract-file', async (req, res) => {
     // the LLM only ever sees the injection-stripped variant
     const completion = await chatCompletion([
       { role: 'system', content: 'You are a resume parser. Extract structured data from the resume text. Respond with JSON only: {"fullName":"","headline":"","email":"","phone":"","location":"","linkedInUrl":"","summary":"","skills":["..."],"experience":[{"role":"","company":"","duration":"","highlights":["..."]}],"education":""}. No commentary.' },
-      { role: 'user', content: extraction.llmSafeText.slice(0, 6000) },
+      { role: 'user', content: extractionWindow(extraction.llmSafeText) },
     ], { jsonMode: true, maxTokens: 3500, timeoutMs: 110000, temperature: 0 });
     if (!completion.ok) {
       return res.status(502).json({ ok: false, error: 'model inference failed: ' + String(completion.error ?? '').slice(0, 120) });
@@ -166,7 +167,7 @@ app.post('/api/resume/extract-file', async (req, res) => {
       })),
       education: str(parsed.education),
     };
-    const guarded = guardExtractedProfileFacts(profile, extraction.llmSafeText.slice(0, 6000));
+    const guarded = guardExtractedProfileFacts(profile, extractionWindow(extraction.llmSafeText));
     // merge-detection: small models collapse distinct employers into one
     // experience entry (production-validated on real two-column resumes —
     // two roles became a single merged entry with an empty company). count
@@ -174,7 +175,7 @@ app.post('/api/resume/extract-file', async (req, res) => {
     // the parsed role count, warn honestly so the ui can ask the user to
     // review rather than trusting a silently-merged career history.
     const warnings = [...(extraction.warnings ?? [])];
-    const reconciled = reconcileExperienceSpine(guarded.profile, extraction.llmSafeText.slice(0, 6000));
+    const reconciled = reconcileExperienceSpine(guarded.profile, extractionWindow(extraction.llmSafeText));
     guarded.profile.experience = reconciled.experience;
     if (reconciled.rescued) {
       warnings.push('role structure rebuilt deterministically — the model had merged distinct employers; review the experience section');
