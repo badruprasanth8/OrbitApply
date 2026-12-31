@@ -316,7 +316,12 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
     }
     const normalized = provider.id === 'anthropic' ? fromAnthropicResponse(json) : json;
     const content = normalized?.choices?.[0]?.message?.content ?? '';
-    recordUsage(usageFromResponse(normalized) || estimateTokens(messages, content));
+    // local inference runs on the user's own hardware — it must not drain a
+    // budget that exists to protect a shared cloud key, or enough local work
+    // would block cloud requests until midnight.
+    if (provider.id !== 'local_model_server') {
+      recordUsage(usageFromResponse(normalized) || estimateTokens(messages, content));
+    }
     return { ok: true, provider: provider.id, content, raw: normalized };
   } catch (err) {
     return { ok: false, provider: provider.id, error: String(err?.message ?? err) };
