@@ -128,20 +128,23 @@ describe('resume-scan api', () => {
 // the assertion (never a 500) is unchanged, only the harness budget grew.
 describe('scan watchedIds boundary (regression: #262 round-2 security finding)', () => {
   it('malformed watchedIds shapes never crash the scan boundary', async () => {
-    for (const malformed of [
+    // parallel by design: the serial loop quadrupled real fan-out duration for
+    // no reason — the four shapes exercise the same boundary independently and
+    // the server handles concurrent scans. wall time becomes one scan, not four.
+    const responses = await Promise.all([
       { watchedIds: 'not-an-array' },
       { watchedIds: 42 },
       { watchedIds: [null, undefined, 42, {}, []] },
       { watchedIds: { nested: true } },
-    ]) {
-      const res = await fetch(`${base}/api/jobs/scan`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          targetRoles: [], skills: [], workMode: 'any', preferredLocations: [], minSalary: 0,
-          ...malformed,
-        }),
-      });
+    ].map((malformed) => fetch(`${base}/api/jobs/scan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        targetRoles: [], skills: [], workMode: 'any', preferredLocations: [], minSalary: 0,
+        ...malformed,
+      }),
+    })));
+    for (const res of responses) {
       // the boundary answer may be a validation 400 or a degraded scan — but
       // never a 500: malformed input must not crash the endpoint.
       expect(res.status).not.toBe(500);
