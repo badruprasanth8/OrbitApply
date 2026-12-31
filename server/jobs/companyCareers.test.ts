@@ -71,4 +71,28 @@ describe('scanCompanyCareers', () => {
     const gh = jobs.filter((j) => j.id.startsWith('gh-'));
     expect(gh).toEqual([]);
   });
+
+  it('collapses sibling requisitions with identical company, title and location', async () => {
+    const dupList = {
+      jobPostings: [
+        { title: 'Principal AI Architect', locationsText: 'Bangalore', externalPath: '/job/x_JR10043325', bulletFields: ['JR10043325'] },
+        { title: 'Principal AI Architect', locationsText: 'Bangalore', externalPath: '/job/x_JR10043326', bulletFields: ['JR10043326'] },
+      ],
+    };
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('boards-api.greenhouse.io')) {
+        return new Response(JSON.stringify({ jobs: [] }), { status: 200 });
+      }
+      if (url.includes('/wday/cxs/') && init?.method === 'POST') {
+        return new Response(JSON.stringify(dupList), { status: 200 });
+      }
+      if (url.includes('/wday/cxs/')) {
+        return new Response(JSON.stringify({ jobPostingInfo: { jobDescription: 'Architect the platform.' } }), { status: 200 });
+      }
+      return new Response('not found', { status: 404 });
+    });
+    const jobs = await scanCompanyCareers(['architect']);
+    expect(jobs.filter((j) => j.title === 'Principal AI Architect')).toHaveLength(1);
+  });
 });
