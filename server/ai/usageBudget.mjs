@@ -114,9 +114,8 @@ export function usageFromResponse(raw) {
  * so no two reservations can both pass against the same remaining budget.
  * a crash mid-flight leaks at most one reservation — errs toward protection.
  */
-function mutateToday(fn) {
+function mutateDay(key, fn) {
   const usage = readUsage();
-  const key = todayKey();
   const day = usage[key] ?? { tokens: 0, requests: 0 };
   fn(day);
   day.tokens = Math.max(0, day.tokens);
@@ -124,22 +123,25 @@ function mutateToday(fn) {
   writeUsage(usage);
 }
 
-/** Reserve worst-case tokens synchronously. Returns the reservation (0 when unmetered). */
+/** Reserve worst-case tokens synchronously. Returns { tokens, day } or null when unmetered —
+ * the day key travels with the reservation so a call crossing midnight UTC settles
+ * against the day it was charged to, never the new one. */
 export function reserveForCall(messages, maxTokens) {
-  if (!budgetConfig().enabled) return 0;
+  if (!budgetConfig().enabled) return null;
   const tokens = Math.ceil(estimateTokens(messages) + (maxTokens ?? 1000));
-  mutateToday((day) => { day.tokens += tokens; day.requests += 1; });
-  return tokens;
+  const day = todayKey();
+  mutateDay(day, (d) => { d.tokens += tokens; d.requests += 1; });
+  return { tokens, day };
 }
 
 /** Settle a reservation to the metered actual. */
 export function settleReservation(reserved, actual) {
   if (!reserved || !budgetConfig().enabled) return;
-  mutateToday((day) => { day.tokens += Math.ceil(actual) - reserved; });
+  mutateDay(reserved.day, (d) => { d.tokens += Math.ceil(actual) - reserved.tokens; });
 }
 
 /** Release a reservation in full — the call never produced metered usage. */
 export function releaseReservation(reserved) {
   if (!reserved || !budgetConfig().enabled) return;
-  mutateToday((day) => { day.tokens -= reserved; });
+  mutateDay(reserved.day, (d) => { d.tokens -= reserved.tokens; });
 }
