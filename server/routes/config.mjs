@@ -22,13 +22,20 @@ app.get('/api/config/platform', (req, res) => {
       }
     }
   }
-  res.json({ ok: true, config: redacted, missingEnv: loaded.missingEnv, source: loaded.source, providers: describeProviders(), hosted: process.env.RESUMESCAN_HOSTED === 'true' });
+  res.json({ ok: true, config: redacted, missingEnv: loaded.missingEnv, source: loaded.source, providers: describeProviders(), hosted: process.env.RESUMESCAN_HOSTED === 'true', managedInference: process.env.RESUMESCAN_MANAGED_INFERENCE === 'true' });
 });
 
 app.put('/api/config/platform', express.json(), (req, res) => {
   try {
     const patch = req.body?.patch;
     if (!patch || typeof patch !== 'object') return res.status(400).json({ ok: false, error: 'patch object required' });
+    // managed-inference lockdown: the hosted service runs one shared metered
+    // key for every workspace — provider config is operator-controlled, and a
+    // tenant-written key would defeat both the metering and the uniform free
+    // tier. reject llm writes only; the rest of platform config stays editable.
+    if (process.env.RESUMESCAN_MANAGED_INFERENCE === 'true' && patch.llm) {
+      return res.status(403).json({ ok: false, error: 'managed inference — this workspace uses the service-shared AI key with a daily usage budget; connecting your own provider is not available on the hosted service', managedInference: true });
+    }
     const clean = JSON.parse(JSON.stringify(patch));
     for (const key of Object.keys(clean.llm ?? {})) {
       if (clean.llm[key] && typeof clean.llm[key] === 'object') {
