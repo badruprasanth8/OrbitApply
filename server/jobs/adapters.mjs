@@ -255,8 +255,13 @@ async function scanWorkdayCompany(entry, roles) {
   const queries = (roles ?? []).filter(Boolean).slice(0, 3);
   if (queries.length === 0) queries.push('');
   const postingsByPath = new Map();
-  for (const searchText of queries) {
-    const data = await postJson(`${cxs}/jobs`, { searchText, limit: 12 }, { 'User-Agent': WORKDAY_UA });
+  // role queries in parallel — serial looping tripled the worst-case time
+  // budget of every workday employer (3 x 5.5s timeout) and dominated the
+  // production scan wall-clock.
+  const searchResults = await Promise.all(
+    queries.map((searchText) => postJson(`${cxs}/jobs`, { searchText, limit: 12 }, { 'User-Agent': WORKDAY_UA }))
+  );
+  for (const data of searchResults) {
     for (const posting of data.jobPostings ?? []) {
       const key = String(posting.externalPath ?? posting.title ?? '');
       if (!postingsByPath.has(key)) postingsByPath.set(key, posting);
@@ -412,8 +417,8 @@ async function scanPhenomCompany(entry, roles) {
   const queries = (roles ?? []).filter(Boolean).slice(0, 3);
   if (queries.length === 0) queries.push('');
   const byId = new Map();
-  for (const q of queries) {
-    const data = await postJson(`https://${entry.phHost}/widgets`, {
+  const phenomPayloads = queries.map((q) => ({ q }));
+  const phenomResults = await Promise.all(phenomPayloads.map(({ q }) => postJson(`https://${entry.phHost}/widgets`, {
       lang: 'en_global',
       deviceType: 'desktop',
       country: 'global',
@@ -433,7 +438,8 @@ async function scanPhenomCompany(entry, roles) {
       siteType: 'external',
       keywords: q,
       global: true,
-    }, { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36' });
+    }, { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36' })));
+  for (const data of phenomResults) {
     for (const job of data?.refineSearch?.data?.jobs ?? []) {
       if (!byId.has(job.jobSeqNo)) byId.set(job.jobSeqNo, job);
     }
@@ -501,6 +507,37 @@ const SCANNERS_BY_ATS = {
   ashby: scanAshbyCompany,
 };
 
+// bounded-concurrency pool: the full watchlist is 180+ employers, and firing
+// every ats probe at once exhausts the container network namespace (sockets,
+// conntrack, dns) — verified in production: unbounded fanout never completes
+// inside cloudflare's 100s proxy ceiling while a 14-employer domain-filtered
+// scan finishes in 5.5s. a worker pool keeps the parallelism that makes scans
+// fast (total time ~ slowest single employer, not the sum) while capping the
+// socket pressure that was killing them.
+function withHardCap(promise, ms, fallback) {
+  return Promise.race([
+    promise,
+    new Promise((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ]);
+}
+
+async function pool(items, size, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const i = next++;
+      try {
+        results[i] = { status: 'fulfilled', value: await fn(items[i]) };
+      } catch (reason) {
+        results[i] = { status: 'rejected', reason };
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(size, items.length) }, worker));
+  return results;
+}
+
 export async function scanCompanyCareers(targetRoles, segments) {
   // segments: optional { domains: string[], tiers: number[] } — a scan
   // targeting 'defence' queries exactly the employers whose inventory is
@@ -510,8 +547,15 @@ export async function scanCompanyCareers(targetRoles, segments) {
     if (segments?.domains?.length && !(entry.domains ?? []).some((d) => segments.domains.includes(d))) return false;
     return true;
   });
-  const settled = await Promise.allSettled(
-    entries.map((entry) => (SCANNERS_BY_ATS[entry.ats] ?? scanWorkdayCompany)(entry, targetRoles).then((rows) => rows.map((r) => withMeta(r, entry))))
+  const settled = await pool(entries, 24, (entry) =>
+    // 12s hard cap per employer: covers 5.5s search + detail-fetch tail with
+    // margin. an employer that cannot answer in that budget contributes
+    // nothing this scan — the honest empty set, not a hung scan.
+    withHardCap(
+      (SCANNERS_BY_ATS[entry.ats] ?? scanWorkdayCompany)(entry, targetRoles).then((rows) => rows.map((r) => withMeta(r, entry))),
+      12000,
+      []
+    )
   );
   // no total cap: per-company caps already bound volume, and a global slice
   // here would cut in watchlist order — before location ranking runs — so the
