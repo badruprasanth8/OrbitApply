@@ -601,6 +601,7 @@ export function createApp() {
         reachable,
         connected: configured && reachable,
         serviceManaged,
+        managedInference: process.env.RESUMESCAN_MANAGED_INFERENCE === 'true',
         detail,
       });
     } catch (err) {

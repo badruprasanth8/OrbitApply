@@ -45,6 +45,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
   const [savingProvider, setSavingProvider] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [hosted, setHosted] = useState(false);
+  const [managedInference, setManagedInference] = useState(false);
   const provisionedProvider = useRef<string>('');
 
   const refresh = async () => {
@@ -61,6 +62,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
         setProviders(configRes.providers?.providers ?? []);
         setActiveProvider(configRes.providers?.active?.id ?? '');
         setHosted(configRes.hosted === true);
+        setManagedInference(configRes.managedInference === true);
         if (!provisionedProvider.current) provisionedProvider.current = configRes.providers?.active?.id ?? '';
       }
       setLoaded(true);
@@ -76,6 +78,13 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
   }, []);
 
   const switchProvider = async (id: string) => {
+    // managed-inference lockdown: no selection is user-switchable — the backend
+    // rejects every llm write, so selecting anything would render instructions
+    // for a provider the workspace does not run. say so and change nothing.
+    if (managedInference) {
+      notify('Managed inference — this workspace runs on the service-shared AI key with a daily budget; provider switching is not available on the hosted service');
+      return;
+    }
     // hosted trap-guard: switching the backend to a key-needing external
     // provider breaks inference immediately — hosted is shared-tier-only and
     // accepts no keys yet. select it in the ui so the coming-soon panel shows,
@@ -186,6 +195,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
             provider={providers.find((p) => p.id === activeProvider) ?? null}
             notify={notify}
             hosted={hosted}
+            managedInference={managedInference}
           />
         )}
         {activeProvider === 'byo_hbs_paste' && (
@@ -198,7 +208,7 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
   );
 }
 
-function ProviderConfigForm({ provider, notify, hosted = false }: { provider: ProviderInfo | null; notify: (msg: string) => void; hosted?: boolean }) {
+function ProviderConfigForm({ provider, notify, hosted = false, managedInference = false }: { provider: ProviderInfo | null; notify: (msg: string) => void; hosted?: boolean; managedInference?: boolean }) {
   const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? '');
   const [model, setModel] = useState(provider?.deployment || provider?.model || '');
   const [apiKey, setApiKey] = useState('');
@@ -212,6 +222,20 @@ function ProviderConfigForm({ provider, notify, hosted = false }: { provider: Pr
   // is a preview, not a live control — letting users save keys here implied a
   // BYOK path the hosted service doesn't honor yet
   const sharedProvisioned = ['local_model_server', 'lmstudio', 'ollama', 'docker'].some((x) => provider.id.includes(x));
+  if (managedInference) {
+    // the lockdown reality: one shared metered key for every workspace — no
+    // provider is user-configurable, whichever one is selected. render this
+    // uniformly instead of the stale 'coming soon' byok promise.
+    return (
+      <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3.5" data-testid="managed-inference-panel">
+        <div className="text-xs font-semibold text-[#0F172A]">Managed inference — shared service key</div>
+        <p className="text-[11px] text-[#64748B] leading-relaxed mt-1">
+          This workspace runs on the service-shared AI with a daily usage budget — there is nothing to connect or configure.
+          When the budget is reached, AI features pause honestly until midnight UTC rather than failing silently.
+        </p>
+      </div>
+    );
+  }
   if (hosted && sharedProvisioned) {
     // the connection form is meaningless in a hosted tenant — localhost is the
     // container, not the user's machine, and the shared model is managed by

@@ -62,6 +62,7 @@ export const runLlmExtraction = async (rawText) => {
     return { error: 'model inference failed: ' + String(completion.error ?? '').slice(0, 120) };
   }
   let parsed = parseJsonObject(completion.content);
+  let budgetError = null;
   if (!parsed) {
     // small models flake on format, not content — one corrective retry with
     // the malformed answer visible recovers most invalid-json failures.
@@ -70,8 +71,12 @@ export const runLlmExtraction = async (rawText) => {
       { role: 'user', content: text.slice(0, 6000) },
     ], { jsonMode: true, maxTokens: 3500, timeoutMs: 240000, temperature: 0 });
     if (retry.ok) parsed = parseJsonObject(retry.content);
+    else if (retry.budgetExhausted) budgetError = retry.error;
   }
   if (!parsed || typeof parsed !== 'object') {
+    // a budget-exhausted retry must surface AS budget exhaustion — 'try again
+    // or shorten the input' is doubly dishonest there: neither restores quota
+    if (budgetError) return { error: String(budgetError).slice(0, 160), budgetExhausted: true };
     return { error: 'model returned invalid JSON — try again or shorten the input' };
   }
   const str = (v) => String(v ?? '');

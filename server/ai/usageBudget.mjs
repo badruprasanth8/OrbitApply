@@ -100,3 +100,48 @@ export function usageFromResponse(raw) {
   const output = u.completion_tokens ?? u.output_tokens ?? u.outputTokens ?? 0;
   return input + output;
 }
+
+/**
+ * Reservation accounting — closes the concurrent-overrun race.
+ *
+ * check-then-record has a race window the width of the network call: N
+ * parallel requests each pass the budget check before any of them records.
+ * A tenant scripting parallel batches could multiply their daily budget by
+ * the concurrency factor. node being single-threaded makes the fix simple:
+ * reserve the worst case (prompt estimate + maxTokens cap) SYNCHRONOUSLY
+ * before the first await, then settle to actuals when the response lands or
+ * release when the call fails. node never interleaves synchronous sections,
+ * so no two reservations can both pass against the same remaining budget.
+ * a crash mid-flight leaks at most one reservation — errs toward protection.
+ */
+function mutateDay(key, fn) {
+  const usage = readUsage();
+  const day = usage[key] ?? { tokens: 0, requests: 0 };
+  fn(day);
+  day.tokens = Math.max(0, day.tokens);
+  usage[key] = day;
+  writeUsage(usage);
+}
+
+/** Reserve worst-case tokens synchronously. Returns { tokens, day } or null when unmetered —
+ * the day key travels with the reservation so a call crossing midnight UTC settles
+ * against the day it was charged to, never the new one. */
+export function reserveForCall(messages, maxTokens) {
+  if (!budgetConfig().enabled) return null;
+  const tokens = Math.ceil(estimateTokens(messages) + (maxTokens ?? 1000));
+  const day = todayKey();
+  mutateDay(day, (d) => { d.tokens += tokens; d.requests += 1; });
+  return { tokens, day };
+}
+
+/** Settle a reservation to the metered actual. */
+export function settleReservation(reserved, actual) {
+  if (!reserved || !budgetConfig().enabled) return;
+  mutateDay(reserved.day, (d) => { d.tokens += Math.ceil(actual) - reserved.tokens; });
+}
+
+/** Release a reservation in full — the call never produced metered usage. */
+export function releaseReservation(reserved) {
+  if (!reserved || !budgetConfig().enabled) return;
+  mutateDay(reserved.day, (d) => { d.tokens -= reserved.tokens; });
+}

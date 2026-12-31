@@ -291,32 +291,44 @@ export function registerCopilotRoutes(app) {
               if (out.ok) toolCalls = out.toolCalls;
               else providerError = out.error;
             } else {
-              const { checkBudget, recordUsage, usageFromResponse, estimateTokens } = await import('../ai/usageBudget.mjs');
+              const { checkBudget, usageFromResponse, estimateTokens, reserveForCall, settleReservation, releaseReservation } = await import('../ai/usageBudget.mjs');
               const budgetError = provider.id === 'local_model_server' ? null : checkBudget();
               if (budgetError) {
                 providerError = budgetError;
               } else {
+              const isLocal = provider.id === 'local_model_server';
+              const reserved = isLocal ? 0 : reserveForCall(toolMessages, 400);
+              let meteredActual = null;
               const controller = new AbortController();
               const timeout = setTimeout(() => controller.abort(), 20000);
-              const r = await fetch(req2.url, {
-                method: 'POST',
-                headers: req2.headers,
-                signal: controller.signal,
-                body: JSON.stringify({
-                  model: req2.model,
-                  messages: toolMessages,
-                  tools: scopedDefs.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })),
-                  tool_choice: 'auto',
-                  max_tokens: 400,
-                  temperature: 0.1,
-                }),
-              });
-              clearTimeout(timeout);
-              if (r.ok) {
-                const data = await r.json();
-                toolCalls = data?.choices?.[0]?.message?.tool_calls ?? [];
-                if (provider.id !== 'local_model_server') {
-                  recordUsage(usageFromResponse(data) || estimateTokens(toolMessages, JSON.stringify(toolCalls)));
+              // the settle/release MUST live in finally: an abort or parse
+              // failure throwing past this block would otherwise keep the full
+              // worst-case reservation charged until midnight even though
+              // copilot produced nothing
+              try {
+                const r = await fetch(req2.url, {
+                  method: 'POST',
+                  headers: req2.headers,
+                  signal: controller.signal,
+                  body: JSON.stringify({
+                    model: req2.model,
+                    messages: toolMessages,
+                    tools: scopedDefs.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })),
+                    tool_choice: 'auto',
+                    max_tokens: 400,
+                    temperature: 0.1,
+                  }),
+                });
+                if (r.ok) {
+                  const data = await r.json();
+                  toolCalls = data?.choices?.[0]?.message?.tool_calls ?? [];
+                  meteredActual = usageFromResponse(data) || estimateTokens(toolMessages, JSON.stringify(toolCalls));
+                }
+              } finally {
+                clearTimeout(timeout);
+                if (reserved) {
+                  if (meteredActual != null) settleReservation(reserved, meteredActual);
+                  else releaseReservation(reserved);
                 }
               }
               }
