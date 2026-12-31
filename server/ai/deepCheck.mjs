@@ -165,7 +165,13 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // contract, not stricter than it. conservative: any shared content token
     // passes; stopwords (experience/years/skills…) don't count as topic.
     const TOPIC_STOP = new Set(['years', 'year', 'experience', 'experienced', 'strong', 'skill', 'skills', 'knowledge', 'plus', 'familiarity', 'familiar', 'understanding', 'ability', 'work', 'working', 'team', 'teams', 'production', 'senior', 'junior', 'good', 'great', 'solid', 'proven', 'deep', 'expertise', 'expert', 'proficiency', 'proficient', 'least', 'minimum', 'required', 'requirements', 'nice', 'have', 'must', 'with', 'and', 'the', 'for', 'you', 'our', 'are', 'in', 'of', 'to', 'at', 'on', 'we', 'is', 'it', 'be', 'or', 'an', 'as', 'by', 'us', 'using', 'use', 'used', 'etc']);
-    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t));
+    // pure-digit tokens are never topic evidence: tenure requirements carry
+    // the duration as a token ('10+' normalizes to '10'), and a line merely
+    // containing the same number — ten years in RETAIL — would otherwise
+    // pass as topical for ten years in enterprise architecture. versions
+    // still match semantically through the inflection stemmer, which pairs
+    // them with their technology token rather than standing alone.
+    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t) && !/^\d+$/.test(t));
     const reqTopics = topicTokens(r.requirement ?? '');
     // topicality is evaluated against the matched LINE, not the quoted
     // fragment — the citation contract makes the fragment a line-LOCATOR
