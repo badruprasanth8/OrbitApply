@@ -28,9 +28,12 @@ const SKILL_DICTIONARY = [
  * 'senior <staff> engineer' bullet notation), deleting the requirement itself
  * (review-verified). matching only known tag names keeps html stripping honest
  * and leaves every other bracket pair intact. */
-const HTML_TAG_RE = /<\/?(?:p|div|span|br|hr|b|i|em|strong|u|ul|ol|li|h[1-6]|a|img|table|thead|tbody|tr|td|th|section|article|header|footer|nav|blockquote|pre|code|figure|figcaption|dl|dt|dd|small|sub|sup|font|center)\b[^>]*>/gi;
+const HTML_TAG_RE = /<\/?(?:p|div|span|br|hr|b|i|em|strong|u|ul|ol|li|h[1-6]|a|img|table|thead|tbody|tr|td|th|section|article|header|footer|nav|blockquote|pre|code|figure|figcaption|dl|dt|dd|small|sub|sup|font|center|mark|wbr|abbr|time|details|summary|kbd|ins|del)\b[^>]*>/gi;
+// html comments are unambiguous — no legitimate job-description text uses
+// the <!-- --> shape, so unlike angle brackets they strip unconditionally.
+const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g;
 export function stripHtmlTags(text) {
-  return String(text || '').replace(HTML_TAG_RE, ' ');
+  return String(text || '').replace(HTML_COMMENT_RE, ' ').replace(HTML_TAG_RE, ' ');
 }
 
 export function decodeHtmlEntities(text) {
