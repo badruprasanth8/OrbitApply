@@ -151,6 +151,11 @@ export function activeLlmProvider() {
     deployment: providerConfig.deployment ?? '',
     apiVersion: providerConfig.api_version ?? '',
     apiKey: providerConfig.api_key ?? '',
+    // bedrock carries AWS-shaped credentials through the same TOML block —
+    // env interpolation (${AWS_ACCESS_KEY_ID} etc.) keeps secrets out of the file
+    secretKey: providerConfig.secret_key ?? '',
+    sessionToken: providerConfig.session_token ?? '',
+    region: providerConfig.region ?? '',
     timeoutMs: config.llm.timeout_ms,
     maxTokens: config.llm.max_tokens,
     configured: id === 'byo_hbs_paste' || id === 'local_model_server' || Boolean(providerConfig.api_key),

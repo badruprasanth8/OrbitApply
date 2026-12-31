@@ -7,9 +7,13 @@
  *  - azure_openai       : Azure OpenAI deployment (api-key header)
  *  - openai             : OpenAI Bearer token
  *  - anthropic          : Messages API adapted to the OpenAI schema
+ *  - bedrock            : AWS Bedrock Converse API, SigV4-signed — pay-per-token
+ *                         managed inference with no instance to run
  *  - byo_hbs_paste      : zero-cost copy-paste workflow — never calls the network,
  *                         callers fall back to deterministic extractors/paste-back
  */
+import crypto from 'node:crypto';
+
 import { activeLlmProvider, loadPlatformConfig } from '../config/platformConfig.mjs';
 
 // Local quantized CPU inference does not scale horizontally: concurrent
@@ -97,6 +101,76 @@ function fromAnthropicResponse(json) {
   };
 }
 
+/** AWS SigV4 signing — the canonical-request/signing-key chain, no SDK needed. */
+function sigv4Sign({ method, host, path, service, region, payload, accessKey, secretKey, sessionToken }) {
+  const now = new Date();
+  const amzDate = now.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const dateStamp = amzDate.slice(0, 8);
+  const payloadHash = crypto.createHash('sha256').update(payload).digest('hex');
+  const signedHeadersList = ['host', 'x-amz-date'];
+  if (sessionToken) signedHeadersList.push('x-amz-security-token');
+  signedHeadersList.sort();
+  const canonicalHeaders = [`host:${host}`, `x-amz-date:${amzDate}`];
+  if (sessionToken) canonicalHeaders.push(`x-amz-security-token:${sessionToken}`);
+  const headerString = canonicalHeaders.sort().map((h) => h + '\n').join('');
+  const canonicalRequest = [
+    method,
+    path,
+    '',
+    headerString,
+    signedHeadersList.join(';'),
+    payloadHash,
+  ].join('\n');
+  const scope = `${dateStamp}/${region}/${service}/aws4_request`;
+  const stringToSign = [
+    'AWS4-HMAC-SHA256',
+    amzDate,
+    scope,
+    crypto.createHash('sha256').update(canonicalRequest).digest('hex'),
+  ].join('\n');
+  const kDate = crypto.createHmac('sha256', `AWS4${secretKey}`).update(dateStamp).digest();
+  const kRegion = crypto.createHmac('sha256', kDate).update(region).digest();
+  const kService = crypto.createHmac('sha256', kRegion).update(service).digest();
+  const kSigning = crypto.createHmac('sha256', kService).update('aws4_request').digest();
+  const signature = crypto.createHmac('sha256', kSigning).update(stringToSign).digest('hex');
+  const authorization = `AWS4-HMAC-SHA256 Credential=${accessKey}/${scope}, SignedHeaders=${signedHeadersList.join(';')}, Signature=${signature}`;
+  const headers = {
+    'content-type': 'application/json',
+    'x-amz-date': amzDate,
+    authorization,
+  };
+  if (sessionToken) headers['x-amz-security-token'] = sessionToken;
+  return headers;
+}
+
+/** Adapt messages to the Bedrock Converse API shape. */
+function toBedrockPayload(messages, provider, maxTokens, temperature) {
+  const system = messages.filter((m) => m.role === 'system').map((m) => ({ text: m.content }));
+  const convo = messages.filter((m) => m.role !== 'system').map((m) => ({
+    role: m.role === 'assistant' ? 'assistant' : 'user',
+    content: [{ text: m.content }],
+  }));
+  return {
+    ...(system.length ? { system } : {}),
+    messages: convo,
+    inferenceConfig: {
+      maxTokens: maxTokens ?? provider.maxTokens ?? 1024,
+      ...(temperature != null ? { temperature } : {}),
+    },
+  };
+}
+
+/** Adapt a Converse API response back to the OpenAI choices shape. */
+function fromBedrockResponse(json) {
+  const text = (json?.output?.message?.content ?? []).filter((b) => typeof b.text === 'string').map((b) => b.text).join('');
+  return {
+    id: 'bedrock',
+    object: 'chat.completion',
+    choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: json?.stopReason === 'end_turn' ? 'stop' : (json?.stopReason ?? 'stop') }],
+    usage: json?.usage ? { prompt_tokens: json.usage.inputTokens ?? 0, completion_tokens: json.usage.outputTokens ?? 0, total_tokens: (json.usage.inputTokens ?? 0) + (json.usage.outputTokens ?? 0) } : undefined,
+  };
+}
+
 /**
  * chatCompletion(messages, opts) — single entry point for every LLM call.
  * Returns { ok, content, raw?, error?, provider } — never throws; the caller
@@ -110,6 +184,37 @@ export async function chatCompletion(messages, { jsonMode = false, maxTokens, ti
   }
   if (!provider.configured) {
     return { ok: false, provider: provider.id, error: `provider ${provider.id} not configured (missing api key)` };
+  }
+  // bedrock bypasses the static-header resolver entirely: SigV4 signs each
+  // request with a fresh timestamp, so url/headers/body are built per call.
+  if (provider.id === 'bedrock') {
+    if (!provider.apiKey || !provider.secretKey) {
+      return { ok: false, provider: provider.id, error: 'bedrock not configured (missing access key or secret key)' };
+    }
+    const region = provider.region || 'us-east-1';
+    const host = `bedrock-runtime.${region}.amazonaws.com`;
+    const path = `/model/${encodeURIComponent(provider.model)}/converse`;
+    const payload = JSON.stringify(toBedrockPayload(messages, provider, maxTokens, temperature));
+    const headers = sigv4Sign({
+      method: 'POST', host, path, service: 'bedrock', region, payload,
+      accessKey: provider.apiKey, secretKey: provider.secretKey, sessionToken: provider.sessionToken,
+    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs ?? provider.timeoutMs ?? 30000);
+    try {
+      const res = await fetch(`https://${host}${path}`, { method: 'POST', headers, body: payload, signal: controller.signal });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        return { ok: false, provider: provider.id, error: `HTTP ${res.status}: ${json?.message ?? json?.error?.message ?? res.statusText}`, status: res.status };
+      }
+      const normalized = fromBedrockResponse(json);
+      const content = normalized?.choices?.[0]?.message?.content ?? '';
+      return { ok: true, provider: provider.id, content, raw: normalized };
+    } catch (err) {
+      return { ok: false, provider: provider.id, error: String(err?.message ?? err) };
+    } finally {
+      clearTimeout(timer);
+    }
   }
   const req = resolveProviderRequest(provider);
   if (!req) return { ok: false, provider: provider.id, error: 'unresolvable provider' };
