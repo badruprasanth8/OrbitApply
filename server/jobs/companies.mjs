@@ -187,8 +187,6 @@ export const COMPANY_WATCHLIST = [
   { company: 'Modal', ats: 'ashby', ashbyBoard: 'modal', tier: 4, domains: ['startup', 'product'], siteDomain: 'modal.com' },
   { company: 'Anyscale', ats: 'ashby', ashbyBoard: 'anyscale', tier: 4, domains: ['startup', 'product'], siteDomain: 'anyscale.com' },
   // batch-11: cyber/devtools/vertical-saas/av-robotics — all verified live jan-1.
-  { company: 'Okta', ats: 'greenhouse', board: 'okta', tier: 2, domains: ['product'], siteDomain: 'okta.com' },
-  { company: 'Zscaler', ats: 'greenhouse', board: 'zscaler', tier: 2, domains: ['product'], siteDomain: 'zscaler.com' },
   { company: 'Asana', ats: 'greenhouse', board: 'asana', tier: 2, domains: ['product'], siteDomain: 'asana.com' },
   { company: 'ClickUp', ats: 'ashby', ashbyBoard: 'clickup', tier: 3, domains: ['product', 'unicorn'], siteDomain: 'clickup.com' },
   { company: 'Snyk', ats: 'ashby', ashbyBoard: 'snyk', tier: 3, domains: ['product', 'unicorn'], siteDomain: 'snyk.io' },
