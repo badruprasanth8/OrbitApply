@@ -230,4 +230,10 @@ export const COMPANY_WATCHLIST = [
   { company: 'Insitro', ats: 'ashby', ashbyBoard: 'insitro', tier: 4, domains: ['pharma', 'startup'], siteDomain: 'insitro.com' },
   { company: 'Porter', ats: 'greenhouse', board: 'porter', tier: 4, domains: ['startup', 'consumer'], siteDomain: 'porter.in' },
   { company: 'FourKites', ats: 'greenhouse', board: 'fourkites', tier: 4, domains: ['product', 'startup'], siteDomain: 'fourkites.com' },
+  // data-cloud + gaming majors — verified live jan-1. snowflake runs one of the
+  // largest india data-engineering centers (pune).
+  { company: 'Snowflake', ats: 'ashby', ashbyBoard: 'snowflake', tier: 1, domains: ['product', 'gcc'], siteDomain: 'snowflake.com' },
+  { company: 'Roblox', ats: 'greenhouse', board: 'roblox', tier: 2, domains: ['consumer', 'product'], siteDomain: 'roblox.com' },
+  { company: 'Riot Games', ats: 'greenhouse', board: 'riotgames', tier: 2, domains: ['consumer', 'product'], siteDomain: 'riotgames.com' },
+  { company: 'Epic Games', ats: 'greenhouse', board: 'epicgames', tier: 2, domains: ['consumer', 'product'], siteDomain: 'epicgames.com' },
 ];
