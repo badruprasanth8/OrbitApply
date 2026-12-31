@@ -367,6 +367,38 @@ export function ScannerWorkspace({
   const [scanDomains, setScanDomains] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem('orbit-scan-domains') ?? '[]'); } catch { return []; }
   });
+  // resume-driven segment inference: the profile's own text votes for the
+  // segments it belongs to — a defence/aerospace background preselects the
+  // defence chip, automotive experience preselects automobile. inference only
+  // ever PRESELECTS: the user can override freely, and their explicit toggle
+  // wins because inference runs once on mount, not continuously.
+  const inferDomains = (text: string): string[] => {
+    const t = text.toLowerCase();
+    const out: string[] = [];
+    const votes: Array<[string, RegExp]> = [
+      ['defence', /defen[cs]e|aerospace|avionics|missile|radar|drdo|hal\b|bel\b|military/],
+      ['automobile', /automotive|automobile|vehicle|powertrain|adas|oem|mercedes|bosch|continental/],
+      ['banking', /banking|fintech|payments?|trading|capital markets|treasury/],
+      ['telecom', /telecom|5g|4g|lte\b|ran\b|core network|ericsson|nokia|mavenir/],
+      ['product', /saas|product.?led|platform engineering/],
+      ['services', /consulting|system integration|outsourc/],
+    ];
+    for (const [d, re] of votes) if (re.test(t)) out.push(d);
+    return out;
+  };
+  useEffect(() => {
+    // seed once per browser: only when the user has never made an explicit
+    // choice (no stored array at all — an empty stored array IS a choice).
+    if (localStorage.getItem('orbit-scan-domains') != null) return;
+    const blob = [profile.headline, profile.summary, ...(profile.experience ?? []).map((e) => `${e.title} ${e.company} ${e.description ?? ''}`)].filter(Boolean).join('\n');
+    const inferred = inferDomains(blob);
+    if (inferred.length) {
+      setScanDomains(inferred);
+      try { localStorage.setItem('orbit-scan-domains', JSON.stringify(inferred)); } catch { /* quota */ }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const toggleScanDomain = (d: string) => {
     setScanDomains((prev) => {
       const next = prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d];
@@ -1633,7 +1665,7 @@ export function ScannerWorkspace({
                 Scan live job sources with your current resume profile. Results stream into this workspace and stay available while you refine the studio.
               </p>
               <div className="mb-4">
-                <div className="text-[11px] font-medium text-[#475569] mb-2">Target employer segments <span className="text-[#94A3B8]">(empty scans everything)</span></div>
+                <div className="text-[11px] font-medium text-[#475569] mb-2">Target employer segments <span className="text-[#94A3B8]">(empty scans everything — preselected from your resume, adjust freely)</span></div>
                 <div className="flex flex-wrap justify-center gap-1.5">
                   {['gcc', 'services', 'defence', 'automobile', 'product', 'unicorn', 'startup', 'fintech', 'telecom', 'banking', 'consumer', 'industrial'].map((d) => (
                     <button
