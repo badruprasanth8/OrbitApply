@@ -94,6 +94,8 @@ export const COMPANY_WATCHLIST = [
   { company: 'Airbyte', ats: 'ashby', ashbyBoard: 'airbyte', tier: 4, domains: ['startup', 'product'], siteDomain: 'airbyte.com' },
   // pfizer: workday wd1 verified 517 — the fifth pharma major.
   { company: 'Pfizer', ats: 'workday', tenant: 'pfizer', wdHost: 'wd1', site: 'pfizercareers', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'pfizer.com' },
+  // netcracker: telecom software major (nec), greenhouse-verified 17.
+  { company: 'Netcracker', ats: 'greenhouse', board: 'netcracker', tier: 2, domains: ['telecom', 'services'], siteDomain: 'netcracker.com' },
   // batch-3 verified live dec-31 — keyless boards with posting counts:
   { company: 'Paytm', ats: 'lever', leverSlug: 'paytm', tier: 2, domains: ['unicorn', 'fintech'], siteDomain: 'paytm.com' },
   { company: 'Okta', ats: 'greenhouse', board: 'okta', tier: 1, domains: ['product'], siteDomain: 'okta.com' },
