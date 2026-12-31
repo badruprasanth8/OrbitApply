@@ -84,6 +84,18 @@ export const COMPANY_WATCHLIST = [
   { company: 'Oyster', ats: 'ashby', ashbyBoard: 'oyster', tier: 4, domains: ['startup', 'product'], siteDomain: 'oysterhr.com' },
   // groww: india fintech unicorn, greenhouse-verified 9 postings.
   { company: 'Groww', ats: 'greenhouse', board: 'groww', tier: 3, domains: ['unicorn', 'fintech'], siteDomain: 'groww.in' },
+  // ai/data startup batch — ashby-verified live dec-31.
+  { company: 'ClickHouse', ats: 'ashby', ashbyBoard: 'clickhouse', tier: 3, domains: ['startup', 'product'], siteDomain: 'clickhouse.com' },
+  { company: 'Cognition', ats: 'ashby', ashbyBoard: 'cognition', tier: 4, domains: ['startup', 'product'], siteDomain: 'cognition.ai' },
+  { company: 'Temporal', ats: 'ashby', ashbyBoard: 'temporal', tier: 3, domains: ['startup', 'product'], siteDomain: 'temporal.io' },
+  { company: 'Hex', ats: 'ashby', ashbyBoard: 'hex', tier: 4, domains: ['startup', 'product'], siteDomain: 'hex.tech' },
+  { company: 'Replit', ats: 'ashby', ashbyBoard: 'replit', tier: 3, domains: ['startup', 'product'], siteDomain: 'replit.com' },
+  { company: 'Redis', ats: 'ashby', ashbyBoard: 'redis', tier: 3, domains: ['product', 'startup'], siteDomain: 'redis.io' },
+  { company: 'Airbyte', ats: 'ashby', ashbyBoard: 'airbyte', tier: 4, domains: ['startup', 'product'], siteDomain: 'airbyte.com' },
+  // pfizer: workday wd1 verified 517 — the fifth pharma major.
+  { company: 'Pfizer', ats: 'workday', tenant: 'pfizer', wdHost: 'wd1', site: 'pfizercareers', tier: 1, domains: ['pharma', 'gcc'], siteDomain: 'pfizer.com' },
+  // netcracker: telecom software major (nec), greenhouse-verified 17.
+  { company: 'Netcracker', ats: 'greenhouse', board: 'netcracker', tier: 2, domains: ['telecom', 'services'], siteDomain: 'netcracker.com' },
   // batch-3 verified live dec-31 — keyless boards with posting counts:
   { company: 'Paytm', ats: 'lever', leverSlug: 'paytm', tier: 2, domains: ['unicorn', 'fintech'], siteDomain: 'paytm.com' },
   { company: 'Okta', ats: 'greenhouse', board: 'okta', tier: 1, domains: ['product'], siteDomain: 'okta.com' },
