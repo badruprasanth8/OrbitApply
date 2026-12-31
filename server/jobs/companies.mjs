@@ -281,4 +281,6 @@ export const COMPANY_WATCHLIST = [
   { company: 'Samsung', ats: 'workday', tenant: 'sec', wdHost: 'wd3', site: 'Samsung_Careers', tier: 1, domains: ['product', 'gcc'], siteDomain: 'samsung.com' },
   { company: 'Hitachi', ats: 'workday', tenant: 'hitachi', wdHost: 'wd1', site: 'hitachi', tier: 1, domains: ['industrial', 'gcc'], siteDomain: 'hitachi.com' },
   { company: 'Prudential Financial', ats: 'workday', tenant: 'pru', wdHost: 'wd5', site: 'Careers', tier: 2, domains: ['banking', 'fintech'], siteDomain: 'prudential.com' },
+  // automotive oem — verified live jan-1.
+  { company: 'Lucid Motors', ats: 'greenhouse', board: 'lucidmotors', tier: 2, domains: ['automobile'], siteDomain: 'lucidmotors.com' },
 ];
