@@ -224,4 +224,11 @@ export const COMPANY_WATCHLIST = [
   { company: 'Pure Storage', ats: 'greenhouse', board: 'purestorage', tier: 2, domains: ['product', 'gcc'], siteDomain: 'purestorage.com' },
   { company: 'Tenstorrent', ats: 'greenhouse', board: 'tenstorrent', tier: 3, domains: ['startup', 'product'], siteDomain: 'tenstorrent.com' },
   { company: 'Graphcore', ats: 'greenhouse', board: 'graphcore', tier: 4, domains: ['startup', 'product'], siteDomain: 'graphcore.ai' },
+  // logistics/biotech batch — verified live jan-1.
+  { company: 'Flexport', ats: 'greenhouse', board: 'flexport', tier: 3, domains: ['product', 'unicorn'], siteDomain: 'flexport.com' },
+  { company: 'Uber Freight', ats: 'greenhouse', board: 'uberfreight', tier: 2, domains: ['product'], siteDomain: 'uberfreight.com' },
+  { company: 'Benchling', ats: 'ashby', ashbyBoard: 'benchling', tier: 3, domains: ['pharma', 'startup', 'product'], siteDomain: 'benchling.com' },
+  { company: 'Insitro', ats: 'ashby', ashbyBoard: 'insitro', tier: 4, domains: ['pharma', 'startup'], siteDomain: 'insitro.com' },
+  { company: 'Porter', ats: 'greenhouse', board: 'porter', tier: 4, domains: ['startup', 'consumer'], siteDomain: 'porter.in' },
+  { company: 'FourKites', ats: 'greenhouse', board: 'fourkites', tier: 4, domains: ['product', 'startup'], siteDomain: 'fourkites.com' },
 ];
