@@ -219,4 +219,9 @@ export const COMPANY_WATCHLIST = [
   { company: 'Webflow', ats: 'ashby', ashbyBoard: 'webflow', tier: 3, domains: ['product', 'unicorn'], siteDomain: 'webflow.com' },
   { company: 'Gusto', ats: 'greenhouse', board: 'gusto', tier: 2, domains: ['fintech', 'product'], siteDomain: 'gusto.com' },
   { company: 'Secureframe', ats: 'ashby', ashbyBoard: 'secureframe', tier: 4, domains: ['startup'], siteDomain: 'secureframe.com' },
+  // semiconductor/storage batch — verified live jan-1. pure storage 451 is the
+  // deepest storage-infra inventory; tenstorrent is the ai-silicon flagship.
+  { company: 'Pure Storage', ats: 'greenhouse', board: 'purestorage', tier: 2, domains: ['product', 'gcc'], siteDomain: 'purestorage.com' },
+  { company: 'Tenstorrent', ats: 'greenhouse', board: 'tenstorrent', tier: 3, domains: ['startup', 'product'], siteDomain: 'tenstorrent.com' },
+  { company: 'Graphcore', ats: 'greenhouse', board: 'graphcore', tier: 4, domains: ['startup', 'product'], siteDomain: 'graphcore.ai' },
 ];
