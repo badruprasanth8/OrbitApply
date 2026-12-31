@@ -152,7 +152,8 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // adjacent skills-list entries after normalization. every verification
     // path runs per line: containment for long quotes, exact equality for
     // short whole-line citations.
-    const linesNorm = (corpus.lines ?? []).map((l) => normalize(l)).filter((l) => l.length > 0);
+    const linePairs = (corpus.lines ?? []).map((raw) => ({ raw: String(raw ?? ''), norm: normalize(raw) })).filter((p) => p.norm.length > 0);
+    const linesNorm = linePairs.map((p) => p.norm);
     const grounded = evNorm.length === 0
       ? false
       : evNorm.length >= 8
@@ -165,9 +166,32 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
     // contract, not stricter than it. conservative: any shared content token
     // passes; stopwords (experience/years/skills…) don't count as topic.
     const TOPIC_STOP = new Set(['years', 'year', 'experience', 'experienced', 'strong', 'skill', 'skills', 'knowledge', 'plus', 'familiarity', 'familiar', 'understanding', 'ability', 'work', 'working', 'team', 'teams', 'production', 'senior', 'junior', 'good', 'great', 'solid', 'proven', 'deep', 'expertise', 'expert', 'proficiency', 'proficient', 'least', 'minimum', 'required', 'requirements', 'nice', 'have', 'must', 'with', 'and', 'the', 'for', 'you', 'our', 'are', 'in', 'of', 'to', 'at', 'on', 'we', 'is', 'it', 'be', 'or', 'an', 'as', 'by', 'us', 'using', 'use', 'used', 'etc']);
-    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t));
+    // short pure-digit tokens are never topic evidence: tenure requirements
+    // carry the duration as a token ('10+' normalizes to '10'), and a line
+    // merely containing the same number — ten years in RETAIL — would
+    // otherwise pass as topical for ten years in enterprise architecture.
+    // long digit strings are a different species — standards identifiers
+    // like 27001 in 'ISO 27001', where the number IS the topic — and stay.
+    const topicTokens = (txt) => normalize(txt).split(' ').filter((t) => t.length > 1 && !TOPIC_STOP.has(t) && !/^\d{1,2}$/.test(t));
     const reqTopics = topicTokens(r.requirement ?? '');
+    // topicality is evaluated against the matched LINE, not the quoted
+    // fragment — the citation contract makes the fragment a line-LOCATOR
+    // ('copy a phrase from that line'), so the line is the evidence and the
+    // phrase only identifies it. fragment-level topicality produced a real
+    // false-negative class in production: tenure requirements ('10+ years of
+    // enterprise architecture') were voided because the model anchored on the
+    // duration half of a line whose enterprise-transformation half carried
+    // the topic — the quote was verbatim, the verdict correct, and
+    // enforcement inverted it. only the unambiguous single-line case expands:
+    // an anchor repeated across lines cannot be honestly attributed, so the
+    // fragment stands alone there (conservative).
     const evTokens = new Set(topicTokens(evidence));
+    if (grounded && evNorm.length >= 8) {
+      const matched = linesNorm.filter((ln) => (` ${ln} `).includes(` ${evNorm} `));
+      if (matched.length === 1) {
+        for (const t of topicTokens(matched[0])) evTokens.add(t);
+      }
+    }
     // plural-and-version-only stemming — the endgame after 8 adversarial
     // review rounds: every richer inflection set produced a false-positive
     // in the danger direction (rest+ful admitted rest/restaurant-shaped
@@ -187,9 +211,112 @@ function enforceVerdicts(rawReqs, corpus, skillsList, cap = 12) {
         return INFLECTIONS.test(longer.slice(shorter.length));
       });
     };
-    const topical = reqTopics.length === 0 || reqTopics.some((t) => evTokens.has(t) || stemMatch(t));
+    // alphabetic topics govern when they exist: a coincidental digit —
+    // above all a calendar year, which every line written that year carries —
+    // must never evidence an unrelated requirement ('customer service in
+    // 2024' vs the 2024 building code). digit tokens are evidence only for
+    // requirements with no alphabetic topic at all, where the number IS the
+    // topic ('AS 1940' — 'as' is a stopword). exact match only for digits:
+    // stemming a number is meaningless.
+    const alphaReq = reqTopics.filter((t) => /\p{L}/u.test(t));
+    const digitReq = reqTopics.filter((t) => !/\p{L}/u.test(t));
+    // non-year digit identifiers (27001 in ISO 27001) supplement alphabetic
+    // topics: 'led the 27001 audit' is honest evidence without naming the
+    // issuer. year-shaped digits never supplement — the calendar collision
+    // is exactly what alpha-priority exists to kill.
+    const digitHit = (t) => evTokens.has(t);
+    // 4+ digits only: three-digit numbers ('100') appear in every resume as
+    // budgets, percentages and counts, and would supplement-match anything.
+    const nonYearDigitHit = digitReq.filter((t) => t.length >= 4 && !/^(19|20)\d{2}$/.test(t)).some(digitHit);
+    let topical = reqTopics.length === 0
+      || (alphaReq.length > 0
+        ? alphaReq.some((t) => evTokens.has(t) || stemMatch(t)) || nonYearDigitHit
+        : digitReq.some(digitHit));
     // reqTopics empty means the requirement itself carries no topic vocabulary
-    // (pure filler like 'strong experience') — nothing to enforce against.
+    // — with one exception: pure-tenure requirements ('10+ years of work
+    // experience') are ALL stopwords and digits, so the topic test is empty
+    // and anything passes. there the duration IS the topic: the evidence must
+    // carry a years-duration at least as large, or a three-year line evidences
+    // a ten-year claim. unparseable durations (date ranges) fail closed —
+    // the conservative direction, recoverable by better anchoring.
+    // raw text, not normalized: normalization deletes the decimal point
+    // ('1.5 years' -> '1 5 years') and an integer regex would read five.
+    // the dash class covers unicode hyphen variants — '10-year' written
+    // with a nonbreaking hyphen (U+2011) still reads as a duration.
+    // tenure numbers are 1-2 digits — no career spans three. without the
+    // width constraint a standards identifier adjacent to a duration reads
+    // as a range floor: 'ISO 27001 – 5 years of audit experience' would
+    // demand 27001 years.
+    // the duration must start a free-standing numeric token: glued to
+    // letters it is an identifier fragment ('EC2 - 8 years' is not a 2-to-8
+    // range), and glued to a decimal point it is a section suffix ('1910.7
+    // – 10 years' is a CFR section, not a seven-year floor). abbreviation
+    // dots stay legal — 'Min.5 years' is a minimum, not a decimal.
+    const TENURE_RE = /(?<!\w)(?<!\d\.)(\d{1,2}(?:\.\d+)?)\s*\+?\s*[-‐‑‒–—]?\s*(?:years?|yrs?)\b/i;
+    const TENURE_RANGE_RE = /(?<!\w)(?<!\d\.)(\d{1,2}(?:\.\d+)?)\s*(?:[-‐‑‒–—]|to)\s*\d{1,2}(?:\.\d+)?\s*(?:years?|yrs?)\b/i;
+    // ranges floor at the FIRST number: '3-5 years' is satisfied at three —
+    // scanning for the single-number pattern finds the upper bound instead
+    // and rejects honest evidence at the floor.
+    // ranges flatten to their FLOOR before any scanning: '3-5 years'
+    // establishes three years, never five — the upper bound is a hope, not
+    // evidence. flattening first means the single-number scan never sees
+    // the upper bound at all.
+    const flattenRanges = (txt) => String(txt).replace(new RegExp(TENURE_RANGE_RE.source, 'gi'), '$1 years');
+    const tenureNumbers = (txt) =>
+      [...flattenRanges(txt).matchAll(new RegExp(TENURE_RE.source, 'gi'))].map((m) => parseFloat(m[1]));
+    // requirement side reads the WEAKEST floor present, and the reason is
+    // the enforcement principle itself: void only the verified-wrong. a
+    // requirement mixing durations ('10 years with 3-5 in python', or '5
+    // required, 8 preferred') is a conjunction or a set of alternatives —
+    // a citation bearing one number cannot be PROVEN insufficient against
+    // the compound, only against the weakest reading. the strictest reading
+    // voided verified-RIGHT evidence: 5 years against '5 required, 8
+    // preferred' is a valid met that max-reading destroyed. single-duration
+    // requirements — the common case — are unaffected either way.
+    const tenureFloor = (txt) => {
+      const all = tenureNumbers(txt);
+      return all.length > 0 ? String(Math.min(...all)) : undefined;
+    };
+    // evidence reads the MAXIMUM claim for a different reason: enforcement
+    // voids only what is verified-wrong. a line holding several durations
+    // ('8 years of python … a 2-year migration') is ambiguous, not false —
+    // it is verified-insufficient only when even its best reading falls
+    // short. a quote repeated across lines is supported when any matched
+    // line carries it.
+    const tenureMax = (txt) => {
+      const all = tenureNumbers(txt);
+      return all.length > 0 ? String(Math.max(...all)) : undefined;
+    };
+    const tenureN = tenureFloor(r.requirement ?? '');
+    if (tenureN != null) {
+      const evYears = tenureMax(evidence);
+      // the fragment alone rarely carries the duration — the raw line does
+      // (raw, because normalization destroys decimals the same way). only
+      // the unambiguous single matched line counts, consistent with the
+      // expansion rule above.
+      const lineYears = grounded && evNorm.length >= 8
+        ? tenureMax(linePairs.filter((p) => (` ${p.norm} `).includes(` ${evNorm} `)).map((p) => p.raw).join('\n'))
+        : undefined;
+      const durations = [evYears, lineYears].filter((y) => y != null).map((y) => parseFloat(y));
+      const sufficient = durations.some((y) => y >= parseFloat(tenureN));
+      if (reqTopics.length === 0) {
+        // pure-tenure requirements ('10+ years of work experience') are ALL
+        // stopwords and digits — the duration IS the topic and must be
+        // evidenced. unparseable durations fail closed: the conservative
+        // direction, recoverable by better anchoring.
+        // a citation carrying an insufficient duration is still honest
+        // PARTIAL evidence — it stands for a partly-met verdict; only a met
+        // overclaim is voided.
+        topical = sufficient || (verdict !== 'met' && durations.length > 0);
+      } else if (durations.length > 0 && !sufficient && verdict === 'met') {
+        // mixed requirement with a tenure floor ('5+ years of kubernetes'):
+        // a citation that actively shows FEWER years is verified-wrong.
+        // absence of duration information is neutral — resume skill lines
+        // rarely restate years, so voiding them all would mass-produce
+        // false negatives.
+        topical = false;
+      }
+    }
     const topicalGrounded = grounded && topical;
     let note = typeof r.note === 'string' ? r.note.slice(0, 240) : '';
     let finalEvidence = topicalGrounded ? evidence : '';
