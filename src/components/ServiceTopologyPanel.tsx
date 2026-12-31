@@ -78,6 +78,13 @@ export function ServiceTopologyPanel({ notify }: { notify: (msg: string) => void
   }, []);
 
   const switchProvider = async (id: string) => {
+    // managed-inference lockdown: no selection is user-switchable — the backend
+    // rejects every llm write, so selecting anything would render instructions
+    // for a provider the workspace does not run. say so and change nothing.
+    if (managedInference) {
+      notify('Managed inference — this workspace runs on the service-shared AI key with a daily budget; provider switching is not available on the hosted service');
+      return;
+    }
     // hosted trap-guard: switching the backend to a key-needing external
     // provider breaks inference immediately — hosted is shared-tier-only and
     // accepts no keys yet. select it in the ui so the coming-soon panel shows,
