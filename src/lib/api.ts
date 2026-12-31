@@ -246,6 +246,10 @@ export interface ScanRequest {
   minSalary: number;
   country?: string;
   currency?: string;
+  /** scan only employers in these market segments (gcc, defence, unicorn...) */
+  domains?: string[];
+  /** scan only employers of these tiers (1 = global giant ... 5 = niche) */
+  tiers?: number[];
   /** postings the client is watching (applied/queued) — presence is answered against pre-truncation inventory */
   watchedIds?: string[];
 }

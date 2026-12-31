@@ -357,15 +357,153 @@ async function scanSmartrecruitersCompany(entry, roles) {
   );
 }
 
-export async function scanCompanyCareers(targetRoles) {
+// segment metadata rides every company-careers row: the scan ui filters and
+// groups by tier/domain, and renders the employer favicon from siteDomain.
+const withMeta = (job, entry) => ({
+  ...job,
+  companyTier: entry.tier,
+  companyDomains: entry.domains,
+  companySite: entry.siteDomain,
+});
+
+// lever: keyless public postings api. verified live dec-31 — palantir 315,
+// meesho 61, cred 12 postings.
+async function scanLeverCompany(entry, roles) {
+  const data = await fetchJson(`https://api.lever.co/v0/postings/${entry.leverSlug}?mode=json`);
+  const rows = Array.isArray(data) ? data : [];
+  return rows
+    .filter((j) => titleMatches(j.text, roles))
+    .slice(0, 8)
+    .map((j) =>
+      withMeta(
+        normalizeJob(
+          {
+            id: `lv-${entry.leverSlug}-${j.id}`,
+            title: j.text,
+            company: entry.company,
+            location: j.categories?.location || 'Unspecified',
+            remote: /remote/i.test(j.categories?.location ?? ''),
+            url: j.hostedUrl,
+            postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : '',
+            description: `${j.descriptionPlain ?? ''}
+${j.additionalPlain ?? ''}`,
+            tags: [],
+          },
+          'CompanyCareers'
+        ),
+        entry
+      )
+    );
+}
+
+// phenompeople: the dominant enterprise gcc/defence platform (thales, rtx,
+// lowe's, mastercard, adobe — verified live dec-31). POST {host}/widgets with
+// the refineSearch payload returns structured rows incl. direct applyUrl —
+// no auth, no key. one query per role like the other multi-query adapters.
+async function scanPhenomCompany(entry, roles) {
+  const queries = (roles ?? []).filter(Boolean).slice(0, 3);
+  if (queries.length === 0) queries.push('');
+  const byId = new Map();
+  for (const q of queries) {
+    const data = await postJson(`https://${entry.phHost}/widgets`, {
+      lang: 'en_global',
+      deviceType: 'desktop',
+      country: 'global',
+      pageName: 'search-results',
+      ddoKey: 'refineSearch',
+      sortBy: 'Most relevant',
+      subsearch: '',
+      from: 0,
+      jobs: true,
+      counts: false,
+      all_fields: ['category', 'city', 'country'],
+      size: 12,
+      clearAll: false,
+      jdsource: 'facets',
+      isSliderEnable: false,
+      pageId: 'search-results',
+      siteType: 'external',
+      keywords: q,
+      global: true,
+    }, { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36' });
+    for (const job of data?.refineSearch?.data?.jobs ?? []) {
+      if (!byId.has(job.jobSeqNo)) byId.set(job.jobSeqNo, job);
+    }
+  }
+  return [...byId.values()]
+    .filter((j) => titleMatches(j.title ?? '', roles))
+    .slice(0, 8)
+    .map((j) =>
+      withMeta(
+        normalizeJob(
+          {
+            id: `ph-${entry.phHost}-${j.reqId ?? j.jobId}`,
+            title: j.title,
+            company: entry.company,
+            location: j.cityStateCountry || j.location || 'Unspecified',
+            remote: /remote/i.test(j.cityStateCountry ?? ''),
+            url: j.applyUrl || `https://${entry.phHost}`,
+            postedAt: j.dateCreated ?? '',
+            description: j.descriptionTeaser ?? '',
+            tags: Array.isArray(j.ml_skills) ? j.ml_skills.slice(0, 8) : [],
+          },
+          'CompanyCareers'
+        ),
+        entry
+      )
+    );
+}
+
+// ashby: the ai-lab/startup platform — keyless posting-api. verified live
+// dec-31: openai 875 postings. rows carry full plain descriptions, direct
+// apply urls and workplace/remote flags — the richest free feed in the set.
+async function scanAshbyCompany(entry, roles) {
+  const data = await fetchJson(`https://api.ashbyhq.com/posting-api/job-board/${entry.ashbyBoard}?includeCompensation=true`);
+  return (data.jobs ?? [])
+    .filter((j) => j.isListed !== false)
+    .filter((j) => titleMatches(j.title, roles))
+    .slice(0, 8)
+    .map((j) =>
+      withMeta(
+        normalizeJob(
+          {
+            id: `ash-${entry.ashbyBoard}-${j.id}`,
+            title: j.title,
+            company: entry.company,
+            location: typeof j.location === 'string' ? j.location : j.location?.name || 'Unspecified',
+            remote: Boolean(j.isRemote) || /remote/i.test(String(j.location ?? '')),
+            url: j.jobUrl || j.applyUrl,
+            postedAt: j.publishedAt ?? '',
+            description: j.descriptionPlain ?? '',
+            tags: [],
+          },
+          'CompanyCareers'
+        ),
+        entry
+      )
+    );
+}
+
+const SCANNERS_BY_ATS = {
+  greenhouse: scanGreenhouseCompany,
+  workday: scanWorkdayCompany,
+  smartrecruiters: scanSmartrecruitersCompany,
+  lever: scanLeverCompany,
+  phenom: scanPhenomCompany,
+  ashby: scanAshbyCompany,
+};
+
+export async function scanCompanyCareers(targetRoles, segments) {
+  // segments: optional { domains: string[], tiers: number[] } — a scan
+  // targeting 'defence' queries exactly the employers whose inventory is
+  // defence work instead of diluting results across the whole watchlist.
+  const entries = COMPANY_WATCHLIST.filter((entry) => {
+    if (segments?.tiers?.length && !segments.tiers.includes(entry.tier)) return false;
+    if (segments?.domains?.length && !(entry.domains ?? []).some((d) => segments.domains.includes(d))) return false;
+    return true;
+  });
   const settled = await Promise.allSettled(
-    COMPANY_WATCHLIST.map((entry) =>
-      entry.ats === 'greenhouse'
-        ? scanGreenhouseCompany(entry, targetRoles)
-        : entry.ats === 'smartrecruiters'
-          ? scanSmartrecruitersCompany(entry, targetRoles)
-          : scanWorkdayCompany(entry, targetRoles)
-    )
+    entries.map((entry) => (SCANNERS_BY_ATS[entry.ats] ?? scanWorkdayCompany)(entry, targetRoles).then((rows) => rows.map((r) => withMeta(r, entry))))
   );
   // no total cap: per-company caps already bound volume, and a global slice
   // here would cut in watchlist order — before location ranking runs — so the

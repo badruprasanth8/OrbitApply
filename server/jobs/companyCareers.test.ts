@@ -122,7 +122,10 @@ describe('scanCompanyCareers', () => {
     // best-coverage row first; same-title requisition collapsed to one row
     expect(sr.length).toBeGreaterThan(0);
     expect(sr[0].title).toContain('Principal AI Architect');
-    expect(sr.filter((j) => j.title.includes('Principal AI Architect'))).toHaveLength(1);
+    // the watchlist now holds multiple smartrecruiters employers — the same
+    // mock inventory legitimately appears once per company; what must collapse
+    // is the same-title sibling pair WITHIN one company.
+    expect(sr.filter((j) => j.title.includes('Principal AI Architect') && j.company === 'Tieto')).toHaveLength(1);
     expect(sr[0].url).toMatch(/^https:\/\/jobs\.smartrecruiters\.com\//);
   });
 });

@@ -361,6 +361,19 @@ export function ScannerWorkspace({
   const [sessionSubmitted, setSessionSubmitted] = useState<ApplicationRecord[]>([]);
   const [marketTab, setMarketTab] = useState<MarketSubTab>('discover');
   const [discoveryMode, setDiscoveryMode] = useState<'company' | 'job'>('job');
+  // market-segment targeting: a scan can be aimed at employer domains
+  // (defence, gcc, unicorns...) instead of the whole watchlist. empty means
+  // scan everything — the pre-segmentation behavior. persisted per browser.
+  const [scanDomains, setScanDomains] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('orbit-scan-domains') ?? '[]'); } catch { return []; }
+  });
+  const toggleScanDomain = (d: string) => {
+    setScanDomains((prev) => {
+      const next = prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d];
+      try { localStorage.setItem('orbit-scan-domains', JSON.stringify(next)); } catch { /* quota */ }
+      return next;
+    });
+  };
   const [wizardOpen, setWizardOpen] = useState(false);
   const [profilesHubTab, setProfilesHubTab] = useState<'career' | 'templates' | 'contact' | 'activity'>('career');
   const [gallerySelection, setGallerySelection] = useState<ResumeTemplateId | null>(null);
@@ -467,6 +480,7 @@ export function ScannerWorkspace({
         country: profile.country && profile.country !== 'OTHER' ? profile.country : undefined,
         currency: profile.currency || undefined,
         watchedIds: [...new Set((applicationsRef.current ?? []).map((a) => a.jobId).filter(Boolean))],
+        ...(scanDomains.length ? { domains: scanDomains } : {}),
       });
 
       const { jobs: scored, computeTimeUs } = scoreJobsWithWasm(profile, response.jobs);
@@ -1618,6 +1632,25 @@ export function ScannerWorkspace({
               <p className="text-sm text-[#475569] leading-relaxed mb-5">
                 Scan live job sources with your current resume profile. Results stream into this workspace and stay available while you refine the studio.
               </p>
+              <div className="mb-4">
+                <div className="text-[11px] font-medium text-[#475569] mb-2">Target employer segments <span className="text-[#94A3B8]">(empty scans everything)</span></div>
+                <div className="flex flex-wrap justify-center gap-1.5">
+                  {['gcc', 'services', 'defence', 'automobile', 'product', 'unicorn', 'startup', 'fintech', 'telecom', 'banking', 'consumer', 'industrial'].map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => toggleScanDomain(d)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-medium border transition-colors ${
+                        scanDomains.includes(d)
+                          ? 'bg-[#0052CC] border-[#0052CC] text-white'
+                          : 'bg-white border-[#CBD5E1] text-[#475569] hover:border-[#0052CC] hover:text-[#0052CC]'
+                      }`}
+                    >
+                      {d === 'gcc' ? 'GCCs' : d.charAt(0).toUpperCase() + d.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <button
                 onClick={() => void runScan()}
                 disabled={!analysis.readyToScan}
