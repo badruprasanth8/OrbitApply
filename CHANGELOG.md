@@ -1,5 +1,11 @@
 # Unreleased
 
+# v1.1.56 — scan inventory + tailoring integrity batch
+
+- feat(scan): SmartRecruiters adapter — Tieto-class employer inventory, role-word scoring + per-city dedupe (#315)
+- feat(scan): structured countryCode ranking — iso hits beat token guessing (#316)
+- fix(copilot): entity gate on rewrites — skills/technologies absent from the source profile are structurally rejected, closing the keyword-stuffing fabrication path the digit gate could not see (#317)
+
 # v1.1.52 — scan quality, honesty + analytics batch
 
 - **HTML-noisy job descriptions no longer drown deep-checks** — ingestion decodes entities before tag-stripping (`&amp;#42;` bullets, `&amp;lt;` text), with the whitelist lookahead so legitimate `C++ <template>` / `<time.h>` text survives. The display layer decodes too, so inventory rows already stored with entity junk render clean. Deep-check prompts get the same clean text.
