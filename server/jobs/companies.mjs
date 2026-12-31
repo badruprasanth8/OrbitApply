@@ -141,4 +141,21 @@ export const COMPANY_WATCHLIST = [
   // india fintech unicorns on lever — verified live dec-31:
   { company: 'Zeta', ats: 'lever', leverSlug: 'zeta', tier: 3, domains: ['unicorn', 'fintech'], siteDomain: 'zeta.tech' },
   { company: 'Fi Money', ats: 'lever', leverSlug: 'fi', tier: 4, domains: ['unicorn', 'fintech'], siteDomain: 'fi.money' },
+  // fintech/devtools majors batch — all verified live on greenhouse/ashby jan-1.
+  { company: 'Brex', ats: 'greenhouse', board: 'brex', tier: 3, domains: ['fintech', 'unicorn'], siteDomain: 'brex.com' },
+  { company: 'Robinhood', ats: 'greenhouse', board: 'robinhood', tier: 2, domains: ['fintech', 'unicorn'], siteDomain: 'robinhood.com' },
+  { company: 'Coinbase', ats: 'greenhouse', board: 'coinbase', tier: 2, domains: ['fintech', 'product'], siteDomain: 'coinbase.com' },
+  { company: 'Adyen', ats: 'greenhouse', board: 'adyen', tier: 2, domains: ['fintech', 'product'], siteDomain: 'adyen.com' },
+  { company: 'Block', ats: 'greenhouse', board: 'block', tier: 2, domains: ['fintech', 'product'], siteDomain: 'block.xyz' },
+  { company: 'Kong', ats: 'ashby', ashbyBoard: 'kong', tier: 3, domains: ['product', 'startup'], siteDomain: 'konghq.com' },
+  { company: 'Plaid', ats: 'ashby', ashbyBoard: 'plaid', tier: 3, domains: ['fintech', 'unicorn'], siteDomain: 'plaid.com' },
+  { company: 'Nubank', ats: 'ashby', ashbyBoard: 'nubank', tier: 2, domains: ['fintech', 'unicorn'], siteDomain: 'nubank.com.br' },
+  { company: 'Chime', ats: 'greenhouse', board: 'chime', tier: 3, domains: ['fintech', 'unicorn'], siteDomain: 'chime.com' },
+  { company: 'PagerDuty', ats: 'greenhouse', board: 'pagerduty', tier: 2, domains: ['product'], siteDomain: 'pagerduty.com' },
+  { company: 'Bill.com', ats: 'greenhouse', board: 'billcom', tier: 2, domains: ['fintech', 'product'], siteDomain: 'bill.com' },
+  { company: 'New Relic', ats: 'greenhouse', board: 'newrelic', tier: 2, domains: ['product'], siteDomain: 'newrelic.com' },
+  { company: 'Wise', ats: 'greenhouse', board: 'wise', tier: 3, domains: ['fintech', 'unicorn'], siteDomain: 'wise.com' },
+  { company: 'Cockroach Labs', ats: 'greenhouse', board: 'cockroachlabs', tier: 4, domains: ['startup', 'product'], siteDomain: 'cockroachlabs.com' },
+  { company: 'JetBrains', ats: 'greenhouse', board: 'jetbrains', tier: 2, domains: ['product'], siteDomain: 'jetbrains.com' },
+  { company: 'PlanetScale', ats: 'greenhouse', board: 'planetscale', tier: 4, domains: ['startup', 'product'], siteDomain: 'planetscale.com' },
 ];
