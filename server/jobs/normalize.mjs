@@ -17,6 +17,24 @@ const SKILL_DICTIONARY = [
   'accounting', 'finance', 'fp&a', 'analytics', 'statistics', 'r', 'matlab', 'scala', 'haskell', 'elixir',
 ];
 
+/** decode the standard HTML entity layer — job-board feeds double-encode
+ * descriptions (&lt;p&gt; arrives literally, so the tag-strip regex never
+ * matches and the extraction model drowns in entity junk — production-verified
+ * dec 31: inventory deep-checks failed fast on exactly this shape). handles
+ * the named five plus numeric/hex references; anything unknown passes through
+ * unchanged, since a wrong decode is worse than a visible artifact. */
+export function decodeHtmlEntities(text) {
+  if (!text || text.indexOf('&') === -1) return text || '';
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', hellip: '…', bull: '•', middot: '·', copy: '©', reg: '®', trade: '™', euro: '€', pound: '£' };
+  return String(text).replace(/&(#[0-9]{1,6}|#x[0-9a-fA-F]{1,5}|[a-zA-Z]{2,10});/g, (m, body) => {
+    if (body[0] === '#') {
+      const cp = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
+      return cp >= 32 && cp <= 0x10FFFF ? String.fromCodePoint(cp) : m;
+    }
+    return Object.prototype.hasOwnProperty.call(named, body) ? named[body] : m;
+  });
+}
+
 export function extractSkills(text) {
   const lower = ` ${text.toLowerCase()} `;
   const found = new Set();
@@ -245,7 +263,9 @@ export function normalizeJob(partial, source) {
     url: partial.url,
     postedAt: partial.postedAt ?? null,
     postedAtSource: partial.postedAt ? 'adapter' : 'unknown',
-    description: (partial.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 6000),
+    // decode entities FIRST, then strip the now-real tags: double-encoded
+    // feeds survive a bare tag-strip unchanged.
+    description: decodeHtmlEntities(partial.description || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 6000),
     requiredSkills: skills,
   };
 }
