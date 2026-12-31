@@ -156,3 +156,99 @@ export async function scanRemoteOk(targetRoles) {
     )
   );
 }
+
+// company-careers adapter: queries each watchlisted employer's own ATS.
+// this is where senior and non-remote inventory actually lives — the
+// remote-dev boards carry almost none of it. failure of any single company
+// is soft: it contributes zero rows rather than failing the scan.
+import { COMPANY_WATCHLIST } from './companies.mjs';
+
+async function postJson(url, body) {
+  const res = await fetch(url, {
+    method: 'POST',
+    signal: AbortSignal.timeout(5500),
+    headers: { 'User-Agent': 'resume-scan/0.1 (+https://resume-scan.local)', Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+const titleMatches = (title, roles) => {
+  if (!roles?.length) return true;
+  const t = String(title ?? '').toLowerCase();
+  return roles.some((r) => {
+    const words = String(r ?? '').toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+    return words.length > 0 && words.some((w) => t.includes(w));
+  });
+};
+
+async function scanGreenhouseCompany(entry, roles) {
+  const data = await fetchJson(`https://boards-api.greenhouse.io/v1/boards/${entry.board}/jobs?per_page=100&content=true`);
+  return (data.jobs ?? [])
+    .filter((j) => titleMatches(j.title, roles))
+    .slice(0, 8)
+    .map((j) =>
+      normalizeJob(
+        {
+          id: `gh-${entry.board}-${j.id}`,
+          title: j.title,
+          company: entry.company,
+          location: j.location?.name || 'Unspecified',
+          remote: /remote/i.test(j.location?.name ?? ''),
+          url: j.absolute_url,
+          postedAt: j.updated_at,
+          description: j.content ?? '',
+          tags: [],
+        },
+        'CompanyCareers'
+      )
+    );
+}
+
+async function scanWorkdayCompany(entry, roles) {
+  const base = `https://${entry.tenant}.${entry.wdHost}.myworkdayjobs.com`;
+  const cxs = `${base}/wday/cxs/${entry.tenant}/${entry.site}`;
+  const searchText = (roles ?? [])[0] ?? '';
+  const data = await postJson(`${cxs}/jobs`, { searchText, limit: 12 });
+  const postings = (data.jobPostings ?? []).slice(0, 8);
+  // the list endpoint carries no description — fetch detail for the first
+  // few so deep-checks have real requirement text. detail failures degrade
+  // to title-only rows rather than dropping the job.
+  return Promise.all(
+    postings.map(async (p, i) => {
+      let description = '';
+      if (i < 3) {
+        try {
+          const detail = await fetchJson(`${cxs}${p.externalPath}`);
+          description = detail.jobPostingInfo?.jobDescription ?? '';
+        } catch {
+          description = '';
+        }
+      }
+      return normalizeJob(
+        {
+          id: `wd-${entry.tenant}-${p.bulletFields?.[0] ?? p.externalPath}`,
+          title: p.title,
+          company: entry.company,
+          location: p.locationsText || 'Unspecified',
+          remote: /remote/i.test(p.locationsText ?? ''),
+          url: `${base}${p.externalPath}`,
+          postedAt: '',
+          description,
+          tags: [],
+        },
+        'CompanyCareers'
+      );
+    })
+  );
+}
+
+export async function scanCompanyCareers(targetRoles) {
+  const settled = await Promise.allSettled(
+    COMPANY_WATCHLIST.map((entry) =>
+      entry.ats === 'greenhouse' ? scanGreenhouseCompany(entry, targetRoles) : scanWorkdayCompany(entry, targetRoles)
+    )
+  );
+  return settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])).slice(0, 40);
+}
