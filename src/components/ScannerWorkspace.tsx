@@ -1168,8 +1168,11 @@ export function ScannerWorkspace({
       {pendingThreadLog && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm dark:border-blue-800 dark:bg-blue-950">
           <span>
-            Log recruiter thread from the extension — <strong>{pendingThreadLog.recruiterName}</strong>
-            {pendingThreadLog.company ? ` / ${pendingThreadLog.company}` : ''}? The reply-decay clock starts from the message's arrival time.
+            Log recruiter thread — <strong>{pendingThreadLog.recruiterName}</strong>
+            {pendingThreadLog.company ? ` / ${pendingThreadLog.company}` : ''} via {pendingThreadLog.channel},
+            arrived {new Date(pendingThreadLog.lastInboundAt).toLocaleString()}?
+            {pendingThreadLog.note ? <> The note saved with it: <em>"{pendingThreadLog.note.slice(0, 140)}{pendingThreadLog.note.length > 140 ? '…' : ''}"</em></> : null}
+            {' '}The reply-decay clock starts from that arrival time.
           </span>
           <button type="button" className="rounded-md bg-blue-600 px-3 py-1 text-white" onClick={() => confirmThreadLog(true)}>Log thread</button>
           <button type="button" className="rounded-md px-3 py-1" onClick={() => confirmThreadLog(false)}>Dismiss</button>
