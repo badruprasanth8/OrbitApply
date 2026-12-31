@@ -95,6 +95,11 @@ export const COMPANY_WATCHLIST = [
   { company: 'Boeing', ats: 'workday', tenant: 'boeing', wdHost: 'wd1', site: 'EXTERNAL_CAREERS', tier: 1, domains: ['defence', 'automobile'], siteDomain: 'boeing.com' },
   // sarvam ai: india's flagship ai unicorn — 48 postings verified live dec-31.
   { company: 'Sarvam AI', ats: 'ashby', ashbyBoard: 'sarvam', tier: 3, domains: ['unicorn', 'startup'], siteDomain: 'sarvam.ai' },
+  // batch-6: consumer/industrial gcc anchors — all verified live dec-31.
+  // abb runs one of india's largest industrial engineering centers.
+  { company: 'Unilever', ats: 'workday', tenant: 'unilever', wdHost: 'wd3', site: 'Unilever_Experienced_Professionals', tier: 1, domains: ['consumer', 'gcc'], siteDomain: 'unilever.com' },
+  { company: 'ABB', ats: 'phenom', phHost: 'careers.abb', tier: 1, domains: ['industrial', 'gcc', 'automobile'], siteDomain: 'abb.com' },
+  { company: 'P&G', ats: 'phenom', phHost: 'www.pgcareers.com', tier: 1, domains: ['consumer', 'gcc'], siteDomain: 'pg.com' },
   // nvidia: wd5 verified live dec-31 — 1,592 openings reported.
   { company: 'NVIDIA', ats: 'workday', tenant: 'nvidia', wdHost: 'wd5', site: 'NVIDIAExternalCareerSite', tier: 1, domains: ['product', 'gcc'], siteDomain: 'nvidia.com' },
   // --- ashby: the ai-lab/startup platform. verified live dec-31 with posting

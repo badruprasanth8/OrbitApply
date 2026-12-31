@@ -27,7 +27,7 @@ app.post('/api/jobs/scan', async (req, res) => {
   if (body.country != null && (typeof body.country !== 'string' || !/^[A-Za-z]{2}$/.test(body.country))) {
     return res.status(400).json({ ok: false, code: 'invalid', error: 'country must be a two-letter iso code' });
   }
-  const KNOWN_DOMAINS = ['gcc', 'services', 'defence', 'automobile', 'product', 'unicorn', 'startup', 'fintech', 'telecom'];
+  const KNOWN_DOMAINS = ['gcc', 'services', 'defence', 'automobile', 'product', 'unicorn', 'startup', 'fintech', 'telecom', 'banking', 'consumer', 'industrial', 'pharma', 'energy'];
   if (body.domains != null && (!Array.isArray(body.domains) || body.domains.some((d) => typeof d !== 'string' || !KNOWN_DOMAINS.includes(d)))) {
     return res.status(400).json({ ok: false, code: 'invalid', error: `domains must be a subset of: ${KNOWN_DOMAINS.join(', ')}` });
   }
