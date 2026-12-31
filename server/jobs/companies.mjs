@@ -236,4 +236,16 @@ export const COMPANY_WATCHLIST = [
   { company: 'Roblox', ats: 'greenhouse', board: 'roblox', tier: 2, domains: ['consumer', 'product'], siteDomain: 'roblox.com' },
   { company: 'Riot Games', ats: 'greenhouse', board: 'riotgames', tier: 2, domains: ['consumer', 'product'], siteDomain: 'riotgames.com' },
   { company: 'Epic Games', ats: 'greenhouse', board: 'epicgames', tier: 2, domains: ['consumer', 'product'], siteDomain: 'epicgames.com' },
+  // martech/hr-tech/observability batch — verified live jan-1. braze 379 is the
+  // deepest martech inventory; ashby hiring on their own platform is as
+  // canonical as keyless access gets.
+  { company: 'Braze', ats: 'greenhouse', board: 'braze', tier: 2, domains: ['product', 'unicorn'], siteDomain: 'braze.com' },
+  { company: 'Klaviyo', ats: 'greenhouse', board: 'klaviyo', tier: 2, domains: ['product', 'unicorn'], siteDomain: 'klaviyo.com' },
+  { company: 'Grafana Labs', ats: 'greenhouse', board: 'grafanalabs', tier: 2, domains: ['product'], siteDomain: 'grafana.com' },
+  { company: 'Ashby', ats: 'ashby', ashbyBoard: 'ashby', tier: 4, domains: ['startup', 'product'], siteDomain: 'ashbyhq.com' },
+  { company: 'Workato', ats: 'greenhouse', board: 'workato', tier: 3, domains: ['product', 'unicorn'], siteDomain: 'workato.com' },
+  { company: 'Attentive', ats: 'greenhouse', board: 'attentive', tier: 3, domains: ['product', 'unicorn'], siteDomain: 'attentive.com' },
+  { company: 'Sumo Logic', ats: 'greenhouse', board: 'sumologic', tier: 2, domains: ['product'], siteDomain: 'sumologic.com' },
+  { company: 'Greenhouse', ats: 'greenhouse', board: 'greenhouse', tier: 3, domains: ['product'], siteDomain: 'greenhouse.com' },
+  { company: 'Iterable', ats: 'ashby', ashbyBoard: 'iterable', tier: 3, domains: ['product', 'unicorn'], siteDomain: 'iterable.com' },
 ];
