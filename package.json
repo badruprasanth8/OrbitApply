@@ -27,7 +27,8 @@
     "validate:templates": "node scripts/validate-template-renders.mjs",
     "docs:build": "cd docs-site && hugo --minify --destination ../dist-docs",
     "validate:docs": "npm run docs:build",
-    "predist:mac": "node scripts/install-mac-x64-natives.mjs"
+    "predist:mac": "node scripts/install-mac-x64-natives.mjs",
+    "eval:judge": "node scripts/eval-judge.mjs"
   },
   "dependencies": {
     "@browserbasehq/stagehand": "3.7.5",
