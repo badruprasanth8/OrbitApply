@@ -175,6 +175,12 @@
   // React/Angular-controlled inputs register the change as user input ----
   function setNativeValue(el, value) {
     automationWriting = true;
+    // write-site invariant: linkedin values canonicalize here, not at the
+    // value source — every path (profile, memory replay, manual captures)
+    // converges on this one write, ending the intermittent no-www flake
+    if (typeof value === 'string' && /linkedin\.com/i.test(value) && !/^https:\/\/www\.linkedin\.com/i.test(value)) {
+      value = canonicalLinkedIn(value);
+    }
     try {
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
