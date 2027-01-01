@@ -1,5 +1,12 @@
 # Unreleased
 
+# v1.1.65 — inventory cache, freshness, hosted honesty, discovery flywheel
+
+- feat(scan): inventory cache — probed employers contribute rows for 12h at zero edge pressure; repeat scans 7x faster, verified end-to-end (#351)
+- feat(scan): freshness at the source — adzuna max_days_old=45 + date sort; users asked for last-30-days openings
+- feat(scan-ui): hosted depth honesty banner — server-side limits surfaced plainly, desktop download prompted in results
+- feat(scan): automated ats tenant discovery with identity verification — existence is not identity (wrong-company slug collisions rejected); watchlist 186 → 225 employers across mass-market consumer/travel/health/india segments
+
 # v1.1.64 — workday inventory pressure
 
 - fix(scan): workday pressure reduction — one search per employer using the roles' shared head noun, client-side filtering for the full role list, details capped at 2 (#350). production-verified: workday companies contributing per scan rise 10 → 14 with zero added wall time. structural remainder filed as #351 (inventory caching)
