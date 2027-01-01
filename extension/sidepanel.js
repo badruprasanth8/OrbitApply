@@ -61,6 +61,7 @@ async function refreshConnection() {
     const isLocal = /^(localhost|127\.|\[::1\])/.test(host);
     const where = isLocal ? `LOCAL DEV (${host}) — not your cloud data` : host;
     $('connText').textContent = `Connected · filling as ${st.activeProfileName || 'active profile'} · ${where}`;
+    $('unpairLink').style.display = 'inline';
     $('connText').style.color = isLocal ? '#B45309' : '';
     $('pairCard').classList.add('hidden');
     return true;
@@ -86,6 +87,17 @@ async function refreshConnection() {
   const input = $('backendInput');
   if (input) input.value = await getBackend();
 })();
+
+$('unpairLink').addEventListener('click', async (ev) => {
+  ev.preventDefault();
+  // the action click opens this panel, so popup.html's disconnect button is
+  // unreachable in practice — this link is the only working unpair path (#452)
+  await chrome.runtime.sendMessage({ type: 'orbit-unpair' });
+  $('unpairLink').style.display = 'none';
+  $('connDot').className = 'dot warn';
+  $('connText').textContent = 'Not paired — enter the code below';
+  $('pairCard').classList.remove('hidden');
+});
 
 $('pairBtn').addEventListener('click', async () => {
   const code = $('codeInput').value.trim().toUpperCase();
@@ -120,6 +132,20 @@ $('pairBtn').addEventListener('click', async () => {
 /* ---------------- live job session ---------------- */
 
 function renderContext(ctx) {
+  // artifact invalidation (#453): tailored payloads are per-job — keyed by the
+  // posting url they were generated against. navigating to a different posting
+  // with the old job's cover note still showing is how a user submits the wrong
+  // company's letter. clear everything the moment the context's url changes.
+  const prevUrl = sessionContext?.jobUrl ?? null;
+  const nextUrl = ctx?.jobUrl ?? null;
+  if (prevUrl && nextUrl && prevUrl !== nextUrl) {
+    window.__preparedPayload = null;
+    $('tailorCard').classList.add('hidden');
+    const cn = $('coverNote');
+    if (cn) { cn.textContent = ''; cn.classList.add('hidden'); }
+    const btn = $('tailorBtn');
+    if (btn) btn.disabled = false;
+  }
   sessionContext = ctx;
   $('emptyCard').classList.add('hidden');
   $('jobCard').classList.remove('hidden');
