@@ -12,6 +12,19 @@ export const DOMAIN_MAP: Array<{ domain: string; keywords: string[] }> = [
   { domain: 'AI & Data', keywords: ['python', 'pytorch', 'tensorflow', 'ml', 'machine learning', 'ai', 'llm', 'data', 'pandas', 'onnx', 'nlp', 'embeddings'] },
   { domain: 'Backend & Systems', keywords: ['node.js', 'rust', 'go', 'java', 'postgresql', 'redis', 'graphql', 'api', 'microservices', 'sql', 'kafka', 'backend'] },
   { domain: 'Product & Architecture', keywords: ['architecture', 'system design', 'leadership', 'mentoring', 'product', 'roadmap', 'agile', 'strategy'] },
+  // non-tech domains (#377) — the graph is the autopilot's picture of who the
+  // user IS; a teacher watching it light up 'Backend & Systems' nodes learns
+  // the product wasn't built for them. mass-market professions are first-class.
+  { domain: 'Education & Training', keywords: ['teacher', 'teaching', 'education', 'curriculum', 'pedagogy', 'classroom', 'students', 'lesson', 'school', 'tutor', 'training'] },
+  { domain: 'Healthcare & Clinical', keywords: ['nurse', 'nursing', 'patient', 'clinical', 'hospital', 'medical', 'doctor', 'healthcare', 'pharmacy', 'diagnosis', 'care'] },
+  { domain: 'Finance & Accounting', keywords: ['accounting', 'accountant', 'audit', 'tax', 'finance', 'bookkeeping', 'gst', 'payroll', 'reconciliation', 'ca ', 'cfa'] },
+  { domain: 'Sales & Business Development', keywords: ['sales', 'business development', 'pipeline', 'crm', 'quota', 'negotiation', 'account executive', 'lead generation'] },
+  { domain: 'Marketing & Content', keywords: ['marketing', 'seo', 'content', 'social media', 'branding', 'campaigns', 'copywriting', 'digital marketing'] },
+  { domain: 'Operations & Logistics', keywords: ['operations', 'logistics', 'supply chain', 'procurement', 'warehouse', 'inventory', 'fleet', 'vendor'] },
+  { domain: 'HR & Recruitment', keywords: ['recruitment', 'recruiter', 'hr', 'human resources', 'talent acquisition', 'onboarding', 'payroll', 'employee engagement'] },
+  { domain: 'Hospitality & Service', keywords: ['hospitality', 'hotel', 'restaurant', 'culinary', 'front desk', 'guest', 'housekeeping', 'food service'] },
+  { domain: 'Legal & Compliance', keywords: ['legal', 'law', 'compliance', 'contracts', 'litigation', 'regulatory', 'advocate', 'paralegal'] },
+  { domain: 'Manufacturing & Skilled Trades', keywords: ['manufacturing', 'production', 'machining', 'welding', 'assembly', 'quality control', 'plant', 'maintenance', 'technician'] },
 ];
 
 export function isQuantifiedMetricBullet(text: string): boolean {
