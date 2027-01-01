@@ -981,6 +981,50 @@
     }
   }
 
+
+  // question text for grouped controls: fieldset/legend is the rare case —
+  // most form libraries render the question as a sibling div/label above the
+  // options. climb up to five ancestors, first question-ish text block wins.
+  function questionTextForGroup(el) {
+    let node = el.parentElement;
+    for (let depth = 0; node && depth < 6; depth += 1, node = node.parentElement) {
+      const candidates = node.querySelectorAll('legend, label, [class*="label"], [class*="question"], [class*="Question"], h2, h3, h4, p');
+      for (const cand of candidates) {
+        if (cand.contains(el)) continue; // the answer's own label, not the question
+        const t = (cand.innerText ?? '').trim().replace(/\s+/g, ' ');
+        if (t.length >= 8 && t.length <= 220) return t.slice(0, 200);
+      }
+    }
+    return '';
+  }
+
+  // custom dropdown capture: the dominant screening-control family on
+  // greenhouse/ashby/workday is not a native select at all — capture was
+  // blind to exactly the controls it needed to learn (dogfooded: zero
+  // capture badges ever seen on 'selects' because they weren't selects).
+  // listen for option commits globally; resolve the question from the
+  // owning widget's group.
+  document.addEventListener('click', (ev) => {
+    if (!ev.isTrusted) return;
+    const opt = ev.target instanceof HTMLElement ? ev.target.closest('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"]') : null;
+    if (!opt) return;
+    const value = (opt.innerText ?? '').trim();
+    if (!value || value.length > 120 || /^select|choose/i.test(value)) return;
+    // the open listbox's owning trigger: aria-expanded comboboxes first,
+    // then any haspopup button — nearest in dom order is good enough given
+    // exactly one listbox is open at a time in practice.
+    const trigger = deepQueryAll('[role="combobox"], button[aria-haspopup], [aria-haspopup="listbox"]')
+      .filter((el) => el.getAttribute('aria-expanded') === 'true')[0]
+      ?? deepQueryAll('[role="combobox"], button[aria-haspopup], [aria-haspopup="listbox"]')[0];
+    if (!trigger) return;
+    const label = labelOfWidget(trigger).trim().replace(/\s+/g, ' ') || questionTextForGroup(trigger);
+    if (label.length < 8) return;
+    const key = classifyField({ name: '', id: '', placeholder: '', label, type: 'select' });
+    if (key) return; // engine-covered — memory is for novel questions
+    userTouched.add(trigger);
+    captureMemorySilently(trigger, label.slice(0, 200), value);
+  }, true);
+
   // the learning loop must actually learn: chip-gated capture saved nothing
   // because chips went unclicked (or never rendered on late-spa questions) —
   // the bank stayed empty across five dogfooded applications and replay had
@@ -1041,12 +1085,8 @@
         if (!radio.checked) return;
         const value = (labelFor(radio) || radio.value || '').trim();
         if (!value) return;
-        const group = radio.getAttribute('name') ?? '';
-        const legend = radio.closest('fieldset')?.querySelector('legend')?.innerText
-          ?? radio.closest('[role="radiogroup"]')?.getAttribute('aria-label')
-          ?? group;
-        const label = String(legend).trim().replace(/\s+/g, ' ').slice(0, 200);
-        if (label.length < 4) return;
+        const label = questionTextForGroup(radio);
+        if (label.length < 8) return; // machine names and fragments are noise
         captureMemorySilently(radio, label, value.slice(0, 120));
       });
     }
