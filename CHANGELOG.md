@@ -1,3 +1,13 @@
+# v1.1.66 — owner-dogfooding batch: identity, currency, search, apply honesty
+
+- fix(scan): profession-derived roles when targetRoles empty + adzuna city precision — the mass-market bootstrap (#363): extraction never populated targetRoles, so non-tech users scanned into tech-dominated inventory
+- fix(copilot): workspace-scoped session keys — cross-account transcript leak on the shared hosted origin (#362)
+- fix(extract): import is replace semantics — importing a new resume no longer fuses the previous person's identity onto it (#378); name/headline candidates reject date-range fragments (#379)
+- fix(scan): estimated salaries convert from usd — india rows no longer display 'est. $1k – $2k' (#380)
+- fix(scan-ui): search haystack includes location — 'india' now finds india rows (#381)
+- fix(apply): fit gate is inline ui, not window.confirm — telemetry records only choices the user actually made (#372)
+- fix(apply): smart apply chain threads values through — no more 'Target Co — Target Role' placeholder workflows; review banner mounted in the queue view (#373)
+
 # Unreleased
 
 # v1.1.65 — inventory cache, freshness, hosted honesty, discovery flywheel
