@@ -8,6 +8,16 @@
 - fix(apply): fit gate is inline ui, not window.confirm — telemetry records only choices the user actually made (#372)
 - fix(apply): smart apply chain threads values through — no more 'Target Co — Target Role' placeholder workflows; review banner mounted in the queue view (#373)
 
+# v1.1.67 — loop hardening: deep-check completeness, radar, scan honesty
+
+- feat(scan-ui): radar sweep visualization on the scanning page — contacts light up as sources answer (#386, user-directed)
+- fix(deepcheck): corpus cap 3500 → 8000 chars + batch retry — must-have verdicts no longer lost to truncation and fifo turbulence (#387)
+- fix(extract): fused name+headline header lines split correctly — job titles no longer ship in identity fields
+- fix(scan): gcc rides along in domain inference — cross-industry segment; the owner's scan had excluded every gcc row including five live adobe bangalore postings
+- fix(scan): loud warning when scanning as a tailored variant — scores measure injected-keyword overlap, not base evidence (#395)
+- fix(tailor): refusal copy says which truth happened — already-covered vs evidence-absent (#388)
+- fix(scan-ui): rescan button reflects the scan's real duration — the 1.5s fake spinner is gone (#382)
+
 # Unreleased
 
 # v1.1.65 — inventory cache, freshness, hosted honesty, discovery flywheel
