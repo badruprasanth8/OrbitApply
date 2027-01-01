@@ -119,6 +119,66 @@ export async function scanAdzuna(targetRoles, country, city) {
   );
 }
 
+// jooble: strong global breadth (258k+ software-engineer rows verified) but
+// india inventory is genuinely thin even country-wide (teacher/india: 1 row —
+// probed systematically 2027-01-01, not a token-format issue). it therefore
+// supplements non-india scans meaningfully and india scans marginally. the
+// free tier caps at 100 requests/day — an in-memory per-query cache is not a
+// performance nicety here, it is quota survival: identical scans inside the
+// ttl must not burn the daily budget.
+const joobleQueryCache = new Map();
+const JOOBLE_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
+
+export async function scanJooble(targetRoles, city) {
+  const apiKey = process.env.JOOBLE_API_KEY || '';
+  if (!apiKey) return [];
+  const queries = (targetRoles ?? []).filter(Boolean).slice(0, 1);
+  if (queries.length === 0) queries.push('');
+  const byId = new Map();
+  for (const what of queries) {
+    const cacheKey = `${what.toLowerCase()}::${(city ?? '').toLowerCase()}`;
+    const cached = joobleQueryCache.get(cacheKey);
+    let jobs = null;
+    if (cached && Date.now() - cached.at < JOOBLE_CACHE_TTL_MS) {
+      jobs = cached.jobs;
+    } else {
+      try {
+        const resp = await fetch(`https://jooble.org/api/${apiKey}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ keywords: what, ...(city ? { location: city } : {}) }),
+          signal: AbortSignal.timeout(12000),
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          jobs = Array.isArray(data?.jobs) ? data.jobs : [];
+          joobleQueryCache.set(cacheKey, { at: Date.now(), jobs });
+        }
+      } catch { /* source unreachable — honestly absent */ }
+    }
+    for (const j of jobs ?? []) {
+      const id = j.id ?? j.link;
+      if (id && !byId.has(id)) byId.set(id, j);
+    }
+  }
+  return [...byId.values()].slice(0, 25).map((j) =>
+    normalizeJob(
+      {
+        id: `jooble-${j.id ?? Buffer.from(String(j.link ?? '')).toString('base64').slice(0, 16)}`,
+        title: j.title,
+        company: j.company || 'Unspecified',
+        location: j.location || 'Unspecified',
+        remote: /remote/i.test(`${j.title} ${j.location ?? ''}`),
+        url: j.link,
+        postedAt: j.updated,
+        description: j.snippet,
+        tags: j.type ? [j.type] : [],
+      },
+      'Jooble'
+    )
+  );
+}
+
 export async function scanArbeitnow() {
   const data = await fetchJson('https://www.arbeitnow.com/api/job-board-api');
   return (data.data || []).slice(0, 25).map((j) =>
