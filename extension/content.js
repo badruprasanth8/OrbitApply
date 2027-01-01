@@ -648,9 +648,14 @@
       if (input.value && input.value.trim().length > 0) continue;
       const label = labelFor(input).trim().replace(/\s+/g, ' ').toLowerCase();
       if (label.length < 8) continue;
+      const labelArch = archetypeFor(label);
       const hit = entries.find((e) => {
         const q = String(e.question ?? '').trim().toLowerCase();
         if (q.length < 8) return false;
+        // archetype-first: the same visa question phrased two ways at two
+        // companies can never text-match but IS the same question. exact
+        // archetype equality required — conservative as always.
+        if (labelArch && archetypeFor(q) === labelArch) return true;
         return label.includes(q.slice(0, 60)) || q.includes(label.slice(0, 60));
       });
       if (!hit?.answer) continue;
@@ -666,9 +671,11 @@
       if (sel.value && sel.value.trim().length > 0 && !/select|choose/i.test(sel.selectedOptions?.[0]?.innerText ?? '')) continue;
       const label = labelFor(sel).trim().replace(/\s+/g, ' ').toLowerCase();
       if (label.length < 8) continue;
+      const selArch = archetypeFor(label);
       const hit = entries.find((e) => {
         const q = String(e.question ?? '').trim().toLowerCase();
         if (q.length < 8) return false;
+        if (selArch && archetypeFor(q) === selArch) return true;
         return label.includes(q.slice(0, 60)) || q.includes(label.slice(0, 60));
       });
       if (!hit?.answer) continue;
@@ -682,6 +689,36 @@
       applied += 1;
     }
     return { applied, bankSize: entries.length };
+  }
+
+
+  // canonical question archetypes — the difference between demo memory and
+  // real memory. screening questions are phrased differently at every company
+  // ('require sponsorship for employment visa status' vs 'require company
+  // sponsorship to maintain work authorization') but they are the same ~10
+  // universal questions. capture normalizes to the archetype; replay matches
+  // archetype-first, exact-text as fallback. conservative as always: no
+  // archetype, no generalization.
+  const QUESTION_ARCHETYPES = [
+    ['visa-sponsorship', /sponsor|visa status|h-?1b|immigration sponsorship|employment visa/i],
+    ['work-authorization', /authori[sz]ed to work|legally eligible|right to work|work authori[sz]ation|eligible to (work|accept employment)/i],
+    ['relocation', /relocation|relocate|willing to move|able to move/i],
+    ['remote-onsite', /remote|hybrid|on-?site|work from (home|office)|in-?office/i],
+    ['years-experience', /years? of (relevant )?(work )?experience|how many years/i],
+    ['notice-period', /notice period|when can you (start|join)|earliest start|availability to start/i],
+    ['salary-expectation', /salary expectation|expected (ctc|salary|compensation)|compensation expectation|desired (salary|pay)/i],
+    ['referral-source', /how did you (hear|learn|find)|source of referral|where did you (hear|find)/i],
+    ['age-18', /18 years? (of age|old)|at least 18|legal age/i],
+    ['non-compete', /non-?compete|restrictive covenant|conflict of interest|prior employer.*restrict/i],
+    ['background-check', /background check|criminal (history|record)|consent to.*screening/i],
+    ['travel-willingness', /willing(ness)? to travel|% ?travel|travel requirement/i],
+  ];
+  function archetypeFor(label) {
+    const l = String(label ?? '');
+    for (const [key, re] of QUESTION_ARCHETYPES) {
+      if (re.test(l)) return key;
+    }
+    return null;
   }
 
   function reportStep(step, status, detail) {
