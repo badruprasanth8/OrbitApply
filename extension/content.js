@@ -1082,35 +1082,42 @@
 
   // custom dropdown capture: the dominant screening-control family on
   // greenhouse/ashby/workday is not a native select at all — capture was
-  // blind to exactly the controls it needed to learn (dogfooded: zero
-  // capture badges ever seen on 'selects' because they weren't selects).
-  // listen for option commits globally; resolve the question from the
-  // owning widget's group.
+  // blind to exactly the controls it needed to learn. react-select renders
+  // its menu INSIDE the trigger's container — resolve ownership by climbing
+  // from the clicked option to the nearest ancestor that also contains a
+  // combobox. dom-order fallback mislabels questions as engine-covered
+  // fields and capture aborts silently (dogfooded: the country widget first
+  // in dom order swallowed every compliance answer on the page).
   document.addEventListener('click', (ev) => {
     if (!ev.isTrusted) return;
-    const opt = ev.target instanceof HTMLElement ? ev.target.closest('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], [class*="__option"], [id*="-option-"]') : null;
+    if (!(ev.target instanceof HTMLElement)) return;
+    const opt = ev.target.closest('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], [class*="__option"], [id*="-option-"], [class*="-option"]');
     if (!opt) return;
     const value = (opt.innerText ?? '').trim();
     if (!value || value.length > 120 || /^select|choose/i.test(value)) return;
-    // the open listbox's owning trigger: aria-expanded comboboxes first,
-    // then any haspopup button — nearest in dom order is good enough given
-    // exactly one listbox is open at a time in practice.
-    const trigger = deepQueryAll('[role="combobox"], button[aria-haspopup], [aria-haspopup="listbox"]')
-      .filter((el) => el.getAttribute('aria-expanded') === 'true')[0]
-      ?? deepQueryAll('[role="combobox"], button[aria-haspopup], [aria-haspopup="listbox"]')[0];
-    if (!trigger) return;
-    // react-select wires proper label ids — aria-labelledby is the highest-
-    // fidelity question source where it exists
-    const ariaLabelIds = (trigger.getAttribute('aria-labelledby') ?? '').trim();
+    // ownership by proximity: climb until an ancestor contains a combobox —
+    // inline menus share the outer wrapper with their control
+    let owner = null;
+    let node = opt.parentElement;
+    for (let depth = 0; node && depth < 8 && !owner; depth += 1, node = node.parentElement) {
+      owner = node.querySelector('[role="combobox"], button[aria-haspopup], [aria-haspopup="listbox"]');
+    }
+    // portaled menus detach from the trigger — fall back to the open one
+    if (!owner) {
+      owner = deepQueryAll('[role="combobox"], button[aria-haspopup], [aria-haspopup="listbox"]')
+        .filter((el) => el.getAttribute('aria-expanded') === 'true')[0];
+    }
+    if (!owner) return;
+    const ariaLabelIds = (owner.getAttribute('aria-labelledby') ?? '').trim();
     const ariaLabel = ariaLabelIds
-      ? ariaLabelIds.split(/\s+/).map((id) => document.getElementById(id)?.innerText?.trim() ?? '').join(' ').trim()
+      ? ariaLabelIds.split(/\s+/).map((id) => document.getElementById(id)?.innerText?.trim() ?? '').filter((t) => !/^select|choose/i.test(t)).join(' ').trim()
       : '';
-    const label = (ariaLabel || labelOfWidget(trigger).trim() || questionTextForGroup(trigger)).replace(/\s+/g, ' ');
+    const label = (ariaLabel || questionTextForGroup(owner) || labelOfWidget(owner).trim()).replace(/\s+/g, ' ');
     if (label.length < 8) return;
     const key = classifyField({ name: '', id: '', placeholder: '', label, type: 'select' });
     if (key) return; // engine-covered — memory is for novel questions
-    userTouched.add(trigger);
-    captureMemorySilently(trigger, label.slice(0, 200), value);
+    userTouched.add(owner);
+    captureMemorySilently(owner, label.slice(0, 200), value);
   }, true);
 
   // the learning loop must actually learn: chip-gated capture saved nothing
