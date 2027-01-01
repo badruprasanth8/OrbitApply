@@ -77,7 +77,12 @@
   // empty — an empty field is a ten-second user task, a wrong field is a
   // corrupted application (dogfooding: postal code filled with a city string,
   // phone duplicated into the extension field, degree string in the GPA box).
-  const NEVER_FILL = /postal|zip[ _-]?code|pin[ _-]?code|\bextension\b|\bgpa\b|\bcgpa\b|percentage|\bgrade\b|\bscore\b|address\s*(line\s*)?2/i;
+  // demographic self-id fields are NEVER-fill by hard rule, above every other
+  // consideration: legally sensitive, deeply personal, unverifiable from any
+  // profile — and a wrong fill there is the worst class of harm this product
+  // can do. dogfooded live: 'Whitefield, Bangalore' landed in a hispanic/latino
+  // self-identification dropdown because 'location' vocabulary matched.
+  const NEVER_FILL = /postal|zip[ _-]?code|pin[ _-]?code|\bextension\b|\bgpa\b|\bcgpa\b|percentage|\bgrade\b|\bscore\b|address\s*(line\s*)?2|hispanic|latino|latina|ethnicity|\brace\b|racial|veteran|disabilit|gender|pronouns?|sexual[ _-]?orientation|citizenship[ _-]?status|national[ _-]?origin/i;
   function classifyField({ name, id, placeholder, label, type }) {
     const hay = [label, name, id, placeholder].filter(Boolean).join(' ');
     if (!hay.trim()) return type === 'email' ? 'email' : type === 'tel' ? 'phone' : null;
@@ -634,6 +639,28 @@
       input.classList.add('orbit-copilot-filled');
       applied += 1;
     }
+    // selects answer from memory too — the replay half of the learning loop.
+    // exact option-text matching only: a wrong screening answer is far worse
+    // than an unanswered one, same correctness-over-coverage contract.
+    for (const sel of deepQueryAll('select').filter(isVisible)) {
+      if (sel.value && sel.value.trim().length > 0 && !/select|choose/i.test(sel.selectedOptions?.[0]?.innerText ?? '')) continue;
+      const label = labelFor(sel).trim().replace(/\s+/g, ' ').toLowerCase();
+      if (label.length < 8) continue;
+      const hit = entries.find((e) => {
+        const q = String(e.question ?? '').trim().toLowerCase();
+        if (q.length < 8) return false;
+        return label.includes(q.slice(0, 60)) || q.includes(label.slice(0, 60));
+      });
+      if (!hit?.answer) continue;
+      const wanted = String(hit.answer).trim().toLowerCase();
+      const match = [...sel.options].find((o) => o.text.trim().toLowerCase() === wanted)
+        ?? [...sel.options].find((o) => o.text.trim().toLowerCase().startsWith(wanted));
+      if (!match) continue;
+      sel.value = match.value;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      sel.classList.add('orbit-copilot-filled');
+      applied += 1;
+    }
     return { applied, bankSize: entries.length };
   }
 
@@ -783,7 +810,58 @@
 
   // ---- save-to-memory: when the user manually answers a novel screening
   // field we could not classify, offer an inline chip to remember it. ----
+  function offerMemoryChip(anchorEl, label, value) {
+    document.getElementById('orbit-memory-chip')?.remove();
+    const chip = document.createElement('button');
+    chip.id = 'orbit-memory-chip';
+    chip.type = 'button';
+    chip.className = 'orbit-memory-chip';
+    chip.textContent = '+ Save to resume-scan Memory';
+    const rect = anchorEl.getBoundingClientRect();
+    chip.style.position = 'absolute';
+    chip.style.top = (window.scrollY + rect.bottom + 4) + 'px';
+    chip.style.left = (window.scrollX + rect.left) + 'px';
+    chip.style.zIndex = '2147483647';
+    chip.addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      chip.textContent = 'Saving…';
+      const res = await chrome.runtime.sendMessage({ type: 'orbit-save-memory', question: label, answer: value });
+      chip.textContent = res?.ok ? '✓ Remembered' : 'Save failed';
+      setTimeout(() => chip.remove(), 1600);
+    });
+    document.body.appendChild(chip);
+  }
+
+  // selects learn too: screening questions on workday/greenhouse are mostly
+  // dropdowns — answering the identical mastercard yes/no questions manually
+  // across applications (dogfooded, twice) proved the memory bank was blind
+  // to exactly the repetitive fields it exists for. change events fire once
+  // per deliberate choice, so no debounce needed.
+  function watchSelectMemoryCapture() {
+    for (const sel of deepQueryAll('select').filter(isVisible)) {
+      if (sel.__orbitMemoryWatched) continue;
+      sel.__orbitMemoryWatched = true;
+      sel.addEventListener('change', () => {
+        const opt = sel.selectedOptions?.[0];
+        const value = (opt?.innerText ?? '').trim();
+        if (!value || /^select|choose|^--/i.test(value)) return;
+        const key = classifyField({
+          name: sel.getAttribute('name') ?? '',
+          id: sel.getAttribute('id') ?? '',
+          placeholder: '',
+          label: labelFor(sel),
+          type: 'select',
+        });
+        if (key) return; // engine-covered fields don't need memory
+        const label = labelFor(sel).trim().replace(/\s+/g, ' ').slice(0, 200);
+        if (label.length < 4) return;
+        offerMemoryChip(sel, label, value);
+      });
+    }
+  }
+
   function watchForMemoryCapture() {
+    watchSelectMemoryCapture();
     const inputs = deepQueryAll('input, textarea').filter(isVisible);
     for (const input of inputs) {
       if (input.__orbitMemoryWatched) continue;
@@ -950,17 +1028,34 @@
     });
   }
 
+  // cheap plausibility pre-gate: with <all_urls> coverage the script boots on
+  // every page the user ever opens — running deep shadow-dom scans on every
+  // mutation of gmail/youtube would tax exactly the wrong thing. the expensive
+  // path only fires when the page plausibly carries an application: job-ish
+  // url, or a file input anywhere (application forms need resume upload —
+  // virtually nothing else on the web has one). embed coverage is preserved
+  // because career pages always satisfy the url leg.
+  const PLAUSIBLE_PATH = /job|career|apply|position|requisition|opening|vacanc|hiring|join/i;
+  function plausiblyAnApplicationPage() {
+    if (PLAUSIBLE_PATH.test(location.pathname) || PLAUSIBLE_PATH.test(location.hostname)) return true;
+    if (document.querySelector('input[type="file"]')) return true;
+    return false;
+  }
+
   // watch for SPA-rendered forms appearing after initial load; also re-scan
   // ambient job context (SPA navigation swaps postings without a page load)
   let mutationTick = 0;
   const observer = new MutationObserver(() => {
+    if (!plausiblyAnApplicationPage()) return;
     mountButton();
     mutationTick += 1;
     if (mutationTick % 4 === 0) schedulePublish(900); // debounced — mutation storms are constant on LinkedIn
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
-  mountButton();
-  schedulePublish(1500); // initial ambient scan once the posting settles
+  if (plausiblyAnApplicationPage()) {
+    mountButton();
+    schedulePublish(1500); // initial ambient scan once the posting settles
+  }
 })();
 
 
