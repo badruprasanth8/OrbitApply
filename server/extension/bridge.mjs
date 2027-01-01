@@ -596,8 +596,13 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
         freshness = { band: 'unknown', label: 'Posting age not visible on this page', hours: null };
       }
 
+      // one scale across surfaces (#451): the main product treats 55-74 as
+      // moderate/apply-worthy (the fit-gate modal even coaches apply-anyway
+      // there) — the extension calling a 62% 'Low-Fit Warning' contradicts
+      // the product the user trusts. warning copy belongs below 55 only,
+      // exactly where fitBand flips to 'low'.
       const strong = matchScore != null && matchScore >= 75;
-      const lowFit = matchScore != null && matchScore < 75;
+      const lowFit = matchScore != null && matchScore < 55;
       const fitBand = matchScore == null ? 'unscored' : strong ? 'strong' : matchScore >= 55 ? 'moderate' : 'low';
 
       // next best actions — tailored to what this exact session can do
