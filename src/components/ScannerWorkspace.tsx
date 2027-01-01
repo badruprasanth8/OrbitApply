@@ -636,8 +636,14 @@ export function ScannerWorkspace({
     const liveCount = scored.filter((j) => j.dataOrigin === 'live-api').length;
     const avgMatch = total > 0 ? Math.round(scored.reduce((n, j) => n + j.matchScore, 0) / total) : 0;
     const remoteShare = total > 0 ? Math.round((scored.filter((j) => j.remote).length / total) * 100) : 0;
-    const salaries = scored.map((j) => j.salaryMin ?? 0).filter((s) => s > 0).sort((a, b) => a - b);
+    // median over disclosed salaries first, but inventory-heavy scans are
+    // estimate-rich and disclosure-poor — excluding estimates rendered '—'
+    // while the rows visibly carried figures. estimates participate; the
+    // label owns the honesty (rendered as EST. when any input was one).
+    const withEstimated = scored.map((j) => (j.salaryMin ?? 0) > 0 ? { v: j.salaryMin ?? 0, est: false } : { v: j.estimatedSalaryMin ?? 0, est: true }).filter((x) => x.v > 0);
+    const salaries = withEstimated.map((x) => x.v).sort((a, b) => a - b);
     const median = salaries.length > 0 ? salaries[Math.floor(salaries.length / 2)] : 0;
+    const medianEstimated = withEstimated.some((x) => x.est);
     const skillCounts = new Map<string, number>();
     for (const j of scored) {
       for (const s of j.requiredSkills) skillCounts.set(s, (skillCounts.get(s) ?? 0) + 1);
@@ -647,7 +653,7 @@ export function ScannerWorkspace({
       .sort((a, b) => b[1] - a[1])
       .slice(0, 10)
       .map(([skill, count]) => ({ skill, count, hasSkill: userSkills.has(skill) }));
-    return { totalScanned: total, liveApiCount: liveCount, avgMatchScore: avgMatch, remoteSharePct: remoteShare, medianSalary: median, topRequestedSkills, sourcesScanned };
+    return { totalScanned: total, liveApiCount: liveCount, avgMatchScore: avgMatch, remoteSharePct: remoteShare, medianSalary: median, medianEstimated, topRequestedSkills, sourcesScanned };
   }, [profile]);
 
   const updateJob = useCallback((updated: JobListing) => {
