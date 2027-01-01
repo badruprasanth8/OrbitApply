@@ -70,6 +70,13 @@ export async function scanAdzuna(targetRoles, country) {
       app_id: appId,
       app_key: appKey,
       results_per_page: '30',
+      // freshness is a first-class user requirement ("last 30 days openings")
+      // — max_days_old keeps stale inventory out at the source and date-sort
+      // puts the freshest postings first. adzuna treats unknown values
+      // leniently; 45 days balances freshness against dry long-tail queries
+      // where a strict 30 zeroes legitimate inventory.
+      max_days_old: '45',
+      sort_by: 'date',
       ...(what ? { what } : {}),
     });
     const url = `https://api.adzuna.com/v1/api/jobs/${market}/search/1?${params}`;
