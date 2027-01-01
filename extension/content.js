@@ -710,7 +710,7 @@
       const type = (input.getAttribute('type') ?? 'text').toLowerCase();
       if (['hidden', 'submit', 'button', 'checkbox', 'radio', 'file', 'password', 'image'].includes(type)) continue;
       if (input.value && input.value.trim().length > 0) continue;
-      const label = labelFor(input).trim().replace(/\s+/g, ' ').toLowerCase();
+      const label = labelFor(input).trim().replace(/\s+/g, ' ').replace(/\s*[\*†‡]+\s*$/g, '').toLowerCase();
       if (label.length < 8) continue;
       const labelArch = archetypeFor(label);
       const hit = entries.find((e) => {
@@ -733,7 +733,7 @@
     // than an unanswered one, same correctness-over-coverage contract.
     for (const sel of deepQueryAll('select').filter(isVisible)) {
       if (sel.value && sel.value.trim().length > 0 && !/select|choose/i.test(sel.selectedOptions?.[0]?.innerText ?? '')) continue;
-      const label = labelFor(sel).trim().replace(/\s+/g, ' ').toLowerCase();
+      const label = labelFor(sel).trim().replace(/\s+/g, ' ').replace(/\s*[\*†‡]+\s*$/g, '').toLowerCase();
       if (label.length < 8) continue;
       const selArch = archetypeFor(label);
       const hit = entries.find((e) => {
@@ -1033,7 +1033,10 @@
   // transient badge. memory lives in local chrome storage — the user owns it,
   // and the panel review surface is the followup.
   async function captureMemorySilently(anchorEl, label, value) {
-    const res = await chrome.runtime.sendMessage({ type: 'orbit-save-memory', question: label, answer: value });
+    // decoration variance defeats exact-match replay across sites — strip
+    // required-field asterisks and trailing punctuation at storage time
+    const cleanLabel = String(label).replace(/\s*[\*†‡]+\s*$/g, '').replace(/\s+/g, ' ').trim();
+    const res = await chrome.runtime.sendMessage({ type: 'orbit-save-memory', question: cleanLabel, answer: value });
     if (!res?.ok) return;
     document.getElementById('orbit-memory-chip')?.remove();
     const badge = document.createElement('div');
