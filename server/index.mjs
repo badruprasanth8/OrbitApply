@@ -57,6 +57,7 @@ import { registerExtractionRoutes } from './routes/extraction.mjs';
 import { registerCopilotRoutes } from './routes/copilot.mjs';
 import { extractionJobs, sweepExtractionJobs, runLlmExtraction, adoptExtractionPromise, newExtractionJobId, startExtractionJob } from './extraction/jobs.mjs';
 import { registerScanRoutes } from './routes/scan.mjs';
+import { registerRevalidateRoutes } from './routes/revalidate.mjs';
 import { rankJobsForUser } from './jobs/ranking.mjs';
 import { registerVaultRoutes } from './routes/vault.mjs';
 import { registerPurgeRoutes } from './routes/purge.mjs';
@@ -434,6 +435,7 @@ export function createApp() {
   });
 
   registerScanRoutes(app);
+  registerRevalidateRoutes(app);
 
   function withHumanInputMemory(profile) {
     const state = loadState();
