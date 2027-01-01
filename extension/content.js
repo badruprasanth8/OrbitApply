@@ -19,7 +19,7 @@
     { key: 'location', re: /location|city|current city|where are you based|address/i },
     { key: 'linkedin', re: /linkedin/i },
     { key: 'portfolio', re: /portfolio|website|github/i },
-    { key: 'currentCompany', re: /current company|employer|organization|organisation|^company$/i },
+    { key: 'currentCompany', re: /current company|\bemployer\b|organization|organisation|\bcompany\b(?!.*\b(name of|the|your current|website|size)\b)/i },
     // workday work-experience blocks ask job title + company separately — the
     // title field matched NOTHING for three consecutive validation rounds and
     // users hand-typed their own role every time
