@@ -132,6 +132,20 @@ $('pairBtn').addEventListener('click', async () => {
 /* ---------------- live job session ---------------- */
 
 function renderContext(ctx) {
+  // artifact invalidation (#453): tailored payloads are per-job — keyed by the
+  // posting url they were generated against. navigating to a different posting
+  // with the old job's cover note still showing is how a user submits the wrong
+  // company's letter. clear everything the moment the context's url changes.
+  const prevUrl = sessionContext?.jobUrl ?? null;
+  const nextUrl = ctx?.jobUrl ?? null;
+  if (prevUrl && nextUrl && prevUrl !== nextUrl) {
+    window.__preparedPayload = null;
+    $('tailorCard').classList.add('hidden');
+    const cn = $('coverNote');
+    if (cn) { cn.textContent = ''; cn.classList.add('hidden'); }
+    const btn = $('tailorBtn');
+    if (btn) btn.disabled = false;
+  }
   sessionContext = ctx;
   $('emptyCard').classList.add('hidden');
   $('jobCard').classList.remove('hidden');
