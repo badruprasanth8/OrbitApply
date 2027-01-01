@@ -29,6 +29,7 @@ import { WorkflowCommandHub } from './WorkflowCommandHub';
 import { ResultsStage } from './ResultsStage';
 import { AutoApplyPanel, type AutoApplyRunState } from './AutoApplyPanel';
 import { HumanInputBanner } from './HumanInputBanner';
+import { RadarScan } from './RadarScan';
 import { AppliedTracker } from './market/AppliedTracker';
 import type { MarketSubTab } from './market/marketTypes';
 import { detectReposts, isReposted, isNewestVersion } from '../lib/repost';
@@ -1644,15 +1645,20 @@ export function ScannerWorkspace({
           </div>
           {scanning && (
             <div className="surface-card p-4">
-              <div className="flex items-center justify-between gap-4 mb-2">
-                <div>
-                  <div className="font-display text-sm font-semibold text-[#0F172A]">Scanning live market</div>
-                  <div className="font-mono text-[11px] text-[#475569] mt-0.5">REMOTIVE · ARBEITNOW · JOBICY · LINKEDIN INDEX · DIRECT ATS</div>
+              <div className="flex items-center gap-5">
+                <RadarScan progress={scanProgress} className="w-28 h-28 shrink-0" />
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-4 mb-2">
+                    <div>
+                      <div className="font-display text-sm font-semibold text-[#0F172A]">Scanning live market</div>
+                      <div className="font-mono text-[11px] text-[#475569] mt-0.5">REMOTIVE · ARBEITNOW · JOBICY · ADZUNA · 230+ DIRECT ATS — contacts light up as sources answer</div>
+                    </div>
+                    <span className="font-mono text-xs text-[#0052CC] tabular-nums">{Math.round(scanProgress)}%</span>
+                  </div>
+                  <div className="h-1.5 rounded-full bg-[#F1F3F5] overflow-hidden">
+                    <div className="h-full bg-[#0052CC] transition-all duration-300" style={{ width: `${scanProgress}%` }} />
+                  </div>
                 </div>
-                <span className="font-mono text-xs text-[#0052CC] tabular-nums">{Math.round(scanProgress)}%</span>
-              </div>
-              <div className="h-1.5 rounded-full bg-[#F1F3F5] overflow-hidden">
-                <div className="h-full bg-[#0052CC] transition-all duration-300" style={{ width: `${scanProgress}%` }} />
               </div>
             </div>
           )}
