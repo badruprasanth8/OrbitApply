@@ -117,12 +117,21 @@ function renderContext(ctx) {
   $('jobTitle').textContent = ctx.jobTitle || 'Job posting';
   $('jobMeta').textContent = [ctx.company, ctx.location, ctx.postedAge].filter(Boolean).join(' · ') || new URL(ctx.jobUrl).hostname;
   $('pinDone').classList.add('hidden');
+  // a dead posting gets the truth, not a numeric match: analyzing a 404 page
+  // as '50% low-fit' tells the user the wrong story entirely — the most
+  // useful thing the extension can say here is STOP.
+  if (ctx.dead) {
+    $('fitBadge').textContent = 'Posting appears dead — don\'t waste your time';
+    $('fitBadge').className = 'badge low';
+    return;
+  }
   $('fitBadge').textContent = 'Analyzing…';
   $('fitBadge').className = 'badge unscored';
 }
 
 function renderAnalysis(a) {
   analysis = a;
+  if (sessionContext?.dead) return; // death verdict stands — a numeric match on a 404 is a lie
   if (!a?.ok) {
     $('fitBadge').textContent = 'Analysis unavailable';
     return;
