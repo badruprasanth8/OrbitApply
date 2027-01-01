@@ -669,9 +669,23 @@ export function ScannerWorkspace({
       // Honestly inject missing keywords: only skills already evidenced in the raw resume
       // text or overlapping with existing skill tokens — never fabricate.
       const resumeText = `${profile.rawResumeText ?? ''} ${profile.summary} ${profile.skills.join(' ')}`.toLowerCase();
+      // word-boundary matching, never substring: substring false-positives on
+      // tokens embedded in words ('go' inside 'governance') — which INJECTS
+      // unevidenced keywords, the exact fabrication this gate exists to
+      // prevent. and short tokens must not be dropped: the >2 length filter
+      // made 'ai' and 'ml' unmatchable, so users evidencing 'AI-driven
+      // transformations' verbatim were told they had no evidence (#433).
+      const tokenEvidenced = (t: string): boolean => {
+        if (t.length < 2) return false;
+        try {
+          return new RegExp(`\\b${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(resumeText);
+        } catch {
+          return false;
+        }
+      };
       const honest = job.missingSkills.filter((skill) => {
-        const tokens = skill.toLowerCase().split(/[\s/.-]+/).filter((t) => t.length > 2);
-        return tokens.some((t) => resumeText.includes(t));
+        const tokens = skill.toLowerCase().split(/[\s/.-]+/).filter((t) => t.length > 1);
+        return tokens.some((t) => tokenEvidenced(t));
       });
       if (honest.length === 0) {
         // #388: the blanket 'no honest keyword overlap' copy was wrong in both
