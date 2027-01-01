@@ -671,6 +671,7 @@ export function ScannerWorkspace({
         ...profile,
         skills: [...profile.skills, ...honest.filter((s) => !profile.skills.includes(s))],
         approved: false,
+        tailoredFor: { company: job.company, title: job.title, at: new Date().toISOString() },
       };
       const tabName = `${job.company.split(' ')[0]} · ${job.title.split(' ').slice(0, 2).join(' ')}`;
       if (tabOps.onAddCustomTab) {
@@ -1657,6 +1658,12 @@ export function ScannerWorkspace({
 
       {mode === 'market' && (
         <div className="max-w-[1680px] mx-auto space-y-4 pb-8">
+          {profile.tailoredFor && (
+            <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200" data-testid="tailored-scan-warning">
+              <strong>You are scanning as the tailored variant for {profile.tailoredFor.company} · {profile.tailoredFor.title}.</strong>{' '}
+              Match scores measure overlap with the keywords that variant injected — not your base evidence. Switch back to your base profile for true fit numbers.
+            </div>
+          )}
           <div className="text-xs text-[#475569] select-none">
             Market › {marketTab === 'discover' ? 'Discover Jobs' : marketTab === 'queue' ? 'Auto-Apply Queue' : 'Applied Tracker'}
           </div>

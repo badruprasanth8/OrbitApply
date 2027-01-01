@@ -179,6 +179,9 @@ export interface ResumeProfile {
   extraSections?: ExtraResumeSection[];
   design?: ResumeDesignConfig;
   approved: boolean;
+  /** set when this profile is a per-job tailored variant — scan scores
+   *  against it measure overlap with injected keywords, not base evidence (#395) */
+  tailoredFor?: { company: string; title: string; at: string };
   approvedAt?: string;
 }
 
