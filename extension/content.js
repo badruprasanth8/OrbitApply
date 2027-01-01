@@ -23,7 +23,7 @@
     // workday work-experience blocks ask job title + company separately — the
     // title field matched NOTHING for three consecutive validation rounds and
     // users hand-typed their own role every time
-    { key: 'jobTitle', re: /job[ _-]?title|^title$|position[ _-]?(title|name)|^role$/i },
+    { key: 'jobTitle', re: /job[ _-]?title|current (job[ _-]?)?title|\btitle\b(?!.*\b(job posting|position applied|page|document)\b)|position[ _-]?(title|name)|\byour role\b|current role/i },
     { key: 'noticePeriod', re: /notice period|when can you (start|join)|earliest start|availability/i },
     { key: 'expectedCtc', re: /expected (ctc|salary|compensation)|salary expectation|desired salary/i },
     { key: 'currentCtc', re: /current (ctc|salary|compensation)/i },
