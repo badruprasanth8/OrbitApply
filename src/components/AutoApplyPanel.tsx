@@ -123,6 +123,14 @@ export function AutoApplyPanel({
   const queue = eligibleJobs
     .filter((j) => j.matchScore >= config.minMatchScore && (!config.remoteOnly || j.remote))
     .slice(0, config.maxApplications);
+  // #374: below-threshold queued jobs are real but were invisible — the user
+  // added them and the queue read '0 queued'. they surface now as what they
+  // are: held, not queued for firing.
+  // held = jobs the user EXPLICITLY queued (status) that fall below the
+  // auto-fire threshold — not the whole inventory; counting every scanned
+  // row would be its own lie.
+  const heldBelowThreshold = eligibleJobs
+    .filter((j) => j.status === 'queued' && (j.matchScore < config.minMatchScore || (config.remoteOnly && !j.remote)));
 
   const rec = systemResources?.recommendation;
   // consumption-side enforcement: the server clamps the STORED config at 2
@@ -394,7 +402,7 @@ export function AutoApplyPanel({
         <div className="surface-card p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-sm font-semibold text-[#0F172A]">Autopilot Console</h3>
-            <span className="font-mono text-[11px] tracking-widest text-[#0052CC]">{queue.length} JOBS QUEUED · MATCH ≥ {config.minMatchScore}%</span>
+            <span className="font-mono text-[11px] tracking-widest text-[#0052CC]">{queue.length} JOBS QUEUED · MATCH ≥ {config.minMatchScore}%{heldBelowThreshold.length > 0 ? ` · ${heldBelowThreshold.length} HELD BELOW THRESHOLD` : ''}</span>
           </div>
 
           <div className="space-y-3">
@@ -495,7 +503,7 @@ export function AutoApplyPanel({
           <div>
             <div className="font-mono text-[11px] tracking-widest text-[#475569] mb-2">QUEUE PREVIEW</div>
             <div className="space-y-1 max-h-36 overflow-y-auto">
-              {queue.length === 0 && <div className="text-xs text-[#475569] py-2">No jobs meet the current threshold.</div>}
+              {queue.length === 0 && <div className="text-xs text-[#475569] py-2">No jobs meet the current threshold.{heldBelowThreshold.length > 0 ? ` ${heldBelowThreshold.length} queued job${heldBelowThreshold.length === 1 ? ' is' : 's are'} held below it — deep-check + tailor to raise fit, or lower the threshold.` : ''}</div>}
               {queue.map((j, i) => (
                 <div key={j.id} className="flex items-center gap-2 px-2 py-1.5 rounded-lg text-xs bg-[#F8FAFC]">
                   <span className="font-mono text-[11px] text-[#475569] w-5">{String(i + 1).padStart(2, '0')}</span>

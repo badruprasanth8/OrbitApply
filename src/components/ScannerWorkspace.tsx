@@ -1964,6 +1964,7 @@ export function ScannerWorkspace({
                     onAutoApplyNow={(job) => void autoApplyNow(job)}
                     onRescan={() => void runScan()}
                     scanning={scanning}
+                    autoApplyThreshold={autoApplyConfig.minMatchScore}
                     onEditResume={() => onModeChange('studio')}
                     onOpenAutoApply={() => setMarketTab('queue')}
                     onOpenInLinkedIn={onOpenInLinkedIn}
