@@ -1023,26 +1023,43 @@
   // across applications (dogfooded, twice) proved the memory bank was blind
   // to exactly the repetitive fields it exists for. change events fire once
   // per deliberate choice, so no debounce needed.
+  function captureSelectValue(sel) {
+    const opt = sel.selectedOptions?.[0];
+    const value = (opt?.innerText ?? '').trim();
+    if (!value || /^select|choose|^--/i.test(value)) return;
+    const key = classifyField({
+      name: sel.getAttribute('name') ?? '',
+      id: sel.getAttribute('id') ?? '',
+      placeholder: '',
+      label: labelFor(sel),
+      type: 'select',
+    });
+    if (key) return; // engine-covered fields don't need memory
+    const label = labelFor(sel).trim().replace(/\s+/g, ' ').slice(0, 200);
+    if (label.length < 4) return;
+    captureMemorySilently(sel, label, value);
+  }
+
   function watchSelectMemoryCapture() {
     for (const sel of deepQueryAll('select').filter(isVisible)) {
       if (sel.__orbitMemoryWatched) continue;
       sel.__orbitMemoryWatched = true;
-      sel.addEventListener('change', () => {
-        const opt = sel.selectedOptions?.[0];
-        const value = (opt?.innerText ?? '').trim();
-        if (!value || /^select|choose|^--/i.test(value)) return;
-        const key = classifyField({
-          name: sel.getAttribute('name') ?? '',
-          id: sel.getAttribute('id') ?? '',
-          placeholder: '',
-          label: labelFor(sel),
-          type: 'select',
-        });
-        if (key) return; // engine-covered fields don't need memory
-        const label = labelFor(sel).trim().replace(/\s+/g, ' ').slice(0, 200);
-        if (label.length < 4) return;
-        captureMemorySilently(sel, label, value);
-      });
+      sel.addEventListener('change', () => captureSelectValue(sel));
+    }
+    // value-diff leg: greenhouse overlay widgets update the backing select
+    // programmatically with NO change event — listeners alone never fire and
+    // capture stayed dead through five dogfooded applications. diff values
+    // on each pass; a transition from empty to committed (not written by
+    // automation, not a replay we just performed) is deliberate user truth.
+    for (const sel of deepQueryAll('select')) {
+      const cur = sel.value ?? '';
+      const prev = sel.__orbitLastValue ?? '';
+      if (!prev && cur && !automationWriting && !sel.classList.contains('orbit-copilot-filled')) {
+        if (isVisible(sel) || sel.closest('[class*="select"], [class*="dropdown"]')) {
+          captureSelectValue(sel);
+        }
+      }
+      sel.__orbitLastValue = cur;
     }
   }
 
@@ -1174,6 +1191,24 @@
   function clearFabDismissal() {
     try { sessionStorage.removeItem(fabDismissKey()); } catch { /* storage unavailable */ }
   }
+
+
+  // pill auto-dodge: open menus render behind the pill constantly — covered
+  // sponsorship options, consent rows, once the submit button itself. while
+  // any listbox/menu is open the pill goes translucent and click-through;
+  // interaction returns when the menu closes. cheap collision physics.
+  let dodgeTimer = null;
+  function updatePillDodge() {
+    const fab = document.getElementById('orbit-copilot-fab');
+    if (!fab) return;
+    const menuOpen = deepQueryAll('[role="listbox"], [role="menu"], [data-automation-id*="menu"]').some((el) => isVisible(el) && (el.innerText ?? '').trim().length > 0);
+    fab.style.opacity = menuOpen ? '0.25' : '';
+    fab.style.pointerEvents = menuOpen ? 'none' : '';
+  }
+  document.addEventListener('click', () => {
+    clearTimeout(dodgeTimer);
+    dodgeTimer = setTimeout(updatePillDodge, 250);
+  }, true);
 
   function mountButton() {
     if (document.getElementById('orbit-copilot-fab') || !formPresent() || fabDismissed()) return;
@@ -1319,6 +1354,7 @@
     if (mutationTick % 6 === 0) {
       try { watchForMemoryCapture(); } catch { /* capture is best-effort */ }
     }
+    if (mutationTick % 3 === 0) updatePillDodge();
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
   if (plausiblyAnApplicationPage()) {
