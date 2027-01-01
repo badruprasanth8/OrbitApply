@@ -292,15 +292,28 @@
         // prefix (the double-prefix bug, five live repros). the widget's own
         // API is the correct integration point: setNumber() switches the
         // picker AND formats the text atomically.
-        const instance = window.intlTelInputGlobals?.getInstance?.(input);
-        if (instance) {
-          const full = String(profile.phone ?? '').trim();
-          instance.setNumber(full.startsWith('+') ? full : `+${full.replace(/\D/g, '')}`);
-          input.classList.add('orbit-copilot-filled');
-          filled.push(key);
-          onProgress?.(key);
-          continue;
-        }
+        // chrome isolated worlds: content scripts share the DOM but not the
+        // page's JS object graph — input.iti (the widget instance) is a
+        // page-world expando, forever invisible here. the bridge is the
+        // background worker executing in the MAIN world.
+        const full = String(profile.phone ?? '').trim();
+        const e164 = full.startsWith('+') ? full : `+${full.replace(/\D/g, '')}`;
+        // attributes are part of the shared DOM — visible in both worlds —
+        // so a temporary marker is a reliable bridge where expandos are not.
+        input.setAttribute('data-orbit-iti-target', '1');
+        try {
+          const resp = await chrome.runtime.sendMessage({
+            type: 'orbit-mainworld-iti-setnumber',
+            number: e164,
+          });
+          if (resp?.ok) {
+            input.classList.add('orbit-copilot-filled');
+            filled.push(key);
+            onProgress?.(key);
+            continue;
+          }
+        } catch { /* fall through to national-format write */ }
+        input.removeAttribute('data-orbit-iti-target');
         // widget present but API unreachable — write national format without
         // the country code rather than a misleading international string.
         value = value.replace(/^\+\d{1,3}[\s-]?/, '').trim();

@@ -163,6 +163,43 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
 // immediate check when the worker spins up for any reason
 heartbeat();
 
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type === 'orbit-mainworld-iti-setnumber') {
+    // content scripts live in an isolated world: intl-tel-input's instance
+    // (input.iti) is invisible to them. execute it here in the MAIN world.
+    const tabId = sender.tab?.id;
+    if (tabId == null) { sendResponse({ ok: false, reason: 'no-tab' }); return false; }
+    const target = { tabId };
+    if (sender.frameId != null) target.frameIds = [sender.frameId];
+    chrome.scripting.executeScript({
+      target,
+      world: 'MAIN',
+      args: [msg.number],
+      func: (number) => {
+        const input = document.querySelector('[data-orbit-iti-target]');
+        if (!input) return { ok: false, reason: 'marker-missing' };
+        input.removeAttribute('data-orbit-iti-target');
+        const instance = window.intlTelInputGlobals?.getInstance?.(input) ?? input.iti ?? null;
+        if (!instance) return { ok: false, reason: 'no-instance' };
+        try {
+          instance.setNumber(number);
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          return { ok: true };
+        } catch (err) {
+          return { ok: false, reason: String(err).slice(0, 120) };
+        }
+      },
+    }).then((results) => {
+      sendResponse(results?.[0]?.result ?? { ok: false, reason: 'no-result' });
+    }).catch((err) => {
+      sendResponse({ ok: false, reason: String(err).slice(0, 120) });
+    });
+    return true;
+  }
+  return undefined;
+});
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     switch (msg?.type) {
