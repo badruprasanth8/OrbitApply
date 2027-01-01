@@ -575,6 +575,35 @@ export function ScannerWorkspace({
         recordScanResults(scored, trackedIds, response.watchedPresent, response.scannedSources);
       } catch { /* absence tracking is advisory — never breaks a scan */ }
       const liveCount = scored.filter((j) => j.dataOrigin === 'live-api').length;
+      // revalidate tracked postings against their ATSs' own APIs — enterprise
+      // reqs close and repost under new ids constantly (verified in production
+      // when a primary target died mid-application-loop), and a scan that
+      // never checks leaves dead rows looking fresh for weeks. tracked rows
+      // are few, the probe is cheap, and death is only ever asserted on
+      // positive 404 evidence — never on network noise. advisory: never
+      // blocks or breaks the scan.
+      try {
+        const trackedUrls = [...new Set((applicationsRef.current ?? []).map((a) => a.applyUrl).filter((u): u is string => typeof u === 'string' && /^https?:\/\//i.test(u)))].slice(0, 10);
+        if (trackedUrls.length > 0) {
+          void fetch('/api/jobs/revalidate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ urls: trackedUrls }),
+          }).then((r) => r.json()).then((data) => {
+            if (!data?.ok || !Array.isArray(data.results)) return;
+            const dead = data.results.filter((x: { liveness: string }) => x.liveness === 'dead');
+            if (dead.length > 0) {
+              const companies = (applicationsRef.current ?? [])
+                .filter((a) => dead.some((d: { url: string }) => d.url === a.applyUrl))
+                .map((a) => a.company)
+                .filter((v, i, arr) => arr.indexOf(v) === i)
+                .slice(0, 3)
+                .join(', ');
+              notify(`${dead.length} tracked posting${dead.length === 1 ? '' : 's'} closed at the source (${companies}) — check your tracker; employers often repost the same role under a new requisition`);
+            }
+          }).catch(() => { /* advisory only */ });
+        }
+      } catch { /* revalidation is advisory — never breaks a scan */ }
       const locationsKey = JSON.stringify([...(profile.preferredLocations ?? [])].sort());
       setScanMeta({ liveApiCount: liveCount, total: scored.length, locationsKey });
       try { localStorage.setItem('orbit-scan-meta', JSON.stringify({ liveApiCount: liveCount, total: scored.length, locationsKey })); } catch { /* quota */ }
