@@ -1192,6 +1192,24 @@
     try { sessionStorage.removeItem(fabDismissKey()); } catch { /* storage unavailable */ }
   }
 
+
+  // pill auto-dodge: open menus render behind the pill constantly — covered
+  // sponsorship options, consent rows, once the submit button itself. while
+  // any listbox/menu is open the pill goes translucent and click-through;
+  // interaction returns when the menu closes. cheap collision physics.
+  let dodgeTimer = null;
+  function updatePillDodge() {
+    const fab = document.getElementById('orbit-copilot-fab');
+    if (!fab) return;
+    const menuOpen = deepQueryAll('[role="listbox"], [role="menu"], [data-automation-id*="menu"]').some((el) => isVisible(el) && (el.innerText ?? '').trim().length > 0);
+    fab.style.opacity = menuOpen ? '0.25' : '';
+    fab.style.pointerEvents = menuOpen ? 'none' : '';
+  }
+  document.addEventListener('click', () => {
+    clearTimeout(dodgeTimer);
+    dodgeTimer = setTimeout(updatePillDodge, 250);
+  }, true);
+
   function mountButton() {
     if (document.getElementById('orbit-copilot-fab') || !formPresent() || fabDismissed()) return;
     const fab = document.createElement('div');
@@ -1336,6 +1354,7 @@
     if (mutationTick % 6 === 0) {
       try { watchForMemoryCapture(); } catch { /* capture is best-effort */ }
     }
+    if (mutationTick % 3 === 0) updatePillDodge();
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
   if (plausiblyAnApplicationPage()) {
