@@ -44,6 +44,18 @@ async function fetchAwaiting(): Promise<AwaitingWorkflow[]> {
 export function HumanInputBanner({ notify }: { notify?: (msg: string) => void }) {
   const [workflows, setWorkflows] = useState<AwaitingWorkflow[]>([]);
 
+  async function resolveExternal(workflowId: string, outcome: 'submitted' | 'abandoned') {
+    try {
+      await fetch(`${API_BASE}/api/workflows/${workflowId}/resolve-external`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ outcome }),
+      });
+    } finally {
+      await refresh();
+    }
+  }
+
   const refresh = useCallback(async () => {
     setWorkflows(await fetchAwaiting());
   }, []);
@@ -87,16 +99,36 @@ export function HumanInputBanner({ notify }: { notify?: (msg: string) => void })
                     {wf.jobTitle} · {wf.company} — everything fillable was filled; the portal asked for a human before it would accept the submission. Nothing was booked as applied — the ledger stays honest.
                   </div>
                 </div>
-                {wf.jobUrl && /^https?:\/\//.test(wf.jobUrl) ? (
-                  <a
-                    href={wf.jobUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="shrink-0 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF]"
+                <div className="flex shrink-0 flex-col gap-1.5">
+                  {wf.jobUrl && /^https?:\/\//.test(wf.jobUrl) ? (
+                    <a
+                      href={wf.jobUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E40AF] text-center"
+                    >
+                      Open posting →
+                    </a>
+                  ) : null}
+                  {/* close-out affordances (#371): without these the workflow
+                      surfaced here forever — the banner was a dead-end even
+                      after the user finished in the browser. both are honest
+                      attestations, recorded as such server-side. */}
+                  <button
+                    type="button"
+                    onClick={() => void resolveExternal(wf.workflowId, 'submitted')}
+                    className="rounded-lg bg-[#047857] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#065F46]"
                   >
-                    Open posting →
-                  </a>
-                ) : null}
+                    I submitted it ✓
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void resolveExternal(wf.workflowId, 'abandoned')}
+                    className="rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-medium text-[#64748B] hover:bg-[#F1F3F5]"
+                  >
+                    Abandoned
+                  </button>
+                </div>
               </div>
             </div>
           );

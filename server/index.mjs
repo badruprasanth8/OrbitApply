@@ -831,6 +831,17 @@ export function createApp() {
 
   registerApplyRoutes(app);
 
+  app.post('/api/workflows/:id/resolve-external', workflowRoute('resolve human-review workflow by user attestation', async (req, res) => {
+    await initDbosEngine();
+    const { resolveExternalWorkflow } = await import('./workflows/dbosEngine.mjs');
+    const result = await resolveExternalWorkflow(req.params.id, { outcome: req.body?.outcome });
+    if (result.error) {
+      const status = result.error === 'workflow_not_found' ? 404 : 400;
+      return res.status(status).json({ ok: false, error: result.error, workflow: result.workflow });
+    }
+    res.json({ ok: true, workflow: result.workflow });
+  }));
+
   app.post('/api/workflows/apply', workflowRoute('start apply workflow', async (req, res) => {
     const { job, profile, account, mode, tailoredCoverNote, emailOtpGuard, formAnalysis, fields, html, humanInputAnswers } = req.body || {};
     if (!job || !job.id || !job.title) {
