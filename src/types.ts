@@ -209,6 +209,7 @@ export interface JobListing {
   remote: boolean;
   salaryMin?: number;
   salaryMax?: number;
+  salaryCurrency?: string;
   salaryLabel: string;
   salaryEstimated?: boolean;
   estimatedSalaryMin?: number;
@@ -401,6 +402,7 @@ export interface MarketInsights {
   avgMatchScore: number;
   remoteSharePct: number;
   medianSalary: number;
+  medianEstimated?: boolean;
   topRequestedSkills: Array<{ skill: string; count: number; hasSkill: boolean }>;
   sourcesScanned: Array<{ name: string; count: number; status: 'live' | 'fallback' }>;
 }

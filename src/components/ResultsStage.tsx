@@ -146,6 +146,20 @@ function HostedDepthBanner() {
   );
 }
 
+
+// median formatting honors the scan's normalized currency (rows carry it
+// server-side): india scans read lakhs here exactly like the row labels,
+// instead of the hardcoded dollar-k conversion that contradicted them.
+function formatMedianSalary(v: number, jobs: ReadonlyArray<{ salaryCurrency?: string | null }>): string {
+  const currency = jobs.find((j) => typeof j.salaryCurrency === 'string')?.salaryCurrency ?? 'USD';
+  if (currency === 'INR' && v >= 100000) {
+    const lakh = v / 100000;
+    return `₹${lakh % 1 === 0 ? lakh : lakh.toFixed(1)}L`;
+  }
+  const sym = currency === 'INR' ? '₹' : currency === 'EUR' ? '€' : currency === 'GBP' ? '£' : '$';
+  return `${sym}${Math.round(v / 1000)}k`;
+}
+
 export function ResultsStage({
   jobs,
   insights,
@@ -505,7 +519,7 @@ export function ResultsStage({
             { label: 'LIVE API JOBS', value: insights.liveApiCount, color: 'text-[#0052CC]' },
             { label: 'AVG MATCH', value: `${insights.avgMatchScore}%`, color: 'text-[#0052CC]' },
             { label: 'REMOTE', value: `${insights.remoteSharePct}%`, color: 'text-[#10B981]' },
-            { label: 'MEDIAN SALARY', value: insights.medianSalary > 0 ? `$${Math.round(insights.medianSalary / 1000)}k` : '—', color: 'text-[#D97706]' },
+            { label: (insights as { medianEstimated?: boolean }).medianEstimated ? 'MEDIAN EST. SALARY' : 'MEDIAN SALARY', value: insights.medianSalary > 0 ? formatMedianSalary(insights.medianSalary, jobs) : '—', color: 'text-[#D97706]' },
           ].map((s) => (
             <div key={s.label} className="text-center">
               <div className={`font-display text-xl font-bold tabular-nums ${s.color}`}>{s.value}</div>
