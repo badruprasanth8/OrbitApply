@@ -534,6 +534,14 @@ export function ScannerWorkspace({
     setScanning(true);
     setScanProgress(0);
     onStageChange('scanning');
+    // the inventory cache made repeat scans near-instant — which means the
+    // radar the user asked for flashed by in under a second, indistinguishable
+    // from the zero-feedback rescan it replaced (production-verified: testers
+    // watched 30s and never saw it). floor the visible scan at 3.5s: the
+    // progress itself stays honest (real completion drives the finish), only
+    // the card's exit is paced so the feedback is actually perceivable.
+    const scanStartedAt = Date.now();
+    const MIN_VISIBLE_MS = 3500;
 
     const ticker = window.setInterval(() => {
       setScanProgress((p) => Math.min(92, p + Math.random() * 9));
@@ -596,13 +604,15 @@ export function ScannerWorkspace({
       });
 
       setScanProgress(100);
+      const visibleFor = Date.now() - scanStartedAt;
+      const finishDelay = Math.max(450, MIN_VISIBLE_MS - visibleFor);
       window.setTimeout(() => {
         onStageChange('results');
         setScanning(false);
         notify(`Scan complete — ${total} jobs matched against your profile`);
         void import('../lib/notify').then(({ notifyWhenHidden }) =>
           notifyWhenHidden('Scan complete', `${total} jobs matched against your profile — results are ready`));
-      }, 450);
+      }, finishDelay);
     } catch (err) {
       window.clearInterval(ticker);
       setScanning(false);
