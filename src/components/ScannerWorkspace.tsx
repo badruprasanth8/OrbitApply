@@ -1682,7 +1682,7 @@ export function ScannerWorkspace({
             Market › {marketTab === 'discover' ? 'Discover Jobs' : marketTab === 'queue' ? 'Auto-Apply Queue' : 'Applied Tracker'}
           </div>
           {scanning && (
-            <div className="surface-card p-4">
+            <div className="surface-card p-4 sticky top-0 z-30 bg-white dark:bg-[#0F172A] shadow-md">
               <div className="flex items-center gap-5">
                 <RadarScan progress={scanProgress} className="w-28 h-28 shrink-0" />
                 <div className="flex-1 min-w-0">
