@@ -246,6 +246,19 @@ function CopilotDetail({ notify }: { notify: (msg: string) => void }) {
   const [pairing, setPairing] = useState<{ code: string; expiresAt: number } | null>(null);
   const [devices, setDevices] = useState<Array<{ name: string; pairedAt: string; lastSeenAt: string | null; tokenSuffix: string }>>([]);
   const [setupOpen, setSetupOpen] = useState(false);
+  // hosted-cloud pairing needs the tenant-prefixed backend url — the extension
+  // defaults to localhost, and before this surfaced, cloud users were handed a
+  // pairing code with no way to know what backend address to enter (the
+  // dogfooding session hit exactly this wall). /api/me exists only on the
+  // cloud layer; desktop/local users keep the localhost default silently.
+  const [cloudBackendUrl, setCloudBackendUrl] = useState<string | null>(null);
+  useEffect(() => {
+    fetch('/api/me').then((r) => (r.ok ? r.json() : null)).then((me) => {
+      if (me?.tenant && typeof me.tenant === 'string') {
+        setCloudBackendUrl(`${window.location.origin}/t/${me.tenant}`);
+      }
+    }).catch(() => { /* not hosted — desktop default applies */ });
+  }, []);
 
   const refresh = async () => {
     try {
@@ -299,7 +312,7 @@ function CopilotDetail({ notify }: { notify: (msg: string) => void }) {
         <ol className="text-[13px] text-[#334155] leading-relaxed space-y-1.5 mb-5 list-decimal list-inside">
           <li>In Chrome, open <span className="font-mono text-xs bg-[#F1F5F9] px-1.5 py-0.5 rounded">chrome://extensions</span> and enable Developer mode</li>
           <li>Click <b>Load unpacked</b> and choose the <span className="font-mono text-xs bg-[#F1F5F9] px-1.5 py-0.5 rounded">extension/</span> folder inside resume-scan</li>
-          <li>Click the resume-scan icon in the toolbar and enter this code:</li>
+          <li>Click the resume-scan icon in the toolbar{cloudBackendUrl ? <> — set the backend address to <span className="font-mono text-xs bg-[#F1F5F9] px-1.5 py-0.5 rounded select-all" data-testid="cloud-backend-url">{cloudBackendUrl}</span> and</> : null} enter this code:</li>
         </ol>
         <div className="flex items-center gap-3">
           <div className="font-mono text-2xl font-bold tracking-[0.35em] text-[#0052CC] bg-[#EFF6FF] border border-[#0052CC]/20 rounded-xl px-5 py-3" data-testid="pairing-code">
