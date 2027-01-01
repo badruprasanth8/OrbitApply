@@ -27,7 +27,7 @@
     { key: 'coverLetter', re: /cover ?letter|cover note|why (are you|do you want)|additional information|message to (hiring|recruiter)/i },
     { key: 'workAuth', re: /work authori[sz]ation|visa|eligible to work|right to work/i },
     { key: 'education', re: /college|university|education|degree|school/i },
-    { key: 'country', re: /^country$|country[ _/-]?(of[ _-]?)?(residence|location)?$/i },
+    { key: 'country', re: /\bcountry\b(?!.*(phone|dial|code|calling))/i },
   ];
 
   // country inference from the posting location: a Bangalore posting implies
@@ -236,6 +236,93 @@
         sel.classList.add('orbit-copilot-filled');
         filled.push('select:' + key);
       }
+    }
+    const dropdownFilled = await fillCustomDropdowns(profile, ctx, onProgress);
+    filled.push(...dropdownFilled);
+    return filled;
+  }
+
+  // ---- custom dropdowns: workday/greenhouse render country, state, degree and
+  // phone-code controls as button-triggered listboxes, not native selects — the
+  // text-input engine is mechanically blind to them (dogfooding: country
+  // inference existed but could never fire). correctness rules apply harder
+  // here: a wrong dropdown selection is invisible until review, so we only
+  // click options whose match is unambiguous. ----
+  function labelOfWidget(el) {
+    // workday wraps the control in a labelled container; aria-label is the
+    // cleanest source when present
+    const aria = el.getAttribute('aria-label');
+    if (aria) return aria;
+    const labelledBy = el.getAttribute('aria-labelledby');
+    if (labelledBy) {
+      const src = document.getElementById(labelledBy.split(' ')[0]);
+      if (src) return src.innerText ?? '';
+    }
+    const container = el.closest('[class*="field"], [data-automation-id*="formField"], li, div');
+    const lab = container?.querySelector('label');
+    if (lab) return lab.innerText ?? '';
+    return el.innerText ?? '';
+  }
+
+  function findCustomDropdowns() {
+    const triggers = deepQueryAll('button[aria-haspopup], [role="button"][aria-haspopup], [data-automation-id*="dropdown"], [data-automation-id*="select"]');
+    return triggers.filter((el) => isVisible(el) && !el.disabled);
+  }
+
+  function dropdownIsSet(el) {
+    const text = (el.innerText ?? '').trim();
+    // unset workday triggers carry placeholder-ish or empty text; aria-expanded
+    // state tells nothing about value. conservative: treat empty or
+    // 'select'-ish text as unset, anything substantive as already answered.
+    if (!text) return false;
+    if (/^select|choose|^--/i.test(text)) return false;
+    return text.length > 1;
+  }
+
+  async function fillCustomDropdowns(profile, ctx, onProgress) {
+    const filled = [];
+    for (const trigger of findCustomDropdowns()) {
+      if (dropdownIsSet(trigger)) continue;
+      const label = labelOfWidget(trigger);
+      const key = classifyField({
+        name: trigger.getAttribute('name') ?? '',
+        id: trigger.getAttribute('id') ?? '',
+        placeholder: '',
+        label,
+        type: 'select',
+      });
+      if (!key) continue;
+      const wanted = valueForField(key, profile, ctx);
+      if (!wanted) continue;
+      try {
+        trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
+        trigger.click();
+        await new Promise((r) => setTimeout(r, 350 + Math.random() * 250));
+        // the listbox may render anywhere in the dom (often a portal at body
+        // level) — scan globally, visible options only
+        const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], ul[class*="menu"] li').filter(isVisible);
+        if (options.length === 0) {
+          document.body.click(); // close whatever half-opened
+          continue;
+        }
+        const wantedLow = wanted.toLowerCase();
+        // exact-then-prefix matching only: fuzzy substring matching on country
+        // lists picks 'United States' for 'India' never, but 'India' vs
+        // 'Indonesia' is exactly the failure class correctness-over-coverage
+        // exists to prevent
+        const exact = options.find((o) => (o.innerText ?? '').trim().toLowerCase() === wantedLow);
+        const prefix = exact ? null : options.find((o) => (o.innerText ?? '').trim().toLowerCase().startsWith(wantedLow));
+        const chosen = exact ?? prefix;
+        if (!chosen) {
+          document.body.click();
+          continue; // leave unanswered rather than guess — the user picks in seconds
+        }
+        chosen.click();
+        await new Promise((r) => setTimeout(r, 150));
+        trigger.classList?.add('orbit-copilot-filled');
+        filled.push('dropdown:' + key);
+        onProgress?.(key);
+      } catch { /* leave the control as found */ }
     }
     return filled;
   }
