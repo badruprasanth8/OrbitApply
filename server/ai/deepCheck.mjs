@@ -8,6 +8,11 @@ import { chatCompletion } from './llmClient.mjs';
 import { decodeHtmlEntities, stripHtmlTags } from '../jobs/normalize.mjs';
 import { activeLlmProvider } from '../config/platformConfig.mjs';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // unicode-aware (letters+numbers+combining marks): hindi/cjk/accented resumes must
 // ground too — ascii-only stripping erased non-latin quotes entirely, silently
@@ -81,6 +86,32 @@ const EXEMPLAR = `{"requirements":[{"requirement":"5+ years of Go experience","i
 // tenant is single-user so 200 entries is generations of use.
 const checkCache = new Map();
 const CACHE_MAX = 200;
+
+// verdicts must survive process restarts: the in-memory map evaporates on
+// every container roll, and small-model nondeterminism means an uncached
+// re-run can diverge from the verdict the user was shown — 'previously MET,
+// now MISSING' trust erosion observed in production dogfooding. file-backed
+// persistence gives the guarantee the comment above already promises: same
+// resume + same job = same check, FULL STOP. atomic write-through, same
+// pattern as the inventory cache.
+const VERDICT_CACHE_FILE = path.join(
+  process.env.ORBIT_DATA_DIR ? path.resolve(process.env.ORBIT_DATA_DIR) : path.join(__dirname, '..', '..', 'data'),
+  'deepcheck-cache.json',
+);
+try {
+  const raw = fs.readFileSync(VERDICT_CACHE_FILE, 'utf8');
+  const entries = JSON.parse(raw);
+  if (Array.isArray(entries)) for (const [k, v] of entries.slice(-CACHE_MAX)) checkCache.set(k, v);
+} catch { /* cold start — empty cache is honest */ }
+function persistVerdictCache() {
+  try {
+    const dir = path.dirname(VERDICT_CACHE_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    const tmp = `${VERDICT_CACHE_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify([...checkCache.entries()].slice(-CACHE_MAX)));
+    fs.renameSync(tmp, VERDICT_CACHE_FILE);
+  } catch { /* persistence is best-effort — the memory cache still serves the process */ }
+}
 
 // the verdict set is also a function of the enforcement logic itself: cached
 // entries computed before an enforcement fix would otherwise keep serving the
@@ -485,6 +516,7 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
       checkCache.delete(checkCache.keys().next().value);
     }
     checkCache.set(key, result);
+    persistVerdictCache();
   }
   return result;
 }
