@@ -239,6 +239,45 @@
     }
     const dropdownFilled = await fillCustomDropdowns(profile, ctx, onProgress);
     filled.push(...dropdownFilled);
+    // country correction pass: workday preselects its own default ('United
+    // States of America') and every guard treats a set value as sacred — but
+    // a PORTAL default is not a USER choice, and shipping the wrong country
+    // corrupts the whole form (phone code, state, address validation cascade
+    // — all verified live). rules: only the country key, only when posting
+    // geography is confident, only when the current value contradicts it,
+    // only once per control (tagged), never a matching value.
+    const inferredCountry = valueForField('country', profile, ctx);
+    if (inferredCountry) {
+      for (const trigger of findCustomDropdowns()) {
+        if (trigger.dataset.orbitCountryCorrected) continue;
+        const label = labelOfWidget(trigger);
+        const key = classifyField({ name: trigger.getAttribute('name') ?? '', id: trigger.getAttribute('id') ?? '', placeholder: '', label, type: 'select' });
+        if (key !== 'country') continue;
+        const current = (trigger.innerText ?? '').trim();
+        if (!current || /^select|choose/i.test(current)) continue; // unset — the main pass handles it
+        if (current.toLowerCase().includes(inferredCountry.toLowerCase())) continue; // already right
+        trigger.dataset.orbitCountryCorrected = '1';
+        try {
+          trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
+          trigger.click();
+          await new Promise((r) => setTimeout(r, 350 + Math.random() * 200));
+          const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], ul[class*="menu"] li').filter(isVisible);
+          const match = options.find((o) => (o.innerText ?? '').trim().toLowerCase() === inferredCountry.toLowerCase())
+            ?? options.find((o) => (o.innerText ?? '').trim().toLowerCase().startsWith(inferredCountry.toLowerCase()));
+          if (match) {
+            match.click();
+            await new Promise((r) => setTimeout(r, 150));
+            trigger.classList?.add('orbit-copilot-filled');
+            filled.push('dropdown:country-corrected');
+            onProgress?.('country');
+          } else {
+            document.activeElement?.blur?.();
+            trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+            document.body.click();
+          }
+        } catch { /* leave the portal default untouched rather than break the form */ }
+      }
+    }
     return filled;
   }
 
@@ -302,7 +341,9 @@
         // level) — scan globally, visible options only
         const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], ul[class*="menu"] li').filter(isVisible);
         if (options.length === 0) {
-          document.body.click(); // close whatever half-opened
+          document.activeElement?.blur?.();
+          trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          document.body.click();
           continue;
         }
         const wantedLow = wanted.toLowerCase();
@@ -314,8 +355,12 @@
         const prefix = exact ? null : options.find((o) => (o.innerText ?? '').trim().toLowerCase().startsWith(wantedLow));
         const chosen = exact ?? prefix;
         if (!chosen) {
+          // decline CLEANLY: a half-open dropdown is worse than an unanswered
+          // one — the user can't tell whether the extension touched it at all
+          document.activeElement?.blur?.();
+          trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
           document.body.click();
-          continue; // leave unanswered rather than guess — the user picks in seconds
+          continue;
         }
         chosen.click();
         await new Promise((r) => setTimeout(r, 150));
@@ -349,6 +394,12 @@
     dt.items.add(file);
     for (const fi of fileInputs) {
       try {
+        // idempotency guard: same input already populated, or the widget's
+        // rendered file list already shows this filename — either way attaching
+        // again pollutes the application with duplicates
+        if (fi.files && fi.files.length > 0) return { ok: true, fileName: fi.files[0].name, already: true };
+        const widget = fi.closest('div')?.parentElement;
+        if (widget && (widget.innerText ?? '').includes(fileName)) return { ok: true, fileName, already: true };
         fi.files = dt.files;
         fi.dispatchEvent(new Event('change', { bubbles: true }));
         fi.closest('div')?.classList?.add('orbit-copilot-filled');
@@ -713,8 +764,16 @@
 
   // ---- floating copilot button ----
   function formPresent() {
-    return deepQueryAll('input[type="email"], input[name*="email" i], input[id*="email" i]').some(isVisible)
-      || deepQueryAll('input[type="file"]').length > 0;
+    if (deepQueryAll('input[type="email"], input[name*="email" i], input[id*="email" i]').some(isVisible)
+      || deepQueryAll('input[type="file"]').length > 0) return true;
+    // account-walled tenants (workday wd1/wd5 behind login) capture email at
+    // account creation — page 1 carries name/country/phone with neither an
+    // email input nor a file input, and the pill never mounted exactly where
+    // the country correction lives (mastercard wd1 dogfood). any visible
+    // classifiable text input on a jobs-ish page is form enough.
+    if (!/myworkdayjobs|greenhouse|lever|ashby|smartrecruiters|workable|icims|successfactors|oraclecloud/i.test(location.hostname)
+      && !/(job|apply|career|requisition)/i.test(location.pathname)) return false;
+    return deepQueryAll('input[type="text"], input[type="tel"], input:not([type])').filter(isVisible).length >= 2;
   }
 
   // ---- save-to-memory: when the user manually answers a novel screening

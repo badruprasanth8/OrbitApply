@@ -1,6 +1,10 @@
 #orbit-copilot-fab {
   position: fixed;
-  bottom: 24px;
+  /* workday renders its primary Save/Continue action bottom-right — the exact
+     pixel the pill used to occupy, so clicks meant for the form hit the pill.
+     96px clears that zone on every tenant we dogfooded; the pill is draggable
+     for anything else. */
+  bottom: 96px;
   right: 24px;
   z-index: 2147483646;
   font-family: 'Segoe UI', Inter, system-ui, sans-serif;

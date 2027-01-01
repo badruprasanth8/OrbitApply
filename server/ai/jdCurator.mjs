@@ -538,7 +538,18 @@ export function curateResumeFromGraph({ profile, jdAnalysis }) {
   const latestRoleBits = latestExp?.role && latestExp?.company
     ? `, most recently as ${latestExp.role} at ${latestExp.company}`
     : '';
-  const headlineBits = String(curated.headline || jdAnalysis.title || 'professional').split(/[|—–,]/)[0].trim();
+  // the cover letter speaks in the USER's voice with the USER's identity —
+  // not the JD-mirrored headline. curated.headline is deliberately ATS-tuned
+  // to the posting (fine for the resume artifact), but a letter opening
+  // 'As a Senior Enterprise Architect (AEP)' down-levels a Principal and
+  // wears the employer's internal platform abbreviation as a title — both
+  // verified in the live adobe application walk. identity comes from the
+  // original profile headline or latest role; parentheticals never survive.
+  const stripParens = (s) => String(s ?? '').replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+  const userIdentity = stripParens(String(profile.headline ?? '').split(/[|—–,]/)[0].trim())
+    || stripParens(String((Array.isArray(profile.experience) ? profile.experience[0] : null)?.role ?? ''))
+    || 'professional';
+  const headlineBits = userIdentity.slice(0, 60);
   // attribution must be truthful: a quantified bullet from the LATEST role is
   // "recent work"; one from an older employer is attributed to that employer —
   // never presented as recent. evidence quotes come from the ORIGINAL profile
