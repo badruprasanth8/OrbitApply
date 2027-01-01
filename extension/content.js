@@ -715,12 +715,18 @@
       const status = fab?.querySelector('.orbit-fab-status');
       if (label && window.__orbitFillInFlight) {
         window.__orbitFillInFlight = false;
-        label.textContent = msg.summary === 'fill-complete' ? 'Fill with resume-scan' : 'Fill with resume-scan';
+        const ok = msg.summary === 'fill-complete';
+        label.textContent = ok ? 'Done — review & submit' : 'Fill with resume-scan';
         if (status) {
           status.style.display = 'block';
-          status.textContent = msg.summary === 'fill-complete'
-            ? 'Fill complete — review every field before submitting.'
+          status.textContent = ok
+            ? 'Fill complete — review every field before submitting. You click submit, always.'
             : 'Fill hit an error — ' + String(msg.summary ?? '').slice(0, 120);
+        }
+        if (ok) {
+          fab.classList.add('orbit-fab-done');
+          const appliedBtn = fab.querySelector('.orbit-fab-applied');
+          if (appliedBtn) appliedBtn.style.display = 'inline-block';
         }
       }
       return;
