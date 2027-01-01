@@ -488,11 +488,17 @@
           // remix-css variant: separate filter inputs don't exist there).
           filterInput = trigger;
         }
+        // city-token query for location fields: profile locations carry
+        // neighborhoods and state noise ('Whitefield, Bangalore') while
+        // typeahead options are gazetteer-shaped ('Bangalore, Karnataka,
+        // India') — the full string neither filters nor matches. the first
+        // comma-segment is the city, and cities are how gazetteers index.
+        const query = key === 'location' ? wanted.split(',')[0].trim() : wanted;
         if (filterInput) {
           if (filterInput.getAttribute('role') === 'combobox') {
-            await typeSynthetic(filterInput, wanted);
+            await typeSynthetic(filterInput, query);
           } else {
-            setNativeValue(filterInput, wanted);
+            setNativeValue(filterInput, query);
           }
           await new Promise((r) => setTimeout(r, 500 + Math.random() * 200));
         }
@@ -506,12 +512,15 @@
           continue;
         }
         const wantedLow = wanted.toLowerCase();
+        const queryLow = query.toLowerCase();
         // exact-then-prefix matching only: fuzzy substring matching on country
         // lists picks 'United States' for 'India' never, but 'India' vs
         // 'Indonesia' is exactly the failure class correctness-over-coverage
-        // exists to prevent
-        const exact = options.find((o) => (o.innerText ?? '').trim().toLowerCase() === wantedLow);
-        const prefix = exact ? null : options.find((o) => (o.innerText ?? '').trim().toLowerCase().startsWith(wantedLow));
+        // exists to prevent. for location fields the match target is the city
+        // token — options are gazetteer-shaped and start with the city.
+        const matchTarget = key === 'location' ? queryLow : wantedLow;
+        const exact = options.find((o) => (o.innerText ?? '').trim().toLowerCase() === matchTarget);
+        const prefix = exact ? null : options.find((o) => (o.innerText ?? '').trim().toLowerCase().startsWith(matchTarget));
         const chosen = exact ?? prefix;
         if (!chosen) {
           // decline CLEANLY: a half-open dropdown is worse than an unanswered
