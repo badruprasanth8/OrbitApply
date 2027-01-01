@@ -634,6 +634,28 @@
       input.classList.add('orbit-copilot-filled');
       applied += 1;
     }
+    // selects answer from memory too — the replay half of the learning loop.
+    // exact option-text matching only: a wrong screening answer is far worse
+    // than an unanswered one, same correctness-over-coverage contract.
+    for (const sel of deepQueryAll('select').filter(isVisible)) {
+      if (sel.value && sel.value.trim().length > 0 && !/select|choose/i.test(sel.selectedOptions?.[0]?.innerText ?? '')) continue;
+      const label = labelFor(sel).trim().replace(/\s+/g, ' ').toLowerCase();
+      if (label.length < 8) continue;
+      const hit = entries.find((e) => {
+        const q = String(e.question ?? '').trim().toLowerCase();
+        if (q.length < 8) return false;
+        return label.includes(q.slice(0, 60)) || q.includes(label.slice(0, 60));
+      });
+      if (!hit?.answer) continue;
+      const wanted = String(hit.answer).trim().toLowerCase();
+      const match = [...sel.options].find((o) => o.text.trim().toLowerCase() === wanted)
+        ?? [...sel.options].find((o) => o.text.trim().toLowerCase().startsWith(wanted));
+      if (!match) continue;
+      sel.value = match.value;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+      sel.classList.add('orbit-copilot-filled');
+      applied += 1;
+    }
     return { applied, bankSize: entries.length };
   }
 
@@ -783,7 +805,58 @@
 
   // ---- save-to-memory: when the user manually answers a novel screening
   // field we could not classify, offer an inline chip to remember it. ----
+  function offerMemoryChip(anchorEl, label, value) {
+    document.getElementById('orbit-memory-chip')?.remove();
+    const chip = document.createElement('button');
+    chip.id = 'orbit-memory-chip';
+    chip.type = 'button';
+    chip.className = 'orbit-memory-chip';
+    chip.textContent = '+ Save to resume-scan Memory';
+    const rect = anchorEl.getBoundingClientRect();
+    chip.style.position = 'absolute';
+    chip.style.top = (window.scrollY + rect.bottom + 4) + 'px';
+    chip.style.left = (window.scrollX + rect.left) + 'px';
+    chip.style.zIndex = '2147483647';
+    chip.addEventListener('click', async (ev) => {
+      ev.preventDefault();
+      chip.textContent = 'Saving…';
+      const res = await chrome.runtime.sendMessage({ type: 'orbit-save-memory', question: label, answer: value });
+      chip.textContent = res?.ok ? '✓ Remembered' : 'Save failed';
+      setTimeout(() => chip.remove(), 1600);
+    });
+    document.body.appendChild(chip);
+  }
+
+  // selects learn too: screening questions on workday/greenhouse are mostly
+  // dropdowns — answering the identical mastercard yes/no questions manually
+  // across applications (dogfooded, twice) proved the memory bank was blind
+  // to exactly the repetitive fields it exists for. change events fire once
+  // per deliberate choice, so no debounce needed.
+  function watchSelectMemoryCapture() {
+    for (const sel of deepQueryAll('select').filter(isVisible)) {
+      if (sel.__orbitMemoryWatched) continue;
+      sel.__orbitMemoryWatched = true;
+      sel.addEventListener('change', () => {
+        const opt = sel.selectedOptions?.[0];
+        const value = (opt?.innerText ?? '').trim();
+        if (!value || /^select|choose|^--/i.test(value)) return;
+        const key = classifyField({
+          name: sel.getAttribute('name') ?? '',
+          id: sel.getAttribute('id') ?? '',
+          placeholder: '',
+          label: labelFor(sel),
+          type: 'select',
+        });
+        if (key) return; // engine-covered fields don't need memory
+        const label = labelFor(sel).trim().replace(/\s+/g, ' ').slice(0, 200);
+        if (label.length < 4) return;
+        offerMemoryChip(sel, label, value);
+      });
+    }
+  }
+
   function watchForMemoryCapture() {
+    watchSelectMemoryCapture();
     const inputs = deepQueryAll('input, textarea').filter(isVisible);
     for (const input of inputs) {
       if (input.__orbitMemoryWatched) continue;
