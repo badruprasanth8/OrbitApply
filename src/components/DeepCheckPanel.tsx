@@ -23,6 +23,20 @@ type ProgressiveRow = {
   verdict: RequirementVerdict | null;
 };
 
+
+// deep-checks are long LLM round-trips — exactly the requests a rolling
+// deploy kills mid-flight (production-verified intermittent 502s during
+// roll windows). one retry after 3s rides out a container restart;
+// persistent failure still surfaces through the existing honest copy.
+async function fetchDeepCheck(init: RequestInit): Promise<Response> {
+  const res = await fetch('/api/jobs/deep-check', init);
+  if (res.status === 502 || res.status === 503 || res.status === 504) {
+    await new Promise((r) => setTimeout(r, 3000));
+    return fetch('/api/jobs/deep-check', init);
+  }
+  return res;
+}
+
 const VERDICT_STYLE = {
   met: { icon: CheckCircle2, cls: 'text-emerald-600', bg: 'bg-emerald-400/10', label: 'met' },
   'partly-met': { icon: AlertCircle, cls: 'text-amber-600', bg: 'bg-amber-400/10', label: 'partly' },
@@ -65,7 +79,7 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
       // phase 1 — extraction: small inference over the JD alone. even on the
       // weakest local model this finishes fast, and the requirement skeleton
       // renders immediately instead of the user staring at a spinner wall.
-      const extRes = await fetch('/api/jobs/deep-check', {
+      const extRes = await fetchDeepCheck({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ job: payload, profile, mode: 'extract' }),
@@ -103,7 +117,7 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
       for (let i = 0; i < skeleton.length; i += 3) {
         const batch = skeleton.slice(i, i + 3).map((r) => ({ requirement: r.requirement, importance: r.importance }));
         try {
-          const jres = await fetch('/api/jobs/deep-check', {
+          const jres = await fetchDeepCheck({
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ job: payload, profile, mode: 'judge', requirements: batch }),
@@ -147,7 +161,7 @@ export function DeepCheckPanel({ job, profile }: { job: JobListing; profile: Res
         evidence: r.verdict!.evidence ?? '',
         note: r.verdict!.note ?? '',
       }));
-      const res = await fetch('/api/jobs/deep-check', {
+      const res = await fetchDeepCheck({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ job: { title: job.title, company: job.company, description: job.description }, profile, mode: 'prep', verdicts }),
