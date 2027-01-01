@@ -42,9 +42,28 @@ async function apiFetch(path, { method = 'GET', body = null, auth = true } = {})
       headers,
       body: body ? JSON.stringify(body) : null,
     });
-    const json = await res.json();
+    if (res.status === 401) {
+      // genuinely unpaired — the only state that should ever surface the pair card
+      return { ok: false, error: 'unpaired' };
+    }
+    const json = await res.json().catch(() => null);
+    if (!json) {
+      // unparsable response (proxy error page, truncated body) — transient, not auth
+      return { ok: false, error: 'backend-error' };
+    }
+    if (res.status >= 500) {
+      // cloud-layer 'workspace unreachable / timed out' json carries no ok flag —
+      // classify by status, not body shape. transient by definition.
+      return { ok: false, error: 'backend-error' };
+    }
     if (json?.ok !== false) {
       await setConnState({ online: true });
+    } else if (typeof json.error === 'string' && !/unpaired/i.test(json.error)) {
+      // server reachable but unhappy (tenant restarting, 502 json from the cloud
+      // layer) — transient. NEVER conflate with an expired pairing: dogfooding
+      // showed fleet upgrades flipping the panel to 'Pairing expired' while the
+      // device token was valid the whole time.
+      return { ok: false, error: 'backend-error' };
     }
     return json;
   } catch (err) {
