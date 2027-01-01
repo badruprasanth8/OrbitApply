@@ -12,6 +12,7 @@ import { displayJobDescription } from '../lib/htmlEntities';
 import { analyzeJobSignals, LOW_FIT_THRESHOLD } from '../lib/jobSignals';
 import { RotatingChevron } from './ProcessIcon';
 import { JobInspectorDrawer } from './market/JobInspectorDrawer';
+import { useHostedMode } from './HostedAccountMenu';
 import {
   PORTAL_PILLS,
   loadSavedSearches,
@@ -98,6 +99,49 @@ function MatchRing({ score, size = 48 }: { score: number; size?: number }) {
       <div className="absolute inset-0 flex items-center justify-center">
         <span className="font-mono text-[11px] font-bold tabular-nums" style={{ color }}>{Math.round(score)}</span>
       </div>
+    </div>
+  );
+}
+
+/** hosted-mode depth honesty: server-side scanning shares per-IP rate limits
+ * across every tenant and can never reach inventory behind the user's own
+ * logins (linkedin, naukri). the desktop app scans from the user's machine —
+ * its own ip, its own browser sessions — so the honest answer to "why so thin"
+ * is the download, not an apology. dismissible per-device; reappears only
+ * after a real upgrade in what the hosted scan can do. */
+function HostedDepthBanner() {
+  const hosted = useHostedMode();
+  const isDesktop = Boolean(window.orbitDesktop?.isDesktop);
+  const [dismissed, setDismissed] = useState(() => {
+    try { return localStorage.getItem('orbit-hosted-depth-dismissed') === '1'; } catch { return false; }
+  });
+  if (!hosted || isDesktop || dismissed) return null;
+  return (
+    <div className="surface-card p-3 border-l-2 border-[#0052CC] flex items-start gap-3" data-testid="hosted-depth-banner">
+      <div className="flex-1 text-xs text-[#475569] leading-relaxed">
+        <span className="font-semibold text-[#0F172A]">This scan is the hosted depth.</span>{' '}
+        Server-side scanning shares rate limits across all users and cannot reach inventory behind your own logins
+        (LinkedIn, Naukri) — where most mass-market roles actually live. The desktop app scans from your machine,
+        your IP, your browser sessions: deeper inventory at no cost to anyone.
+      </div>
+      <a
+        href="https://github.com/badruprasanth8/resume-scan/releases/latest"
+        target="_blank"
+        rel="noreferrer"
+        className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-[#0052CC] text-white text-[11px] font-medium hover:bg-[#0747A6] transition-colors"
+      >
+        <ExternalLink size={11} /> Download desktop
+      </a>
+      <button
+        onClick={() => {
+          try { localStorage.setItem('orbit-hosted-depth-dismissed', '1'); } catch { /* private mode */ }
+          setDismissed(true);
+        }}
+        className="shrink-0 text-[#475569] hover:text-[#0F172A] mt-0.5"
+        title="Dismiss"
+      >
+        <X size={13} />
+      </button>
     </div>
   );
 }
@@ -434,6 +478,8 @@ export function ResultsStage({
   return (
     <div className={inspectorJob ? 'flex flex-col md:flex-row gap-4 items-start' : 'space-y-4'} data-testid="jobs-master-detail">
       <div className={inspectorJob ? 'flex-1 min-w-0 space-y-4' : 'contents'}>
+      <HostedDepthBanner />
+
       {/* Market intelligence strip */}
       <div className="surface-card p-4">
         <div className="grid grid-cols-5 gap-3 mb-3">
