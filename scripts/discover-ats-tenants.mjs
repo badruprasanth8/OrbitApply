@@ -143,7 +143,10 @@ for (const name of names) {
 
 console.log('\n// verified discovery hits — paste into companies.mjs after assigning tier/domains');
 for (const h of hits) {
-  const key = h.ats === 'greenhouse' ? `greenhouse: '${h.slug}'` : h.ats === 'lever' ? `lever: '${h.slug}'` : `ashby: '${h.slug}'`;
+  // schema-accurate keys — the watchlist's ashby field is ashbyBoard; a
+  // template that invents field names seeds zero-row entries (caught live
+  // in wave-4 seeding)
+  const key = h.ats === 'greenhouse' ? `ats: 'greenhouse', board: '${h.slug}'` : h.ats === 'lever' ? `ats: 'lever', leverSlug: '${h.slug}'` : `ats: 'ashby', ashbyBoard: '${h.slug}'`;
   console.log(`  // ${h.name} — ${h.jobs} live jobs verified ${new Date().toISOString().slice(0, 10)}`);
   console.log(`  entry('${h.name}', TBD_TIER, [TBD_DOMAINS], { ${key} }),`);
 }
