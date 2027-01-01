@@ -216,6 +216,14 @@ export function SettingsPage({
               </ul>
             )}
             <ProfilePortabilityCard notify={notify} />
+            {/* the copy above literally promises 'purged from the data controls'
+                — yet the controls lived only under Submission Pace & Safety, a
+                section whose name says nothing about data deletion (production
+                verify: users could not find them even when they existed). the
+                promise and the control now share one surface. */}
+            <div className="mt-4">
+              <DataPurgeControls notify={notify} />
+            </div>
           </div>
         )}
 
