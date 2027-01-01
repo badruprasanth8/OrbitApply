@@ -154,6 +154,7 @@ export function ResultsStage({
   onApplyNow,
   onAutoApplyNow,
   onRescan,
+  scanning = false,
   onEditResume,
   onOpenAutoApply,
   onOpenInLinkedIn,
@@ -168,6 +169,7 @@ export function ResultsStage({
   onApplyNow: (job: JobListing) => void;
   onAutoApplyNow?: (job: JobListing) => void;
   onRescan: () => void;
+  scanning?: boolean;
   onEditResume: () => void;
   onOpenAutoApply: () => void;
   onOpenInLinkedIn: (url: string) => void;
@@ -186,6 +188,7 @@ export function ResultsStage({
   const [view, setView] = useState<'cards' | 'table'>('cards');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [rescanning, setRescanning] = useState(false);
+  useEffect(() => { if (!scanning) setRescanning(false); }, [scanning]);
   const [customSearches, setCustomSearches] = useState<SavedSearch[]>(() => loadSavedSearches());
   const [activeSearchId, setActiveSearchId] = useState<string | null>(null);
   const [inspectorJobId, setInspectorJobId] = useState<string | null>(null);
@@ -568,10 +571,11 @@ export function ResultsStage({
             </button>
           </div>
           <button
-            onClick={() => { setRescanning(true); onRescan(); window.setTimeout(() => setRescanning(false), 1500); }}
+            disabled={scanning}
+            onClick={() => { setRescanning(true); onRescan(); }}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white text-xs text-[#0F172A] hover:bg-[#F1F3F5] transition-colors shrink-0"
           >
-            <RefreshCcw size={12} className={rescanning ? 'animate-spin' : ''} /> Rescan
+            <RefreshCcw size={12} className={scanning || rescanning ? 'animate-spin' : ''} /> {scanning ? 'Scanning…' : 'Rescan'}
           </button>
           <button onClick={onEditResume} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white text-xs text-[#0F172A] hover:bg-[#F1F3F5] transition-colors shrink-0">
             <Pencil size={12} /> Edit Resume
