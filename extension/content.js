@@ -752,6 +752,71 @@
       sel.classList.add('orbit-copilot-filled');
       applied += 1;
     }
+    // radios replay: match the group's question text, click the option whose
+    // label matches the remembered answer. conservative: exact/prefix only.
+    const radioGroups = new Map();
+    for (const radio of deepQueryAll('input[type="radio"]').filter(isVisible)) {
+      const groupName = radio.getAttribute('name') ?? 'default';
+      if (!radioGroups.has(groupName)) radioGroups.set(groupName, []);
+      radioGroups.get(groupName).push(radio);
+    }
+    for (const [, radios] of radioGroups) {
+      if (radios.some((r) => r.checked)) continue; // already answered — never overwrite truth
+      const label = questionTextForGroup(radios[0]).replace(/\s*[\*†‡]+\s*$/g, '').toLowerCase();
+      if (label.length < 8) continue;
+      const arch = archetypeFor(label);
+      const hit = entries.find((e) => {
+        const q = String(e.question ?? '').trim().toLowerCase().replace(/\s*[\*†‡]+\s*$/g, '');
+        if (q.length < 8) return false;
+        if (arch && archetypeFor(q) === arch) return true;
+        return label.includes(q.slice(0, 60)) || q.includes(label.slice(0, 60));
+      });
+      if (!hit?.answer) continue;
+      const wanted = String(hit.answer).trim().toLowerCase();
+      const target = radios.find((r) => {
+        const t = (labelFor(r) || r.value || '').trim().toLowerCase();
+        return t.length > 0 && (t === wanted || t.startsWith(wanted) || wanted.startsWith(t));
+      });
+      if (!target) continue;
+      automationWriting = true;
+      try {
+        target.click();
+        applied += 1;
+      } finally { automationWriting = false; }
+    }
+
+    // custom dropdown replay: same question matching, reuse the listbox
+    // open+exact-match machinery. user-committed triggers are untouched.
+    for (const trigger of findCustomDropdowns()) {
+      if (dropdownIsSet(trigger) || userTouched.has(trigger)) continue;
+      const label = (labelOfWidget(trigger).trim().replace(/\s+/g, ' ') || questionTextForGroup(trigger))
+        .replace(/\s*[\*†‡]+\s*$/g, '').toLowerCase();
+      if (label.length < 8) continue;
+      const arch = archetypeFor(label);
+      const hit = entries.find((e) => {
+        const q = String(e.question ?? '').trim().toLowerCase().replace(/\s*[\*†‡]+\s*$/g, '');
+        if (q.length < 8) return false;
+        if (arch && archetypeFor(q) === arch) return true;
+        return label.includes(q.slice(0, 60)) || q.includes(label.slice(0, 60));
+      });
+      if (!hit?.answer) continue;
+      const wanted = String(hit.answer).trim().toLowerCase();
+      automationWriting = true;
+      try {
+        trigger.click();
+        await new Promise((r) => setTimeout(r, 350 + Math.random() * 200));
+        const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"]').filter(isVisible);
+        const match = options.find((o) => (o.innerText ?? '').trim().toLowerCase() === wanted)
+          ?? options.find((o) => (o.innerText ?? '').trim().toLowerCase().startsWith(wanted));
+        if (match) {
+          match.click();
+          applied += 1;
+        } else {
+          trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        }
+      } finally { automationWriting = false; }
+    }
+
     return { applied, bankSize: entries.length };
   }
 
