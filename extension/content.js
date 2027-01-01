@@ -588,6 +588,52 @@
   // ---- the guided fill: one shared pipeline behind both the floating button
   // and the side panel's "Walk Through Form Fill". Reports every milestone so
   // the docked panel renders the transparent 4-step checklist live. ----
+  // ---- SPA step detection: workday-style multi-step applications re-render
+  // in place — page 2 arrives with the pill still showing page-1 state and
+  // every field empty (dogfooding: users must manually re-fire, and nothing
+  // tells them to). after each fill, watch for a wave of NEW empty fillable
+  // fields and update the pill copy honestly. no auto-firing — the user
+  // always pulls the trigger. ----
+  let stepWatcher = null;
+  function countEmptyFillableFields() {
+    const inputs = deepQueryAll('input, textarea').filter(isVisible);
+    let n = 0;
+    for (const input of inputs) {
+      const type = (input.getAttribute('type') ?? 'text').toLowerCase();
+      if (['hidden', 'submit', 'button', 'checkbox', 'radio', 'file', 'password', 'image'].includes(type)) continue;
+      if (input.value && input.value.trim().length > 0) continue;
+      const key = classifyField({
+        name: input.getAttribute('name') ?? '',
+        id: input.getAttribute('id') ?? '',
+        placeholder: input.getAttribute('placeholder') ?? '',
+        label: labelFor(input),
+        type,
+      });
+      if (key) n += 1;
+    }
+    return n;
+  }
+
+  function watchForNextStep() {
+    if (stepWatcher) stepWatcher.disconnect();
+    let debounce = null;
+    stepWatcher = new MutationObserver(() => {
+      clearTimeout(debounce);
+      debounce = setTimeout(() => {
+        const empty = countEmptyFillableFields();
+        const label = document.querySelector('.orbit-fab-label');
+        // 3+ newly-empty fillable fields means a fresh step rendered — fewer
+        // is incidental dom noise. never overwrite mid-fill state.
+        if (empty >= 3 && label && !window.__orbitFillRunning && !/next step/i.test(label.textContent ?? '')) {
+          label.textContent = 'Next step detected — click to fill';
+        }
+      }, 1200);
+    });
+    stepWatcher.observe(document.body, { childList: true, subtree: true });
+    // stop watching after 20 minutes — application sessions end, observers shouldn't
+    setTimeout(() => stepWatcher?.disconnect(), 20 * 60 * 1000);
+  }
+
   async function runGuidedFill() {
     const auth = await chrome.runtime.sendMessage({ type: 'orbit-status' });
     if (!auth?.paired) {
@@ -633,6 +679,7 @@
     reportStep(1, 'active', 'Populating profile fields…');
     const filled = await fillForm(profile);
     reportStep(1, 'done', filled.length ? filled.length + ' profile fields populated' : 'No empty profile fields matched');
+    watchForNextStep();
     window.__orbitFieldsFilled = filled;
 
     // step 2 — tailored PDF attach
