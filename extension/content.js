@@ -687,17 +687,49 @@
 
   // panel-driven messages: read context on demand, open panel, guided fill
   chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type === 'orbit-embed-form-present' && isTopFrame) {
+      window.__orbitEmbedFormAnnounced = true;
+      mountButton();
+      return;
+    }
     if (msg?.type === 'orbit-read-context') {
       sendResponse(extractJobContext());
       return false;
     }
     if (msg?.type === 'orbit-start-guided-fill') {
-      // explicit re-engagement from the side panel cancels the page dismissal —
-      // the user clearly wants the copilot active on this application again
+      // the broadcast reaches every frame — only frames holding a form act,
+      // so embedded fills execute exactly once, inside the frame that owns
+      // the inputs. explicit re-engagement cancels the page dismissal.
+      if (!formPresent()) { sendResponse({ ok: true, skipped: 'no-form-in-frame' }); return true; }
       clearFabDismissal();
       mountButton();
-      runGuidedFill().then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
+      runGuidedFill().then((r) => {
+        chrome.runtime.sendMessage({ type: 'orbit-fill-complete-relay', summary: r?.ok ? 'fill-complete' : ('error: ' + (r?.error ?? 'unknown')) }, () => void chrome.runtime.lastError);
+        sendResponse({ ok: true });
+      }).catch(() => sendResponse({ ok: false }));
       return true;
+    }
+    if (msg?.type === 'orbit-fill-complete' && isTopFrame) {
+      const fab = document.getElementById('orbit-copilot-fab');
+      const label = fab?.querySelector('.orbit-fab-label');
+      const status = fab?.querySelector('.orbit-fab-status');
+      if (label && window.__orbitFillInFlight) {
+        window.__orbitFillInFlight = false;
+        const ok = msg.summary === 'fill-complete';
+        label.textContent = ok ? 'Done — review & submit' : 'Fill with resume-scan';
+        if (status) {
+          status.style.display = 'block';
+          status.textContent = ok
+            ? 'Fill complete — review every field before submitting. You click submit, always.'
+            : 'Fill hit an error — ' + String(msg.summary ?? '').slice(0, 120);
+        }
+        if (ok) {
+          fab.classList.add('orbit-fab-done');
+          const appliedBtn = fab.querySelector('.orbit-fab-applied');
+          if (appliedBtn) appliedBtn.style.display = 'inline-block';
+        }
+      }
+      return;
     }
     return false;
   });
@@ -1244,8 +1276,28 @@
     dodgeTimer = setTimeout(updatePillDodge, 250);
   }, true);
 
+
+  // ---- cross-frame form announcement: embedded application forms live in
+  // cross-origin iframes the top document can't inspect. a frame that finds
+  // a form announces it through the background; the TOP frame mounts the
+  // pill. fills still execute inside the frame that holds the form — the
+  // broadcast start reaches every frame and no-ops where no form exists. ----
+  const isTopFrame = window === window.top;
+  let announced = false;
+  function announceFormIfPresent() {
+    if (announced || isTopFrame) return;
+    try {
+      if (formPresent()) {
+        announced = true;
+        chrome.runtime.sendMessage({ type: 'orbit-frame-form-present', url: location.href }, () => void chrome.runtime.lastError);
+      }
+    } catch { /* best-effort */ }
+  }
+
   function mountButton() {
-    if (document.getElementById('orbit-copilot-fab') || !formPresent() || fabDismissed()) return;
+    if (!isTopFrame) return; // the top frame owns the pill; frames only fill
+    if (document.getElementById('orbit-copilot-fab') || fabDismissed()) return;
+    if (!formPresent() && !window.__orbitEmbedFormAnnounced) return;
     const fab = document.createElement('div');
     fab.id = 'orbit-copilot-fab';
     fab.innerHTML = `
@@ -1304,7 +1356,9 @@
       const label = fab.querySelector('.orbit-fab-label');
       status.style.display = 'block';
       label.textContent = 'Working…';
-      const result = await runGuidedFill();
+      window.__orbitFillInFlight = true;
+      chrome.runtime.sendMessage({ type: 'orbit-broadcast-fill' }, () => void chrome.runtime.lastError);
+      const result = { ok: true, broadcast: true, filled: [], resume: { ok: false } };
       if (!result?.ok) {
         label.textContent = result?.error === 'not-paired' ? 'Not paired / offline' : 'Fill with resume-scan';
         status.textContent = result?.error === 'not-paired'
@@ -1312,22 +1366,17 @@
           : (result?.error ?? 'Could not complete the fill');
         return;
       }
-      lastCoverNote = result.coverNote ?? '';
-      lastCompany = result.company ?? '';
-      preparedJobId = result.preparedJobId ?? null;
-
-      const parts = [];
-      if (result.filled.length > 0) parts.push(result.filled.length + ' fields filled');
-      if (result.resume.ok) parts.push(result.tailored ? 'tailored resume attached' : 'resume attached');
-      label.textContent = parts.length > 0 ? 'Done — review & submit' : 'Nothing matched';
-      status.textContent = [
-        parts.join(' · ') || 'No empty fields matched your profile.',
-        result.tailored && result.coverNote ? 'Cover note tailored to this exact job.' : '',
-        result.resume.ok ? '' : (result.resume.error && result.filled.length > 0 ? 'Resume: ' + result.resume.error + ' — attach manually.' : ''),
-        'You click submit — always.',
-      ].filter(Boolean).join(' ');
-      fab.classList.add('orbit-fab-done');
-      if (result.filled.length > 0) fab.querySelector('.orbit-fab-applied').style.display = 'inline-block';
+      label.textContent = 'Filling…';
+      status.textContent = 'Fill running — progress streams in the side panel. You click submit, always.';
+      // the completion relay (orbit-fill-complete) lands the final state —
+      // the fill executes inside whichever frame holds the form, possibly a
+      // cross-origin embed this frame cannot inspect directly
+      setTimeout(() => {
+        if (window.__orbitFillInFlight) {
+          window.__orbitFillInFlight = false;
+          label.textContent = 'Fill with resume-scan';
+        }
+      }, 90000); // stale-lock cleanup if the relay never arrives
     });
 
     fab.querySelector('.orbit-fab-applied').addEventListener('click', async (ev) => {
@@ -1389,11 +1438,14 @@
       try { watchForMemoryCapture(); } catch { /* capture is best-effort */ }
     }
     if (mutationTick % 3 === 0) updatePillDodge();
+    if (!announced && mutationTick % 4 === 1) announceFormIfPresent();
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
   if (plausiblyAnApplicationPage()) {
     mountButton();
     schedulePublish(1500); // initial ambient scan once the posting settles
+    setTimeout(announceFormIfPresent, 2500); // lazy-rendered embeds settle late
+    setTimeout(announceFormIfPresent, 8000);
   }
 })();
 

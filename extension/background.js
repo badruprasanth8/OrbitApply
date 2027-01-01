@@ -293,6 +293,33 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: true });
         break;
       }
+      case 'orbit-frame-form-present': {
+        // a frame found an application form — echo to the tab so the TOP
+        // frame can mount the pill even when the form lives in a cross-origin
+        // embed it cannot inspect (elastic/databricks/greenhouse-embed class)
+        if (sender?.tab?.id) {
+          chrome.tabs.sendMessage(sender.tab.id, { type: 'orbit-embed-form-present' }, () => void chrome.runtime.lastError);
+        }
+        sendResponse({ ok: true });
+        break;
+      }
+      case 'orbit-broadcast-fill': {
+        // the top-frame pill triggers the fill in whichever frame holds the
+        // form — tabs.sendMessage without a frameId reaches every frame, and
+        // frames without forms no-op on the formPresent gate
+        if (sender?.tab?.id) {
+          chrome.tabs.sendMessage(sender.tab.id, { type: 'orbit-start-guided-fill' }, () => void chrome.runtime.lastError);
+        }
+        sendResponse({ ok: true });
+        break;
+      }
+      case 'orbit-fill-complete-relay': {
+        if (sender?.tab?.id) {
+          chrome.tabs.sendMessage(sender.tab.id, { type: 'orbit-fill-complete', summary: msg.summary }, () => void chrome.runtime.lastError);
+        }
+        sendResponse({ ok: true });
+        break;
+      }
       case 'orbit-get-memory': {
         const result = await apiFetch('/api/extension/qa-memory');
         sendResponse(result);
