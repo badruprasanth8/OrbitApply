@@ -1023,26 +1023,43 @@
   // across applications (dogfooded, twice) proved the memory bank was blind
   // to exactly the repetitive fields it exists for. change events fire once
   // per deliberate choice, so no debounce needed.
+  function captureSelectValue(sel) {
+    const opt = sel.selectedOptions?.[0];
+    const value = (opt?.innerText ?? '').trim();
+    if (!value || /^select|choose|^--/i.test(value)) return;
+    const key = classifyField({
+      name: sel.getAttribute('name') ?? '',
+      id: sel.getAttribute('id') ?? '',
+      placeholder: '',
+      label: labelFor(sel),
+      type: 'select',
+    });
+    if (key) return; // engine-covered fields don't need memory
+    const label = labelFor(sel).trim().replace(/\s+/g, ' ').slice(0, 200);
+    if (label.length < 4) return;
+    captureMemorySilently(sel, label, value);
+  }
+
   function watchSelectMemoryCapture() {
     for (const sel of deepQueryAll('select').filter(isVisible)) {
       if (sel.__orbitMemoryWatched) continue;
       sel.__orbitMemoryWatched = true;
-      sel.addEventListener('change', () => {
-        const opt = sel.selectedOptions?.[0];
-        const value = (opt?.innerText ?? '').trim();
-        if (!value || /^select|choose|^--/i.test(value)) return;
-        const key = classifyField({
-          name: sel.getAttribute('name') ?? '',
-          id: sel.getAttribute('id') ?? '',
-          placeholder: '',
-          label: labelFor(sel),
-          type: 'select',
-        });
-        if (key) return; // engine-covered fields don't need memory
-        const label = labelFor(sel).trim().replace(/\s+/g, ' ').slice(0, 200);
-        if (label.length < 4) return;
-        captureMemorySilently(sel, label, value);
-      });
+      sel.addEventListener('change', () => captureSelectValue(sel));
+    }
+    // value-diff leg: greenhouse overlay widgets update the backing select
+    // programmatically with NO change event — listeners alone never fire and
+    // capture stayed dead through five dogfooded applications. diff values
+    // on each pass; a transition from empty to committed (not written by
+    // automation, not a replay we just performed) is deliberate user truth.
+    for (const sel of deepQueryAll('select')) {
+      const cur = sel.value ?? '';
+      const prev = sel.__orbitLastValue ?? '';
+      if (!prev && cur && !automationWriting && !sel.classList.contains('orbit-copilot-filled')) {
+        if (isVisible(sel) || sel.closest('[class*="select"], [class*="dropdown"]')) {
+          captureSelectValue(sel);
+        }
+      }
+      sel.__orbitLastValue = cur;
     }
   }
 
