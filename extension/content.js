@@ -23,7 +23,7 @@
     // workday work-experience blocks ask job title + company separately — the
     // title field matched NOTHING for three consecutive validation rounds and
     // users hand-typed their own role every time
-    { key: 'jobTitle', re: /job[ _-]?title|^title$|position[ _-]?(title|name)|^role$/i },
+    { key: 'jobTitle', re: /job[ _-]?title|current (job[ _-]?)?title|\btitle\b(?!.*\b(job posting|position applied|page|document)\b)|position[ _-]?(title|name)|\byour role\b|current role/i },
     { key: 'noticePeriod', re: /notice period|when can you (start|join)|earliest start|availability/i },
     { key: 'expectedCtc', re: /expected (ctc|salary|compensation)|salary expectation|desired salary/i },
     { key: 'currentCtc', re: /current (ctc|salary|compensation)/i },
@@ -95,6 +95,31 @@
     return null;
   }
 
+
+  // ---- user-touched invariant: automation must never overwrite what a human
+  // committed. setNativeValue and the dropdown automation flag their own
+  // writes; genuine user input/change events (isTrusted, unflagged) mark the
+  // control user-touched permanently for this page's life. dogfooded live:
+  // a re-fill pass clobbered a manually-committed typeahead location with the
+  // raw profile string — the correction silently died. ----
+  let automationWriting = false;
+  const userTouched = new WeakSet();
+  document.addEventListener('input', (ev) => {
+    if (!automationWriting && ev.isTrusted && ev.target instanceof HTMLElement) userTouched.add(ev.target);
+  }, true);
+  document.addEventListener('change', (ev) => {
+    if (!automationWriting && ev.isTrusted && ev.target instanceof HTMLElement) userTouched.add(ev.target);
+  }, true);
+  // clicks on listbox options mark the owning combobox user-committed
+  document.addEventListener('click', (ev) => {
+    if (!ev.isTrusted) return;
+    const opt = ev.target instanceof HTMLElement ? ev.target.closest('[role="option"], [role="listbox"] li') : null;
+    if (!opt) return;
+    document.querySelectorAll('[role="combobox"], button[aria-haspopup]').forEach((cb) => {
+      if (cb.getAttribute('aria-expanded') === 'true' || cb.getAttribute('aria-controls')) userTouched.add(cb);
+    });
+  }, true);
+
   function valueForField(key, profile, ctx = {}) {
     const { first, last } = splitName(profile?.fullName);
     const exp0 = Array.isArray(profile?.experience) && profile.experience.length > 0 ? profile.experience[0] : null;
@@ -149,13 +174,15 @@
   // ---- framework-safe value setting: native setter + real events, so
   // React/Angular-controlled inputs register the change as user input ----
   function setNativeValue(el, value) {
+    automationWriting = true;
+    try {
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
     if (descriptor?.set) descriptor.set.call(el, value);
     else el.value = value;
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
-    el.dispatchEvent(new Event('blur', { bubbles: true }));
+    el.dispatchEvent(new Event('blur', { bubbles: true }));    } finally { automationWriting = false; }
   }
 
   function labelFor(input) {
@@ -216,6 +243,7 @@
       const type = (input.getAttribute('type') ?? 'text').toLowerCase();
       if (['hidden', 'submit', 'button', 'checkbox', 'radio', 'file', 'password', 'image'].includes(type)) continue;
       if (input.value && input.value.trim().length > 0) continue; // never overwrite truth
+      if (userTouched.has(input)) continue; // human committed — automation yields
       const key = classifyField({
         name: input.getAttribute('name') ?? '',
         id: input.getAttribute('id') ?? '',
@@ -230,7 +258,22 @@
       // matched /school/ and got the university name sprayed in. the only prose
       // we truthfully hold is the cover letter.
       if (input instanceof HTMLTextAreaElement && key !== 'coverLetter') continue;
-      const value = valueForField(key, profile, ctx);
+      let effCtx = ctx;
+      if (key === 'phone' && !ctx.hasDialCodeField) {
+        // proximity detection: global widget scans miss variants — but a dial
+        // picker always sits in the phone input's own form group. scan up to
+        // three ancestors for any visible dial-prefix text or options.
+        let node = input.parentElement;
+        for (let depth = 0; node && depth < 4; depth += 1, node = node.parentElement) {
+          const groupText = (node.innerText ?? '').slice(0, 400);
+          const hasDial = /\+\d{1,3}/.test(groupText)
+            && (node.querySelector('select, button, [role="combobox"]') != null)
+            && Array.from(node.querySelectorAll('select, button, [role="combobox"], option')).some((el) =>
+              /\+\d{1,3}/.test((el.innerText ?? el.text ?? '').slice(0, 60)));
+          if (hasDial) { effCtx = { ...ctx, hasDialCodeField: true }; break; }
+        }
+      }
+      const value = valueForField(key, profile, effCtx);
       if (!value) continue;
       input.scrollIntoView({ block: 'center', behavior: 'instant' });
       input.focus();
@@ -349,6 +392,7 @@
     const filled = [];
     for (const trigger of findCustomDropdowns()) {
       if (dropdownIsSet(trigger)) continue;
+      if (userTouched.has(trigger)) continue; // human committed — automation yields
       const label = labelOfWidget(trigger);
       const key = classifyField({
         name: trigger.getAttribute('name') ?? '',
@@ -423,8 +467,21 @@
     const b64 = prepared?.pdfBase64 ?? res?.base64;
     const fileName = prepared?.fileName ?? res?.fileName ?? 'Resume.pdf';
     if (!b64) return { ok: false, error: res?.error ?? 'resume unavailable' };
-    const fileInputs = [...deepQueryAll('input[type="file"]')];
+    let fileInputs = [...deepQueryAll('input[type="file"]')];
     if (fileInputs.length === 0) return { ok: false, error: 'no upload field on this page' };
+    // label-aware targeting: forms increasingly carry BOTH resume and cover-
+    // letter file inputs, and dom order is arbitrary — attaching the resume
+    // into the cover-letter slot submits the resume twice and no letter
+    // (dogfooded live on mongodb: actively harmful). resume-labeled inputs
+    // first, unlabeled next, cover-letter-labeled never.
+    const fiLabel = (fi) => `${labelFor(fi)} ${fi.getAttribute('name') ?? ''} ${fi.getAttribute('id') ?? ''}`.toLowerCase();
+    const isCover = (fi) => /cover/.test(fiLabel(fi));
+    const isResume = (fi) => /resume|cv|curriculum/.test(fiLabel(fi));
+    fileInputs = [
+      ...fileInputs.filter((fi) => isResume(fi)),
+      ...fileInputs.filter((fi) => !isResume(fi) && !isCover(fi)),
+    ];
+    if (fileInputs.length === 0) return { ok: false, error: 'only cover-letter slots on this page — resume not attached' };
     const file = base64ToFile(b64, fileName);
     const dt = new DataTransfer();
     dt.items.add(file);
@@ -653,7 +710,7 @@
       const type = (input.getAttribute('type') ?? 'text').toLowerCase();
       if (['hidden', 'submit', 'button', 'checkbox', 'radio', 'file', 'password', 'image'].includes(type)) continue;
       if (input.value && input.value.trim().length > 0) continue;
-      const label = labelFor(input).trim().replace(/\s+/g, ' ').toLowerCase();
+      const label = labelFor(input).trim().replace(/\s+/g, ' ').replace(/\s*[\*†‡]+\s*$/g, '').toLowerCase();
       if (label.length < 8) continue;
       const labelArch = archetypeFor(label);
       const hit = entries.find((e) => {
@@ -676,7 +733,7 @@
     // than an unanswered one, same correctness-over-coverage contract.
     for (const sel of deepQueryAll('select').filter(isVisible)) {
       if (sel.value && sel.value.trim().length > 0 && !/select|choose/i.test(sel.selectedOptions?.[0]?.innerText ?? '')) continue;
-      const label = labelFor(sel).trim().replace(/\s+/g, ' ').toLowerCase();
+      const label = labelFor(sel).trim().replace(/\s+/g, ' ').replace(/\s*[\*†‡]+\s*$/g, '').toLowerCase();
       if (label.length < 8) continue;
       const selArch = archetypeFor(label);
       const hit = entries.find((e) => {
@@ -695,6 +752,71 @@
       sel.classList.add('orbit-copilot-filled');
       applied += 1;
     }
+    // radios replay: match the group's question text, click the option whose
+    // label matches the remembered answer. conservative: exact/prefix only.
+    const radioGroups = new Map();
+    for (const radio of deepQueryAll('input[type="radio"]').filter(isVisible)) {
+      const groupName = radio.getAttribute('name') ?? 'default';
+      if (!radioGroups.has(groupName)) radioGroups.set(groupName, []);
+      radioGroups.get(groupName).push(radio);
+    }
+    for (const [, radios] of radioGroups) {
+      if (radios.some((r) => r.checked)) continue; // already answered — never overwrite truth
+      const label = questionTextForGroup(radios[0]).replace(/\s*[\*†‡]+\s*$/g, '').toLowerCase();
+      if (label.length < 8) continue;
+      const arch = archetypeFor(label);
+      const hit = entries.find((e) => {
+        const q = String(e.question ?? '').trim().toLowerCase().replace(/\s*[\*†‡]+\s*$/g, '');
+        if (q.length < 8) return false;
+        if (arch && archetypeFor(q) === arch) return true;
+        return label.includes(q.slice(0, 60)) || q.includes(label.slice(0, 60));
+      });
+      if (!hit?.answer) continue;
+      const wanted = String(hit.answer).trim().toLowerCase();
+      const target = radios.find((r) => {
+        const t = (labelFor(r) || r.value || '').trim().toLowerCase();
+        return t.length > 0 && (t === wanted || t.startsWith(wanted) || wanted.startsWith(t));
+      });
+      if (!target) continue;
+      automationWriting = true;
+      try {
+        target.click();
+        applied += 1;
+      } finally { automationWriting = false; }
+    }
+
+    // custom dropdown replay: same question matching, reuse the listbox
+    // open+exact-match machinery. user-committed triggers are untouched.
+    for (const trigger of findCustomDropdowns()) {
+      if (dropdownIsSet(trigger) || userTouched.has(trigger)) continue;
+      const label = (labelOfWidget(trigger).trim().replace(/\s+/g, ' ') || questionTextForGroup(trigger))
+        .replace(/\s*[\*†‡]+\s*$/g, '').toLowerCase();
+      if (label.length < 8) continue;
+      const arch = archetypeFor(label);
+      const hit = entries.find((e) => {
+        const q = String(e.question ?? '').trim().toLowerCase().replace(/\s*[\*†‡]+\s*$/g, '');
+        if (q.length < 8) return false;
+        if (arch && archetypeFor(q) === arch) return true;
+        return label.includes(q.slice(0, 60)) || q.includes(label.slice(0, 60));
+      });
+      if (!hit?.answer) continue;
+      const wanted = String(hit.answer).trim().toLowerCase();
+      automationWriting = true;
+      try {
+        trigger.click();
+        await new Promise((r) => setTimeout(r, 350 + Math.random() * 200));
+        const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"]').filter(isVisible);
+        const match = options.find((o) => (o.innerText ?? '').trim().toLowerCase() === wanted)
+          ?? options.find((o) => (o.innerText ?? '').trim().toLowerCase().startsWith(wanted));
+        if (match) {
+          match.click();
+          applied += 1;
+        } else {
+          trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        }
+      } finally { automationWriting = false; }
+    }
+
     return { applied, bankSize: entries.length };
   }
 
@@ -924,6 +1046,50 @@
     }
   }
 
+
+  // question text for grouped controls: fieldset/legend is the rare case —
+  // most form libraries render the question as a sibling div/label above the
+  // options. climb up to five ancestors, first question-ish text block wins.
+  function questionTextForGroup(el) {
+    let node = el.parentElement;
+    for (let depth = 0; node && depth < 6; depth += 1, node = node.parentElement) {
+      const candidates = node.querySelectorAll('legend, label, [class*="label"], [class*="question"], [class*="Question"], h2, h3, h4, p');
+      for (const cand of candidates) {
+        if (cand.contains(el)) continue; // the answer's own label, not the question
+        const t = (cand.innerText ?? '').trim().replace(/\s+/g, ' ');
+        if (t.length >= 8 && t.length <= 220) return t.slice(0, 200);
+      }
+    }
+    return '';
+  }
+
+  // custom dropdown capture: the dominant screening-control family on
+  // greenhouse/ashby/workday is not a native select at all — capture was
+  // blind to exactly the controls it needed to learn (dogfooded: zero
+  // capture badges ever seen on 'selects' because they weren't selects).
+  // listen for option commits globally; resolve the question from the
+  // owning widget's group.
+  document.addEventListener('click', (ev) => {
+    if (!ev.isTrusted) return;
+    const opt = ev.target instanceof HTMLElement ? ev.target.closest('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"]') : null;
+    if (!opt) return;
+    const value = (opt.innerText ?? '').trim();
+    if (!value || value.length > 120 || /^select|choose/i.test(value)) return;
+    // the open listbox's owning trigger: aria-expanded comboboxes first,
+    // then any haspopup button — nearest in dom order is good enough given
+    // exactly one listbox is open at a time in practice.
+    const trigger = deepQueryAll('[role="combobox"], button[aria-haspopup], [aria-haspopup="listbox"]')
+      .filter((el) => el.getAttribute('aria-expanded') === 'true')[0]
+      ?? deepQueryAll('[role="combobox"], button[aria-haspopup], [aria-haspopup="listbox"]')[0];
+    if (!trigger) return;
+    const label = labelOfWidget(trigger).trim().replace(/\s+/g, ' ') || questionTextForGroup(trigger);
+    if (label.length < 8) return;
+    const key = classifyField({ name: '', id: '', placeholder: '', label, type: 'select' });
+    if (key) return; // engine-covered — memory is for novel questions
+    userTouched.add(trigger);
+    captureMemorySilently(trigger, label.slice(0, 200), value);
+  }, true);
+
   // the learning loop must actually learn: chip-gated capture saved nothing
   // because chips went unclicked (or never rendered on late-spa questions) —
   // the bank stayed empty across five dogfooded applications and replay had
@@ -932,7 +1098,10 @@
   // transient badge. memory lives in local chrome storage — the user owns it,
   // and the panel review surface is the followup.
   async function captureMemorySilently(anchorEl, label, value) {
-    const res = await chrome.runtime.sendMessage({ type: 'orbit-save-memory', question: label, answer: value });
+    // decoration variance defeats exact-match replay across sites — strip
+    // required-field asterisks and trailing punctuation at storage time
+    const cleanLabel = String(label).replace(/\s*[\*†‡]+\s*$/g, '').replace(/\s+/g, ' ').trim();
+    const res = await chrome.runtime.sendMessage({ type: 'orbit-save-memory', question: cleanLabel, answer: value });
     if (!res?.ok) return;
     document.getElementById('orbit-memory-chip')?.remove();
     const badge = document.createElement('div');
@@ -984,12 +1153,8 @@
         if (!radio.checked) return;
         const value = (labelFor(radio) || radio.value || '').trim();
         if (!value) return;
-        const group = radio.getAttribute('name') ?? '';
-        const legend = radio.closest('fieldset')?.querySelector('legend')?.innerText
-          ?? radio.closest('[role="radiogroup"]')?.getAttribute('aria-label')
-          ?? group;
-        const label = String(legend).trim().replace(/\s+/g, ' ').slice(0, 200);
-        if (label.length < 4) return;
+        const label = questionTextForGroup(radio);
+        if (label.length < 8) return; // machine names and fragments are noise
         captureMemorySilently(radio, label, value.slice(0, 120));
       });
     }
