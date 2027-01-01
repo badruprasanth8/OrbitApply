@@ -50,7 +50,18 @@ async function refreshConnection() {
   const st = await api('/api/extension/status');
   if (st.ok) {
     $('connDot').className = 'dot on';
-    $('connText').textContent = 'Connected · filling as ' + (st.activeProfileName || 'active profile');
+    // always name the backend: a silent wrong-backend pairing fills applications
+    // as a STRANGER (dogfooding: localhost dev fixtures produced cover notes
+    // citing fictional employers). the origin is the only way a user can tell
+    // production from a leftover local server. local backends get the loud
+    // label they deserve.
+    const backend = await getBackend();
+    let host = '';
+    try { host = new URL(backend).host; } catch { host = backend; }
+    const isLocal = /^(localhost|127\.|\[::1\])/.test(host);
+    const where = isLocal ? `LOCAL DEV (${host}) — not your cloud data` : host;
+    $('connText').textContent = `Connected · filling as ${st.activeProfileName || 'active profile'} · ${where}`;
+    $('connText').style.color = isLocal ? '#B45309' : '';
     $('pairCard').classList.add('hidden');
     return true;
   }
