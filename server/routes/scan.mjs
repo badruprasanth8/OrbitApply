@@ -133,7 +133,35 @@ app.post('/api/jobs/scan', async (req, res) => {
         : undefined,
     };
   });
-  const ranked = rankJobsForUser(normalizedJobs, body).slice(0, 60);
+  // multi-location collapse (#383): employer ATSs replicate the same role
+  // once per office — brex x4 rows for one opening. same company+title is
+  // one role; the locations merge into a single row. bonus correctness: the
+  // joined location string means geo-matching now sees ALL offices — a
+  // bangalore user matches the row if ANY office is bangalore, instead of
+  // only when the arbitrary first location happened to be. employer-direct
+  // urls win over aggregator urls for the same role.
+  const collapsedByRole = new Map();
+  for (const job of normalizedJobs) {
+    const key = `${String(job.company ?? '').toLowerCase().trim()}::${String(job.title ?? '').toLowerCase().trim()}`;
+    const existing = collapsedByRole.get(key);
+    if (!existing) {
+      collapsedByRole.set(key, { ...job });
+      continue;
+    }
+    const locs = new Set(String(existing.location ?? '').split(' · ').filter(Boolean));
+    for (const l of String(job.location ?? '').split(' · ').filter(Boolean)) locs.add(l);
+    const locArr = [...locs];
+    existing.location = locArr.slice(0, 4).join(' · ') + (locArr.length > 4 ? ` +${locArr.length - 4} more` : '');
+    const existingIsAggregator = /adzuna|remotive|jobicy|arbeitnow/i.test(String(existing.source ?? ''));
+    const incomingIsDirect = !/adzuna|remotive|jobicy|arbeitnow/i.test(String(job.source ?? ''));
+    if (existingIsAggregator && incomingIsDirect && job.url) {
+      existing.url = job.url;
+      existing.source = job.source;
+    }
+  }
+  const dedupedJobs = [...collapsedByRole.values()];
+
+  const ranked = rankJobsForUser(dedupedJobs, body).slice(0, 60);
   // watched-posting presence is answered against the FULL normalized
   // inventory, never the ranked cut: a posting ranked out of the top 60 is
   // still open, and absence evidence built on truncation would be a lie
