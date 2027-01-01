@@ -288,10 +288,17 @@ export function WorkflowCommandHub({
     }
   };
 
-  const runAutoApplyStep = async (): Promise<boolean> => {
+  // values arrive as parameters from the chain — in a full-autopilot run the
+  // state setters haven't landed when this executes (react batches), so state
+  // reads here produced the production-observed 'Target Co — Target Role'
+  // placeholder workflow. parameters first, state only as the manual rerun path.
+  const runAutoApplyStep = async (chainAnalysis?: JdAnalysisResult | null, chainScan?: typeof scanSummary, chainCurated?: CuratedResumeResult | null): Promise<boolean> => {
     setStepState('running');
     try {
-      const jobs = scanSummary?.topJobs ?? [];
+      const effAnalysis = chainAnalysis ?? analysis;
+      const effScan = chainScan ?? scanSummary;
+      const effCurated = chainCurated ?? curated;
+      const jobs = effScan?.topJobs ?? [];
       // A pasted posting URL is the user's explicit intent — it must outrank
       // market-scan noise. Direct ATS postings (lever/greenhouse/workday/ashby…)
       // from the scan also outrank aggregator links.
@@ -302,19 +309,19 @@ export function WorkflowCommandHub({
       const target = pastedIsDirect
         ? {
             id: `pasted-${Date.now().toString(36)}`,
-            title: analysis?.title ?? 'Target Role',
-            company: analysis?.company ?? 'Target Co',
-            source: analysis?.portalType ?? 'Direct ATS',
+            title: effAnalysis?.title ?? 'Target Role',
+            company: effAnalysis?.company ?? 'Target Co',
+            source: effAnalysis?.portalType ?? 'Direct ATS',
             url: pastedUrl,
-            matchScore: curated?.matchAfter ?? 80,
+            matchScore: effCurated?.matchAfter ?? 80,
           }
         : scanDirectHit ?? jobs[0] ?? {
             id: `autopilot-${Date.now().toString(36)}`,
-            title: analysis?.title ?? 'Software Engineer',
-            company: analysis?.company ?? 'Target Co',
-            source: analysis?.portalType ?? 'Direct ATS',
+            title: effAnalysis?.title ?? 'Software Engineer',
+            company: effAnalysis?.company ?? 'Target Co',
+            source: effAnalysis?.portalType ?? 'Direct ATS',
             url: '',
-            matchScore: curated?.matchAfter ?? 80,
+            matchScore: effCurated?.matchAfter ?? 80,
           };
       const account = accounts.find((a) => a.status === 'connected') ?? accounts[0] ?? { id: 'acct-demo', label: 'Demo Account', email: 'demo@resume-scan.dev' };
       const startRes = await startDurableWorkflow({
@@ -326,7 +333,7 @@ export function WorkflowCommandHub({
           url: target.url ?? '',
           matchScore: target.matchScore ?? 80,
         },
-        profile: curated?.curatedProfile ?? profile,
+        profile: effCurated?.curatedProfile ?? profile,
         account: { id: account.id, label: account.label ?? account.id, email: account.email ?? 'demo@resume-scan.dev' },
         mode: 'smart-auto',
         tailoredCoverNote: curated?.tailoredCoverNote ?? '',
@@ -379,7 +386,7 @@ export function WorkflowCommandHub({
     // Step 4
     setStepIdx(3);
     setAutopilotLog((l) => [...l, { step: 4, message: 'Launching durable Stagehand + DBOS auto-apply with OTP guard…' }]);
-    const applied = await runAutoApplyStep();
+    const applied = await runAutoApplyStep(a, scan, c);
     if (!applied) return;
     // Step 5
     setStepIdx(4);

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { ProcessIcon } from './ProcessIcon';
 import { useHostedMode } from './HostedAccountMenu';
 import { OtpActionCard } from './OtpActionCard';
+import { HumanInputBanner } from './HumanInputBanner';
 import type {
   AccountItem,
   ApplicationRecord,
@@ -190,6 +191,7 @@ export function AutoApplyPanel({
 
   return (
     <div className="space-y-4">
+      <HumanInputBanner />
       {workersActive && (
         <div
           data-testid="apply-control-bar"
