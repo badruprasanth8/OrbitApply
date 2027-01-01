@@ -19,6 +19,7 @@ async function fetchJson(url, headers = {}) {
 }
 
 import { ADZUNA_MARKET_CURRENCY, normalizeJob } from './normalize.mjs';
+import { readCachedRows, writeCachedRows } from './inventoryCache.mjs';
 
 export async function scanRemotive(targetRoles) {
   const role = (targetRoles ?? [])[0];
@@ -568,7 +569,21 @@ export async function scanCompanyCareers(targetRoles, segments) {
     if (segments?.domains?.length && !(entry.domains ?? []).some((d) => segments.domains.includes(d))) return false;
     return true;
   });
-  const settled = await pool(entries, 24, (entry) =>
+  // cache-first (#351): employers with fresh cached rows contribute them at
+  // zero edge pressure; only misses and stale entries are live-probed, and
+  // their results write through so the next scan reuses them. cached rows
+  // are re-filtered against THIS scan's roles — they were selected under a
+  // prior scan's roles, and the head-noun precision guarantee must hold for
+  // the roles the user is scanning with now, not the ones that populated
+  // the cache.
+  const liveEntries = [];
+  const cachedJobs = [];
+  for (const entry of entries) {
+    const cached = readCachedRows(entry);
+    if (cached === null) liveEntries.push(entry);
+    else cachedJobs.push(...cached.filter((r) => titleMatches(r.title ?? '', targetRoles ?? [])));
+  }
+  const settled = await pool(liveEntries, 24, (entry) =>
     // 12s hard cap per employer: covers 5.5s search + detail-fetch tail with
     // margin. an employer that cannot answer in that budget contributes
     // nothing this scan — the honest empty set, not a hung scan.
@@ -576,12 +591,18 @@ export async function scanCompanyCareers(targetRoles, segments) {
       (SCANNERS_BY_ATS[entry.ats] ?? scanWorkdayCompany)(entry, targetRoles).then((rows) => rows.map((r) => withMeta(r, entry))),
       12000,
       []
-    )
+    ).then((rows) => {
+      // write-through outside the cap: a cache write must never extend the
+      // employer's time budget, and a failed write degrades to live-only
+      // scanning silently by design
+      try { writeCachedRows(entry, rows); } catch { /* non-fatal by design */ }
+      return rows;
+    })
   );
   // no total cap: per-company caps already bound volume, and a global slice
   // here would cut in watchlist order — before location ranking runs — so the
   // employers at the end of the list would never reach the results at all.
-  const jobs = settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
+  const jobs = [...cachedJobs, ...settled.flatMap((r) => (r.status === 'fulfilled' ? r.value : []))];
   // employers post the same requisition text under sibling req ids for
   // multi-headcount openings (verified live, genpact: JR10043325/JR10043326 —
   // same title, same location, same description). the second row carries zero

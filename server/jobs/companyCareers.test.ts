@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { scanCompanyCareers } from './adapters.mjs';
+import { clearInventoryCache } from './inventoryCache.mjs';
 
 const GH_JOB = {
   id: 1,
@@ -34,6 +35,10 @@ function mockFetch() {
 
 describe('scanCompanyCareers', () => {
   beforeEach(() => {
+    // the scan cache is process-global state — without a reset, rows cached
+    // by one test leak into the next and 'contributes zero rows' becomes
+    // order-dependent
+    clearInventoryCache();
     vi.stubEnv('x', '');
   });
   afterEach(() => {
