@@ -951,6 +951,35 @@ export async function startDurableApplyWorkflow({
   return { workflow, application };
 }
 
+// resolve a human-review/captcha pause by explicit user attestation (#371):
+// the workflow paused because the portal demanded a human; the user finished
+// (or chose not to) in their own browser. both outcomes are attestations —
+// recorded as checkpoints, never fabricated as portal evidence. without this
+// the banner was a dead-end: the workflow surfaced forever with no close-out.
+export async function resolveExternalWorkflow(workflowId, { outcome }) {
+  await initDbosEngine();
+  const workflow = normalizeLoadedWorkflowForResume(getDurableWorkflow(workflowId));
+  if (!workflow) {
+    return { error: 'workflow_not_found', workflow: null };
+  }
+  if (workflow.status !== 'awaiting_human_review' && workflow.status !== 'awaiting_human_captcha') {
+    return { error: `workflow_not_awaiting_review (status=${workflow.status})`, workflow };
+  }
+  if (outcome !== 'submitted' && outcome !== 'abandoned') {
+    return { error: 'outcome must be submitted or abandoned', workflow };
+  }
+  workflow.status = outcome === 'submitted' ? 'completed' : 'failed';
+  workflow.updatedAt = new Date().toISOString();
+  checkpointStep(workflow, 'external_resolution', {
+    outcome,
+    attestation: outcome === 'submitted'
+      ? 'user attested they completed the submission in their own browser — not portal-verified evidence'
+      : 'user chose to abandon the application after review',
+  });
+  upsertWorkflow(workflow);
+  return { workflow };
+}
+
 export async function resumeWorkflowWithEmailOtp(workflowId, { otpCode, verifiedViaAccount, persistApplication }) {
   await initDbosEngine();
 
