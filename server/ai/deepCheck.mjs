@@ -452,6 +452,12 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
   // would default to missing and get cached as one. incomplete batches stay
   // uncached exactly as the existing invariant requires.
   const rawReqs = rawReqsAll.filter((r) => ['met', 'partly-met', 'missing'].includes(r?.verdict));
+  // rows dropped by the verdict filter are requirements the user asked about
+  // and the model never judged — silent disappearance is how 'all 3 unchecked
+  // were must-haves' happens invisibly (#389). disclose the count; the client
+  // can then say 'N requirements unjudged — re-run' instead of presenting a
+  // deceptively complete-looking partial verdict.
+  const unjudgedCount = rawReqsAll.length - rawReqs.length;
   const skillsList = (profile.skills ?? []).map((s) => String(s)).filter(Boolean);
   const requirements = enforceVerdicts(rawReqs, corpus, skillsList);
 
@@ -467,8 +473,13 @@ Rules: verdict is one of met, partly-met, missing. importance is one of must-hav
     // produce false 'missing' verdicts, and the user deserves to know the
     // check saw only part of their resume.
     inputTruncated,
+    unjudgedCount,
   };
-  if (result.counts.total > 0) {
+  // partial batches must not cache: a cached truncated verdict would serve
+  // the same incomplete judgment on every re-run, making recovery impossible
+  // — the user could never get their must-haves judged. unjudged rows mean
+  // the next run should retry the model, not read cache.
+  if (result.counts.total > 0 && unjudgedCount === 0) {
     if (checkCache.size >= CACHE_MAX) {
       // evict oldest-inserted — Map iterates in insertion order
       checkCache.delete(checkCache.keys().next().value);
