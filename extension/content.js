@@ -77,7 +77,12 @@
   // empty — an empty field is a ten-second user task, a wrong field is a
   // corrupted application (dogfooding: postal code filled with a city string,
   // phone duplicated into the extension field, degree string in the GPA box).
-  const NEVER_FILL = /postal|zip[ _-]?code|pin[ _-]?code|\bextension\b|\bgpa\b|\bcgpa\b|percentage|\bgrade\b|\bscore\b|address\s*(line\s*)?2/i;
+  // demographic self-id fields are NEVER-fill by hard rule, above every other
+  // consideration: legally sensitive, deeply personal, unverifiable from any
+  // profile — and a wrong fill there is the worst class of harm this product
+  // can do. dogfooded live: 'Whitefield, Bangalore' landed in a hispanic/latino
+  // self-identification dropdown because 'location' vocabulary matched.
+  const NEVER_FILL = /postal|zip[ _-]?code|pin[ _-]?code|\bextension\b|\bgpa\b|\bcgpa\b|percentage|\bgrade\b|\bscore\b|address\s*(line\s*)?2|hispanic|latino|latina|ethnicity|\brace\b|racial|veteran|disabilit|gender|pronouns?|sexual[ _-]?orientation|citizenship[ _-]?status|national[ _-]?origin/i;
   function classifyField({ name, id, placeholder, label, type }) {
     const hay = [label, name, id, placeholder].filter(Boolean).join(' ');
     if (!hay.trim()) return type === 'email' ? 'email' : type === 'tel' ? 'phone' : null;
