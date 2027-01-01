@@ -601,7 +601,7 @@ export function curateResumeFromGraph({ profile, jdAnalysis }) {
   const tailoredCoverNote = [
     `Dear ${jdAnalysis.company} Hiring Team,`,
     ``,
-    `I am applying for the ${jdAnalysis.title} role at ${jdAnalysis.company}. As a ${headlineBits} with ${curated.yearsExperience || 'several'}+ years of verified experience${latestRoleBits}, this role maps closely to work I have already done.${evidenceSentence}`,
+    `I am applying for the ${jdAnalysis.title} role at ${jdAnalysis.company}. As a ${headlineBits}${curated.yearsExperience ? ` with ${curated.yearsExperience}+ years of verified experience` : ' with verified experience'}${latestRoleBits}, this role maps closely to work I have already done.${evidenceSentence}`,
     matchSentence,
     `I would welcome the chance to discuss how I can contribute to ${jdAnalysis.company}.`,
     ``,
