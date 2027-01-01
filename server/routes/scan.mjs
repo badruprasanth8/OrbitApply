@@ -51,14 +51,14 @@ app.post('/api/jobs/scan', async (req, res) => {
   // IS india. without this the scan market AND the salary currency both fell
   // back to US/USD for exactly the users the india positioning is built for.
   const CITY_COUNTRY = [
-    [/(bangalore|bengaluru|hyderabad|mumbai|pune|chennai|delhi|gurgaon|gurugram|noida|kolkata|coimbatore|nashik|whitefield|koramangala|india)/i, 'in'],
-    [/(london|manchester|edinburgh|uk|united kingdom)/i, 'gb'],
-    [/(berlin|munich|hamburg|frankfurt|germany)/i, 'de'],
-    [/(singapore)/i, 'sg'],
-    [/(dubai|abu dhabi|uae)/i, 'ae'],
-    [/(sydney|melbourne|australia)/i, 'au'],
-    [/(toronto|vancouver|montreal|canada)/i, 'ca'],
-    [/(new york|san francisco|seattle|austin|boston|chicago|united states|usa|us)/i, 'us'],
+    [/\b(bangalore|bengaluru|hyderabad|mumbai|pune|chennai|delhi|gurgaon|gurugram|noida|kolkata|coimbatore|nashik|whitefield|koramangala|india)\b/i, 'in'],
+    [/\b(london|manchester|edinburgh|uk|united kingdom)\b/i, 'gb'],
+    [/\b(berlin|munich|hamburg|frankfurt|germany)\b/i, 'de'],
+    [/\b(singapore)\b/i, 'sg'],
+    [/\b(dubai|abu dhabi|uae)\b/i, 'ae'],
+    [/\b(sydney|melbourne|australia)\b/i, 'au'],
+    [/\b(toronto|vancouver|montreal|canada)\b/i, 'ca'],
+    [/\b(new york|san francisco|seattle|austin|boston|chicago|united states|usa|us)\b/i, 'us'],
   ];
   const inferredCountry = (() => {
     const haystack = (Array.isArray(body.preferredLocations) ? body.preferredLocations.join(' ') : '') ;
