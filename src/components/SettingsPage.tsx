@@ -273,14 +273,31 @@ function CopilotDetail({ notify }: { notify: (msg: string) => void }) {
 
   useEffect(() => {
     refresh();
-    const t = setInterval(refresh, 5000);
+    // 5s polling on two endpoints is 24 req/min just for sitting on this page —
+    // with the dashboard's own pollers and the extension heartbeat all sharing
+    // the cloud layer's per-ip budget, a settings page left open contributed to
+    // the self-inflicted 429 storm. 15s keeps pairing feel responsive enough
+    // (the user acts in human time) at a third of the budget cost.
+    const t = setInterval(refresh, 15000);
     return () => clearInterval(t);
   }, []);
 
   const rotate = async () => {
-    await fetch('/api/extension/pairing-code/rotate', { method: 'POST' });
-    refresh();
-    notify('Fresh pairing code generated');
+    // honesty contract: a failed mutation must NEVER toast success — the
+    // eacces incident toasted 'generated' on a 500 and the user-trust damage
+    // of a false success is exactly what this product exists to kill.
+    try {
+      const res = await fetch('/api/extension/pairing-code/rotate', { method: 'POST' });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.ok === false) {
+        notify('Could not generate a code — ' + String(json?.error ?? ('server returned ' + res.status)).slice(0, 120));
+        return;
+      }
+      refresh();
+      notify('Fresh pairing code generated');
+    } catch {
+      notify('Could not generate a code — backend unreachable, try again in a moment');
+    }
   };
 
   const revoke = async (suffix: string) => {
