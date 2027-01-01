@@ -581,8 +581,10 @@ export function ScannerWorkspace({
       const total = scored.length;
       const avgMatch = total > 0 ? Math.round(scored.reduce((n, j) => n + j.matchScore, 0) / total) : 0;
       const remoteShare = total > 0 ? Math.round((scored.filter((j) => j.remote).length / total) * 100) : 0;
-      const salaries = scored.map((j) => j.salaryMin ?? 0).filter((s) => s > 0).sort((a, b) => a - b);
+      const withEstimated = scored.map((j) => (j.salaryMin ?? 0) > 0 ? { v: j.salaryMin ?? 0, est: false } : { v: j.estimatedSalaryMin ?? 0, est: true }).filter((x) => x.v > 0);
+      const salaries = withEstimated.map((x) => x.v).sort((a, b) => a - b);
       const median = salaries.length > 0 ? salaries[Math.floor(salaries.length / 2)] : 0;
+      const medianEstimated = withEstimated.some((x) => x.est);
       const skillCounts = new Map<string, number>();
       for (const j of scored) {
         for (const s of j.requiredSkills) skillCounts.set(s, (skillCounts.get(s) ?? 0) + 1);
@@ -599,6 +601,7 @@ export function ScannerWorkspace({
         avgMatchScore: avgMatch,
         remoteSharePct: remoteShare,
         medianSalary: median,
+        medianEstimated,
         topRequestedSkills,
         sourcesScanned: response.sourcesScanned,
       });
