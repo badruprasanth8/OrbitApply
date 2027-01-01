@@ -807,7 +807,19 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
               onStageChange={setScannerStage}
               onProfileChange={setActiveProfileData}
               onConfigChange={setAutoApplyConfig}
-              onApplicationSubmitted={(app) => setApplications((apps) => apps.some((x) => x.id === app.id) ? apps.map((x) => (x.id === app.id ? app : x)) : [...apps, app])}
+              onApplicationSubmitted={(app) => setApplications((apps) => {
+                if (apps.some((x) => x.id === app.id)) return apps.map((x) => (x.id === app.id ? app : x));
+                // idempotency (#407): a re-open of a posting already tracked as
+                // opened is the SAME application event — double-clicks and
+                // gate-override retries each generated fresh ids and the
+                // tracker counted one application several times. replace the
+                // prior opened record for the same posting instead of appending.
+                if (app.status === 'opened') {
+                  const priorIdx = apps.findIndex((x) => x.jobId === app.jobId && x.status === 'opened');
+                  if (priorIdx >= 0) return apps.map((x, i) => (i === priorIdx ? app : x));
+                }
+                return [...apps, app];
+              })}
               onOpenInLinkedIn={openInLinkedIn}
               onOpenEmailAccount={openEmailAccount}
               notify={notify}
