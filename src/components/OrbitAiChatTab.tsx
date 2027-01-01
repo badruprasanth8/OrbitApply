@@ -181,7 +181,29 @@ export function OrbitAiChatTab({
      the unmount, so the UI looked idle while inference kept running and
      finished patches could be lost. localStorage continuity + the server
      execution journal fix both. */
-  const storageKey = `copilot-session:${profileId}`;
+  // #362: hosted multi-tenant serves every account from the same origin —
+  // localStorage is per-origin, so a profile-scoped key alone collides across
+  // accounts on a shared browser (the previous account's full transcript
+  // surfaced after sign-out/sign-in, production-verified). the workspace id
+  // is a random uuid the tenant generates once — namespacing by it isolates
+  // accounts structurally without carrying any personal material. cached in
+  // localStorage so the key is stable synchronously after first resolution;
+  // 'pending' converges on first fetch and re-keys below.
+  const [workspaceNs, setWorkspaceNs] = useState(() => {
+    try { return localStorage.getItem('orbit-workspace-id') ?? 'pending'; } catch { return 'pending'; }
+  });
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/config/platform').then((r) => r.json()).then((d) => {
+      const id = typeof d?.workspaceId === 'string' ? d.workspaceId : '';
+      if (alive && id) {
+        try { localStorage.setItem('orbit-workspace-id', id); } catch { /* private mode */ }
+        setWorkspaceNs(id);
+      }
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const storageKey = `copilot-session:${workspaceNs}:${profileId}`;
   const persisted = useRef<PersistedSession | null>(null);
   if (persisted.current === null) {
     persisted.current = loadSession(storageKey);
@@ -204,17 +226,17 @@ export function OrbitAiChatTab({
   // mobile-first: below md the chat and preview panes are mutually exclusive
   // full-height surfaces behind a segmented toggle, instead of a scroll-hunt.
   const [mobilePane, setMobilePane] = useState<'chat' | 'preview'>('chat');
-  const activeRef = useRef(profileId);
+  const activeRef = useRef(`${workspaceNs}:${profileId}`);
   useEffect(() => {
-    if (activeRef.current !== profileId) {
-      activeRef.current = profileId;
+    if (activeRef.current !== `${workspaceNs}:${profileId}`) {
+      activeRef.current = `${workspaceNs}:${profileId}`;
       netEdits.current = 0;
       setHistory(createHistoryStack(profile));
       // session state is per-profile: save-as-copy switches profileId, and
       // the copy's server-side revision chain starts fresh — carrying the
       // original profile's appliedRevision across would make the guard
       // discard every edit at or below it. reload under the new key.
-      persisted.current = loadSession(`copilot-session:${profileId}`);
+      persisted.current = loadSession(`copilot-session:${workspaceNs}:${profileId}`);
       revisionRef.current = persisted.current.revision;
       // the transcript is per-profile too: leaving the old profile's messages
       // in state would (a) show the wrong conversation and (b) let the
@@ -231,7 +253,7 @@ export function OrbitAiChatTab({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profileId]);
+  }, [profileId, workspaceNs]);
 
   const present = history.present;
   const design = clampDesignConfig(present.design ?? DEFAULT_RESUME_DESIGN);
