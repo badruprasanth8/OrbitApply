@@ -27,7 +27,40 @@
     { key: 'coverLetter', re: /cover ?letter|cover note|why (are you|do you want)|additional information|message to (hiring|recruiter)/i },
     { key: 'workAuth', re: /work authori[sz]ation|visa|eligible to work|right to work/i },
     { key: 'education', re: /college|university|education|degree|school/i },
+    { key: 'country', re: /^country$|country[ _/-]?(of[ _-]?)?(residence|location)?$/i },
   ];
+
+  // country inference from the posting location: a Bangalore posting implies
+  // India regardless of the portal's default. conservative — only fires on
+  // recognizable city/country tokens, never guesses.
+  const LOCATION_COUNTRY = [
+    [/india|bangalore|bengaluru|hyderabad|mumbai|pune|chennai|gurgaon|gurugram|noida|delhi|kolkata|coimbatore|kochi|thiruvananthapuram/i, 'India'],
+    [/united states|\busa\b|\bus\b|new york|san francisco|seattle|austin|boston|chicago|washington/i, 'United States'],
+    [/united kingdom|\buk\b|london|manchester/i, 'United Kingdom'],
+    [/germany|berlin|munich|frankfurt/i, 'Germany'],
+    [/singapore/i, 'Singapore'],
+    [/canada|toronto|vancouver|montreal/i, 'Canada'],
+    [/australia|sydney|melbourne/i, 'Australia'],
+    [/netherlands|amsterdam/i, 'Netherlands'],
+    [/ireland|dublin/i, 'Ireland'],
+  ];
+  function countryForLocation(text) {
+    const s = String(text ?? '');
+    for (const [re, country] of LOCATION_COUNTRY) if (re.test(s)) return country;
+    return '';
+  }
+
+  function canonicalLinkedIn(url) {
+    const s = String(url ?? '').trim();
+    if (!s) return '';
+    // workday et al reject schemeless/no-www hosts. canonicalize conservatively:
+    // only rewrite when it is recognizably a linkedin host at all.
+    if (/linkedin\.com/i.test(s)) {
+      const path = s.replace(/^https?:\/\//i, '').replace(/^(www\.)?linkedin\.com/i, '').replace(/\/+$/, '');
+      return 'https://www.linkedin.com' + (path.startsWith('/') ? path : '/' + path);
+    }
+    return s;
+  }
 
   function splitName(fullName) {
     const parts = String(fullName ?? '').trim().split(/\s+/).filter(Boolean);
@@ -36,9 +69,15 @@
     return { first: parts[0], last: parts.slice(1).join(' ') };
   }
 
+  // correctness over coverage: fields we have NO truthful data for must stay
+  // empty — an empty field is a ten-second user task, a wrong field is a
+  // corrupted application (dogfooding: postal code filled with a city string,
+  // phone duplicated into the extension field, degree string in the GPA box).
+  const NEVER_FILL = /postal|zip[ _-]?code|pin[ _-]?code|\bextension\b|\bgpa\b|\bcgpa\b|percentage|\bgrade\b|\bscore\b|address\s*(line\s*)?2/i;
   function classifyField({ name, id, placeholder, label, type }) {
     const hay = [label, name, id, placeholder].filter(Boolean).join(' ');
     if (!hay.trim()) return type === 'email' ? 'email' : type === 'tel' ? 'phone' : null;
+    if (NEVER_FILL.test(hay)) return null;
     for (const rule of FIELD_RULES) {
       if (rule.re.test(hay)) return rule.key;
     }
@@ -47,7 +86,7 @@
     return null;
   }
 
-  function valueForField(key, profile) {
+  function valueForField(key, profile, ctx = {}) {
     const { first, last } = splitName(profile?.fullName);
     const exp0 = Array.isArray(profile?.experience) && profile.experience.length > 0 ? profile.experience[0] : null;
     const map = {
@@ -55,9 +94,17 @@
       lastName: last,
       fullName: profile?.fullName ?? '',
       email: profile?.email ?? '',
-      phone: profile?.phone ?? '',
+      phone: (() => {
+        const raw = String(profile?.phone ?? '').trim();
+        if (!raw) return '';
+        // a form with a separate country-code control wants the national number —
+        // filling '+91 ...' under a +91 dropdown double-prefixes and fails
+        // validation (dogfooding: exactly this on workday).
+        if (ctx.hasDialCodeField) return raw.replace(/^\+\d{1,3}[\s-]?/, '').trim();
+        return raw;
+      })(),
       location: profile?.location ?? '',
-      linkedin: profile?.linkedInUrl ?? '',
+      linkedin: canonicalLinkedIn(profile?.linkedInUrl),
       portfolio: profile?.portfolioUrl ?? '',
       currentCompany: exp0?.company ?? '',
       noticePeriod: profile?.noticePeriod ?? '',
@@ -66,11 +113,24 @@
       yearsExperience: profile?.yearsExperience ? String(profile.yearsExperience) : '',
       coverLetter: profile?.__coverNote || (profile?.summary ?? ''),
       workAuth: profile?.workAuthorization ?? '',
+      country: (() => {
+        // the posting's geography wins over the portal's default — a Bangalore
+        // role implies India even when workday preselects United States. the
+        // profile's own location is the fallback, never the reverse: the user
+        // is applying INTO the posting's jurisdiction.
+        return countryForLocation(ctx.jobLocation) || countryForLocation(profile?.location) || '';
+      })(),
       education: (() => {
         const raw = String(profile?.education ?? '');
         const firstSeg = raw.split(';')[0] ?? '';
-        const parts = firstSeg.split(',').map((s) => s.trim()).filter(Boolean);
-        return parts.find((s) => /college|university|institute|school/i.test(s)) ?? parts[1] ?? firstSeg.trim();
+        // segments are '·'-separated in extraction output — split on the outer
+        // delimiter first or the degree string swallows the school name and
+        // both end up concatenated in whatever field asks (dogfooding: the
+        // degree+school blob landed in the school box AND the gpa box).
+        const parts = firstSeg.split(/[·•]/).map((s) => s.trim()).filter(Boolean);
+        const school = parts.find((s) => /college|university|institute|school/i.test(s));
+        if (school) return school.replace(/,\s*(india)?\s*$/i, '').trim();
+        return parts[1] ?? parts[0] ?? firstSeg.trim();
       })(),
     };
     return map[key] ?? '';
@@ -123,6 +183,13 @@
   // ---- the fill pass ----
   async function fillForm(profile, onProgress) {
     const filled = [];
+    const allFieldsPre = deepQueryAll('input, textarea, select');
+    const hasDialCodeField = allFieldsPre.some((el) => {
+      const hay = [el.getAttribute('name'), el.getAttribute('id'), labelFor(el)].filter(Boolean).join(' ');
+      return /country[ _-]?(code|dial)|dial[ _-]?code|phone[ _-]?(country[ _-]?)?code|\bisd\b/i.test(hay);
+    });
+    const jobLocation = (() => { try { return extractJobContext()?.location ?? ''; } catch { return ''; } })();
+    const ctx = { hasDialCodeField, jobLocation };
     const inputs = deepQueryAll('input, textarea').filter(isVisible);
     for (const input of inputs) {
       const type = (input.getAttribute('type') ?? 'text').toLowerCase();
@@ -136,7 +203,7 @@
         type,
       });
       if (!key) continue;
-      const value = valueForField(key, profile);
+      const value = valueForField(key, profile, ctx);
       if (!value) continue;
       input.scrollIntoView({ block: 'center', behavior: 'instant' });
       input.focus();
@@ -158,7 +225,7 @@
         type: 'select',
       });
       if (!key) continue;
-      const wanted = valueForField(key, profile);
+      const wanted = valueForField(key, profile, ctx);
       if (!wanted) continue;
       const options = [...sel.options];
       const match = options.find((o) => wanted.toLowerCase().includes(o.text.trim().toLowerCase()) && o.text.trim().length > 1)
