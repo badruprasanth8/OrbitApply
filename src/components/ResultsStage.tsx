@@ -211,7 +211,7 @@ export function ResultsStage({
     if (query) {
       const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
       out = out.filter((j) => {
-        const hay = `${j.title} ${j.company} ${j.description}`.toLowerCase();
+        const hay = `${j.title} ${j.company} ${j.location ?? ""} ${j.description}`.toLowerCase();
         return tokens.every((t) => hay.includes(t));
       });
     }

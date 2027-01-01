@@ -701,13 +701,20 @@ export function ScannerWorkspace({
     return days >= 0 ? days : null;
   };
 
-  const confirmFitGate = (job: JobListing): boolean => {
+  // #372: the gate must not be a window.confirm — browser automation
+  // auto-dismisses those (the click then looks like a silent no-op while
+  // telemetry claimed the user 'chose' something they never saw), and the
+  // native dialog consumes the user-gesture token the apply flow needs for
+  // window.open. the gate is now inline UI: reasons compute pure here, the
+  // modal below presents them, and telemetry only records a choice the user
+  // actually made.
+  const gateReasonsFor = (job: JobListing): string[] | null => {
     const score = job.matchScore ?? 0;
     const lowFit = score > 0 && score < 40;
     const geo = geoMismatchReason(job);
     const age = postingAgeDays(job);
     const stale = age !== null && age >= 21;
-    if (!lowFit && !geo && !stale) return true;
+    if (!lowFit && !geo && !stale) return null;
     const parts: string[] = [];
     if (lowFit) {
       const missing = (job.missingSkills ?? []).slice(0, 4).join(', ');
@@ -761,11 +768,12 @@ export function ScannerWorkspace({
         `Location mismatch — this role appears onsite/hybrid in ${geo}, outside your selected locations. Onsite-location mismatches rarely convert; they mostly produce silence.`
       );
     }
-    return window.confirm(
-      parts.join('\n\n') + '\n\n' +
-      (lowFit ? 'This score is from scan time — if you have tailored since, deep-check the current fit first. Apply anyway?' : 'Apply anyway?')
-    );
+    return parts.length ? parts : null;
   };
+
+  // pending gate modal state — the user sees the reasons inline and makes an
+  // explicit choice; telemetry records exactly that choice, never a fabricated one
+  const [pendingGate, setPendingGate] = useState<{ job: JobListing; reasons: string[]; action: 'manual' | 'auto' } | null>(null);
 
   // Apply Now is the manual-assist path: open the posting in a new tab and
   // track it immediately, so the user keeps a record even before they finish
@@ -774,7 +782,7 @@ export function ScannerWorkspace({
   // (silently starting a heavyweight automation that needed configured
   // accounts) read as broken to them.
   const applyNow = useCallback(
-    (job: JobListing) => {
+    (job: JobListing, bypass = false) => {
       if (!job.url) {
         notify('This listing has no apply URL — it may be an index entry without a live posting');
         return;
@@ -812,8 +820,9 @@ export function ScannerWorkspace({
       // anti-rejection gate (#214): applying blind to a low-fit job is how
       // rejection statistics accumulate. the user can still proceed — it is
       // their call — but never unknowingly.
-      if (!confirmFitGate(job)) {
-        log(`  ⏸ APPLY DEFERRED — ${job.company} · ${job.title} (low fit — user chose not to apply blind)`, 'info');
+      const manualReasons = gateReasonsFor(job);
+      if (manualReasons && !bypass) {
+        setPendingGate({ job, reasons: manualReasons, action: 'manual' });
         return;
       }
       // the confirm dialog can consume the user-gesture token — browsers may
@@ -858,14 +867,15 @@ export function ScannerWorkspace({
   // the heavyweight automation path stays one click away for users who DID
   // configure accounts — it is a power feature, not the default apply meaning
   const autoApplyNow = useCallback(
-    async (job: JobListing) => {
+    async (job: JobListing, bypass = false) => {
       const account = accounts.find((a) => a.id === autoApplyConfig.accountId) ?? accounts[0];
       if (!account) {
         notify('No account configured — add an account first');
         return;
       }
-      if (!confirmFitGate(job)) {
-        log(`  ⏸ AUTO-APPLY DEFERRED — ${job.company} · ${job.title} (low fit — user chose not to apply blind)`, 'info');
+      const autoReasons = gateReasonsFor(job);
+      if (autoReasons && !bypass) {
+        setPendingGate({ job, reasons: autoReasons, action: 'auto' });
         return;
       }
       const note = job.tailoredCoverNote?.trim() || generateTailoredCoverNote(profile, job);
@@ -1253,6 +1263,51 @@ export function ScannerWorkspace({
 
   return (
     <div className="h-full overflow-y-auto px-6 py-5">
+      {pendingGate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" data-testid="fit-gate-modal" role="dialog" aria-modal="true">
+          <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-2xl dark:bg-[#1E293B]">
+            <h3 className="text-base font-bold text-[#0F172A] dark:text-white">Before you apply — read this honestly</h3>
+            <p className="mt-1 text-xs text-[#64748B]">{pendingGate.job.company} · {pendingGate.job.title}</p>
+            <ul className="mt-4 space-y-2.5">
+              {pendingGate.reasons.map((r, i) => (
+                <li key={i} className="flex gap-2 text-sm leading-relaxed text-[#334155] dark:text-slate-200">
+                  <span className="mt-0.5 text-amber-500">⚠</span><span>{r}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-xs text-[#64748B]">This score is from scan time — if you have tailored since, deep-check the current fit first.</p>
+            <div className="mt-5 flex justify-end gap-3">
+              <button
+                type="button"
+                className="rounded-md px-4 py-2 text-sm text-[#475569] hover:bg-[#F1F5F9] dark:hover:bg-slate-700"
+                data-testid="fit-gate-skip"
+                onClick={() => {
+                  // honest telemetry: the user saw the reasons and chose skip —
+                  // the log line records exactly that, nothing fabricated (#372)
+                  log(`  ⏸ APPLY SKIPPED AT GATE — ${pendingGate.job.company} · ${pendingGate.job.title} (user saw the fit/location/freshness reasons and chose not to apply)`, 'info');
+                  setPendingGate(null);
+                }}
+              >
+                Skip — you're right
+              </button>
+              <button
+                type="button"
+                className="rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600"
+                data-testid="fit-gate-proceed"
+                onClick={() => {
+                  const { job, action } = pendingGate;
+                  log(`  ⚠ APPLY PAST GATE — ${job.company} · ${job.title} (user read the reasons and accepted the risk)`, 'info');
+                  setPendingGate(null);
+                  if (action === 'manual') applyNow(job, true);
+                  else void autoApplyNow(job, true);
+                }}
+              >
+                Apply anyway — my call
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {pendingThreadLog && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm dark:border-blue-800 dark:bg-blue-950">
           <span>

@@ -106,7 +106,20 @@ export function extractExperienceEntries(lines: string[]): Array<{ id: string; r
 export function parseUploadedResumeText(text: string, current: ResumeProfile): ResumeProfile {
   // PDF glyph extraction often inserts spaces around @ and dots in emails � normalize first
   text = text.replace(/([\w.%+-])\s+@/g, '$1@').replace(/@\s+([\w.-])/g, '@$1');
-  const out: ResumeProfile = { ...current, rawResumeText: text };
+  // #378: import is REPLACE semantics for identity. seeding `out` from the
+  // current profile meant any field the new text failed to yield silently
+  // kept the previous person's value — production-verified Frankenstein
+  // profile: old HR person's name/summary/phone fused onto a new architect's
+  // experience, and every generated cover note would have carried the wrong
+  // identity. an empty field is honest (the user fills it); a wrong-identity
+  // field is a lie the product ships on the user's behalf. user SETTINGS
+  // (targetRoles, salary, locations, design…) are not identity and survive.
+  const out: ResumeProfile = {
+    ...current,
+    fullName: '', headline: '', email: '', phone: '', summary: '',
+    location: '', linkedInUrl: '', education: '', skills: [], experience: [],
+    rawResumeText: text,
+  };
   const lines = text.split(/\r?\n/).map((l) => l.trim());
 
   // Email
@@ -141,7 +154,11 @@ export function parseUploadedResumeText(text: string, current: ResumeProfile): R
     // scan the first few lines for the first non-header candidate — templates
     // that lead with a section header have the name one or two lines down
     for (const candidate of nonEmpty.slice(0, 5)) {
-      if (candidate.length < 60 && !emailMatch?.[0]?.includes(candidate) && !SECTION_HEADERS.test(candidate) && !/@/.test(candidate) && !/\d{5}/.test(candidate)) {
+      // #379: date-range fragments are never a person's name — extraction
+      // of a role-block header line put 'Present Bengaluru' in the name field
+      // and cover notes opened with it. reject date-ish and present/current lines.
+      const DATEISH = /\b(19|20)\d{2}\b|\bpresent\b|\bcurrent\b/i;
+      if (candidate.length < 60 && !emailMatch?.[0]?.includes(candidate) && !SECTION_HEADERS.test(candidate) && !/@/.test(candidate) && !/\d{5}/.test(candidate) && !DATEISH.test(candidate)) {
         out.fullName = candidate.replace(/[^a-zA-Z ,.'-]/g, '').trim() || out.fullName;
         if (out.fullName) break;
       }
@@ -149,7 +166,7 @@ export function parseUploadedResumeText(text: string, current: ResumeProfile): R
   }
   if (!out.headline && nonEmpty.length > 1) {
     const second = nonEmpty[1];
-    if (second.length < 90 && !/@/.test(second) && !SECTION_HEADERS.test(second)) out.headline = second;
+    if (second.length < 90 && !/@/.test(second) && !SECTION_HEADERS.test(second) && !/\b(19|20)\d{2}\b|\bpresent\b|\bcurrent\b/i.test(second)) out.headline = second;
   }
 
   // Skills
