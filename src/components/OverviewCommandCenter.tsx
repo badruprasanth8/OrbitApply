@@ -146,11 +146,25 @@ export function OverviewCommandCenter({
             act: onFindRoles,
             testid: 'hero-scan-market',
           }
-        : readinessPct < 80
+        : highFitCount === 0
+          ? {
+              // #364: 'you're covered' while every match is weak is the product
+              // lying about the funnel — production-verified: 60/60 weak matches
+              // under a green covered banner. presence of rows is not coverage;
+              // coverage means at least one role actually worth applying to.
+              tone: 'border-[#F59E0B]/40 bg-[#FFFBEB]',
+              dot: 'bg-[#F59E0B]',
+              verdict: `${matchedJobCount} roles found — but none are a strong fit yet`,
+              sub: 'Weak matches mostly produce rejections. Target the right segments, deep-check the best rows, and tailor — or sharpen target roles.',
+              cta: 'Review Matches',
+              act: onFindRoles,
+              testid: 'hero-weak-matches',
+            }
+          : readinessPct < 80
           ? {
               tone: 'border-[#F59E0B]/40 bg-[#FFFBEB]',
               dot: 'bg-[#F59E0B]',
-              verdict: `Good progress — ${matchedJobCount} roles found, resume at ${Math.round(readinessPct)}/100`,
+              verdict: `Good progress — ${highFitCount} strong-fit role${highFitCount === 1 ? '' : 's'}, resume at ${Math.round(readinessPct)}/100`,
               sub: 'Strengthen your resume to lift match quality',
               cta: 'Review Matches',
               act: onFindRoles,
@@ -159,7 +173,7 @@ export function OverviewCommandCenter({
           : {
               tone: 'border-[#6EE7B7]/60 bg-[#ECFDF5]',
               dot: 'bg-[#10B981]',
-              verdict: `You're covered — ${matchedJobCount} matching roles, readiness ${Math.round(readinessPct)}/100`,
+              verdict: `You're covered — ${highFitCount} strong-fit role${highFitCount === 1 ? '' : 's'}, readiness ${Math.round(readinessPct)}/100`,
               sub: 'Review matches, tailor per role, and track the pipeline below',
               cta: 'Review Matches',
               act: onFindRoles,
