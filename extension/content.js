@@ -19,7 +19,11 @@
     { key: 'location', re: /location|city|current city|where are you based|address/i },
     { key: 'linkedin', re: /linkedin/i },
     { key: 'portfolio', re: /portfolio|website|github/i },
-    { key: 'currentCompany', re: /current company|employer|organization|organisation/i },
+    { key: 'currentCompany', re: /current company|employer|organization|organisation|^company$/i },
+    // workday work-experience blocks ask job title + company separately — the
+    // title field matched NOTHING for three consecutive validation rounds and
+    // users hand-typed their own role every time
+    { key: 'jobTitle', re: /job[ _-]?title|^title$|position[ _-]?(title|name)|^role$/i },
     { key: 'noticePeriod', re: /notice period|when can you (start|join)|earliest start|availability/i },
     { key: 'expectedCtc', re: /expected (ctc|salary|compensation)|salary expectation|desired salary/i },
     { key: 'currentCtc', re: /current (ctc|salary|compensation)/i },
@@ -107,6 +111,7 @@
       linkedin: canonicalLinkedIn(profile?.linkedInUrl),
       portfolio: profile?.portfolioUrl ?? '',
       currentCompany: exp0?.company ?? '',
+      jobTitle: exp0?.role ?? '',
       noticePeriod: profile?.noticePeriod ?? '',
       expectedCtc: profile?.expectedCtc ?? '',
       currentCtc: profile?.currentCtc ?? '',

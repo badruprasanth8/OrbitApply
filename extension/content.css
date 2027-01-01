@@ -2,10 +2,11 @@
   position: fixed;
   /* workday renders its primary Save/Continue action bottom-right — the exact
      pixel the pill used to occupy, so clicks meant for the form hit the pill.
-     96px clears that zone on every tenant we dogfooded; the pill is draggable
-     for anything else. */
+     raising it wasn't enough: at several scroll positions the wide save button
+     still slid under it (dogfooded twice). the LEFT edge is dead space on
+     every application form we tested; the pill is draggable for anything else. */
   bottom: 96px;
-  right: 24px;
+  left: 24px;
   z-index: 2147483646;
   font-family: 'Segoe UI', Inter, system-ui, sans-serif;
   display: flex;
