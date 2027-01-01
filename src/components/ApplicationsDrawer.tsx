@@ -66,6 +66,8 @@ export function ApplicationsDrawer({
   onUpdateApplication?: (a: ApplicationRecord) => void;
 }) {
   const [query, setQuery] = useState('');
+  const [editingUrlId, setEditingUrlId] = useState<string | null>(null);
+  const [urlDraft, setUrlDraft] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -241,6 +243,39 @@ export function ApplicationsDrawer({
                           <a href={app.applyUrl} target="_blank" rel="noreferrer" className="inline-block mt-2 text-[11px] text-[#0052CC] hover:text-[#0052CC]">
                             Open original posting ↗
                           </a>
+                        )}
+                        {onUpdateApplication && (
+                          editingUrlId === app.id ? (
+                            <div className="mt-2 flex items-center gap-1.5">
+                              <input
+                                value={urlDraft}
+                                onChange={(e) => setUrlDraft(e.target.value)}
+                                placeholder="paste the live posting url"
+                                className="flex-1 px-2 py-1 rounded border border-[#E2E8F0] text-[11px] outline-none focus:border-[#0052CC]"
+                              />
+                              <button
+                                onClick={() => {
+                                  const next = urlDraft.trim();
+                                  if (/^https?:\/\//i.test(next)) onUpdateApplication({ ...app, applyUrl: next });
+                                  setEditingUrlId(null);
+                                }}
+                                className="px-2 py-1 rounded bg-[#0052CC] text-white text-[11px] font-semibold"
+                              >Save</button>
+                              <button onClick={() => setEditingUrlId(null)} className="px-2 py-1 text-[11px] text-[#475569]">Cancel</button>
+                            </div>
+                          ) : (
+                            // enterprise ats reqs churn constantly — the same role dies
+                            // and reposts under a new requisition id (production-verified:
+                            // adobe aep died mid-loop, reposted under a new R-number). a
+                            // dead tracked link with no recourse silently strands the
+                            // user's application tracking. this is the recourse.
+                            <button
+                              onClick={() => { setEditingUrlId(app.id); setUrlDraft(app.applyUrl ?? ''); }}
+                              className="mt-1.5 block text-[10px] text-[#94A3B8] hover:text-[#0052CC] underline decoration-dotted"
+                            >
+                              posting moved or died? paste the live link
+                            </button>
+                          )
                         )}
                         {app.status === 'opened' && onUpdateApplication && (
                           <button
