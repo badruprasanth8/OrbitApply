@@ -1,3 +1,14 @@
+# v1.1.68 — stale-bundle killer + apply-path honesty batch
+
+- fix(pwa): version-skew detection — server reports its version, the bundle knows its own, a banner offers reload when they diverge. root-causes the dead-click incident: long-lived tabs silently running obsolete builds
+- fix(apply): window.confirm eliminated from the duplicate-application guard — auto-dismisses silently under automation and consumes the gesture token; the duplicate warning now rides the inline gate modal
+- fix(apply): fit-gate computation containment — a throwing evidence walk can never kill a click silently again
+- fix(deepcheck): one-shot retry on transient 502/503/504 — rolling deploys stop murdering in-flight verdicts
+- fix(scan): radar minimum visible time — cache-fast rescans flashed the animation by in under a second, indistinguishable from zero feedback
+- feat(scan): inventory cache warmer — background roleless probes keep the cache hot so users never scan cold
+- fix(queue): held-below-threshold honesty — the queue header now surfaces matches the threshold is holding back, with the unblock path
+- fix(overview): 'covered' requires strong fits — zero high-fit matches no longer reads as covered (#364)
+
 # v1.1.66 — owner-dogfooding batch: identity, currency, search, apply honesty
 
 - fix(scan): profession-derived roles when targetRoles empty + adzuna city precision — the mass-market bootstrap (#363): extraction never populated targetRoles, so non-tech users scanned into tech-dominated inventory
