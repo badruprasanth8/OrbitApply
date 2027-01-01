@@ -232,6 +232,38 @@ export const COMPANY_WATCHLIST = [
   // discovery-tool wave 3 — jan-1, identity-verified live (inmobi 55, glance 24 jobs)
   { company: 'InMobi', ats: 'greenhouse', board: 'inmobi', tier: 3, domains: ['startup', 'product'], siteDomain: 'inmobi.com' },
   { company: 'Glance', ats: 'greenhouse', board: 'glance', tier: 4, domains: ['startup', 'consumer'], siteDomain: 'glance.com' },
+  // discovery wave 4 — identity-verified live jan-1 (job counts at probe time)
+  { company: 'Samsara', ats: 'greenhouse', board: 'samsara', tier: 3, domains: ['product'], siteDomain: 'samsara.com' },
+  { company: 'Verkada', ats: 'greenhouse', board: 'verkada', tier: 3, domains: ['product'], siteDomain: 'verkada.com' },
+  { company: 'Faire', ats: 'greenhouse', board: 'faire', tier: 4, domains: ['product', 'startup'], siteDomain: 'faire.com' },
+  { company: 'Zapier', ats: 'ashby', ashbyBoard: 'zapier', tier: 3, domains: ['product'], siteDomain: 'zapier.com' },
+  { company: 'Calendly', ats: 'greenhouse', board: 'calendly', tier: 3, domains: ['product'], siteDomain: 'calendly.com' },
+  { company: 'MURAL', ats: 'ashby', ashbyBoard: 'mural', tier: 4, domains: ['product'], siteDomain: 'mural.co' },
+  { company: 'Typeform', ats: 'greenhouse', board: 'typeform', tier: 4, domains: ['product'], siteDomain: 'typeform.com' },
+  { company: 'SurveyMonkey', ats: 'ashby', ashbyBoard: 'surveymonkey', tier: 3, domains: ['product'], siteDomain: 'surveymonkey.com' },
+  { company: 'Observe.AI', ats: 'greenhouse', board: 'observeai', tier: 4, domains: ['startup', 'product'], siteDomain: 'observe.ai' },
+  { company: 'Tractable', ats: 'ashby', ashbyBoard: 'tractable', tier: 4, domains: ['startup', 'automobile'], siteDomain: 'tractable.ai' },
+  // discovery wave 5 — identity-verified live jan-1: consumer/travel/health breadth.
+  // agoda 284 and lyft 155 are the mass-market-scale finds; several boards are
+  // thin but honest (calm 2, khan academy 5 — real inventory beats no inventory)
+  { company: 'Duolingo', ats: 'greenhouse', board: 'duolingo', tier: 3, domains: ['product', 'consumer'], siteDomain: 'duolingo.com' },
+  { company: 'Khan Academy', ats: 'greenhouse', board: 'khanacademy', tier: 4, domains: ['product'], siteDomain: 'khanacademy.org' },
+  { company: 'Calm', ats: 'greenhouse', board: 'calm', tier: 4, domains: ['product', 'consumer'], siteDomain: 'calm.com' },
+  { company: 'MyFitnessPal', ats: 'greenhouse', board: 'myfitnesspal', tier: 4, domains: ['product', 'consumer'], siteDomain: 'myfitnesspal.com' },
+  { company: 'Strava', ats: 'ashby', ashbyBoard: 'strava', tier: 4, domains: ['product', 'consumer'], siteDomain: 'strava.com' },
+  { company: 'Peloton', ats: 'greenhouse', board: 'peloton', tier: 3, domains: ['product', 'consumer'], siteDomain: 'onepeloton.com' },
+  { company: 'Whoop', ats: 'ashby', ashbyBoard: 'whoop', tier: 4, domains: ['product', 'consumer'], siteDomain: 'whoop.com' },
+  { company: 'Oura', ats: 'greenhouse', board: 'oura', tier: 4, domains: ['product', 'consumer'], siteDomain: 'ouraring.com' },
+  { company: 'AllTrails', ats: 'lever', leverSlug: 'alltrails', tier: 5, domains: ['product', 'consumer'], siteDomain: 'alltrails.com' },
+  { company: 'Trainline', ats: 'ashby', ashbyBoard: 'trainline', tier: 4, domains: ['product', 'consumer'], siteDomain: 'trainline.com' },
+  { company: 'BlaBlaCar', ats: 'lever', leverSlug: 'blablacar', tier: 4, domains: ['product', 'consumer'], siteDomain: 'blablacar.com' },
+  { company: 'GetYourGuide', ats: 'ashby', ashbyBoard: 'getyourguide', tier: 4, domains: ['product', 'consumer'], siteDomain: 'getyourguide.com' },
+  { company: 'Trivago', ats: 'greenhouse', board: 'trivago', tier: 4, domains: ['product', 'consumer'], siteDomain: 'trivago.com' },
+  { company: 'Hopper', ats: 'ashby', ashbyBoard: 'hopper', tier: 4, domains: ['product', 'consumer'], siteDomain: 'hopper.com' },
+  { company: 'Kayak', ats: 'ashby', ashbyBoard: 'kayak', tier: 4, domains: ['product', 'consumer'], siteDomain: 'kayak.com' },
+  { company: 'Agoda', ats: 'greenhouse', board: 'agoda', tier: 3, domains: ['product', 'consumer'], siteDomain: 'agoda.com' },
+  { company: 'Lyft', ats: 'greenhouse', board: 'lyft', tier: 2, domains: ['product', 'consumer'], siteDomain: 'lyft.com' },
+  { company: 'Careem', ats: 'greenhouse', board: 'careem', tier: 4, domains: ['product', 'consumer'], siteDomain: 'careem.com' },
   { company: 'FourKites', ats: 'greenhouse', board: 'fourkites', tier: 4, domains: ['product', 'startup'], siteDomain: 'fourkites.com' },
   // data-cloud + gaming majors — verified live jan-1. snowflake runs one of the
   // largest india data-engineering centers (pune).
