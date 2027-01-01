@@ -155,6 +155,7 @@ export function ResultsStage({
   onAutoApplyNow,
   onRescan,
   scanning = false,
+  autoApplyThreshold = 70,
   onEditResume,
   onOpenAutoApply,
   onOpenInLinkedIn,
@@ -170,6 +171,7 @@ export function ResultsStage({
   onAutoApplyNow?: (job: JobListing) => void;
   onRescan: () => void;
   scanning?: boolean;
+  autoApplyThreshold?: number;
   onEditResume: () => void;
   onOpenAutoApply: () => void;
   onOpenInLinkedIn: (url: string) => void;
@@ -278,7 +280,14 @@ export function ResultsStage({
 
   const addToQueue = (job: JobListing) => {
     onUpdateJob({ ...job, status: 'queued' });
-    notify(`${job.title} @ ${job.company} added to Auto-Apply queue`);
+    // #374: the queue only auto-fires at the configured threshold — a job
+    // added below it is real but invisible in the default view, and the old
+    // toast claimed a plain 'added' either way. say which truth happened.
+    notify(
+      job.matchScore >= autoApplyThreshold
+        ? `${job.title} @ ${job.company} added to Auto-Apply queue`
+        : `${job.title} @ ${job.company} queued — but at ${job.matchScore}% it's below your ≥${autoApplyThreshold}% auto-fire threshold; it won't fire automatically (deep-check + tailor first, or lower the threshold)`
+    );
   };
 
   const autoTailorSelected = () => {
@@ -296,7 +305,12 @@ export function ResultsStage({
     for (const j of targets) {
       onUpdateJob({ ...j, status: 'queued', tailoredCoverNote: j.tailoredCoverNote?.trim() || generateTailoredCoverNote(profile, j) });
     }
-    notify(`${targets.length} job${targets.length === 1 ? '' : 's'} added to Auto-Apply queue`);
+    const belowCount = targets.filter((j) => j.matchScore < autoApplyThreshold).length;
+    notify(
+      belowCount === 0
+        ? `${targets.length} job${targets.length === 1 ? '' : 's'} added to Auto-Apply queue`
+        : `${targets.length} queued — ${belowCount} below your ≥${autoApplyThreshold}% auto-fire threshold won't fire automatically`
+    );
     setSelectedIds(new Set());
     onOpenAutoApply();
   };
