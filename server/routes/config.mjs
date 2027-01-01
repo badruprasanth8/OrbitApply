@@ -4,6 +4,7 @@
 import express from 'express';
 import { loadPlatformConfig, updatePlatformConfig, activeLlmProvider } from '../config/platformConfig.mjs';
 import { describeProviders } from '../ai/llmClient.mjs';
+import { workspaceId } from '../state/workspaceId.mjs';
 
 export function registerConfigRoutes(app) {
 // ---- resume-scan v2: platform config + 4-service topology ----
@@ -22,7 +23,7 @@ app.get('/api/config/platform', (req, res) => {
       }
     }
   }
-  res.json({ ok: true, config: redacted, missingEnv: loaded.missingEnv, source: loaded.source, providers: describeProviders(), hosted: process.env.RESUMESCAN_HOSTED === 'true', managedInference: process.env.RESUMESCAN_MANAGED_INFERENCE === 'true' });
+  res.json({ ok: true, config: redacted, missingEnv: loaded.missingEnv, source: loaded.source, providers: describeProviders(), hosted: process.env.RESUMESCAN_HOSTED === 'true', managedInference: process.env.RESUMESCAN_MANAGED_INFERENCE === 'true', workspaceId: workspaceId() });
 });
 
 app.put('/api/config/platform', express.json(), (req, res) => {
