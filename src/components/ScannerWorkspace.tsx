@@ -821,11 +821,14 @@ export function ScannerWorkspace({
       // re-applying always warns, repost or not. the repost welcome applies
       // only when the earlier application belongs to an older version, which
       // by definition matches neither id nor url.
+      // the duplicate warning rides the inline gate modal, NEVER
+      // window.confirm: confirm auto-dismisses under automation as a silent
+      // dead click with zero console output (production-verified) and eats
+      // the user-gesture token window.open needs. warn, never block.
+      let duplicateWarning: string | null = null;
       if (prior) {
         const when = prior.appliedAt ? new Date(prior.appliedAt).toLocaleDateString() : 'earlier';
-        if (!window.confirm(`You already have an application recorded for this exact posting (${when}). Applying twice rarely helps — dedupe logic can bin both copies. Proceed anyway?`)) {
-          return;
-        }
+        duplicateWarning = `You already have an application recorded for this exact posting (${when}). Applying twice rarely helps — dedupe logic can bin both copies.`;
       } else if (isReposted(job.title, job.company) && isNewestVersion(job.id, job.title, job.company)) {
         // no exact prior — but the role was reposted, so an earlier-version
         // application exists in the user's history. this is the one
@@ -840,8 +843,9 @@ export function ScannerWorkspace({
       // rejection statistics accumulate. the user can still proceed — it is
       // their call — but never unknowingly.
       const manualReasons = gateReasonsFor(job);
-      if (manualReasons && !bypass) {
-        setPendingGate({ job, reasons: manualReasons, action: 'manual' });
+      const allReasons = [...(duplicateWarning ? [duplicateWarning] : []), ...(manualReasons ?? [])];
+      if (allReasons.length > 0 && !bypass) {
+        setPendingGate({ job, reasons: allReasons, action: 'manual' });
         return;
       }
       // the confirm dialog can consume the user-gesture token — browsers may
