@@ -279,11 +279,32 @@
           if (hasDial) { effCtx = { ...ctx, hasDialCodeField: true }; break; }
         }
       }
-      const value = valueForField(key, profile, effCtx);
+      let value = valueForField(key, profile, effCtx);
       if (!value) continue;
       input.scrollIntoView({ block: 'center', behavior: 'instant' });
       input.focus();
       await new Promise((r) => setTimeout(r, 60 + Math.random() * 120)); // human rhythm
+      if (key === 'phone' && input.closest('.iti')) {
+        // intl-tel-input owns this field: it holds the dial code in its own
+        // country-picker button and parses the text box as NATIONAL format —
+        // a pasted +91… never round-trips through user keystrokes, so the
+        // widget shows one country while the text carries another country's
+        // prefix (the double-prefix bug, five live repros). the widget's own
+        // API is the correct integration point: setNumber() switches the
+        // picker AND formats the text atomically.
+        const instance = window.intlTelInputGlobals?.getInstance?.(input);
+        if (instance) {
+          const full = String(profile.phone ?? '').trim();
+          instance.setNumber(full.startsWith('+') ? full : `+${full.replace(/\D/g, '')}`);
+          input.classList.add('orbit-copilot-filled');
+          filled.push(key);
+          onProgress?.(key);
+          continue;
+        }
+        // widget present but API unreachable — write national format without
+        // the country code rather than a misleading international string.
+        value = value.replace(/^\+\d{1,3}[\s-]?/, '').trim();
+      }
       setNativeValue(input, value);
       input.classList.add('orbit-copilot-filled');
       filled.push(key);
