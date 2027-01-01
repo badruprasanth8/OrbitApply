@@ -397,9 +397,17 @@ export function OnboardingWizard({
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto rounded-md border border-[#E2E8F0] bg-[#F1F3F5] p-3">
           <div className="mx-auto" style={{ width: 381, height: 539 }}>
-            <div style={{ transform: 'scale(0.48)', transformOrigin: 'top left', width: 794, height: 1123 }} className="bg-white shadow-md">
-              <ResumeSheetFrame profile={draft} design={design} />
-            </div>
+            {completion.filledCount === 0 ? (
+              <div className="w-full h-full rounded-md border border-dashed border-[#CBD5E1] bg-white flex flex-col items-center justify-center gap-2 text-center px-6">
+                <div className="w-10 h-12 rounded border-2 border-dashed border-[#CBD5E1]" />
+                <div className="text-xs font-medium text-[#475569]">Your resume preview builds here</div>
+                <div className="text-[10px] text-[#94A3B8] leading-relaxed">Upload a resume or start typing — every field appears live, exactly as it will print.</div>
+              </div>
+            ) : (
+              <div style={{ transform: 'scale(0.48)', transformOrigin: 'top left', width: 794, height: 1123 }} className="bg-white shadow-md">
+                <ResumeSheetFrame profile={draft} design={design} />
+              </div>
+            )}
           </div>
         </div>
         <AnimatePresence>
