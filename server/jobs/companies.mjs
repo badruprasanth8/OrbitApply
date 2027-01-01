@@ -229,6 +229,9 @@ export const COMPANY_WATCHLIST = [
   { company: 'Benchling', ats: 'ashby', ashbyBoard: 'benchling', tier: 3, domains: ['pharma', 'startup', 'product'], siteDomain: 'benchling.com' },
   { company: 'Insitro', ats: 'ashby', ashbyBoard: 'insitro', tier: 4, domains: ['pharma', 'startup'], siteDomain: 'insitro.com' },
   { company: 'Porter', ats: 'greenhouse', board: 'porter', tier: 4, domains: ['startup', 'consumer'], siteDomain: 'porter.in' },
+  // discovery-tool wave 3 — jan-1, identity-verified live (inmobi 55, glance 24 jobs)
+  { company: 'InMobi', ats: 'greenhouse', board: 'inmobi', tier: 3, domains: ['startup', 'product'], siteDomain: 'inmobi.com' },
+  { company: 'Glance', ats: 'greenhouse', board: 'glance', tier: 4, domains: ['startup', 'consumer'], siteDomain: 'glance.com' },
   { company: 'FourKites', ats: 'greenhouse', board: 'fourkites', tier: 4, domains: ['product', 'startup'], siteDomain: 'fourkites.com' },
   // data-cloud + gaming majors — verified live jan-1. snowflake runs one of the
   // largest india data-engineering centers (pune).
