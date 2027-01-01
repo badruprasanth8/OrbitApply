@@ -61,11 +61,34 @@ app.post('/api/jobs/scan', async (req, res) => {
         ),
     },
     ...(process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY
-      ? [{ name: 'Adzuna', fn: (roles) => scanAdzuna(roles, scanCountry) }]
+      ? [{ name: 'Adzuna', fn: (roles, city) => scanAdzuna(roles, scanCountry, city) }]
       : []),
   ];
 
-  const results = await Promise.allSettled(scanners.map((s) => s.fn(body.targetRoles)));
+  // #363: an empty role list must not mean a generic scan — extraction never
+  // populates targetRoles, so non-tech users scanned into the unfiltered
+  // inventory where tech boards dominate and the clustering step then
+  // 'predicts' tech roles: the teacher-in-coimbatore failure verified in
+  // production dogfooding. the user's own profession is the honest seed:
+  // headline first, then recent role titles — what they ARE, not what the
+  // inventory happens to carry.
+  let scanRoles = Array.isArray(body.targetRoles) ? body.targetRoles.filter(Boolean) : [];
+  if (scanRoles.length === 0) {
+    const profile = loadState().profile;
+    const derived = [
+      profile?.headline,
+      ...(profile?.roles ?? []).slice(0, 2).map((r) => r?.title),
+    ].filter((s) => typeof s === 'string' && s.trim().length > 2);
+    scanRoles = [...new Set(derived)].slice(0, 3);
+  }
+  // adzuna city precision: 'where' makes tier-2/3 inventory surface at the
+  // source — verified live: teacher/coimbatore 51 rows with the city param
+  // vs. buried nationally without it. first preferred location is the user's
+  // own city in practice.
+  const scanCity = Array.isArray(body.preferredLocations) && typeof body.preferredLocations[0] === 'string'
+    ? body.preferredLocations[0].split(',')[0].trim() || undefined
+    : undefined;
+  const results = await Promise.allSettled(scanners.map((s) => s.fn(scanRoles, scanCity)));
   results.forEach((result, i) => {
     if (result.status === 'fulfilled' && result.value.length > 0) {
       allJobs.push(...result.value);

@@ -44,7 +44,7 @@ export async function scanRemotive(targetRoles) {
   );
 }
 
-export async function scanAdzuna(targetRoles, country) {
+export async function scanAdzuna(targetRoles, country, city) {
   // adzuna operates per-market endpoints with real local inventory — india
   // included — unlike the remote-first western boards. keys come from env or
   // the platform config; absent keys mean the scanner is honestly inactive
@@ -79,6 +79,11 @@ export async function scanAdzuna(targetRoles, country) {
       max_days_old: '45',
       sort_by: 'date',
       ...(what ? { what } : {}),
+      // city precision — 'where' is what makes tier-2/3 mass-market inventory
+      // surface at all (teacher/coimbatore: 51 rows with, buried without).
+      // adzuna silently ignores unknown locations, so a stale or mistyped
+      // city degrades to national inventory rather than erroring.
+      ...(city ? { where: city } : {}),
     });
     const url = `https://api.adzuna.com/v1/api/jobs/${market}/search/1?${params}`;
     let data = null;
