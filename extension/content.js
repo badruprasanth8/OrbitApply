@@ -945,6 +945,22 @@
     const auth = await chrome.runtime.sendMessage({ type: 'orbit-status' });
     if (!auth?.paired) {
       reportStep(1, 'active', auth?.online === false ? 'resume-scan dashboard offline — launch it first' : 'Not paired — pair the extension first');
+      // recovery watch: pairing self-heals constantly (fleet rolls, transient
+      // 502s, service-worker restarts) — a stale error that never clears
+      // tells the user it's broken exactly when it started working (#463).
+      // poll quietly; when pairing returns, say so in place.
+      let polls = 0;
+      const recoveryTimer = setInterval(async () => {
+        polls += 1;
+        if (polls > 40) { clearInterval(recoveryTimer); return; } // 10 minutes, then give up quietly
+        try {
+          const now = await chrome.runtime.sendMessage({ type: 'orbit-status' });
+          if (now?.paired) {
+            clearInterval(recoveryTimer);
+            reportStep(1, 'active', 'Connection restored — click Fill again to continue');
+          }
+        } catch { /* service worker mid-restart — try again next tick */ }
+      }, 15000);
       return { ok: false, error: 'not-paired' };
     }
 
