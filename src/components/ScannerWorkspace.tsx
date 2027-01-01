@@ -355,9 +355,9 @@ export function ScannerWorkspace({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobs, insights]);
-  const [scanMeta, setScanMeta] = useState<{ liveApiCount: number; total: number }>(() => {
+  const [scanMeta, setScanMeta] = useState<{ liveApiCount: number; total: number; locationsKey?: string }>(() => {
     try {
-      return JSON.parse(localStorage.getItem('orbit-scan-meta') ?? '{"liveApiCount":0,"total":0}') as { liveApiCount: number; total: number };
+      return JSON.parse(localStorage.getItem('orbit-scan-meta') ?? '{"liveApiCount":0,"total":0}') as { liveApiCount: number; total: number; locationsKey?: string };
     } catch {
       return { liveApiCount: 0, total: 0 };
     }
@@ -575,8 +575,9 @@ export function ScannerWorkspace({
         recordScanResults(scored, trackedIds, response.watchedPresent, response.scannedSources);
       } catch { /* absence tracking is advisory — never breaks a scan */ }
       const liveCount = scored.filter((j) => j.dataOrigin === 'live-api').length;
-      setScanMeta({ liveApiCount: liveCount, total: scored.length });
-      try { localStorage.setItem('orbit-scan-meta', JSON.stringify({ liveApiCount: liveCount, total: scored.length })); } catch { /* quota */ }
+      const locationsKey = JSON.stringify([...(profile.preferredLocations ?? [])].sort());
+      setScanMeta({ liveApiCount: liveCount, total: scored.length, locationsKey });
+      try { localStorage.setItem('orbit-scan-meta', JSON.stringify({ liveApiCount: liveCount, total: scored.length, locationsKey })); } catch { /* quota */ }
 
       const total = scored.length;
       const avgMatch = total > 0 ? Math.round(scored.reduce((n, j) => n + j.matchScore, 0) / total) : 0;
@@ -1765,6 +1766,11 @@ export function ScannerWorkspace({
                     targetRole={profile.targetRoles?.[0] ?? profile.headline}
                     onChange={(patch) => onProfileChange({ ...profile, ...patch })}
                   />
+                  {scanMeta.total > 0 && scanMeta.locationsKey !== undefined && scanMeta.locationsKey !== JSON.stringify([...(profile.preferredLocations ?? [])].sort()) && (
+                    <div data-testid="location-staleness-hint" className="mt-2 rounded-md border border-[#F59E0B]/40 bg-[#FFFBEB] px-3 py-2 text-[11px] text-[#92400E] leading-relaxed">
+                      Locations changed since your last scan — market, currency and salary figures reflect the old selection. Rescan for accurate results.
+                    </div>
+                  )}
 
                   {/* dual-mode discovery switcher */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="discovery-mode-switcher">
