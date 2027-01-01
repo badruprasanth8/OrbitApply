@@ -118,8 +118,12 @@ app.post('/api/jobs/scan', async (req, res) => {
       salaryMin,
       salaryMax,
       salaryCurrency: targetCurrency,
-      estimatedSalaryMin: convertSalary(job.estimatedSalaryMin, from, targetCurrency),
-      estimatedSalaryMax: convertSalary(job.estimatedSalaryMax, from, targetCurrency),
+      estimatedSalaryMin: convertSalary(job.estimatedSalaryMin, 'USD', targetCurrency),
+      estimatedSalaryMax: convertSalary(job.estimatedSalaryMax, 'USD', targetCurrency),
+      // #380: estimated salaries are denominated in USD by estimateSalary —
+      // converting them by the posting's market currency (INR for India rows)
+      // divided them by ~85 a second time: the production-observed
+      // 'est. $1k – $2k'. the estimated conversions above pin USD explicitly.
       salaryLabel: job.salaryEstimated
         ? `est. ${formatSalary(convertSalary(job.estimatedSalaryMin, from, targetCurrency), convertSalary(job.estimatedSalaryMax, from, targetCurrency), targetCurrency)}`
         : formatSalary(salaryMin, salaryMax, targetCurrency),
