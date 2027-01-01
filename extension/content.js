@@ -13,13 +13,13 @@
   const FIELD_RULES = [
     { key: 'firstName', re: /first[ _-]?name|given[ _-]?name/i },
     { key: 'lastName', re: /last[ _-]?name|surname|family[ _-]?name/i },
-    { key: 'fullName', re: /full[ _-]?name|^name$|your name|candidate name/i },
+    { key: 'fullName', re: /full[ _-]?name|\byour name\b|candidate name|\bname\b(?!.*\b(first|last|family|given|company|user|file|field|host|domain|user)\b)/i },
     { key: 'email', re: /e[ _-]?mail|email address/i },
     { key: 'phone', re: /phone|mobile|telephone|contact number/i },
     { key: 'location', re: /location|city|current city|where are you based|address/i },
     { key: 'linkedin', re: /linkedin/i },
     { key: 'portfolio', re: /portfolio|website|github/i },
-    { key: 'currentCompany', re: /current company|employer|organization|organisation|^company$/i },
+    { key: 'currentCompany', re: /current company|\bemployer\b|organization|organisation|\bcompany\b(?!.*\b(name of|the|your current|website|size)\b)/i },
     // workday work-experience blocks ask job title + company separately — the
     // title field matched NOTHING for three consecutive validation rounds and
     // users hand-typed their own role every time
@@ -197,7 +197,18 @@
     const hasDialCodeField = allFieldsPre.some((el) => {
       const hay = [el.getAttribute('name'), el.getAttribute('id'), labelFor(el)].filter(Boolean).join(' ');
       return /country[ _-]?(code|dial)|dial[ _-]?code|phone[ _-]?(country[ _-]?)?code|\bisd\b/i.test(hay);
-    });
+    }) || deepQueryAll('select').filter(isVisible).some((sel) =>
+      // greenhouse-style phone widgets: a select of 'India (+91)' options —
+      // name/id regexes never see it, but the option content is unambiguous.
+      // verified live: without this the phone doubled the country prefix.
+      Array.from(sel.options ?? []).filter((o) => /\+\d{1,3}/.test(o.text ?? '')).length >= 3)
+      // custom dial widgets (greenhouse embeds use them): a combobox/button
+      // whose visible text IS a dial prefix. thrice-reproduced defect — the
+      // native-select leg alone never fired on greenhouse-family widgets.
+      || deepQueryAll('[role="combobox"], button').filter(isVisible).some((el) => {
+        const t = (el.innerText ?? el.textContent ?? '').trim();
+        return /^\+\d{1,3}\s*$/.test(t) || /\(\+\d{1,3}\)/.test(t);
+      });
     const jobLocation = (() => { try { return extractJobContext()?.location ?? ''; } catch { return ''; } })();
     const ctx = { hasDialCodeField, jobLocation };
     const inputs = deepQueryAll('input, textarea').filter(isVisible);
@@ -213,6 +224,12 @@
         type,
       });
       if (!key) continue;
+      // textareas ask for prose — factoid values (school names, cities, phone
+      // numbers) are never the right answer in an essay box. dogfooded live:
+      // 'please share your rationale for the high school performance selections'
+      // matched /school/ and got the university name sprayed in. the only prose
+      // we truthfully hold is the cover letter.
+      if (input instanceof HTMLTextAreaElement && key !== 'coverLetter') continue;
       const value = valueForField(key, profile, ctx);
       if (!value) continue;
       input.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -347,6 +364,15 @@
         trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
         trigger.click();
         await new Promise((r) => setTimeout(r, 350 + Math.random() * 250));
+        // typeahead filtering first: long virtualized lists (200+ countries on
+        // greenhouse) can't be exact-matched by scanning — the target option
+        // may not even be rendered. if the listbox carries a filter input,
+        // type the wanted value and let the list shrink first.
+        const filterInput = deepQueryAll('[role="listbox"] input, [data-automation-id*="menu"] input, input[type="search"], div[role="dialog"] input').filter(isVisible)[0];
+        if (filterInput) {
+          setNativeValue(filterInput, wanted);
+          await new Promise((r) => setTimeout(r, 400 + Math.random() * 200));
+        }
         // the listbox may render anywhere in the dom (often a portal at body
         // level) — scan globally, visible options only
         const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], ul[class*="menu"] li').filter(isVisible);
@@ -629,13 +655,19 @@
       if (input.value && input.value.trim().length > 0) continue;
       const label = labelFor(input).trim().replace(/\s+/g, ' ').toLowerCase();
       if (label.length < 8) continue;
+      const labelArch = archetypeFor(label);
       const hit = entries.find((e) => {
         const q = String(e.question ?? '').trim().toLowerCase();
         if (q.length < 8) return false;
+        // archetype-first: the same visa question phrased two ways at two
+        // companies can never text-match but IS the same question. exact
+        // archetype equality required — conservative as always.
+        if (labelArch && archetypeFor(q) === labelArch) return true;
         return label.includes(q.slice(0, 60)) || q.includes(label.slice(0, 60));
       });
       if (!hit?.answer) continue;
-      setNativeValue(input, hit.answer);
+      const answer = /linkedin\.com/i.test(hit.answer) ? canonicalLinkedIn(hit.answer) : hit.answer;
+      setNativeValue(input, answer);
       input.classList.add('orbit-copilot-filled');
       applied += 1;
     }
@@ -646,9 +678,11 @@
       if (sel.value && sel.value.trim().length > 0 && !/select|choose/i.test(sel.selectedOptions?.[0]?.innerText ?? '')) continue;
       const label = labelFor(sel).trim().replace(/\s+/g, ' ').toLowerCase();
       if (label.length < 8) continue;
+      const selArch = archetypeFor(label);
       const hit = entries.find((e) => {
         const q = String(e.question ?? '').trim().toLowerCase();
         if (q.length < 8) return false;
+        if (selArch && archetypeFor(q) === selArch) return true;
         return label.includes(q.slice(0, 60)) || q.includes(label.slice(0, 60));
       });
       if (!hit?.answer) continue;
@@ -662,6 +696,36 @@
       applied += 1;
     }
     return { applied, bankSize: entries.length };
+  }
+
+
+  // canonical question archetypes — the difference between demo memory and
+  // real memory. screening questions are phrased differently at every company
+  // ('require sponsorship for employment visa status' vs 'require company
+  // sponsorship to maintain work authorization') but they are the same ~10
+  // universal questions. capture normalizes to the archetype; replay matches
+  // archetype-first, exact-text as fallback. conservative as always: no
+  // archetype, no generalization.
+  const QUESTION_ARCHETYPES = [
+    ['visa-sponsorship', /sponsor|visa status|h-?1b|immigration sponsorship|employment visa/i],
+    ['work-authorization', /authori[sz]ed to work|legally eligible|right to work|work authori[sz]ation|eligible to (work|accept employment)/i],
+    ['relocation', /relocation|relocate|willing to move|able to move/i],
+    ['remote-onsite', /remote|hybrid|on-?site|work from (home|office)|in-?office/i],
+    ['years-experience', /years? of (relevant )?(work )?experience|how many years/i],
+    ['notice-period', /notice period|when can you (start|join)|earliest start|availability to start/i],
+    ['salary-expectation', /salary expectation|expected (ctc|salary|compensation)|compensation expectation|desired (salary|pay)/i],
+    ['referral-source', /how did you (hear|learn|find)|source of referral|where did you (hear|find)/i],
+    ['age-18', /18 years? (of age|old)|at least 18|legal age/i],
+    ['non-compete', /non-?compete|restrictive covenant|conflict of interest|prior employer.*restrict/i],
+    ['background-check', /background check|criminal (history|record)|consent to.*screening/i],
+    ['travel-willingness', /willing(ness)? to travel|% ?travel|travel requirement/i],
+  ];
+  function archetypeFor(label) {
+    const l = String(label ?? '');
+    for (const [key, re] of QUESTION_ARCHETYPES) {
+      if (re.test(l)) return key;
+    }
+    return null;
   }
 
   function reportStep(step, status, detail) {
@@ -855,9 +919,34 @@
         if (key) return; // engine-covered fields don't need memory
         const label = labelFor(sel).trim().replace(/\s+/g, ' ').slice(0, 200);
         if (label.length < 4) return;
-        offerMemoryChip(sel, label, value);
+        captureMemorySilently(sel, label, value);
       });
     }
+  }
+
+  // the learning loop must actually learn: chip-gated capture saved nothing
+  // because chips went unclicked (or never rendered on late-spa questions) —
+  // the bank stayed empty across five dogfooded applications and replay had
+  // nothing to replay. committed answers (change/blur with a real value) are
+  // deliberate user truth; capture them silently and confirm with a quiet
+  // transient badge. memory lives in local chrome storage — the user owns it,
+  // and the panel review surface is the followup.
+  async function captureMemorySilently(anchorEl, label, value) {
+    const res = await chrome.runtime.sendMessage({ type: 'orbit-save-memory', question: label, answer: value });
+    if (!res?.ok) return;
+    document.getElementById('orbit-memory-chip')?.remove();
+    const badge = document.createElement('div');
+    badge.id = 'orbit-memory-chip';
+    badge.className = 'orbit-memory-chip';
+    badge.textContent = '✓ remembered — resume-scan memory';
+    const rect = anchorEl.getBoundingClientRect();
+    badge.style.position = 'absolute';
+    badge.style.top = (window.scrollY + rect.bottom + 4) + 'px';
+    badge.style.left = (window.scrollX + rect.left) + 'px';
+    badge.style.zIndex = '2147483647';
+    badge.style.pointerEvents = 'none';
+    document.body.appendChild(badge);
+    setTimeout(() => badge.remove(), 2200);
   }
 
   function watchForMemoryCapture() {
@@ -881,26 +970,27 @@
         if (key) return; // already handled by the engine — memory is for NOVEL fields
         const label = labelFor(input).trim().replace(/\s+/g, ' ').slice(0, 200);
         if (label.length < 4) return;
-        document.getElementById('orbit-memory-chip')?.remove();
-        const chip = document.createElement('button');
-        chip.id = 'orbit-memory-chip';
-        chip.type = 'button';
-        chip.className = 'orbit-memory-chip';
-        chip.textContent = '+ Save to resume-scan Memory';
-        const rect = input.getBoundingClientRect();
-        chip.style.position = 'absolute';
-        chip.style.top = (window.scrollY + rect.bottom + 4) + 'px';
-        chip.style.left = (window.scrollX + rect.left) + 'px';
-        chip.style.zIndex = '2147483647';
-        chip.addEventListener('click', async (ev) => {
-          ev.preventDefault();
-          chip.textContent = 'Saving…';
-          const res = await chrome.runtime.sendMessage({ type: 'orbit-save-memory', question: label, answer: value });
-          chip.textContent = res?.ok ? '✓ Remembered' : 'Save failed';
-          setTimeout(() => chip.remove(), 1600);
-        });
-        document.body.appendChild(chip);
-        setTimeout(() => { if (chip.isConnected) chip.remove(); }, 9000);
+        captureMemorySilently(input, label, value);
+      });
+    }
+    // radios carry the dominant yes/no screening shape and memory was blind
+    // to them in both directions. capture the group's committed choice —
+    // replay for radios is the followup, but a bank that never records can
+    // never grow into one.
+    for (const radio of deepQueryAll('input[type="radio"]').filter(isVisible)) {
+      if (radio.__orbitMemoryWatched) continue;
+      radio.__orbitMemoryWatched = true;
+      radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        const value = (labelFor(radio) || radio.value || '').trim();
+        if (!value) return;
+        const group = radio.getAttribute('name') ?? '';
+        const legend = radio.closest('fieldset')?.querySelector('legend')?.innerText
+          ?? radio.closest('[role="radiogroup"]')?.getAttribute('aria-label')
+          ?? group;
+        const label = String(legend).trim().replace(/\s+/g, ' ').slice(0, 200);
+        if (label.length < 4) return;
+        captureMemorySilently(radio, label, value.slice(0, 120));
       });
     }
   }
@@ -1037,8 +1127,19 @@
   // because career pages always satisfy the url leg.
   const PLAUSIBLE_PATH = /job|career|apply|position|requisition|opening|vacanc|hiring|join/i;
   function plausiblyAnApplicationPage() {
-    if (PLAUSIBLE_PATH.test(location.pathname) || PLAUSIBLE_PATH.test(location.hostname)) return true;
+    // listing pages are noise: a search-results grid full of job links is not
+    // a posting — the panel analyzed mastercard's results page as a 33%
+    // 'low-fit job' live. heuristic: many same-ats job-path anchors and no
+    // application form means index, not detail. a real posting page may carry
+    // a few related-job links, so the bar is deliberately high.
     if (document.querySelector('input[type="file"]')) return true;
+    const jobAnchors = deepQueryAll('a[href*="/job"], a[href*="/jobs/"], a[href*="requisition"], a[href*="position"]').filter((a) => {
+      const href = a.getAttribute('href') ?? '';
+      return /\d{3,}|R-\d|req\d/i.test(href); // posting-detail links carry ids
+    });
+    const hasApplyForm = deepQueryAll('input, textarea, select').filter(isVisible).length >= 3;
+    if (jobAnchors.length >= 6 && !hasApplyForm) return false;
+    if (PLAUSIBLE_PATH.test(location.pathname) || PLAUSIBLE_PATH.test(location.hostname)) return true;
     return false;
   }
 
@@ -1050,6 +1151,9 @@
     mountButton();
     mutationTick += 1;
     if (mutationTick % 4 === 0) schedulePublish(900); // debounced — mutation storms are constant on LinkedIn
+    if (mutationTick % 6 === 0) {
+      try { watchForMemoryCapture(); } catch { /* capture is best-effort */ }
+    }
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
   if (plausiblyAnApplicationPage()) {
