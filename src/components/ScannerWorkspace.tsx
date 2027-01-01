@@ -647,7 +647,17 @@ export function ScannerWorkspace({
         return tokens.some((t) => resumeText.includes(t));
       });
       if (honest.length === 0) {
-        notify(`No honest keyword overlap found for ${job.company} — resume left unchanged`);
+        // #388: the blanket 'no honest keyword overlap' copy was wrong in both
+        // directions — it fired on rows where the profile ALREADY covers
+        // everything (nothing to add, a good outcome misread as failure) and
+        // it never said the important truth when evidence is genuinely absent:
+        // that injecting would fabricate. say which case happened, honestly.
+        if ((job.missingSkills ?? []).length === 0) {
+          notify(`Your profile already evidences everything ${job.company} lists — nothing to tailor`);
+        } else {
+          const missing = (job.missingSkills ?? []).slice(0, 4).join(', ');
+          notify(`${job.company} asks for ${missing} — but your resume shows no evidence of them, and injecting them would fabricate. Resume left unchanged; the honest move is a deep-check first`);
+        }
         return;
       }
       const tailored: ResumeProfile = {
