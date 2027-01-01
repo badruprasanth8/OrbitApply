@@ -264,6 +264,11 @@ export const COMPANY_WATCHLIST = [
   { company: 'Agoda', ats: 'greenhouse', board: 'agoda', tier: 3, domains: ['product', 'consumer'], siteDomain: 'agoda.com' },
   { company: 'Lyft', ats: 'greenhouse', board: 'lyft', tier: 2, domains: ['product', 'consumer'], siteDomain: 'lyft.com' },
   { company: 'Careem', ats: 'greenhouse', board: 'careem', tier: 4, domains: ['product', 'consumer'], siteDomain: 'careem.com' },
+  // discovery wave 6 — re-verified at seed time: vultr went empty between probe
+  // and seeding (dropped — an empty board is not inventory), slice/navi/cialfo/
+  // brilliant unverifiable or dead (dropped). only unambiguous survivors seed.
+  { company: 'DataCamp', ats: 'greenhouse', board: 'datacamp', tier: 4, domains: ['product'], siteDomain: 'datacamp.com' },
+  { company: 'Udacity', ats: 'greenhouse', board: 'udacity', tier: 4, domains: ['product'], siteDomain: 'udacity.com' },
   { company: 'FourKites', ats: 'greenhouse', board: 'fourkites', tier: 4, domains: ['product', 'startup'], siteDomain: 'fourkites.com' },
   // data-cloud + gaming majors — verified live jan-1. snowflake runs one of the
   // largest india data-engineering centers (pune).
