@@ -46,7 +46,27 @@ app.post('/api/jobs/scan', async (req, res) => {
   const allJobs = [];
   let liveApiCount = 0;
 
-  const scanCountry = typeof body.country === 'string' ? body.country : undefined;
+  // country inference: extraction rarely populates profile.country, but the
+  // user's city is right there in preferredLocations — 'whitefield, bangalore'
+  // IS india. without this the scan market AND the salary currency both fell
+  // back to US/USD for exactly the users the india positioning is built for.
+  const CITY_COUNTRY = [
+    [/(bangalore|bengaluru|hyderabad|mumbai|pune|chennai|delhi|gurgaon|gurugram|noida|kolkata|coimbatore|nashik|whitefield|koramangala|india)/i, 'in'],
+    [/(london|manchester|edinburgh|uk|united kingdom)/i, 'gb'],
+    [/(berlin|munich|hamburg|frankfurt|germany)/i, 'de'],
+    [/(singapore)/i, 'sg'],
+    [/(dubai|abu dhabi|uae)/i, 'ae'],
+    [/(sydney|melbourne|australia)/i, 'au'],
+    [/(toronto|vancouver|montreal|canada)/i, 'ca'],
+    [/(new york|san francisco|seattle|austin|boston|chicago|united states|usa|us)/i, 'us'],
+  ];
+  const inferredCountry = (() => {
+    const haystack = (Array.isArray(body.preferredLocations) ? body.preferredLocations.join(' ') : '') ;
+    if (!haystack) return undefined;
+    for (const [re, cc] of CITY_COUNTRY) if (re.test(haystack)) return cc;
+    return undefined;
+  })();
+  const scanCountry = typeof body.country === 'string' ? body.country : inferredCountry;
   const scanners = [
     { name: 'Remotive', fn: scanRemotive },
     { name: 'Arbeitnow', fn: scanArbeitnow },
@@ -106,7 +126,13 @@ app.post('/api/jobs/scan', async (req, res) => {
   // ranking or scoring touches it — without this the comparison was raw
   // numbers across currencies: ₹12,00,000 versus $80,000 compared as
   // 1200000 < 80000, scoring a job paying 5x the requirement as unfit.
-  const targetCurrency = typeof body.currency === 'string' ? body.currency : 'USD';
+  // no explicit currency: infer from the scan market — a Bangalore user
+  // scanning India expects lakhs, not dollars (the india marketing page
+  // literally promises this, and the product was contradicting it: #410).
+  // explicit profile currency always wins; USD remains the global fallback.
+  const MARKET_TO_CURRENCY = { in: 'INR', us: 'USD', gb: 'GBP', de: 'EUR', sg: 'SGD', ae: 'AED', au: 'AUD', ca: 'CAD' };
+  const inferredCurrency = scanCountry ? MARKET_TO_CURRENCY[scanCountry.toLowerCase()] : undefined;
+  const targetCurrency = typeof body.currency === 'string' ? body.currency : (inferredCurrency ?? 'USD');
   const normalizedJobs = allJobs.map((job) => {
     const from = job.salaryCurrency
       ?? detectSalaryCurrency(job.salaryText ?? job.salaryLabel ?? '', job.source, scanCountry?.toLowerCase());
