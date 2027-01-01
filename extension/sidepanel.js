@@ -66,8 +66,18 @@ async function refreshConnection() {
     return true;
   }
   $('connDot').className = 'dot off';
-  $('connText').textContent = st.error === 'backend-offline' ? 'Dashboard offline — launch resume-scan' : 'Pairing expired';
-  if (st.error !== 'backend-offline') $('pairCard').classList.remove('hidden');
+  if (st.error === 'backend-offline') {
+    $('connText').textContent = 'Dashboard offline — launch resume-scan';
+  } else if (st.error === 'backend-error') {
+    // transient (workspace restarting during an upgrade, proxy blip) — say so
+    // honestly and let the 30s refresh recover on its own. the pair card must
+    // NOT appear: the pairing is fine.
+    $('connText').textContent = 'Workspace unreachable — retrying automatically';
+    return false;
+  } else {
+    $('connText').textContent = 'Pairing expired';
+    $('pairCard').classList.remove('hidden');
+  }
   return false;
 }
 
