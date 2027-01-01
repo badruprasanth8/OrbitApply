@@ -317,6 +317,7 @@
     }
     if (!company) company = extractCompanyHint();
 
+    const death = detectPostingDeath();
     return {
       jobUrl: location.href,
       jobTitle: jobTitle.slice(0, 140),
@@ -324,7 +325,41 @@
       location: locationText.slice(0, 90),
       postedAge: extractPostedAge(),
       jdText: extractJobDescriptionText(),
+      dead: death.dead,
+      deadReason: death.reason,
     };
+  }
+
+  // ---- dead-posting detection: enterprise reqs close and repost constantly —
+  // a user analyzing a 404 page as a '50% low-fit' match is being lied to by
+  // omission. the extension sees the RENDERED page, which makes it the only
+  // surface that can know for sure. per-ATS death signatures, conservative:
+  // only unambiguous death text, never inference from missing content alone.
+  function detectPostingDeath() {
+    const text = (document.body?.innerText ?? '').slice(0, 4000);
+    const host = location.hostname;
+    const signatures = [
+      { re: /the page you are looking for doesn'?t exist/i, ats: 'workday' },
+      { re: /job (posting )?(is )?no longer (available|accepting)/i, ats: 'generic' },
+      { re: /this job (has|posting has) been (closed|filled|removed)/i, ats: 'generic' },
+      { re: /position (has been )?(filled|closed|eliminated)/i, ats: 'generic' },
+      { re: /job not found/i, ats: 'greenhouse' },
+      { re: /page not found/i, ats: 'generic-weak' },
+      { re: /no longer accepting applications/i, ats: 'generic' },
+      { re: /this requisition (is|has been) closed/i, ats: 'generic' },
+    ];
+    for (const sig of signatures) {
+      if (!sig.re.test(text)) continue;
+      // 'page not found' is weak on non-ATS pages — require an ATS host or a
+      // jobs-ish url for it, or every random 404-looking page false-fires.
+      if (sig.ats === 'generic-weak') {
+        const atsish = /myworkdayjobs|greenhouse|lever|ashby|smartrecruiters|workable|icims|successfactors/i.test(host)
+          || /\/(job|jobs|careers?|posting|requisition)/i.test(location.pathname);
+        if (!atsish) continue;
+      }
+      return { dead: true, reason: `page carries a death notice (${sig.ats})` };
+    }
+    return { dead: false, reason: null };
   }
 
   // Publish ambient context to the background worker whenever it meaningfully
