@@ -95,6 +95,31 @@
     return null;
   }
 
+
+  // ---- user-touched invariant: automation must never overwrite what a human
+  // committed. setNativeValue and the dropdown automation flag their own
+  // writes; genuine user input/change events (isTrusted, unflagged) mark the
+  // control user-touched permanently for this page's life. dogfooded live:
+  // a re-fill pass clobbered a manually-committed typeahead location with the
+  // raw profile string — the correction silently died. ----
+  let automationWriting = false;
+  const userTouched = new WeakSet();
+  document.addEventListener('input', (ev) => {
+    if (!automationWriting && ev.isTrusted && ev.target instanceof HTMLElement) userTouched.add(ev.target);
+  }, true);
+  document.addEventListener('change', (ev) => {
+    if (!automationWriting && ev.isTrusted && ev.target instanceof HTMLElement) userTouched.add(ev.target);
+  }, true);
+  // clicks on listbox options mark the owning combobox user-committed
+  document.addEventListener('click', (ev) => {
+    if (!ev.isTrusted) return;
+    const opt = ev.target instanceof HTMLElement ? ev.target.closest('[role="option"], [role="listbox"] li') : null;
+    if (!opt) return;
+    document.querySelectorAll('[role="combobox"], button[aria-haspopup]').forEach((cb) => {
+      if (cb.getAttribute('aria-expanded') === 'true' || cb.getAttribute('aria-controls')) userTouched.add(cb);
+    });
+  }, true);
+
   function valueForField(key, profile, ctx = {}) {
     const { first, last } = splitName(profile?.fullName);
     const exp0 = Array.isArray(profile?.experience) && profile.experience.length > 0 ? profile.experience[0] : null;
@@ -149,13 +174,15 @@
   // ---- framework-safe value setting: native setter + real events, so
   // React/Angular-controlled inputs register the change as user input ----
   function setNativeValue(el, value) {
+    automationWriting = true;
+    try {
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     const descriptor = Object.getOwnPropertyDescriptor(proto, 'value');
     if (descriptor?.set) descriptor.set.call(el, value);
     else el.value = value;
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.dispatchEvent(new Event('change', { bubbles: true }));
-    el.dispatchEvent(new Event('blur', { bubbles: true }));
+    el.dispatchEvent(new Event('blur', { bubbles: true }));    } finally { automationWriting = false; }
   }
 
   function labelFor(input) {
@@ -216,6 +243,7 @@
       const type = (input.getAttribute('type') ?? 'text').toLowerCase();
       if (['hidden', 'submit', 'button', 'checkbox', 'radio', 'file', 'password', 'image'].includes(type)) continue;
       if (input.value && input.value.trim().length > 0) continue; // never overwrite truth
+      if (userTouched.has(input)) continue; // human committed — automation yields
       const key = classifyField({
         name: input.getAttribute('name') ?? '',
         id: input.getAttribute('id') ?? '',
@@ -230,7 +258,22 @@
       // matched /school/ and got the university name sprayed in. the only prose
       // we truthfully hold is the cover letter.
       if (input instanceof HTMLTextAreaElement && key !== 'coverLetter') continue;
-      const value = valueForField(key, profile, ctx);
+      let effCtx = ctx;
+      if (key === 'phone' && !ctx.hasDialCodeField) {
+        // proximity detection: global widget scans miss variants — but a dial
+        // picker always sits in the phone input's own form group. scan up to
+        // three ancestors for any visible dial-prefix text or options.
+        let node = input.parentElement;
+        for (let depth = 0; node && depth < 4; depth += 1, node = node.parentElement) {
+          const groupText = (node.innerText ?? '').slice(0, 400);
+          const hasDial = /\+\d{1,3}/.test(groupText)
+            && (node.querySelector('select, button, [role="combobox"]') != null)
+            && Array.from(node.querySelectorAll('select, button, [role="combobox"], option')).some((el) =>
+              /\+\d{1,3}/.test((el.innerText ?? el.text ?? '').slice(0, 60)));
+          if (hasDial) { effCtx = { ...ctx, hasDialCodeField: true }; break; }
+        }
+      }
+      const value = valueForField(key, profile, effCtx);
       if (!value) continue;
       input.scrollIntoView({ block: 'center', behavior: 'instant' });
       input.focus();
@@ -349,6 +392,7 @@
     const filled = [];
     for (const trigger of findCustomDropdowns()) {
       if (dropdownIsSet(trigger)) continue;
+      if (userTouched.has(trigger)) continue; // human committed — automation yields
       const label = labelOfWidget(trigger);
       const key = classifyField({
         name: trigger.getAttribute('name') ?? '',
@@ -423,8 +467,21 @@
     const b64 = prepared?.pdfBase64 ?? res?.base64;
     const fileName = prepared?.fileName ?? res?.fileName ?? 'Resume.pdf';
     if (!b64) return { ok: false, error: res?.error ?? 'resume unavailable' };
-    const fileInputs = [...deepQueryAll('input[type="file"]')];
+    let fileInputs = [...deepQueryAll('input[type="file"]')];
     if (fileInputs.length === 0) return { ok: false, error: 'no upload field on this page' };
+    // label-aware targeting: forms increasingly carry BOTH resume and cover-
+    // letter file inputs, and dom order is arbitrary — attaching the resume
+    // into the cover-letter slot submits the resume twice and no letter
+    // (dogfooded live on mongodb: actively harmful). resume-labeled inputs
+    // first, unlabeled next, cover-letter-labeled never.
+    const fiLabel = (fi) => `${labelFor(fi)} ${fi.getAttribute('name') ?? ''} ${fi.getAttribute('id') ?? ''}`.toLowerCase();
+    const isCover = (fi) => /cover/.test(fiLabel(fi));
+    const isResume = (fi) => /resume|cv|curriculum/.test(fiLabel(fi));
+    fileInputs = [
+      ...fileInputs.filter((fi) => isResume(fi)),
+      ...fileInputs.filter((fi) => !isResume(fi) && !isCover(fi)),
+    ];
+    if (fileInputs.length === 0) return { ok: false, error: 'only cover-letter slots on this page — resume not attached' };
     const file = base64ToFile(b64, fileName);
     const dt = new DataTransfer();
     dt.items.add(file);
