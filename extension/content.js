@@ -654,7 +654,8 @@
         return label.includes(q.slice(0, 60)) || q.includes(label.slice(0, 60));
       });
       if (!hit?.answer) continue;
-      setNativeValue(input, hit.answer);
+      const answer = /linkedin\.com/i.test(hit.answer) ? canonicalLinkedIn(hit.answer) : hit.answer;
+      setNativeValue(input, answer);
       input.classList.add('orbit-copilot-filled');
       applied += 1;
     }
