@@ -155,9 +155,35 @@ app.post('/api/resume/extract-file', async (req, res) => {
     if (!parsed || typeof parsed !== 'object') {
       return res.status(502).json({ ok: false, error: 'model returned invalid JSON — try again or shorten the input' });
     }
+    // name decontamination at write-time: small models merge the resume header
+    // block ('Badru Prasanth | Principal Enterprise Architect | Cloud & AI')
+    // into fullName wholesale — production-validated on the owner's own import,
+    // and it RE-POLLUTES on every re-extraction, which is why downstream
+    // sanitizers alone can't hold the line. strip headline fragments and
+    // trailing headline-vocabulary tokens; never strips below two tokens,
+    // never invents — only subtracts.
+    const decontaminateName = (rawName, rawHeadline) => {
+      let name = String(rawName ?? '').replace(/\s+/g, ' ').trim();
+      const headline = String(rawHeadline ?? '');
+      if (!name || !headline) return name;
+      const headTokens = headline.toLowerCase().split(/[|—–\/,·]+/).map((s) => s.trim()).filter(Boolean);
+      for (const frag of headTokens) {
+        const esc = frag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        name = name.replace(new RegExp('\\s*\\b' + esc + '\\b\\s*', 'gi'), ' ').replace(/\s+/g, ' ').trim();
+      }
+      const headWords = new Set(headline.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1));
+      if (headWords.size > 0) {
+        const tokens = name.split(' ');
+        while (tokens.length > 2 && headWords.has(tokens[tokens.length - 1].toLowerCase().replace(/[^a-z0-9]/g, ''))) {
+          tokens.pop();
+        }
+        name = tokens.join(' ');
+      }
+      return name;
+    };
     const str = (v) => String(v ?? '');
     const profile = {
-      fullName: str(parsed.fullName), headline: str(parsed.headline), email: str(parsed.email),
+      fullName: decontaminateName(parsed.fullName, parsed.headline), headline: str(parsed.headline), email: str(parsed.email),
       phone: str(parsed.phone), location: str(parsed.location), linkedInUrl: str(parsed.linkedInUrl),
       summary: str(parsed.summary),
       skills: Array.isArray(parsed.skills) ? parsed.skills.map(String).filter(Boolean).slice(0, 40) : [],

@@ -203,6 +203,39 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
     });
   });
 
+  // fullName decontamination: extraction historically merged headline words into
+  // the name field ('Badru Prasanth  Principal Enterprise Architect  Cloud  AI')
+  // and downstream consumers split on whitespace — so the legal family name on a
+  // real application became the headline blob. a wrong legal name is worse than
+  // an empty one. strip exact headline tokens (and pipe/dash-separated headline
+  // fragments) when they trail the name; never invent, only subtract.
+  const cleanFullName = (p) => {
+    let name = String(p.fullName ?? '').replace(/\s+/g, ' ').trim();
+    const headline = String(p.headline ?? '');
+    if (!name || !headline) return name;
+    const headTokens = headline.toLowerCase().split(/[|—–\/,·]+/).map((s) => s.trim()).filter(Boolean);
+    for (const frag of headTokens) {
+      const esc = frag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        // remove the fragment wherever it appears as a trailing/inner phrase —
+        // only when surrounded by word boundaries, so genuine name parts survive
+      name = name.replace(new RegExp('\\s*\\b' + esc + '\\b\\s*', 'gi'), ' ').replace(/\s+/g, ' ').trim();
+    }
+    // second pass — trailing tokens that are ALL headline vocabulary. catches
+    // fragment mismatch ('Cloud & AI' vs a name ending 'Cloud AI' with no
+    // ampersand). never strips below two tokens: a one-word residue is more
+    // likely a real mononym than contamination, and an empty name is the worst
+    // outcome of all.
+    const headWords = new Set(headline.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1));
+    if (headWords.size > 0) {
+      const tokens = name.split(' ');
+      while (tokens.length > 2 && headWords.has(tokens[tokens.length - 1].toLowerCase().replace(/[^a-z0-9]/g, ''))) {
+        tokens.pop();
+      }
+      name = tokens.join(' ');
+    }
+    return name;
+  };
+
   // Extension-side: the fill payload — profile fields + saved answers, sanitized
   // to exactly what form filling needs. No internal ids, no workspace metadata.
   app.get('/api/extension/profile', (req, res) => {
@@ -212,7 +245,7 @@ export function mountExtensionBridge(app, { getActiveProfile, onConfirmSubmitted
     res.json({
       ok: true,
       profile: {
-        fullName: p.fullName ?? '',
+        fullName: cleanFullName(p),
         headline: p.headline ?? '',
         email: p.email ?? '',
         phone: p.phone ?? '',
