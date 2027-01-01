@@ -950,17 +950,34 @@
     });
   }
 
+  // cheap plausibility pre-gate: with <all_urls> coverage the script boots on
+  // every page the user ever opens — running deep shadow-dom scans on every
+  // mutation of gmail/youtube would tax exactly the wrong thing. the expensive
+  // path only fires when the page plausibly carries an application: job-ish
+  // url, or a file input anywhere (application forms need resume upload —
+  // virtually nothing else on the web has one). embed coverage is preserved
+  // because career pages always satisfy the url leg.
+  const PLAUSIBLE_PATH = /job|career|apply|position|requisition|opening|vacanc|hiring|join/i;
+  function plausiblyAnApplicationPage() {
+    if (PLAUSIBLE_PATH.test(location.pathname) || PLAUSIBLE_PATH.test(location.hostname)) return true;
+    if (document.querySelector('input[type="file"]')) return true;
+    return false;
+  }
+
   // watch for SPA-rendered forms appearing after initial load; also re-scan
   // ambient job context (SPA navigation swaps postings without a page load)
   let mutationTick = 0;
   const observer = new MutationObserver(() => {
+    if (!plausiblyAnApplicationPage()) return;
     mountButton();
     mutationTick += 1;
     if (mutationTick % 4 === 0) schedulePublish(900); // debounced — mutation storms are constant on LinkedIn
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
-  mountButton();
-  schedulePublish(1500); // initial ambient scan once the posting settles
+  if (plausiblyAnApplicationPage()) {
+    mountButton();
+    schedulePublish(1500); // initial ambient scan once the posting settles
+  }
 })();
 
 
