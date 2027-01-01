@@ -269,6 +269,14 @@ export const COMPANY_WATCHLIST = [
   // brilliant unverifiable or dead (dropped). only unambiguous survivors seed.
   { company: 'DataCamp', ats: 'greenhouse', board: 'datacamp', tier: 4, domains: ['product'], siteDomain: 'datacamp.com' },
   { company: 'Udacity', ats: 'greenhouse', board: 'udacity', tier: 4, domains: ['product'], siteDomain: 'udacity.com' },
+  // discovery wave 7 — identity-verified live jan-1
+  { company: 'Vercel', ats: 'greenhouse', board: 'vercel', tier: 3, domains: ['product'], siteDomain: 'vercel.com' },
+  { company: 'Netlify', ats: 'greenhouse', board: 'netlify', tier: 4, domains: ['product'], siteDomain: 'netlify.com' },
+  { company: 'Neon', ats: 'lever', leverSlug: 'neon', tier: 4, domains: ['startup', 'product'], siteDomain: 'neon.tech' },
+  { company: 'Ollama', ats: 'ashby', ashbyBoard: 'ollama', tier: 4, domains: ['startup', 'product'], siteDomain: 'ollama.com' },
+  { company: 'Arize AI', ats: 'greenhouse', board: 'arizeai', tier: 4, domains: ['startup', 'product'], siteDomain: 'arize.com' },
+  { company: 'Arthur AI', ats: 'ashby', ashbyBoard: 'arthur-ai', tier: 5, domains: ['startup', 'product'], siteDomain: 'arthur.ai' },
+  { company: 'Etched', ats: 'ashby', ashbyBoard: 'etched', tier: 4, domains: ['startup', 'product'], siteDomain: 'etched.com' },
   { company: 'FourKites', ats: 'greenhouse', board: 'fourkites', tier: 4, domains: ['product', 'startup'], siteDomain: 'fourkites.com' },
   // data-cloud + gaming majors — verified live jan-1. snowflake runs one of the
   // largest india data-engineering centers (pune).
