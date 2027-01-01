@@ -66,8 +66,24 @@ export function readCachedRows(entry, now = Date.now()) {
 
 export function writeCachedRows(entry, rows, now = Date.now()) {
   const store = readStore();
-  store.companies[cacheKeyFor(entry)] = { rows, fetchedAt: now };
+  const key = cacheKeyFor(entry);
+  const existing = store.companies[key];
+  // throttling-poisoning guard (production-verified 2027-01-01): workday edge
+  // throttles per-ip cumulatively, so probes randomly return empty for boards
+  // that are actually full — and those empties were overwriting good cached
+  // inventory, making employers (adobe, verified live with 116 open architect
+  // roles) vanish from scans for hours at a time. an empty probe result is
+  // evidence of throttling, never of closure: when the cache holds rows, the
+  // empty write is refused and the existing inventory survives with its
+  // original freshness timestamp (it still expires naturally and re-probes).
+  // first-time empties DO write — a genuinely empty board must suppress
+  // re-probing within the ban window.
+  if (rows.length === 0 && existing && Array.isArray(existing.rows) && existing.rows.length > 0) {
+    return { refused: true, kept: existing.rows.length };
+  }
+  store.companies[key] = { rows, fetchedAt: rows.length === 0 && existing ? existing.fetchedAt : now };
   writeStore(store);
+  return { refused: false };
 }
 
 /** test isolation + user-facing 'scan fresh' controls need a way to drop
