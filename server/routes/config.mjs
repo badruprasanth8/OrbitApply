@@ -5,6 +5,15 @@ import express from 'express';
 import { loadPlatformConfig, updatePlatformConfig, activeLlmProvider } from '../config/platformConfig.mjs';
 import { describeProviders } from '../ai/llmClient.mjs';
 import { workspaceId } from '../state/workspaceId.mjs';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+let APP_VERSION = null;
+try {
+  const pkgPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../package.json');
+  APP_VERSION = JSON.parse(readFileSync(pkgPath, 'utf-8')).version ?? null;
+} catch { /* version is observability, never fatal */ }
 
 export function registerConfigRoutes(app) {
 // ---- resume-scan v2: platform config + 4-service topology ----
@@ -23,7 +32,7 @@ app.get('/api/config/platform', (req, res) => {
       }
     }
   }
-  res.json({ ok: true, config: redacted, missingEnv: loaded.missingEnv, source: loaded.source, providers: describeProviders(), hosted: process.env.RESUMESCAN_HOSTED === 'true', managedInference: process.env.RESUMESCAN_MANAGED_INFERENCE === 'true', workspaceId: workspaceId() });
+  res.json({ ok: true, config: redacted, missingEnv: loaded.missingEnv, source: loaded.source, providers: describeProviders(), hosted: process.env.RESUMESCAN_HOSTED === 'true', managedInference: process.env.RESUMESCAN_MANAGED_INFERENCE === 'true', workspaceId: workspaceId(), appVersion: APP_VERSION });
 });
 
 app.put('/api/config/platform', express.json(), (req, res) => {
