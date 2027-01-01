@@ -12,7 +12,10 @@ function parseWorkdayUrl(url) {
 }
 
 function parseGreenhouseUrl(url) {
-  const m = String(url).match(/^https?:\/\/boards\.greenhouse\.io\/([^/]+)\/jobs\/(\d+)/i);
+  // both hosts serve the same postings: boards.greenhouse.io is the legacy
+  // board host, job-boards.greenhouse.io the current one (embeds and most
+  // direct links). the boards-api probe is authoritative for either.
+  const m = String(url).match(/^https?:\/\/(?:boards|job-boards)\.greenhouse\.io\/([^/]+)\/jobs\/(\d+)/i);
   if (!m) return null;
   return { tenant: m[1], jobId: m[2] };
 }
