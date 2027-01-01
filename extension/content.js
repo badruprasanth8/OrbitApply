@@ -805,7 +805,7 @@
       try {
         trigger.click();
         await new Promise((r) => setTimeout(r, 350 + Math.random() * 200));
-        const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"]').filter(isVisible);
+        const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], [class*="__option"], [id*="-option-"]').filter(isVisible);
         const match = options.find((o) => (o.innerText ?? '').trim().toLowerCase() === wanted)
           ?? options.find((o) => (o.innerText ?? '').trim().toLowerCase().startsWith(wanted));
         if (match) {
@@ -1088,7 +1088,7 @@
   // owning widget's group.
   document.addEventListener('click', (ev) => {
     if (!ev.isTrusted) return;
-    const opt = ev.target instanceof HTMLElement ? ev.target.closest('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"]') : null;
+    const opt = ev.target instanceof HTMLElement ? ev.target.closest('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], [class*="__option"], [id*="-option-"]') : null;
     if (!opt) return;
     const value = (opt.innerText ?? '').trim();
     if (!value || value.length > 120 || /^select|choose/i.test(value)) return;
@@ -1099,7 +1099,13 @@
       .filter((el) => el.getAttribute('aria-expanded') === 'true')[0]
       ?? deepQueryAll('[role="combobox"], button[aria-haspopup], [aria-haspopup="listbox"]')[0];
     if (!trigger) return;
-    const label = labelOfWidget(trigger).trim().replace(/\s+/g, ' ') || questionTextForGroup(trigger);
+    // react-select wires proper label ids — aria-labelledby is the highest-
+    // fidelity question source where it exists
+    const ariaLabelIds = (trigger.getAttribute('aria-labelledby') ?? '').trim();
+    const ariaLabel = ariaLabelIds
+      ? ariaLabelIds.split(/\s+/).map((id) => document.getElementById(id)?.innerText?.trim() ?? '').join(' ').trim()
+      : '';
+    const label = (ariaLabel || labelOfWidget(trigger).trim() || questionTextForGroup(trigger)).replace(/\s+/g, ' ');
     if (label.length < 8) return;
     const key = classifyField({ name: '', id: '', placeholder: '', label, type: 'select' });
     if (key) return; // engine-covered — memory is for novel questions
