@@ -29,9 +29,9 @@
     { key: 'currentCtc', re: /current (ctc|salary|compensation)/i },
     { key: 'yearsExperience', re: /years? of experience|experience \(years\)|total experience/i },
     { key: 'coverLetter', re: /cover ?letter|cover note|why (are you|do you want)|additional information|message to (hiring|recruiter)/i },
-    { key: 'workAuth', re: /work authori[sz]ation|visa|eligible to work|right to work/i },
+    { key: 'workAuth', re: /work authori[sz]ation|eligible to work|right to work|legally authori[sz]ed/i },
     { key: 'education', re: /college|university|education|degree|school/i },
-    { key: 'country', re: /\bcountry\b(?!.*(phone|dial|code|calling))/i },
+    { key: 'country', re: /\bcountry\b(?!.*(phone|dial|code|calling|authori|eligib|sponsor|visa|work in))/i },
   ];
 
   // country inference from the posting location: a Bangalore posting implies
@@ -940,6 +940,7 @@
       }
       profile = profileRes.profile;
     }
+    window.__orbitProfileCache = profile;
     window.__orbitLastCoverNote = coverNote;
     window.__orbitLastCompany = company;
     window.__orbitPreparedJobId = preparedJobId;
@@ -1034,7 +1035,7 @@
       label: labelFor(sel),
       type: 'select',
     });
-    if (key) return; // engine-covered fields don't need memory
+    if (engineCanFill(key)) return; // engine-filled fields don't need memory
     const label = labelFor(sel).trim().replace(/\s+/g, ' ').slice(0, 200);
     if (label.length < 4) return;
     captureMemorySilently(sel, label, value);
@@ -1115,7 +1116,7 @@
     const label = (ariaLabel || questionTextForGroup(owner) || labelOfWidget(owner).trim()).replace(/\s+/g, ' ');
     if (label.length < 8) return;
     const key = classifyField({ name: '', id: '', placeholder: '', label, type: 'select' });
-    if (key) return; // engine-covered — memory is for novel questions
+    if (engineCanFill(key)) return; // memory is for what the engine cannot fill
     userTouched.add(owner);
     captureMemorySilently(owner, label.slice(0, 200), value);
   }, true);
@@ -1127,6 +1128,20 @@
   // deliberate user truth; capture them silently and confirm with a quiet
   // transient badge. memory lives in local chrome storage — the user owns it,
   // and the panel review surface is the followup.
+
+  // engine-covered means the engine can actually WRITE this field — the
+  // profile must yield a value for the classified key. mere label recognition
+  // creates a dead zone: the engine can't fill it (no data) yet memory can't
+  // learn it (classifier-eaten) — the highest-frequency compliance questions
+  // fell exactly there (dogfooded across 12 applications).
+  function engineCanFill(key) {
+    if (!key) return false;
+    try {
+      const v = valueForField(key, window.__orbitProfileCache ?? {}, {});
+      return typeof v === 'string' && v.trim().length > 0;
+    } catch { return false; }
+  }
+
   async function captureMemorySilently(anchorEl, label, value) {
     // decoration variance defeats exact-match replay across sites — strip
     // required-field asterisks and trailing punctuation at storage time
@@ -1166,7 +1181,7 @@
           label: labelFor(input),
           type,
         });
-        if (key) return; // already handled by the engine — memory is for NOVEL fields
+        if (engineCanFill(key)) return; // memory supplements what the profile lacks
         const label = labelFor(input).trim().replace(/\s+/g, ' ').slice(0, 200);
         if (label.length < 4) return;
         captureMemorySilently(input, label, value);
