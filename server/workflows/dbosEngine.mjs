@@ -956,7 +956,7 @@ export async function startDurableApplyWorkflow({
 // (or chose not to) in their own browser. both outcomes are attestations —
 // recorded as checkpoints, never fabricated as portal evidence. without this
 // the banner was a dead-end: the workflow surfaced forever with no close-out.
-export async function resolveExternalWorkflow(workflowId, { outcome }) {
+export async function resolveExternalWorkflow(workflowId, { outcome, persistApplicationFn }) {
   await initDbosEngine();
   const workflow = normalizeLoadedWorkflowForResume(getDurableWorkflow(workflowId));
   if (!workflow) {
@@ -977,7 +977,24 @@ export async function resolveExternalWorkflow(workflowId, { outcome }) {
       : 'user chose to abandon the application after review',
   });
   upsertWorkflow(workflow);
-  return { workflow };
+  // the tracker must reflect what the user attested — a workflow closed as
+  // submitted without a ledger row leaves the funnel lying (the apply
+  // 'happened' nowhere). profile/account ride the workflow snapshots, so
+  // the row matches what the apply itself would have written. failures are
+  // advisory: the attestation already landed in the checkpoint either way.
+  let application = null;
+  if (outcome === 'submitted' && typeof persistApplicationFn === 'function') {
+    try {
+      application = persistApplicationFn({
+        job: workflowJobSnapshot(workflow),
+        profile: workflow.profileSnapshot ?? {},
+        accountId: workflow.accountId ?? '',
+        accountLabel: workflow.accountLabel ?? '',
+        mode: 'manual',
+      });
+    } catch { /* ledger write is best-effort — never blocks the resolution */ }
+  }
+  return { workflow, application };
 }
 
 export async function resumeWorkflowWithEmailOtp(workflowId, { otpCode, verifiedViaAccount, persistApplication }) {
