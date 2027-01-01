@@ -213,6 +213,12 @@
         type,
       });
       if (!key) continue;
+      // textareas ask for prose — factoid values (school names, cities, phone
+      // numbers) are never the right answer in an essay box. dogfooded live:
+      // 'please share your rationale for the high school performance selections'
+      // matched /school/ and got the university name sprayed in. the only prose
+      // we truthfully hold is the cover letter.
+      if (input instanceof HTMLTextAreaElement && key !== 'coverLetter') continue;
       const value = valueForField(key, profile, ctx);
       if (!value) continue;
       input.scrollIntoView({ block: 'center', behavior: 'instant' });
@@ -347,6 +353,15 @@
         trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
         trigger.click();
         await new Promise((r) => setTimeout(r, 350 + Math.random() * 250));
+        // typeahead filtering first: long virtualized lists (200+ countries on
+        // greenhouse) can't be exact-matched by scanning — the target option
+        // may not even be rendered. if the listbox carries a filter input,
+        // type the wanted value and let the list shrink first.
+        const filterInput = deepQueryAll('[role="listbox"] input, [data-automation-id*="menu"] input, input[type="search"], div[role="dialog"] input').filter(isVisible)[0];
+        if (filterInput) {
+          setNativeValue(filterInput, wanted);
+          await new Promise((r) => setTimeout(r, 400 + Math.random() * 200));
+        }
         // the listbox may render anywhere in the dom (often a portal at body
         // level) — scan globally, visible options only
         const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], ul[class*="menu"] li').filter(isVisible);
