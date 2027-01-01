@@ -1,3 +1,7 @@
+# v1.1.69 — the radar you can actually see
+
+- fix(scan): scanning card sticky — production-probed root cause of the 'invisible radar': it mounted correctly ~1169px above the viewport inside a nested scroller; the whole animation played off-screen while the user watched the results below
+
 # v1.1.68 — stale-bundle killer + apply-path honesty batch
 
 - fix(pwa): version-skew detection — server reports its version, the bundle knows its own, a banner offers reload when they diverge. root-causes the dead-click incident: long-lived tabs silently running obsolete builds
