@@ -728,6 +728,22 @@ export function ScannerWorkspace({
   // modal below presents them, and telemetry only records a choice the user
   // actually made.
   const gateReasonsFor = (job: JobListing): string[] | null => {
+    try {
+      return gateReasonsUnsafe(job);
+    } catch (err) {
+      // containment: the evidence computations below walk localstorage,
+      // overrides, snapshots and date parsing — any throw used to kill the
+      // click silently (production-verified dead clicks with zero feedback).
+      // the user still gets the gate with the honest core reason; the fancy
+      // evidence line is what degrades. diagnostic stays in console.
+      console.warn('[fit-gate] evidence computation degraded:', err instanceof Error ? err.message : err);
+      const s = job.matchScore ?? 0;
+      return s > 0 && s < 40
+        ? [`Low fit (${s}%) — applying here is very likely a rejection.`]
+        : ['This role has location or freshness concerns — check the details before applying.'];
+    }
+  };
+  const gateReasonsUnsafe = (job: JobListing): string[] | null => {
     const score = job.matchScore ?? 0;
     const lowFit = score > 0 && score < 40;
     const geo = geoMismatchReason(job);
