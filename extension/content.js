@@ -1056,8 +1056,19 @@
   // because career pages always satisfy the url leg.
   const PLAUSIBLE_PATH = /job|career|apply|position|requisition|opening|vacanc|hiring|join/i;
   function plausiblyAnApplicationPage() {
-    if (PLAUSIBLE_PATH.test(location.pathname) || PLAUSIBLE_PATH.test(location.hostname)) return true;
+    // listing pages are noise: a search-results grid full of job links is not
+    // a posting — the panel analyzed mastercard's results page as a 33%
+    // 'low-fit job' live. heuristic: many same-ats job-path anchors and no
+    // application form means index, not detail. a real posting page may carry
+    // a few related-job links, so the bar is deliberately high.
     if (document.querySelector('input[type="file"]')) return true;
+    const jobAnchors = deepQueryAll('a[href*="/job"], a[href*="/jobs/"], a[href*="requisition"], a[href*="position"]').filter((a) => {
+      const href = a.getAttribute('href') ?? '';
+      return /\d{3,}|R-\d|req\d/i.test(href); // posting-detail links carry ids
+    });
+    const hasApplyForm = deepQueryAll('input, textarea, select').filter(isVisible).length >= 3;
+    if (jobAnchors.length >= 6 && !hasApplyForm) return false;
+    if (PLAUSIBLE_PATH.test(location.pathname) || PLAUSIBLE_PATH.test(location.hostname)) return true;
     return false;
   }
 
