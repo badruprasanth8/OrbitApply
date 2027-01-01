@@ -158,8 +158,20 @@ export function parseUploadedResumeText(text: string, current: ResumeProfile): R
       // of a role-block header line put 'Present Bengaluru' in the name field
       // and cover notes opened with it. reject date-ish and present/current lines.
       const DATEISH = /\b(19|20)\d{2}\b|\bpresent\b|\bcurrent\b/i;
-      if (candidate.length < 60 && !emailMatch?.[0]?.includes(candidate) && !SECTION_HEADERS.test(candidate) && !/@/.test(candidate) && !/\d{5}/.test(candidate) && !DATEISH.test(candidate)) {
-        out.fullName = candidate.replace(/[^a-zA-Z ,.'-]/g, '').trim() || out.fullName;
+      if (candidate.length < 90 && !emailMatch?.[0]?.includes(candidate) && !SECTION_HEADERS.test(candidate) && !/@/.test(candidate) && !/\d{5}/.test(candidate) && !DATEISH.test(candidate)) {
+        // name lines frequently fuse the headline after a separator —
+        // 'Badru Prasanth  Principal Enterprise Architect — Cloud & AI' is a
+        // name AND a headline, and treating the whole line as the name ships
+        // the job title into identity fields. split on the first strong
+        // separator (em/en-dash, pipe, or 3+ spaces): name before, headline
+        // after.
+        const fused = candidate.match(/^(.+?)\s*(?:[—–|]|\s{2,})\s*(.+)$/);
+        if (fused && !out.headline) {
+          out.fullName = fused[1].replace(/[^a-zA-Z ,.'-]/g, '').trim();
+          out.headline = fused[2].trim().slice(0, 90);
+        } else {
+          out.fullName = candidate.replace(/[^a-zA-Z ,.'-]/g, '').trim();
+        }
         if (out.fullName) break;
       }
     }
