@@ -612,7 +612,7 @@ export function ScannerWorkspace({
         notify(`Scan complete — ${total} jobs matched against your profile`);
         void import('../lib/notify').then(({ notifyWhenHidden }) =>
           notifyWhenHidden('Scan complete', `${total} jobs matched against your profile — results are ready`));
-      }, 450);
+      }, finishDelay);
     } catch (err) {
       window.clearInterval(ticker);
       setScanning(false);
