@@ -277,6 +277,16 @@ export const COMPANY_WATCHLIST = [
   { company: 'Arize AI', ats: 'greenhouse', board: 'arizeai', tier: 4, domains: ['startup', 'product'], siteDomain: 'arize.com' },
   { company: 'Arthur AI', ats: 'ashby', ashbyBoard: 'arthur-ai', tier: 5, domains: ['startup', 'product'], siteDomain: 'arthur.ai' },
   { company: 'Etched', ats: 'ashby', ashbyBoard: 'etched', tier: 4, domains: ['startup', 'product'], siteDomain: 'etched.com' },
+  // discovery wave 8 — fintech breadth. 'pine labs' dropped at seed-time:
+  // board content is toronto/canada jobs, a same-name canadian company, not
+  // the indian fintech — name-containment alone insufficient for generic
+  // names; geography/content sanity is now part of seed-time verification
+  { company: 'N26', ats: 'greenhouse', board: 'n26', tier: 3, domains: ['fintech', 'product'], siteDomain: 'n26.com' },
+  { company: 'Current', ats: 'greenhouse', board: 'current', tier: 4, domains: ['fintech', 'startup'], siteDomain: 'current.com' },
+  { company: 'Dave', ats: 'ashby', ashbyBoard: 'dave', tier: 4, domains: ['fintech', 'startup'], siteDomain: 'dave.com' },
+  { company: 'SoFi', ats: 'greenhouse', board: 'sofi', tier: 2, domains: ['fintech', 'product'], siteDomain: 'sofi.com' },
+  { company: 'Affirm', ats: 'greenhouse', board: 'affirm', tier: 2, domains: ['fintech', 'product'], siteDomain: 'affirm.com' },
+  { company: 'Sezzle', ats: 'greenhouse', board: 'sezzle', tier: 4, domains: ['fintech', 'startup'], siteDomain: 'sezzle.com' },
   { company: 'FourKites', ats: 'greenhouse', board: 'fourkites', tier: 4, domains: ['product', 'startup'], siteDomain: 'fourkites.com' },
   // data-cloud + gaming majors — verified live jan-1. snowflake runs one of the
   // largest india data-engineering centers (pune).
