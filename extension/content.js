@@ -146,7 +146,7 @@
       expectedCtc: profile?.expectedCtc ?? '',
       currentCtc: profile?.currentCtc ?? '',
       yearsExperience: profile?.yearsExperience ? String(profile.yearsExperience) : '',
-      coverLetter: profile?.__coverNote || (profile?.summary ?? ''),
+      coverLetter: profile?.__coverNote ?? '',
       workAuth: profile?.workAuthorization ?? '',
       country: (() => {
         // the posting's geography wins over the portal's default — a Bangalore
@@ -1021,6 +1021,23 @@
     reportStep(1, 'active', 'Populating profile fields…');
     const filled = await fillForm(profile);
     reportStep(1, 'done', filled.length ? filled.length + ' profile fields populated' : 'No empty profile fields matched');
+    // honesty pass: a cover-letter field left empty is a user action item,
+    // not silence. the generic summary is never a truthful answer to 'why
+    // do you want to work here' — so we skip rather than spray it in, and
+    // say so.
+    const coverFieldPresent = deepQueryAll('textarea, input[type="text"]').filter(isVisible).some((el) => {
+      const key = classifyField({
+        name: el.getAttribute('name') ?? '',
+        id: el.getAttribute('id') ?? '',
+        placeholder: el.getAttribute('placeholder') ?? '',
+        label: labelFor(el),
+        type: el.tagName === 'TEXTAREA' ? 'textarea' : 'text',
+      });
+      return key === 'coverLetter' && !(el.value ?? '').trim();
+    });
+    if (coverFieldPresent && !coverNote) {
+      reportStep(1, 'done', filled.length + ' fields populated — cover letter left empty: tailor this posting first, or write it yourself (a generic summary is never the right answer there)');
+    }
     watchForNextStep();
     window.__orbitFieldsFilled = filled;
 
