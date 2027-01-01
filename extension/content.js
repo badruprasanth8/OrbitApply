@@ -874,9 +874,34 @@
         if (key) return; // engine-covered fields don't need memory
         const label = labelFor(sel).trim().replace(/\s+/g, ' ').slice(0, 200);
         if (label.length < 4) return;
-        offerMemoryChip(sel, label, value);
+        captureMemorySilently(sel, label, value);
       });
     }
+  }
+
+  // the learning loop must actually learn: chip-gated capture saved nothing
+  // because chips went unclicked (or never rendered on late-spa questions) —
+  // the bank stayed empty across five dogfooded applications and replay had
+  // nothing to replay. committed answers (change/blur with a real value) are
+  // deliberate user truth; capture them silently and confirm with a quiet
+  // transient badge. memory lives in local chrome storage — the user owns it,
+  // and the panel review surface is the followup.
+  async function captureMemorySilently(anchorEl, label, value) {
+    const res = await chrome.runtime.sendMessage({ type: 'orbit-save-memory', question: label, answer: value });
+    if (!res?.ok) return;
+    document.getElementById('orbit-memory-chip')?.remove();
+    const badge = document.createElement('div');
+    badge.id = 'orbit-memory-chip';
+    badge.className = 'orbit-memory-chip';
+    badge.textContent = '✓ remembered — resume-scan memory';
+    const rect = anchorEl.getBoundingClientRect();
+    badge.style.position = 'absolute';
+    badge.style.top = (window.scrollY + rect.bottom + 4) + 'px';
+    badge.style.left = (window.scrollX + rect.left) + 'px';
+    badge.style.zIndex = '2147483647';
+    badge.style.pointerEvents = 'none';
+    document.body.appendChild(badge);
+    setTimeout(() => badge.remove(), 2200);
   }
 
   function watchForMemoryCapture() {
@@ -900,26 +925,27 @@
         if (key) return; // already handled by the engine — memory is for NOVEL fields
         const label = labelFor(input).trim().replace(/\s+/g, ' ').slice(0, 200);
         if (label.length < 4) return;
-        document.getElementById('orbit-memory-chip')?.remove();
-        const chip = document.createElement('button');
-        chip.id = 'orbit-memory-chip';
-        chip.type = 'button';
-        chip.className = 'orbit-memory-chip';
-        chip.textContent = '+ Save to resume-scan Memory';
-        const rect = input.getBoundingClientRect();
-        chip.style.position = 'absolute';
-        chip.style.top = (window.scrollY + rect.bottom + 4) + 'px';
-        chip.style.left = (window.scrollX + rect.left) + 'px';
-        chip.style.zIndex = '2147483647';
-        chip.addEventListener('click', async (ev) => {
-          ev.preventDefault();
-          chip.textContent = 'Saving…';
-          const res = await chrome.runtime.sendMessage({ type: 'orbit-save-memory', question: label, answer: value });
-          chip.textContent = res?.ok ? '✓ Remembered' : 'Save failed';
-          setTimeout(() => chip.remove(), 1600);
-        });
-        document.body.appendChild(chip);
-        setTimeout(() => { if (chip.isConnected) chip.remove(); }, 9000);
+        captureMemorySilently(input, label, value);
+      });
+    }
+    // radios carry the dominant yes/no screening shape and memory was blind
+    // to them in both directions. capture the group's committed choice —
+    // replay for radios is the followup, but a bank that never records can
+    // never grow into one.
+    for (const radio of deepQueryAll('input[type="radio"]').filter(isVisible)) {
+      if (radio.__orbitMemoryWatched) continue;
+      radio.__orbitMemoryWatched = true;
+      radio.addEventListener('change', () => {
+        if (!radio.checked) return;
+        const value = (labelFor(radio) || radio.value || '').trim();
+        if (!value) return;
+        const group = radio.getAttribute('name') ?? '';
+        const legend = radio.closest('fieldset')?.querySelector('legend')?.innerText
+          ?? radio.closest('[role="radiogroup"]')?.getAttribute('aria-label')
+          ?? group;
+        const label = String(legend).trim().replace(/\s+/g, ' ').slice(0, 200);
+        if (label.length < 4) return;
+        captureMemorySilently(radio, label, value.slice(0, 120));
       });
     }
   }
@@ -1080,6 +1106,9 @@
     mountButton();
     mutationTick += 1;
     if (mutationTick % 4 === 0) schedulePublish(900); // debounced — mutation storms are constant on LinkedIn
+    if (mutationTick % 6 === 0) {
+      try { watchForMemoryCapture(); } catch { /* capture is best-effort */ }
+    }
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });
   if (plausiblyAnApplicationPage()) {
