@@ -416,8 +416,8 @@ export async function deepCheckJob(job, profile, { timeoutMs = 180000 } = {}) {
 The json shape is exactly like this example:
 ${EXEMPLAR}
 Rules: verdict is one of met, partly-met, missing. importance is one of must-have, nice-to-have. For each requirement: FIRST find the single resume line that best matches it and copy a short distinctive phrase of 3 to 8 consecutive words from that line verbatim into evidence (the whole line when the line itself is short) — the phrase must actually mention the requirement topic; if no resume line mentions it, evidence is empty string and verdict is missing. THEN decide the verdict from that evidence alone. Keep each note under 12 words. Extract 4 to 8 requirements from the actual job description, most important first. Do not copy the example requirements — analyze the real inputs.`;
-  const resumeText = corpus.raw.slice(0, 3500);
-  const inputTruncated = corpus.raw.length > 3500 || `${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`.length > 3500;
+  const resumeText = corpus.raw.slice(0, 8000);
+  const inputTruncated = corpus.raw.length > 8000 || `${job.title ?? ''} at ${job.company ?? ''}\n${job.description ?? ''}`.length > 3500;
   const user = `JOB DESCRIPTION:\n${jdText}\n\nRESUME TEXT:\n${resumeText}`;
   const out = await chatCompletion(
     [
@@ -707,18 +707,35 @@ export async function judgeRequirementBatch(job, profile, batch, { timeoutMs = 1
   if (hit) return { ...hit, cached: true };
 
   const reqList = items.map((r, i) => `${i + 1}. [${r.importance}] ${r.requirement}`).join('\n');
-  const resumeText = corpus.raw.slice(0, 3500);
-  const inputTruncated = corpus.raw.length > 3500;
+  const resumeText = corpus.raw.slice(0, 8000);
+  const inputTruncated = corpus.raw.length > 8000;
   const user = `REQUIREMENTS TO JUDGE:\n${reqList}\n\nRESUME TEXT:\n${resumeText}`;
-  const out = await chatCompletion(
+  // #387: one retry on transient failure — the hosted free-tier fifo queue
+  // produces exactly the 'batch failed' storm production dogfooding showed,
+  // and every unchecked row was a must-have. a single retry absorbs queue
+  // turbulence without masking persistent outages (the second failure still
+  // surfaces honestly).
+  const invoke = () => chatCompletion(
     [
       { role: 'system', content: JUDGE_SYSTEM },
       { role: 'user', content: user },
     ],
     { jsonMode: true, maxTokens: 400, timeoutMs, temperature: 0.1 },
   );
+  let out = await invoke();
+  if (!out?.ok) {
+    await new Promise((r) => setTimeout(r, 2500));
+    out = await invoke();
+  }
   if (!out?.ok) return { ok: false, error: out?.error ?? 'inference unavailable', requirements: [] };
-  const parsed = parseModelJson(out.content);
+  let parsed = parseModelJson(out.content);
+  if (!parsed) {
+    // malformed json is the small-model truncation signature — one retry at
+    // the same settings costs little and often lands cleaner
+    await new Promise((r) => setTimeout(r, 1500));
+    const retryOut = await invoke();
+    if (retryOut?.ok) parsed = parseModelJson(retryOut.content);
+  }
   if (!parsed) return { ok: false, error: 'model returned malformed json', requirements: [] };
   const rawReqs = Array.isArray(parsed) ? parsed : Array.isArray(parsed.requirements) ? parsed.requirements : [];
   const skillsList = (profile.skills ?? []).map((s) => String(s)).filter(Boolean);
