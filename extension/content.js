@@ -201,7 +201,14 @@
       // greenhouse-style phone widgets: a select of 'India (+91)' options —
       // name/id regexes never see it, but the option content is unambiguous.
       // verified live: without this the phone doubled the country prefix.
-      Array.from(sel.options ?? []).filter((o) => /\+\d{1,3}/.test(o.text ?? '')).length >= 3);
+      Array.from(sel.options ?? []).filter((o) => /\+\d{1,3}/.test(o.text ?? '')).length >= 3)
+      // custom dial widgets (greenhouse embeds use them): a combobox/button
+      // whose visible text IS a dial prefix. thrice-reproduced defect — the
+      // native-select leg alone never fired on greenhouse-family widgets.
+      || deepQueryAll('[role="combobox"], button').filter(isVisible).some((el) => {
+        const t = (el.innerText ?? el.textContent ?? '').trim();
+        return /^\+\d{1,3}\s*$/.test(t) || /\(\+\d{1,3}\)/.test(t);
+      });
     const jobLocation = (() => { try { return extractJobContext()?.location ?? ''; } catch { return ''; } })();
     const ctx = { hasDialCodeField, jobLocation };
     const inputs = deepQueryAll('input, textarea').filter(isVisible);
