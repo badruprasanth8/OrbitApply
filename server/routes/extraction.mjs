@@ -181,9 +181,28 @@ app.post('/api/resume/extract-file', async (req, res) => {
       }
       return name;
     };
+    // identity-artifact rejection: when extraction loses the header entirely
+    // it sometimes promotes the nearest line — a date range or location —
+    // into the NAME slot (production: 'Present Bengaluru' as fullName, and
+    // cover notes opening 'I'm Present Bengaluru'). a name containing a
+    // year, the word 'present', or a date-range shape is never a name;
+    // blank is honest — the user types their name once in onboarding —
+    // while a wrong name corrupts every cover note silently.
+    const looksLikeArtifact = (name) => {
+      const n = String(name ?? '').trim();
+      if (!n) return false;
+      if (/\b(19|20)\d{2}\b/.test(n)) return true;
+      if (/\bpresent\b/i.test(n)) return true;
+      if (/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.test(n) && /\d/.test(n)) return true;
+      if (/[–—-]\s*(present|current)/i.test(n)) return true;
+      return false;
+    };
     const str = (v) => String(v ?? '');
     const profile = {
-      fullName: decontaminateName(parsed.fullName, parsed.headline), headline: str(parsed.headline), email: str(parsed.email),
+      fullName: (() => {
+        const cleaned = decontaminateName(parsed.fullName, parsed.headline);
+        return looksLikeArtifact(cleaned) ? '' : cleaned;
+      })(), headline: str(parsed.headline), email: str(parsed.email),
       phone: str(parsed.phone), location: str(parsed.location), linkedInUrl: str(parsed.linkedInUrl),
       summary: str(parsed.summary),
       skills: Array.isArray(parsed.skills) ? parsed.skills.map(String).filter(Boolean).slice(0, 40) : [],
