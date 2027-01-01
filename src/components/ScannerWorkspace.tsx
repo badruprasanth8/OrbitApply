@@ -402,6 +402,13 @@ export function ScannerWorkspace({
       ['services', /consulting|system integration|outsourc/],
     ];
     for (const [d, re] of votes) if (re.test(t)) out.push(d);
+    // gccs are cross-industry by definition — a mercedes architect is exactly
+    // who the india gcc market hires, yet nothing in a domain vocabulary
+    // votes for it. production-verified cost: the owner's mercedes profile
+    // inferred automobile-only and his scan excluded every gcc row — including
+    // five live adobe enterprise architect bangalore postings in his own city.
+    // whenever anything infers, gcc rides along; the user can still deselect.
+    if (out.length > 0 && !out.includes('gcc')) out.push('gcc');
     return out;
   };
   const profileBlob = [profile.headline, profile.summary, ...(profile.experience ?? []).map((e) => `${e.role} ${e.company} ${(e.highlights ?? []).join(' ')}`)].filter(Boolean).join('\n');
