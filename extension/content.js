@@ -191,6 +191,27 @@
     el.dispatchEvent(new Event('blur', { bubbles: true }));    } finally { automationWriting = false; }
   }
 
+  // per-character synthetic typing: hardened combobox widgets (greenhouse's
+  // remix variant verified live) ignore bulk value-sets entirely — the menu
+  // never opens, the filter never runs. keydown → value-increment → InputEvent
+  // with proper inputType → keyup, one character at a time, is the minimal
+  // sequence their handlers accept as typing.
+  async function typeSynthetic(el, text) {
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    for (const ch of text) {
+      automationWriting = true;
+      try {
+        el.dispatchEvent(new KeyboardEvent('keydown', { key: ch, bubbles: true }));
+        setter.call(el, el.value + ch);
+        el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: ch }));
+        el.dispatchEvent(new KeyboardEvent('keyup', { key: ch, bubbles: true }));
+      } finally {
+        automationWriting = false;
+      }
+      await new Promise((r) => setTimeout(r, 60 + Math.random() * 50));
+    }
+  }
+
   function labelFor(input) {
     if (input.id) {
       const byFor = document.querySelector(`label[for="${CSS.escape(input.id)}"]`);
@@ -264,6 +285,10 @@
       // matched /school/ and got the university name sprayed in. the only prose
       // we truthfully hold is the cover letter.
       if (input instanceof HTMLTextAreaElement && key !== 'coverLetter') continue;
+      // combobox inputs (react-select et al) are controlled: raw text writes
+      // get cleared on blur without committing a selection — guaranteed
+      // corruption disguised as a fill. custom-dropdown logic owns these.
+      if (input.getAttribute('role') === 'combobox') continue;
       let effCtx = ctx;
       if (key === 'phone' && !ctx.hasDialCodeField) {
         // proximity detection: global widget scans miss variants — but a dial
@@ -371,7 +396,7 @@
           trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
           trigger.click();
           await new Promise((r) => setTimeout(r, 350 + Math.random() * 200));
-          const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], ul[class*="menu"] li').filter(isVisible);
+          const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], ul[class*="menu"] li, [class*="__option"], [id*="-option-"], [class*="-option"]').filter(isVisible).filter((el) => (el.innerText ?? el.textContent ?? '').trim().length > 0);
           const match = options.find((o) => (o.innerText ?? '').trim().toLowerCase() === inferredCountry.toLowerCase())
             ?? options.find((o) => (o.innerText ?? '').trim().toLowerCase().startsWith(inferredCountry.toLowerCase()));
           if (match) {
@@ -414,8 +439,12 @@
   }
 
   function findCustomDropdowns() {
-    const triggers = deepQueryAll('button[aria-haspopup], [role="button"][aria-haspopup], [data-automation-id*="dropdown"], [data-automation-id*="select"]');
-    return triggers.filter((el) => isVisible(el) && !el.disabled);
+    // combobox inputs ARE the trigger on react-select-class widgets (verified
+    // live on greenhouse's remix variant: no button, no haspopup — the input
+    // itself opens and filters the menu). excluded from the raw input fill
+    // path for the same reason: controlled widgets only commit selections.
+    const triggers = deepQueryAll('button[aria-haspopup], [role="button"][aria-haspopup], [data-automation-id*="dropdown"], [data-automation-id*="select"], input[role="combobox"]');
+    return triggers.filter((el) => isVisible(el) && !el.disabled && !(el.tagName === 'INPUT' && el.readOnly === false && el.type === 'search'));
   }
 
   function dropdownIsSet(el) {
@@ -452,14 +481,24 @@
         // greenhouse) can't be exact-matched by scanning — the target option
         // may not even be rendered. if the listbox carries a filter input,
         // type the wanted value and let the list shrink first.
-        const filterInput = deepQueryAll('[role="listbox"] input, [data-automation-id*="menu"] input, input[type="search"], div[role="dialog"] input').filter(isVisible)[0];
+        let filterInput = deepQueryAll('[role="listbox"] input, [data-automation-id*="menu"] input, input[type="search"], div[role="dialog"] input').filter(isVisible)[0];
+        if (!filterInput && trigger.tagName === 'INPUT' && trigger.getAttribute('role') === 'combobox') {
+          // react-select anatomy: the combobox input IS the filter — typed
+          // text shrinks the list in place (verified live on greenhouse's
+          // remix-css variant: separate filter inputs don't exist there).
+          filterInput = trigger;
+        }
         if (filterInput) {
-          setNativeValue(filterInput, wanted);
-          await new Promise((r) => setTimeout(r, 400 + Math.random() * 200));
+          if (filterInput.getAttribute('role') === 'combobox') {
+            await typeSynthetic(filterInput, wanted);
+          } else {
+            setNativeValue(filterInput, wanted);
+          }
+          await new Promise((r) => setTimeout(r, 500 + Math.random() * 200));
         }
         // the listbox may render anywhere in the dom (often a portal at body
         // level) — scan globally, visible options only
-        const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], ul[class*="menu"] li').filter(isVisible);
+        const options = deepQueryAll('[role="option"], [role="listbox"] li, [data-automation-id*="menuItem"], ul[class*="menu"] li, [class*="__option"], [id*="-option-"], [class*="-option"]').filter(isVisible).filter((el) => (el.innerText ?? el.textContent ?? '').trim().length > 0);
         if (options.length === 0) {
           document.activeElement?.blur?.();
           trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -483,7 +522,18 @@
           continue;
         }
         chosen.click();
-        await new Promise((r) => setTimeout(r, 150));
+        await new Promise((r) => setTimeout(r, 250));
+        // commit verification: react-select clears uncommitted text on blur —
+        // a click that missed the option leaves the widget empty while the
+        // fill claims success. verify SOMETHING substantive is now displayed
+        // (single-value label or input value) before claiming the field.
+        const committed = trigger.tagName === 'INPUT'
+          ? (trigger.value ?? '').trim().length > 0
+          : dropdownIsSet(trigger);
+        if (!committed) {
+          document.activeElement?.blur?.();
+          continue;
+        }
         trigger.classList?.add('orbit-copilot-filled');
         filled.push('dropdown:' + key);
         onProgress?.(key);
@@ -692,7 +742,7 @@
       // jobs-ish url for it, or every random 404-looking page false-fires.
       if (sig.ats === 'generic-weak') {
         const atsish = /myworkdayjobs|greenhouse|lever|ashby|smartrecruiters|workable|icims|successfactors/i.test(host)
-          || /\/(job|jobs|careers?|posting|requisition)/i.test(location.pathname);
+          || /\/(job|jobs|careers?|posting|requisition)\b/i.test(location.pathname);
         if (!atsish) continue;
       }
       return { dead: true, reason: `page carries a death notice (${sig.ats})` };

@@ -20,7 +20,7 @@ const CONTROL_BYTE = /[\x00-\x08\x0b\x0c\x0e-\x1f]/;
 describe('source hygiene', () => {
   it('no control bytes in source files', () => {
     const offenders: string[] = [];
-    for (const root of ['server', 'src', 'electron']) {
+    for (const root of ['server', 'src', 'electron', 'extension']) {
       for (const file of walk(join(__dirname, '..', root))) {
         if (CONTROL_BYTE.test(readFileSync(file, 'utf8'))) offenders.push(file);
       }
