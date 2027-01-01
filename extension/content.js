@@ -13,7 +13,7 @@
   const FIELD_RULES = [
     { key: 'firstName', re: /first[ _-]?name|given[ _-]?name/i },
     { key: 'lastName', re: /last[ _-]?name|surname|family[ _-]?name/i },
-    { key: 'fullName', re: /full[ _-]?name|^name$|your name|candidate name/i },
+    { key: 'fullName', re: /full[ _-]?name|\byour name\b|candidate name|\bname\b(?!.*\b(first|last|family|given|company|user|file|field|host|domain|user)\b)/i },
     { key: 'email', re: /e[ _-]?mail|email address/i },
     { key: 'phone', re: /phone|mobile|telephone|contact number/i },
     { key: 'location', re: /location|city|current city|where are you based|address/i },
