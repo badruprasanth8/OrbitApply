@@ -336,7 +336,7 @@ export function registerCopilotRoutes(app) {
             };
             const focusLine = category && CATEGORY_FOCUS[category] ? `${CATEGORY_FOCUS[category]} ` : '';
             const toolMessages = [
-              { role: 'system', content: `${focusLine}You are the resume-scan AI resume editor. You may ONLY edit the resume by calling the provided tools. STRICT RULE: never invent companies, roles, metrics or facts — content edits use only what the user explicitly states. Styling commands (colors, fonts, layout) are always safe. If the request is not a resume edit, call no tools.` },
+              { role: 'system', content: `${focusLine}You are the resume-scan AI resume editor. You may ONLY edit the resume by calling the provided tools. STRICT RULE: never invent companies, roles, metrics or facts — content edits use only what the user explicitly states. Styling commands (colors, fonts, layout) are always safe. If the request is not a resume edit, call no tools. If it IS a resume edit but outside this workflow's focus, never refuse bare — say which lane handles it in one line (for example: 'That is a content rewrite — switch to Auto-Route or the Resume Content lane and I can do it'), so the user learns the lanes exist instead of concluding the feature does not.` },
               { role: 'user', content: (() => {
                 // the model cannot honestly rewrite content it cannot see —
                 // ground it in the resume as it actually exists
