@@ -197,7 +197,11 @@
     const hasDialCodeField = allFieldsPre.some((el) => {
       const hay = [el.getAttribute('name'), el.getAttribute('id'), labelFor(el)].filter(Boolean).join(' ');
       return /country[ _-]?(code|dial)|dial[ _-]?code|phone[ _-]?(country[ _-]?)?code|\bisd\b/i.test(hay);
-    });
+    }) || deepQueryAll('select').filter(isVisible).some((sel) =>
+      // greenhouse-style phone widgets: a select of 'India (+91)' options —
+      // name/id regexes never see it, but the option content is unambiguous.
+      // verified live: without this the phone doubled the country prefix.
+      Array.from(sel.options ?? []).filter((o) => /\+\d{1,3}/.test(o.text ?? '')).length >= 3);
     const jobLocation = (() => { try { return extractJobContext()?.location ?? ''; } catch { return ''; } })();
     const ctx = { hasDialCodeField, jobLocation };
     const inputs = deepQueryAll('input, textarea').filter(isVisible);
