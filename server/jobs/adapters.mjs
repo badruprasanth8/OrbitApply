@@ -612,6 +612,7 @@ export async function scanCompanyCareers(targetRoles, segments) {
   // multi-headcount openings (verified live, genpact: JR10043325/JR10043326 —
   // same title, same location, same description). the second row carries zero
   // information for the applicant and reads as a scan bug.
+
   const seen = new Set();
   return jobs.filter((j) => {
     const key = `${String(j.company ?? '').toLowerCase()}|${String(j.title ?? '').toLowerCase()}|${String(j.location ?? '').toLowerCase()}`;
@@ -619,4 +620,35 @@ export async function scanCompanyCareers(targetRoles, segments) {
     seen.add(key);
     return true;
   });
+}
+// background cache warming — the cold-scan poverty fix. a user's first scan
+// live-probes everything into a throttled edge and loses most of the
+// watchlist (production-verified: 6 of 36 gcc employers answering cold).
+// the warmer trickles probes in the background so the cache is never cold:
+// one entry per tick, serially, broad (roleless) inventory — cached rows are
+// re-filtered per-scan at read time, so broad rows serve every future role
+// search. one-at-a-time pacing is deliberate: fleet egress shares one ip and
+// workday's edge throttles cumulatively — warming must cost less pressure
+// than scanning ever did.
+let warmingInFlight = false;
+export async function warmInventoryCacheTick() {
+  if (warmingInFlight) return { warmed: 0 };
+  warmingInFlight = true;
+  try {
+    const stale = COMPANY_WATCHLIST.filter((entry) => readCachedRows(entry) === null);
+    if (stale.length === 0) return { warmed: 0, remaining: 0 };
+    // rotate by time so the same unlucky entry doesn't head the queue forever
+    const pick = stale[Math.floor(Date.now() / 600000) % stale.length];
+    const rows = await withHardCap(
+      (SCANNERS_BY_ATS[pick.ats] ?? scanWorkdayCompany)(pick, []).then((r) => r.map((row) => withMeta(row, pick))),
+      15000,
+      []
+    );
+    try { writeCachedRows(pick, rows); } catch { /* non-fatal by design */ }
+    return { warmed: 1, company: pick.company, rows: rows.length, remaining: stale.length - 1 };
+  } catch {
+    return { warmed: 0 };
+  } finally {
+    warmingInFlight = false;
+  }
 }

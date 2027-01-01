@@ -1008,6 +1008,23 @@ if (invokedDirectly) {
     // assigned port is what test harnesses and operators need to know
     console.log(`[resume-scan-api] listening on http://${host}:${server.address().port}`);
   });
+  // inventory cache warming: one employer per ten minutes, serially, so no
+  // user ever scans cold into a throttled edge. pacing is the point — fleet
+  // egress shares one ip and workday's edge throttles cumulatively; warming
+  // must cost a fraction of what scanning ever did. disable with
+  // ORBIT_CACHE_WARMING=off for constrained environments.
+  if (process.env.ORBIT_CACHE_WARMING !== 'off') {
+    const warm = async () => {
+      try {
+        const { warmInventoryCacheTick } = await import('./jobs/adapters.mjs');
+        const r = await warmInventoryCacheTick();
+        if (r.warmed) console.log(`[cache-warmer] ${r.company}: ${r.rows} rows cached (${r.remaining} remaining cold)`);
+      } catch { /* warming is strictly opportunistic — never fatal */ }
+    };
+    // first tick after boot settles; then steady-state trickle
+    setTimeout(() => { void warm(); }, 45000);
+    setInterval(() => { void warm(); }, 10 * 60 * 1000).unref();
+  }
   let shuttingDown = false;
   const shutdown = (signal) => {
     if (shuttingDown) return;
