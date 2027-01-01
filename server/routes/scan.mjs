@@ -60,6 +60,10 @@ app.post('/api/jobs/scan', async (req, res) => {
     [/\b(toronto|vancouver|montreal|canada)\b/i, 'ca'],
     [/\b(new york|san francisco|seattle|austin|boston|chicago|united states|usa|us)\b/i, 'us'],
   ];
+  const JOOBLE_COUNTRY_NAMES = {
+    in: 'India', us: 'United States', gb: 'United Kingdom', de: 'Germany', sg: 'Singapore',
+    ae: 'United Arab Emirates', au: 'Australia', ca: 'Canada', fr: 'France', nl: 'Netherlands',
+  };
   const inferredCountry = (() => {
     const haystack = (Array.isArray(body.preferredLocations) ? body.preferredLocations.join(' ') : '') ;
     if (!haystack) return undefined;
@@ -84,7 +88,7 @@ app.post('/api/jobs/scan', async (req, res) => {
       ? [{ name: 'Adzuna', fn: (roles, city) => scanAdzuna(roles, scanCountry, city) }]
       : []),
     ...(process.env.JOOBLE_API_KEY
-      ? [{ name: 'Jooble', fn: (roles, city) => scanJooble(roles, city) }]
+      ? [{ name: 'Jooble', fn: (roles, city) => scanJooble(roles, city, scanCountry ? (JOOBLE_COUNTRY_NAMES[scanCountry.toLowerCase()] ?? scanCountry) : undefined) }]
       : []),
   ];
 

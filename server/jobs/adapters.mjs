@@ -129,7 +129,23 @@ export async function scanAdzuna(targetRoles, country, city) {
 const joobleQueryCache = new Map();
 const JOOBLE_CACHE_TTL_MS = 3 * 60 * 60 * 1000;
 
-export async function scanJooble(targetRoles, city) {
+async function joobleQuery(apiKey, what, location) {
+  try {
+    const resp = await fetch(`https://jooble.org/api/${apiKey}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ keywords: what, ...(location ? { location } : {}) }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (resp.ok) {
+      const data = await resp.json();
+      return Array.isArray(data?.jobs) ? data.jobs : [];
+    }
+  } catch { /* source unreachable — honestly absent */ }
+  return null;
+}
+
+export async function scanJooble(targetRoles, city, country) {
   const apiKey = process.env.JOOBLE_API_KEY || '';
   if (!apiKey) return [];
   const queries = (targetRoles ?? []).filter(Boolean).slice(0, 1);
@@ -142,19 +158,17 @@ export async function scanJooble(targetRoles, city) {
     if (cached && Date.now() - cached.at < JOOBLE_CACHE_TTL_MS) {
       jobs = cached.jobs;
     } else {
-      try {
-        const resp = await fetch(`https://jooble.org/api/${apiKey}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ keywords: what, ...(city ? { location: city } : {}) }),
-          signal: AbortSignal.timeout(12000),
-        });
-        if (resp.ok) {
-          const data = await resp.json();
-          jobs = Array.isArray(data?.jobs) ? data.jobs : [];
-          joobleQueryCache.set(cacheKey, { at: Date.now(), jobs });
-        }
-      } catch { /* source unreachable — honestly absent */ }
+      jobs = await joobleQuery(apiKey, what, city);
+      // city-level inventory in thinner markets is genuinely empty (verified
+      // live: 'Bengaluru' → 0, 'India' → non-zero). the country-level fallback
+      // rescues real rows the city probe missed; the fallback RESULT caches
+      // under the city key so the doubled quota cost lands once per window,
+      // not per scan.
+      if (Array.isArray(jobs) && jobs.length === 0 && city && country) {
+        const countryJobs = await joobleQuery(apiKey, what, country);
+        if (Array.isArray(countryJobs) && countryJobs.length > 0) jobs = countryJobs;
+      }
+      if (jobs !== null) joobleQueryCache.set(cacheKey, { at: Date.now(), jobs });
     }
     for (const j of jobs ?? []) {
       const id = j.id ?? j.link;
