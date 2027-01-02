@@ -285,6 +285,105 @@ function MatchScoreStats({ jobs, applications }: { jobs: JobListing[]; applicati
   );
 }
 
+
+/** Visual conversion funnel — scanned → matched → applied → interviewing.
+ *  Widths are proportional to stage counts (log-softened so tiny pipelines
+ *  still read), conversion percentages sit on the connectors. Pure CSS —
+ *  no chart dependency. */
+function PipelineFunnel({ metrics }: { metrics: ReturnType<typeof computeFunnelMetrics> }) {
+  const stages = useMemo(() => {
+    // statuses are mutually exclusive buckets, but the funnel is cumulative:
+    // everyone interviewing or awaiting first applied. counting only the
+    // 'applied' bucket drops applications the moment they advance, which
+    // prints impossible conversion rates (e.g. 1-of-2 interviewing = 100%+).
+    const interviewing = metrics.byStatus.interviewing;
+    const everApplied = Math.max(metrics.applied, metrics.byStatus.applied + metrics.byStatus.awaiting + metrics.byStatus.interviewing);
+    const rows = [
+      { key: 'scanned', label: 'Scanned', count: metrics.scanned, color: '#0052CC' },
+      { key: 'matched', label: 'Matched', count: metrics.matched, color: '#0747A6' },
+      { key: 'applied', label: 'Applied', count: everApplied, color: '#10B981' },
+      { key: 'interviewing', label: 'Interviewing', count: interviewing, color: '#F59E0B' },
+    ];
+    return rows;
+  }, [metrics]);
+  const max = Math.max(1, ...stages.map((s) => s.count));
+  if (metrics.scanned === 0 && metrics.applied === 0) {
+    return <div className="text-xs text-[#475569] py-3 text-center">Scan the market and apply — the funnel fills in as your pipeline moves</div>;
+  }
+  return (
+    <div data-testid="pipeline-funnel">
+      <div className="space-y-1.5">
+        {stages.map((s, i) => {
+          const prev = i > 0 ? stages[i - 1] : null;
+          const conv = prev && prev.count > 0 ? Math.round((s.count / prev.count) * 100) : null;
+          // widths proportional but floor at 14% so small counts stay visible
+          const widthPct = Math.max(14, Math.round((s.count / max) * 100));
+          return (
+            <div key={s.key} className="flex items-center gap-2" data-testid={`funnel-row-${s.key}`}>
+              <div className="w-20 text-right text-[11px] font-medium text-[#475569] shrink-0">{s.label}</div>
+              <div className="flex-1 flex items-center gap-2">
+                <div
+                  className="h-6 rounded-md flex items-center px-2 transition-all"
+                  style={{ width: `${widthPct}%`, background: s.color, minWidth: '2.5rem' }}
+                >
+                  <span className="text-[11px] font-bold text-white tabular-nums">{s.count}</span>
+                </div>
+                {conv != null && (
+                  <span className="text-[10px] font-mono text-[#94A3B8] shrink-0" data-testid={`funnel-conv-${s.key}`}>{conv}%</span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-2 text-[10px] text-[#94A3B8] font-mono">widths proportional to volume · percentages are stage-to-stage conversion</div>
+    </div>
+  );
+}
+
+/** Donut ring of application status mix — applied/awaiting/interviewing/failed. */
+function StatusDonut({ byStatus }: { byStatus: { applied: number; awaiting: number; interviewing: number; failed: number } }) {
+  const total = byStatus.applied + byStatus.awaiting + byStatus.interviewing + byStatus.failed;
+  if (total === 0) {
+    return <div className="text-xs text-[#475569] py-3 text-center">No applications yet — the ring fills in as you apply</div>;
+  }
+  const segments = [
+    { label: 'applied', count: byStatus.applied, color: '#10B981' },
+    { label: 'awaiting', count: byStatus.awaiting, color: '#0052CC' },
+    { label: 'interviewing', count: byStatus.interviewing, color: '#F59E0B' },
+    { label: 'failed', count: byStatus.failed, color: '#EF4444' },
+  ].filter((s) => s.count > 0);
+  // build conic-gradient stops
+  let acc = 0;
+  const stops = segments.map((s) => {
+    const start = (acc / total) * 360;
+    acc += s.count;
+    const end = (acc / total) * 360;
+    return `${s.color} ${start}deg ${end}deg`;
+  }).join(', ');
+  return (
+    <div className="flex items-center gap-4" data-testid="status-donut">
+      <div className="relative shrink-0" style={{ width: 96, height: 96 }}>
+        <div className="rounded-full" style={{ width: 96, height: 96, background: `conic-gradient(${stops})` }} />
+        <div className="absolute rounded-full bg-white flex flex-col items-center justify-center" style={{ inset: 22 }}>
+          <span className="text-lg font-bold text-[#0F172A] tabular-nums leading-none">{total}</span>
+          <span className="text-[8.5px] text-[#475569] mt-0.5">total</span>
+        </div>
+      </div>
+      <div className="space-y-1">
+        {segments.map((s) => (
+          <div key={s.label} className="flex items-center gap-1.5 text-[11px]" data-testid={`donut-legend-${s.label}`}>
+            <span className="w-2 h-2 rounded-full shrink-0" style={{ background: s.color }} />
+            <span className="font-medium text-[#0F172A] tabular-nums">{s.count}</span>
+            <span className="text-[#475569]">{s.label}</span>
+            <span className="text-[#94A3B8] font-mono text-[10px]">{Math.round((s.count / total) * 100)}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function AnalyticsDashboard({
   applications,
   jobs,
@@ -389,8 +488,18 @@ export function AnalyticsDashboard({
         />
       </div>
 
+      {/* pipeline conversion funnel — visual */}
+      <div className="surface-card px-4 py-4">
+        <div className="flex items-center gap-2 mb-3">
+          <Filter size={14} className="text-[#0052CC]" />
+          <span className="text-sm font-semibold text-[#0F172A]">Pipeline Funnel</span>
+          <span className="text-[10px] font-mono text-[#475569]">scan → match → apply → interview conversion</span>
+        </div>
+        <PipelineFunnel metrics={metrics} />
+      </div>
+
       {/* Detailed KPI panels — measured-only analytics */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4" data-testid="kpi-detail-grid">
+      <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-4" data-testid="kpi-detail-grid">
         <div className="surface-card px-4 py-4">
           <div className="flex items-center gap-2 mb-3">
             <BarChart3 size={14} className="text-[#0052CC]" />
@@ -411,6 +520,13 @@ export function AnalyticsDashboard({
             <span className="text-sm font-semibold text-[#0F172A]">Sources</span>
           </div>
           <SourceEffectiveness applications={applications} overrides={overrides} />
+        </div>
+        <div className="surface-card px-4 py-4">
+          <div className="flex items-center gap-2 mb-3">
+            <CheckCircle2 size={14} className="text-[#0052CC]" />
+            <span className="text-sm font-semibold text-[#0F172A]">Status Mix</span>
+          </div>
+          <StatusDonut byStatus={metrics.byStatus} />
         </div>
       </div>
 
