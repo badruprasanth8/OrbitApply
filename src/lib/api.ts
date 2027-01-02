@@ -95,7 +95,7 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
       window.location.hostname.endsWith('resume-scan.com') &&
       !window.location.pathname.startsWith('/login')
     ) {
-      window.location.href = '/login';
+      window.location.href = `/login?reason=expired&return=${encodeURIComponent(window.location.pathname)}`;
     }
     throw new ApiError(res.status, code, message);
   }
