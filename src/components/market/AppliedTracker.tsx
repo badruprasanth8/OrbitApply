@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronRight, Clock, GraduationCap } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Clock, GraduationCap } from 'lucide-react';
 import type { ApplicationRecord, JobListing, ResumeProfile } from '../../types';
 import { buildInterviewPrep, type InterviewPrepBrief } from '../../lib/interviewPrep';
 import { InterviewPrepModal } from '../InterviewPrepModal';
@@ -120,6 +120,21 @@ export function AppliedTracker({
     notify(`${card.title} @ ${card.company} → ${PIPELINE_STAGES[idx + 1].label}`);
   };
 
+  const retreat = (card: PipelineCard) => {
+    const idx = stageIndex(card.stage);
+    if (idx <= 0) return;
+    const prev = PIPELINE_STAGES[idx - 1].key;
+    const key = card.application?.id ?? card.id;
+    persistScoreSnapshot(key, card.matchScore);
+    const updated = { ...loadStageOverrides(), [key]: prev };
+    if (!persistStageOverrides(updated)) {
+      notify('Browser storage rejected the write — this move is not saved.');
+      return;
+    }
+    setOverrides(updated);
+    notify(`${card.title} @ ${card.company} → ${PIPELINE_STAGES[idx - 1].label}`);
+  };
+
   // outcomes are recorded, not advanced into — rejection and ghosting data
   // is the raw material pattern learning (#214) mines. capture first.
   const recordOutcome = (card: PipelineCard, outcome: 'rejected' | 'ghosted') => {
@@ -176,15 +191,26 @@ export function AppliedTracker({
                         <div className="text-xs font-semibold text-[#0F172A] leading-snug">{card.title}</div>
                         <div className="text-[11px] text-[#475569] mt-0.5 truncate">{card.company}</div>
                       </div>
-                      {canAdvance && (
-                        <button
-                          onClick={() => advance(card)}
-                          className="p-1.5 rounded-full bg-[#EBF4FF] text-[#0052CC] hover:bg-[#D8EBFF] transition-colors shrink-0"
-                          title={`Move to ${PIPELINE_STAGES[stageIndex(card.stage) + 1].label}`}
-                        >
-                          <ChevronRight size={12} />
-                        </button>
-                      )}
+                      <span className="flex items-center shrink-0">
+                        {stageIndex(card.stage) > 0 && (
+                          <button
+                            onClick={() => retreat(card)}
+                            className="p-1.5 rounded-full bg-[#F1F3F5] text-[#475569] hover:bg-[#E2E8F0] transition-colors"
+                            title={`Move back to ${PIPELINE_STAGES[stageIndex(card.stage) - 1].label}`}
+                          >
+                            <ChevronLeft size={12} />
+                          </button>
+                        )}
+                        {canAdvance && (
+                          <button
+                            onClick={() => advance(card)}
+                            className="p-1.5 rounded-full bg-[#EBF4FF] text-[#0052CC] hover:bg-[#D8EBFF] transition-colors"
+                            title={`Move to ${PIPELINE_STAGES[stageIndex(card.stage) + 1].label}`}
+                          >
+                            <ChevronRight size={12} />
+                          </button>
+                        )}
+                      </span>
                     </div>
                     <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
                       <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[11px] font-mono text-[#475569]">{card.source}</span>
