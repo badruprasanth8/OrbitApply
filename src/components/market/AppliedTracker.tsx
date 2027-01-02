@@ -6,6 +6,7 @@ import { buildInterviewPrep, type InterviewPrepBrief } from '../../lib/interview
 import { InterviewPrepModal } from '../InterviewPrepModal';
 import { AnimatePresence } from 'framer-motion';
 import { isLikelyDelisted } from '../../lib/delisting';
+import { TrackScene } from '../EmptyStateScene';
 import {
   PIPELINE_STAGES,
   loadStageOverrides,
@@ -187,8 +188,10 @@ export function AppliedTracker({
             </div>
             <div className="space-y-2.5">
               {stageCards.length === 0 && (
-                <div className="rounded-md border border-dashed border-[#EAE6DF] bg-[#F1F3F5]/50 px-4 py-8 text-center">
-                  <span className="text-xs text-[#475569]">No applications yet</span>
+                <div className="rounded-md border border-dashed border-[#EAE6DF] bg-[#F1F3F5]/50 px-4 py-6 text-center">
+                  <TrackScene />
+                  <div className="text-xs font-medium text-[#0F172A] mt-1">Nothing here yet</div>
+                  <div className="text-[11px] text-[#475569] mt-0.5">Applications land in this stage as your pipeline moves</div>
                 </div>
               )}
               {stageCards.map((card, i) => {
