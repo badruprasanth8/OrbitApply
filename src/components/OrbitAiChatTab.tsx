@@ -590,7 +590,9 @@ export function OrbitAiChatTab({
         {
           id: msgId,
           role: 'assistant',
-          text: summaries.join(' · ') || 'Done',
+          text: (summaries.join(' · ') || 'Done') + (Object.keys(merged).length === 0 && summaries.length > 0
+            ? ' — no visible change: the resume already matches this edit'
+            : ''),
           toolSummary: results.map((r: { tool?: string }) => r.tool).filter(Boolean).join(', '),
           engine: out.json.engine,
           subagent: out.json.subagent ?? undefined,
