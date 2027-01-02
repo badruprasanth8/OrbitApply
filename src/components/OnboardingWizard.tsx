@@ -196,7 +196,7 @@ const WIZARD_STAGES = [
 
 function WizardStepper({ step, testId }: { step: 1 | 2 | 3; testId?: string }) {
   return (
-    <div className="flex items-center gap-0" data-testid={testId ?? 'wizard-stepper'}>
+    <div className="flex items-center gap-0" role="list" aria-label="Onboarding progress" data-testid={testId ?? 'wizard-stepper'}>
       {WIZARD_STAGES.map((s, i) => {
         const done = step > s.n;
         const active = step === s.n;
@@ -206,10 +206,11 @@ function WizardStepper({ step, testId }: { step: 1 | 2 | 3; testId?: string }) {
               <div className={`h-0.5 w-6 sm:w-10 mx-1 rounded-full transition-colors ${step > s.n - 1 ? 'bg-[#10B981]' : 'bg-[#D7DCE2]'}`} />
             )}
             <div
+              role="listitem"
               className="flex flex-col items-center gap-1"
               aria-current={active ? 'step' : undefined}
-              aria-label={`${s.label} — ${done ? 'completed' : active ? 'current step' : 'upcoming'}`}
             >
+              <span className="sr-only">{`${s.label} — ${done ? 'completed' : active ? 'current step' : 'upcoming'}`}</span>
               <span
                 aria-hidden="true"
                 className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold transition-all ${
