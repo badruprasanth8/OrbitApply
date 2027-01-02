@@ -66,6 +66,7 @@ function RailIcon({ icon, size = 27 }: { icon: string; size?: number }) {
 
 export default function App({ active, onSwitchWorkspace }: { active: boolean; onSwitchWorkspace: (p: Persona) => void }) {
   const [accounts, setAccounts] = useState<AccountItem[]>(DEFAULT_ACCOUNTS);
+  const [manageProfilesOpen, setManageProfilesOpen] = useState(false);
   const [profiles, setProfiles] = useState<NamedProfile[]>(() => [
     { id: 'np-starter', tabName: 'My Profile', color: PROFILE_TAB_COLORS[0], profile: { ...EMPTY_PROFILE } },
   ]);
@@ -614,6 +615,19 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
     <div className="h-screen w-screen overflow-hidden relative bg-[#F8FAFC] text-[#0F172A] font-sans rs-mobile-scroll">
       <UpdateReadyBanner />
 
+      {manageProfilesOpen && (
+        <ManageProfilesModal
+          profiles={profiles}
+          activeProfileId={activeProfileId}
+          onClose={() => setManageProfilesOpen(false)}
+          onSwitch={(id) => { setActiveProfileId(id); setManageProfilesOpen(false); }}
+          onRename={(id, name) => profileTabOps.onRenameTab(id, name)}
+          onRecolor={(id, color) => setProfiles((ps) => ps.map((np) => (np.id === id ? { ...np, color } : np)))}
+          onDuplicate={(id) => profileTabOps.onDuplicateTab(id)}
+          onDelete={(id) => profileTabOps.onDeleteTab(id)}
+        />
+      )}
+
       <div className="relative z-10 flex flex-col h-full">
         {/* Slim 48px top bar — logo + profile switcher left, plain-English status right */}
         <header className="shrink-0 h-12 bg-white border-b border-[#E2E8F0] flex items-center gap-3 px-4 relative z-40 overflow-x-auto md:overflow-visible">
@@ -627,7 +641,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
             activeProfileId={activeProfileId}
             onSwitch={(id) => { setActiveProfileId(id); }}
             onNew={() => { profileTabOps.onAddTab('blank'); setMode('studio'); }}
-            onManage={() => setMode('studio')}
+            onManage={() => setManageProfilesOpen(true)}
             onDeleteProfile={(id) => profileTabOps.onDeleteTab(id)}
             onDuplicateProfile={(id) => profileTabOps.onDuplicateTab(id)}
           />
@@ -1031,6 +1045,93 @@ function ProfileSwitcher({
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Manage Profiles modal (#518): the surface the dropdown label always promised —
+ *  rename, recolor, duplicate, delete, set-active in one place. Previously the
+ *  menu item navigated to the studio pillar, which was a literal no-op when the
+ *  user was already there — exactly where profile work happens. */
+function ManageProfilesModal(props: {
+  profiles: NamedProfile[];
+  activeProfileId: string;
+  onClose: () => void;
+  onSwitch: (id: string) => void;
+  onRename: (id: string, name: string) => void;
+  onRecolor: (id: string, color: string) => void;
+  onDuplicate: (id: string) => void;
+  onDelete: (id: string) => void;
+}) {
+  const { profiles, activeProfileId, onClose } = props;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div
+      className="fixed inset-0 z-[90] bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center p-4"
+      onClick={onClose}
+      data-testid="manage-profiles-modal"
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Manage profiles"
+        className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-[#E2E8F0] overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-5 py-4 border-b border-[#F1F5F9]">
+          <h2 className="font-display text-sm font-bold text-[#0F172A]">Manage profiles</h2>
+          <button onClick={onClose} aria-label="Close" className="text-[#94A3B8] hover:text-[#0F172A] text-lg leading-none px-1">×</button>
+        </div>
+        <ul className="divide-y divide-[#F1F5F9] max-h-[60vh] overflow-y-auto">
+          {profiles.map((np) => (
+            <li key={np.id} className="px-5 py-3 flex items-center gap-3" data-testid={`manage-row-${np.id}`}>
+              <span className="flex -space-x-0.5 shrink-0" title="Profile color">
+                {PROFILE_TAB_COLORS.map((col) => (
+                  <button
+                    key={col}
+                    aria-label={`Set color ${col}`}
+                    onClick={() => props.onRecolor(np.id, col)}
+                    className={`w-4 h-4 rounded-full border-2 transition-transform ${np.color === col ? 'border-[#0F172A] scale-110' : 'border-white hover:scale-110'}`}
+                    style={{ background: col }}
+                  />
+                ))}
+              </span>
+              <input
+                defaultValue={np.tabName}
+                aria-label="Profile name"
+                onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== np.tabName) props.onRename(np.id, v); }}
+                onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                className="flex-1 min-w-0 text-xs font-medium text-[#0F172A] bg-transparent border border-transparent hover:border-[#E2E8F0] focus:border-[#0052CC] rounded px-1.5 py-1 outline-none"
+              />
+              {np.id === activeProfileId ? (
+                <span className="text-[9px] font-mono uppercase tracking-wider text-[#0052CC] bg-[#EFF6FF] px-1.5 py-0.5 rounded shrink-0">active</span>
+              ) : (
+                <button
+                  onClick={() => props.onSwitch(np.id)}
+                  className="text-[10px] font-medium text-[#0052CC] hover:underline shrink-0"
+                >
+                  Open
+                </button>
+              )}
+              <button onClick={() => props.onDuplicate(np.id)} title="Duplicate" aria-label="Duplicate profile" className="text-[#94A3B8] hover:text-[#0052CC] shrink-0">
+                <Copy size={13} />
+              </button>
+              {profiles.length > 1 && (
+                <button onClick={() => props.onDelete(np.id)} title="Delete" aria-label="Delete profile" className="text-[#94A3B8] hover:text-[#BE123C] shrink-0">
+                  <Trash2 size={13} />
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="px-5 py-3 bg-[#F8FAFC] text-[10px] text-[#64748B]">
+          Rename inline, pick a color, duplicate or delete. Colors must differ per profile for the tab strip to stay readable.
+        </div>
+      </div>
     </div>
   );
 }

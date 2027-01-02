@@ -29,6 +29,31 @@ import type { CopilotPatch } from './OrbitAiCopilot';
  * while tools execute.
  */
 
+
+/** Visual diff chips (#506): what actually changed, as glanceable color-coded
+ *  chips instead of buried in prose. Computed snapshot-vs-merged so nothing
+ *  is claimed that didn't happen — consistent with the honesty gate. */
+function diffChips(before: ResumeProfile, merged: Partial<ResumeProfile>): Array<{ label: string; tone: 'green' | 'blue' | 'amber' | 'violet' }> {
+  const chips: Array<{ label: string; tone: 'green' | 'blue' | 'amber' | 'violet' }> = [];
+  if (merged.skills) {
+    const added = merged.skills.filter((s) => !before.skills.some((b) => b.toLowerCase() === s.toLowerCase()));
+    for (const s of added.slice(0, 4)) chips.push({ label: `+ ${s}`, tone: 'green' });
+    if (added.length > 4) chips.push({ label: `+${added.length - 4} more skills`, tone: 'green' });
+  }
+  if (merged.summary && merged.summary !== before.summary) chips.push({ label: 'summary rewritten', tone: 'blue' });
+  if (merged.experience) {
+    let changed = 0;
+    for (const e of merged.experience) {
+      const orig = before.experience.find((b) => b.id === e.id);
+      if (!orig || JSON.stringify(orig.highlights) !== JSON.stringify(e.highlights) || orig.role !== e.role || orig.company !== e.company) changed += 1;
+    }
+    if (changed > 0) chips.push({ label: `${changed} ${changed === 1 ? 'role' : 'roles'} edited`, tone: 'amber' });
+  }
+  if (merged.design) chips.push({ label: 'design updated', tone: 'violet' });
+  if (merged.education) chips.push({ label: 'education updated', tone: 'blue' });
+  return chips;
+}
+
 interface ChatMessage {
   id: number;
   role: 'user' | 'assistant';
@@ -43,6 +68,7 @@ interface ChatMessage {
   subagent?: { slug: string; title: string };
   shield?: { kind: string };
   insights?: InsightPayload[];
+  chips?: Array<{ label: string; tone: 'green' | 'blue' | 'amber' | 'violet' }>;
 }
 
 const AI_VARIANTS = [
@@ -593,6 +619,7 @@ export function OrbitAiChatTab({
           text: (summaries.join(' · ') || 'Done') + (Object.keys(merged).length === 0 && summaries.length > 0
             ? ' — no visible change: the resume already matches this edit'
             : ''),
+          chips: Object.keys(merged).length > 0 ? diffChips(snapshot, merged) : undefined,
           toolSummary: results.map((r: { tool?: string }) => r.tool).filter(Boolean).join(', '),
           engine: out.json.engine,
           subagent: out.json.subagent ?? undefined,
@@ -937,6 +964,25 @@ export function OrbitAiChatTab({
                   {/* structured agent step trace */}
                   {msg.steps && msg.steps.length > 0 && (
                     <StepTraceView steps={msg.steps} />
+                  )}
+
+                  {msg.chips && msg.chips.length > 0 && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-1" data-testid="patch-diff-chips">
+                      {msg.chips.map((chip, i) => (
+                        <span
+                          key={i}
+                          data-testid={`diff-chip-${chip.tone}`}
+                          className={`text-[10px] font-medium px-1.5 py-0.5 rounded-full border ${
+                            chip.tone === 'green' ? 'bg-[#ECFDF5] text-[#047857] border-[#A7F3D0]'
+                            : chip.tone === 'blue' ? 'bg-[#EFF6FF] text-[#0052CC] border-[#BFDBFE]'
+                            : chip.tone === 'amber' ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
+                            : 'bg-[#F5F3FF] text-[#6D28D9] border-[#DDD6FE]'
+                          }`}
+                        >
+                          {chip.label}
+                        </span>
+                      ))}
+                    </div>
                   )}
 
                   {(msg.toolSummary || msg.engine) && (
