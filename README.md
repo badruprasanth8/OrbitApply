@@ -30,6 +30,16 @@
 - Multi-tab safe: concurrent edits across browser tabs conflict-detect (HTTP 409) instead of silently clobbering; notification center + browser pings when long scans and apply runs finish
 - Installable as a PWA and responsive on phones — signup-to-value works at 360px
 
+**The browser extension — your applications, filled honestly**
+
+The extension turns applications from 40-minute ordeals into 3-minute reviews:
+- **Live match analysis on any job posting** — LinkedIn, Naukri, Greenhouse, Lever, Workday, Wellfound — the side panel scores the posting against your verified profile as you browse
+- **Guided form fill that handles the real web**: cross-frame embedded forms (the Elastic/Databricks class where forms live in iframes), intl-tel-input phone widgets (correct dial-code picker, clean E.164 output), react-select comboboxes (per-character synthetic typing that hardened widgets actually accept), typeahead location pickers with gazetteer-shaped matching
+- **Correctness over coverage, enforced**: demographic self-ID questions are never touched, unanswerable fields stay empty rather than filled wrong — an empty field is a 10-second task, a wrong field is a corrupted application
+- **Answer memory that compounds**: screening answers you give are captured silently and replayed across companies by archetype — "require sponsorship for visa status" at company A pre-fills the same question at company B, however differently worded. Every application you finish makes the next one shorter
+- **Tailored PDF auto-attach**: the resume attached to each application is the one tailored and evidence-bound to that exact posting — generated and attached through the form's own upload widget
+- **You always click submit** — the extension pauses at the final review, never submits for you, and tells you honestly what it couldn't fill
+
 **As a recruiter**
 - Create or paste a JD — get matching resumes **instantly, in real time**, ranked with quoted evidence
 - Upload a resume — it's immediately scored against every open JD
