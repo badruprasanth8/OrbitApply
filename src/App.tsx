@@ -239,7 +239,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
             // mislabeled dead sessions as 'local model offline' on hosted
             // tenants that have no local model at all. same remedy.
             if (window.location.hostname.endsWith('resume-scan.com') && !window.location.pathname.startsWith('/login')) {
-              window.location.href = '/login';
+              window.location.href = `/login?reason=expired&return=${encodeURIComponent(window.location.pathname)}`;
             }
             return;
           }
