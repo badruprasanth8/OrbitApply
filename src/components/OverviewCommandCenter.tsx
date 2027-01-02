@@ -4,6 +4,7 @@ import type { ApplicationRecord, ResumeProfile } from '../types';
 import { computeFollowUpNudges, draftFollowUpNote, type FollowUpNudge } from '../lib/followUpNudges';
 import { useHostedMode } from './HostedAccountMenu';
 import { StatusDonut } from './AnalyticsDashboard';
+import { classifyApplication, readStageOverrides } from '../lib/journey';
 
 type WorkflowRow = {
   id: string;
@@ -104,14 +105,15 @@ export function OverviewCommandCenter({
 
   const otpWaiting = workflows.filter((w) => (w.status ?? '') === 'waiting_for_otp' && !w.archived);
   const interviews = applications.filter((a) => (a.status as string) === 'interviewing').length;
+  // stage truth lives in classifyApplication + the user's saved overrides —
+  // the tracker records interviews/offers/rejections there, not on the
+  // application record. rolling our own classification counted submitted
+  // applications as applied forever and in-progress ones as already applied.
   const pulseMix = useMemo(() => {
+    const overrides = readStageOverrides();
     const mix = { applied: 0, awaiting: 0, interviewing: 0, failed: 0 };
     for (const a of applications) {
-      const s = (a.status as string) ?? '';
-      if (s === 'interviewing') mix.interviewing += 1;
-      else if (s === 'failed') mix.failed += 1;
-      else if (s === 'queued' || s.startsWith('awaiting')) mix.awaiting += 1;
-      else mix.applied += 1;
+      mix[classifyApplication(a, overrides)] += 1;
     }
     return mix;
   }, [applications]);
