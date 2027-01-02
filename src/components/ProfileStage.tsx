@@ -355,6 +355,15 @@ export function ProfileStage({
   };
   const sectionVisible = (key: ResumeSectionKey) => !hiddenSections.has(key);
 
+const GroupHeader = ({ title, hint }: { title: string; hint?: string }) => (
+  <div className="col-span-2 pt-2 first:pt-0">
+    <div className="flex items-baseline gap-2 border-b border-[#E2E8F0] pb-1.5">
+      <span className="font-display text-[11px] font-bold uppercase tracking-wider text-[#0F172A]">{title}</span>
+      {hint && <span className="text-[10px] text-[#94A3B8]">{hint}</span>}
+    </div>
+  </div>
+);
+
   const personalDetails = (
     <div className="space-y-4">
       <PhotoUploader
@@ -365,6 +374,7 @@ export function ProfileStage({
         notify={notify}
       />
       <div className="flex flex-col sm:grid sm:grid-cols-2 gap-3">
+        <GroupHeader title="Identity" hint="how recruiters see you" />
         <div>
           <label className={labelCls}>Full name</label>
           <input className={inputCls} value={profile.fullName} onChange={(e) => set({ fullName: e.target.value })} placeholder="Jane Doe" />
@@ -381,6 +391,7 @@ export function ProfileStage({
           <label className={labelCls}>Location</label>
           <input className={inputCls} value={profile.location} onChange={(e) => set({ location: e.target.value })} placeholder="Remote / City" />
         </div>
+        <GroupHeader title="Localization" hint="shapes parsing + salary rendering" />
         <div>
           <label className={labelCls}>Country</label>
           <select className={inputCls} data-testid="country-select" value={profile.country ?? ''} onChange={(e) => set({ country: e.target.value })}>
@@ -406,6 +417,17 @@ export function ProfileStage({
             <option value="GBP">GBP — £</option>
           </select>
         </div>
+        <div>
+          <label className={labelCls}>Language — stored for upcoming localized UI + parsing</label>
+          <select className={inputCls} data-testid="language-select" value={profile.language ?? ''} onChange={(e) => set({ language: e.target.value })}>
+            <option value="">English (current UI)</option>
+            <option value="hi">Hindi — soon</option>
+            <option value="ta">Tamil — soon</option>
+            <option value="te">Telugu — soon</option>
+            <option value="kn">Kannada — soon</option>
+          </select>
+        </div>
+        <GroupHeader title="Compensation & availability" hint="feeds screening answers + job scoring" />
         <div>
           <label className={labelCls}>Minimum salary — annual, in your currency. Jobs below this score lower.</label>
           <input
@@ -440,16 +462,7 @@ export function ProfileStage({
             placeholder="e.g. Indian citizen / H1B, needs sponsorship"
           />
         </div>
-        <div>
-          <label className={labelCls}>Language — stored for upcoming localized UI + parsing</label>
-          <select className={inputCls} data-testid="language-select" value={profile.language ?? ''} onChange={(e) => set({ language: e.target.value })}>
-            <option value="">English (current UI)</option>
-            <option value="hi">Hindi — soon</option>
-            <option value="ta">Tamil — soon</option>
-            <option value="te">Telugu — soon</option>
-            <option value="kn">Kannada — soon</option>
-          </select>
-        </div>
+        <GroupHeader title="Targeting" hint="what the scanner hunts for" />
         <div className="col-span-2">
           <label className={labelCls}>Target roles — comma-separated, scanning is blocked without one</label>
           <input
