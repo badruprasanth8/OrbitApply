@@ -8,6 +8,7 @@ import { analyzeJd, curateResumeForJd, scanJobs, startDurableWorkflow, verifyWor
 import { KnowledgeGraphPanel } from './KnowledgeGraphPanel';
 import { ProcessIcon } from './ProcessIcon';
 import { RotatingChevron } from './ProcessIcon';
+import { CelebrationBurst } from './CelebrationBurst';
 
 const SAMPLE_JDS: Array<{ id: string; label: string; portal: string; jdUrl: string; jdText: string }> = [
   {
@@ -181,6 +182,7 @@ export function WorkflowCommandHub({
   // ⌘K palette deep-link: mount with a workflow pre-selected instead of the picker list.
   initialSelection?: GuidedWorkflowId;
 }) {
+  const [celebrating, setCelebrating] = useState<string | null>(null);
   const [selected, setSelected] = useState<GuidedWorkflowId | null>(initialSelection ?? null);
   const [stepIdx, setStepIdx] = useState(0);
   const [stepState, setStepState] = useState<'idle' | 'running' | 'error'>('idle');
@@ -280,6 +282,7 @@ export function WorkflowCommandHub({
       completeStep();
       onRunScan?.();
       notify(`Market scan complete — ${summary.total} jobs across ${portals.length} portals`);
+      if (summary.total > 0) setCelebrating(`${summary.total} jobs found — the market answered`);
       return summary;
     } catch {
       setStepState('error');
@@ -417,6 +420,7 @@ export function WorkflowCommandHub({
   return (
     <div className="space-y-4">
       {/* 4 goal cards — flat feature tiles */}
+    {celebrating && <CelebrationBurst label={celebrating} onDone={() => setCelebrating(null)} />}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {WORKFLOWS.map((wf) => {
           const active = selected === wf.id;
