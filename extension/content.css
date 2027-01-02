@@ -33,6 +33,35 @@
   background: #0747A6;
 }
 
+
+/* fill-progress ring (#513): the logo disc wears a conic ring showing how
+   much of the form is already filled — the pill communicates progress at a
+   glance instead of only through the side panel. */
+#orbit-copilot-fab .orbit-fab-ring {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  padding: 2px;
+  background: conic-gradient(#34D399 calc(var(--fill-pct, 0) * 1%), rgba(255, 255, 255, 0.25) 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.4s ease;
+}
+#orbit-copilot-fab .orbit-fab-ring .orbit-fab-logo {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #0052CC;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8.5px;
+  font-weight: 800;
+  color: #fff;
+}
+
 #orbit-copilot-fab .orbit-fab-logo {
   width: 24px;
   height: 20px;

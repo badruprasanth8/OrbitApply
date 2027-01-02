@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "resume-scan Form Fill",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Persistent browser extension for job applications \u2014 live match analysis, one-click pinning, guided form fill. You always click submit.",
   "permissions": [
     "storage",

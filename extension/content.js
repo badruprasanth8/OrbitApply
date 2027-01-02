@@ -1428,7 +1428,7 @@
     fab.id = 'orbit-copilot-fab';
     fab.innerHTML = `
       <div class="orbit-fab-main" title="Drag to move · click to fill">
-        <span class="orbit-fab-logo">rs</span>
+        <span class="orbit-fab-ring"><span class="orbit-fab-logo">rs</span></span>
         <span class="orbit-fab-label">Fill with resume-scan</span>
       </div>
       <button class="orbit-fab-applied" type="button" style="display:none">✓ Mark Applied</button>
@@ -1436,6 +1436,31 @@
       <button class="orbit-fab-close" type="button" title="Dismiss">×</button>
       <div class="orbit-fab-status" style="display:none"></div>`;
     document.body.appendChild(fab);
+
+    // fill-progress ring (#513): counts visible fillable controls against the
+    // ones the copilot has already marked filled. DOM-derived, so it is honest
+    // even when the fill executed inside a cross-origin frame this frame
+    // cannot inspect — cross-frame fills simply don't count, never overcount.
+    const updateFabProgress = () => {
+      try {
+        const controls = Array.from(document.querySelectorAll('input, select, textarea'))
+          .filter((el) => {
+            if (el.type === 'hidden' || el.type === 'submit' || el.type === 'button' || el.type === 'file') return false;
+            if (el.disabled || el.readOnly) return false;
+            const r = el.getBoundingClientRect();
+            return r.width > 0 && r.height > 0;
+          });
+        if (controls.length === 0) return;
+        const filled = controls.filter((el) => el.classList.contains('orbit-copilot-filled') || (el.value && String(el.value).trim() !== '')).length;
+        const pct = Math.round((filled / controls.length) * 100);
+        fab.style.setProperty('--fill-pct', String(pct));
+      } catch { /* progress is a nicety — never break the pill over it */ }
+    };
+    updateFabProgress();
+    const progressTimer = setInterval(() => {
+      if (!document.getElementById('orbit-copilot-fab')) { clearInterval(progressTimer); return; }
+      updateFabProgress();
+    }, 2000);
 
     fab.querySelector('.orbit-fab-close').addEventListener('click', (ev) => {
       ev.stopPropagation();
