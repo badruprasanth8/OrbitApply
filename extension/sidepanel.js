@@ -176,6 +176,21 @@ function renderAnalysis(a) {
   fit.textContent = a.fitLabel;
   fit.className = 'badge ' + (a.fitBand === 'strong' ? 'strong' : a.fitBand === 'moderate' ? 'moderate' : a.fitBand === 'low' ? 'low' : 'unscored');
 
+  // match ring (#512): numeric score as a circular gauge — same thresholds
+  // as the app's MatchRing so the two surfaces never disagree visually.
+  const ring = $('matchRing');
+  if (typeof a.matchScore === 'number' && a.matchScore > 0) {
+    const s = Math.max(0, Math.min(100, a.matchScore));
+    const color = s >= 75 ? '#34D399' : s >= 55 ? '#22D3EE' : s >= 40 ? '#FBBF24' : '#64748B';
+    const arc = $('matchRingArc');
+    arc.setAttribute('stroke', color);
+    arc.setAttribute('stroke-dashoffset', String(106.8 * (1 - s / 100)));
+    $('matchRingVal').textContent = String(Math.round(s));
+    ring.classList.remove('hidden');
+  } else {
+    ring.classList.add('hidden');
+  }
+
   const fb = $('freshBadge');
   if (a.freshness && a.freshness.band !== 'unknown') {
     fb.textContent = a.freshness.label;
