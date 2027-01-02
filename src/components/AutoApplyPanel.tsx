@@ -48,6 +48,49 @@ const LANE_STATUS_CLS: Record<WorkerLaneState['status'], string> = {
   failed: 'border-red-400/40 text-[#BE123C]',
 };
 
+
+/** Mini horizontal stepper for a workflow row — where the application IS in
+ *  its journey, not just its last status string. Same visual language as the
+ *  onboarding wizard stepper. */
+const WF_STAGES = ['queued', 'filling', 'review', 'done'] as const;
+function wfStageIndex(status: string): number {
+  if (status === 'completed' || status === 'submitted') return 3;
+  if (status === 'awaiting_human_review' || status === 'awaiting_human_captcha' || status === 'awaiting_input') return 2;
+  if (status === 'running' || status === 'filling' || status === 'in_progress') return 1;
+  if (status === 'failed') return -1;
+  return 0; // queued, deferred, everything else
+}
+function WfStepper({ status }: { status: string }) {
+  const idx = wfStageIndex(status);
+  if (status === 'failed') {
+    return <span className="text-[10px] font-mono text-[#BE123C]" data-testid="wf-stepper-failed">failed — retry queued</span>;
+  }
+  return (
+    <div className="flex items-center gap-0" role="list" aria-label={`Application progress: ${WF_STAGES[Math.max(0, idx)]}`} data-testid="wf-stepper">
+      {WF_STAGES.map((label, i) => {
+        const done = idx > i;
+        const active = idx === i;
+        return (
+          <div key={label} className="flex items-center" role="listitem">
+            {i > 0 && <div className={`h-px w-2.5 mx-0.5 ${idx >= i ? 'bg-[#10B981]' : 'bg-[#D7DCE2]'}`} />}
+            <div className="flex flex-col items-center" title={label}>
+              <span
+                aria-hidden="true"
+                className={`rounded-full transition-all ${
+                  done ? 'w-1.5 h-1.5 bg-[#10B981]' : active ? 'w-2 h-2 bg-[#0052CC] ring-2 ring-[#0052CC]/20' : 'w-1.5 h-1.5 bg-[#D7DCE2]'
+                }`}
+              />
+              <span className={`text-[8px] leading-tight mt-0.5 ${active ? 'text-[#0F172A] font-semibold' : done ? 'text-[#10B981]' : 'text-[#94A3B8]'}`}>
+                {label}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function AutoApplyPanel({
   config,
   accounts,
@@ -403,7 +446,7 @@ export function AutoApplyPanel({
                 <span className={`w-2 h-2 rounded-full shrink-0 ${wf.status === 'completed' ? 'bg-[#10B981]' : wf.status === 'failed' ? 'bg-[#EF4444]' : wf.status === 'running' ? 'bg-[#0052CC] animate-pulse' : 'bg-[#F59E0B]'}`} />
                 <span className="text-xs font-semibold text-[#0F172A]">{wf.company}</span>
                 <span className="text-[11px] text-[#475569] truncate flex-1">{wf.jobTitle}</span>
-                <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[10px] font-mono text-[#475569]">{wf.status}</span>
+                <WfStepper status={wf.status as string} />
                 {((wf.status as string) === 'awaiting_human_review' || (wf.status as string) === 'awaiting_human_captcha') && (
                   // close-out affordances on the row itself (#371) — the banner
                   // above carried them but the row read as a dead-end; a paused
