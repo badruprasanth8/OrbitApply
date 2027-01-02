@@ -95,6 +95,7 @@ export function OnboardingWizard({
   const hosted = useHostedMode();
   const [draft, setDraft] = useState<ResumeProfile>(() => ({ ...EMPTY_PROFILE, ...initialProfile }));
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [celebrating, setCelebrating] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<ResumeTemplateId | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [extractStage, setExtractStage] = useState<'reading' | 'text' | 'ai'>('reading');
@@ -181,7 +182,10 @@ export function OnboardingWizard({
       onSaveProfile(withDesign);
       notify(`Locked in ${tpl.name} — scanning the market for predicted roles`);
     }
-    onComplete();
+    // completion moment (#515): the wizard used to end in silence — a short
+    // celebratory beat marks the milestone, then the workspace opens.
+    setCelebrating(true);
+    setTimeout(() => onComplete(), 1600);
   };
 
 
@@ -238,6 +242,27 @@ function WizardStepper({ step, testId }: { step: 1 | 2 | 3; testId?: string }) {
   if (step === 3) {
     return (
       <div className="h-full flex flex-col max-w-[1400px] mx-auto py-2 px-1">
+        {celebrating && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-white/90 backdrop-blur-sm"
+            data-testid="onboarding-completion"
+          >
+            <motion.div
+              initial={{ scale: 0.85, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 260, damping: 20 }}
+              className="text-center"
+            >
+              <span className="mx-auto w-16 h-16 rounded-full bg-[#10B981] flex items-center justify-center shadow-lg">
+                <Check size={30} strokeWidth={3} className="text-white" />
+              </span>
+              <div className="mt-4 text-xl font-bold text-[#0F172A]">Profile ready</div>
+              <div className="mt-1 text-sm text-[#475569]">Your verified career graph is built — scanning the market next</div>
+            </motion.div>
+          </motion.div>
+        )}
         <div className="flex items-center gap-4 mb-3">
           <DottedProgressRing pct={100} size={64} />
           <div className="flex-1">
