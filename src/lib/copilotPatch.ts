@@ -127,5 +127,15 @@ export function applyCopilotPatchToProfile(profile: ResumeProfile, patch: Copilo
     }
   }
 
+  // honesty gate (#377): a patch that reproduces the current state byte-for-
+  // byte is not an update — strip those keys so callers see an empty merge
+  // and report 'no visible change' instead of claiming success against
+  // contrary evidence on the preview. deep compare: experience/skills arrays
+  // and design objects can be semantically identical despite new references.
+  const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  for (const k of Object.keys(partial) as Array<keyof ResumeProfile>) {
+    if (sameValue(partial[k], profile[k])) delete partial[k];
+  }
+
   return partial;
 }

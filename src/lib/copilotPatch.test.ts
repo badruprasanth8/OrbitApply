@@ -70,12 +70,28 @@ describe('applyCopilotPatchToProfile', () => {
 
   it('polish rewords existing bullets only — never adds facts', () => {
     const p = baseProfile();
+    // filler-laden bullet so the concise pass has something to transform
+    p.experience[0].highlights = ['Utilized various different tools in order to streamline onboarding processes'];
     const partial = applyCopilotPatchToProfile(p, { profile: { polishBullets: { experienceId: null } } });
     const bullets = partial.experience![0].highlights;
     expect(bullets).toHaveLength(1);
     // grounded polish keeps the original content — no invented metrics
     expect(bullets[0]).toContain('onboarding');
     expect(bullets[0]).not.toMatch(/\d+%/);
+    expect(bullets[0]).not.toContain('in order to');
+  });
+
+  it('honesty gate: a byte-identical patch is stripped — no false success (#377)', () => {
+    const p = baseProfile();
+    // filler-free bullet: concise polish is a genuine no-op on this text
+    const partial = applyCopilotPatchToProfile(p, { profile: { polishBullets: { experienceId: null } } });
+    expect(partial.experience).toBeUndefined();
+    // and a summary rewrite echoing the current text must not claim an update
+    const echo = applyCopilotPatchToProfile(p, { profile: { summaryOp: { text: p.summary } } });
+    expect(echo.summary).toBeUndefined();
+    // while a genuinely new summary survives the gate
+    const real = applyCopilotPatchToProfile(p, { profile: { summaryOp: { text: 'A different summary entirely.' } } });
+    expect(real.summary).toBe('A different summary entirely.');
   });
 });
 
