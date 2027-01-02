@@ -3,6 +3,7 @@ import { ShieldCheck, Target, Send, CalendarClock, Clock, ChevronRight, Check, S
 import type { ApplicationRecord, ResumeProfile } from '../types';
 import { computeFollowUpNudges, draftFollowUpNote, type FollowUpNudge } from '../lib/followUpNudges';
 import { useHostedMode } from './HostedAccountMenu';
+import { StatusDonut } from './AnalyticsDashboard';
 
 type WorkflowRow = {
   id: string;
@@ -103,6 +104,17 @@ export function OverviewCommandCenter({
 
   const otpWaiting = workflows.filter((w) => (w.status ?? '') === 'waiting_for_otp' && !w.archived);
   const interviews = applications.filter((a) => (a.status as string) === 'interviewing').length;
+  const pulseMix = useMemo(() => {
+    const mix = { applied: 0, awaiting: 0, interviewing: 0, failed: 0 };
+    for (const a of applications) {
+      const s = (a.status as string) ?? '';
+      if (s === 'interviewing') mix.interviewing += 1;
+      else if (s === 'failed') mix.failed += 1;
+      else if (s === 'queued' || s.startsWith('awaiting')) mix.awaiting += 1;
+      else mix.applied += 1;
+    }
+    return mix;
+  }, [applications]);
   const readinessBand = readinessPct >= 80 ? 'Strong' : readinessPct >= 60 ? 'Getting there' : 'Needs work';
   const tips = readinessTips(profile);
 
@@ -201,6 +213,26 @@ export function OverviewCommandCenter({
             {hero.cta}
           </button>
         </div>
+        {/* 0a. Pipeline pulse — status donut + key counts at a glance (#504) */}
+        {applications.length > 0 && (
+          <div className="surface-card px-5 py-4 flex flex-wrap items-center gap-5" data-testid="overview-pulse">
+            <StatusDonut byStatus={pulseMix} />
+            <div className="flex items-center gap-5 flex-wrap">
+              <div>
+                <div className="text-lg font-bold text-[#0F172A] tabular-nums leading-tight" data-testid="pulse-applied">{applications.length}</div>
+                <div className="text-[10.5px] text-[#475569]">applications</div>
+              </div>
+              <div>
+                <div className="text-lg font-bold text-[#0F172A] tabular-nums leading-tight" data-testid="pulse-matched">{matchedJobCount}</div>
+                <div className="text-[10.5px] text-[#475569]">matches in inventory</div>
+              </div>
+              <div>
+                <div className="text-lg font-bold text-[#10B981] tabular-nums leading-tight" data-testid="pulse-highfit">{highFitCount}</div>
+                <div className="text-[10.5px] text-[#475569]">high-fit 75%+</div>
+              </div>
+            </div>
+          </div>
+        )}
         {/* 0b. Connection warning strip — only when something the workflow depends on is missing */}
         {(emailConnected === false || extensionConnected === false) && (
           <div
