@@ -167,7 +167,13 @@ export function OnboardingWizard({
   };
 
   const confirmTemplate = () => {
-    if (!selectedTemplate) return;
+    // dead clicks are silent failures (#367): the CTA reads as the path
+    // forward but no-op'd without a selection, stranding onboarding users
+    // with zero feedback about what the wizard wanted from them.
+    if (!selectedTemplate) {
+      notify('Pick a design first — click any template below, then continue');
+      return;
+    }
     const tpl = RESUME_TEMPLATES.find((t) => t.id === selectedTemplate);
     if (tpl) {
       const withDesign = { ...draft, design: clampDesignConfig(tpl.config) };

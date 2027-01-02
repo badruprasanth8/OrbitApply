@@ -553,7 +553,13 @@ export function ScannerWorkspace({
         targetRoles: profile.targetRoles,
         skills: profile.skills,
         workMode: profile.workMode,
-        preferredLocations: profile.preferredLocations,
+        preferredLocations: (profile.preferredLocations ?? []).length > 0
+          ? profile.preferredLocations
+          // location-blind scans return generic-market noise (#367) — seed
+          // from the user's own location as a default, never a lock
+          : (typeof profile.location === 'string' && profile.location.trim()
+              ? [profile.location.split(',')[0].trim()]
+              : profile.preferredLocations),
         minSalary: profile.minSalary,
         country: profile.country && profile.country !== 'OTHER' ? profile.country : undefined,
         currency: profile.currency || undefined,
@@ -667,7 +673,17 @@ export function ScannerWorkspace({
   }, [scanning, profile, onStageChange, notify]);
 
   const approveAndScan = useCallback(() => {
-    onProfileChange({ ...profile, approved: true, approvedAt: new Date().toISOString() });
+    // seed target cities from the user's own location when they never picked
+    // any (#367): onboarding collects where they live but not where they want
+    // jobs — the first scan fired location-blind and returned irrelevant
+    // inventory against a generic market. the seed is a default, not a lock:
+    // the location editor stays authoritative and edits warn of staleness.
+    const seeded = { ...profile };
+    if ((seeded.preferredLocations ?? []).length === 0 && typeof seeded.location === 'string' && seeded.location.trim()) {
+      const city = seeded.location.split(',')[0].trim();
+      if (city) seeded.preferredLocations = [city];
+    }
+    onProfileChange({ ...seeded, approved: true, approvedAt: new Date().toISOString() });
     onModeChange('market');
     void runScan();
   }, [profile, onProfileChange, onModeChange, runScan]);
