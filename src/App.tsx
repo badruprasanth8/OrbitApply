@@ -232,7 +232,18 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
         let ai: ServiceProbeState = 'offline';
         let detail: string | null = null;
         try {
-          const provider = await fetch('/api/ai/provider-status', { cache: 'no-store' }).then((r) => r.json());
+          const res = await fetch('/api/ai/provider-status', { cache: 'no-store' });
+          if (res.status === 401 || res.status === 403) {
+            // session expiry is not an inference outage — the main api client
+            // redirects to login on 401s, but this raw probe bypassed it and
+            // mislabeled dead sessions as 'local model offline' on hosted
+            // tenants that have no local model at all. same remedy.
+            if (window.location.hostname.endsWith('resume-scan.com') && !window.location.pathname.startsWith('/login')) {
+              window.location.href = '/login';
+            }
+            return;
+          }
+          const provider = await res.json();
           ai = provider?.connected ? 'online' : 'offline';
           detail = provider?.detail ?? null;
         } catch {
@@ -677,7 +688,7 @@ export default function App({ active, onSwitchWorkspace }: { active: boolean; on
                 </>
               ) : (
                 <>
-                  <strong>Local AI model offline.</strong> AI Editor, resume extraction, and tailoring are degraded; editing and locally saved workspace data remain available.{serviceHealth.detail ? ` ${serviceHealth.detail}` : ''}
+                  <strong>{window.location.hostname.endsWith('resume-scan.com') ? 'AI inference degraded.' : 'Local AI model offline.'}</strong> AI Editor, resume extraction, and tailoring are degraded; editing and locally saved workspace data remain available.{serviceHealth.detail ? ` ${serviceHealth.detail}` : ''}
                 </>
               )}
             </div>
