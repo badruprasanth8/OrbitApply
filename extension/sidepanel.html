@@ -28,6 +28,15 @@
   /* job context */
   .job-title { font-size: 14px; font-weight: 700; line-height: 1.3; margin: 0 0 2px; }
   .job-meta { font-size: 11.5px; color: #64748B; margin-bottom: 8px; }
+
+  /* match ring (#512) — same visual language as the app's MatchRing */
+  .fit-row { display: flex; align-items: center; gap: 10px; }
+  .match-ring { position: relative; width: 44px; height: 44px; flex-shrink: 0; }
+  .match-ring svg { transform: rotate(-90deg); }
+  .match-ring .ring-val {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 800; font-family: ui-monospace, monospace; color: #0F172A;
+  }
   .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
   .badge { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
   .badge.strong { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
@@ -114,9 +123,18 @@
       <h2>Live Job Session</h2>
       <div class="job-title" id="jobTitle" data-testid="sidepanel-job-title">—</div>
       <div class="job-meta" id="jobMeta">—</div>
-      <div class="badge-row">
-        <span class="badge unscored" id="fitBadge" data-testid="fit-badge">Analyzing…</span>
-        <span class="badge fresh-active hidden" id="freshBadge" data-testid="fresh-badge"></span>
+      <div class="fit-row">
+        <div class="match-ring hidden" id="matchRing" data-testid="sidepanel-match-ring">
+          <svg width="44" height="44">
+            <circle cx="22" cy="22" r="17" stroke="#E2E8F0" stroke-width="4.5" fill="none" />
+            <circle id="matchRingArc" cx="22" cy="22" r="17" stroke="#64748B" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-dasharray="106.8" stroke-dashoffset="106.8" />
+          </svg>
+          <span class="ring-val" id="matchRingVal"></span>
+        </div>
+        <div class="badge-row" style="margin: 0">
+          <span class="badge unscored" id="fitBadge" data-testid="fit-badge">Analyzing…</span>
+          <span class="badge fresh-active hidden" id="freshBadge" data-testid="fresh-badge"></span>
+        </div>
       </div>
       <div id="strengthsBlock" class="hidden">
         <div class="skills-label">MATCHED STRENGTHS — VERIFIED</div>
