@@ -104,7 +104,7 @@ export function AddSectionModal({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-[#0F172A]/20 backdrop-blur-[1px] p-4"
+          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-[#0F172A]/20 backdrop-blur-[1px] p-0 sm:p-4"
           onClick={onClose}
         >
           <motion.div
@@ -112,7 +112,7 @@ export function AddSectionModal({
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-            className="w-full max-w-lg rounded-lg bg-white shadow-2xl overflow-hidden"
+            className="w-full max-w-lg rounded-t-2xl sm:rounded-lg bg-white shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0]">

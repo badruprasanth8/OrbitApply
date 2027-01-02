@@ -56,7 +56,7 @@ export function CapabilityBrowser({ open, onClose, onPrompt }: {
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 bg-[#0F172A]/35 flex items-center justify-center p-4" data-testid="capability-browser" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-[#0F172A]/35 flex items-end sm:items-center justify-center p-0 sm:p-4" data-testid="capability-browser" onClick={onClose}>
       <div className="w-full max-w-3xl max-h-[82vh] bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="px-4 py-3 border-b border-[#E2E8F0] flex items-start gap-3">
           <div className="w-9 h-9 rounded-xl bg-[#EFF6FF] text-[#0052CC] flex items-center justify-center shrink-0"><ShieldCheck size={18} /></div>
