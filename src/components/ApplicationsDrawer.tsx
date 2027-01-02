@@ -5,6 +5,7 @@ import type { ApplicationRecord, ResumeProfile } from '../types';
 import { formatRelativeDate } from '../lib/format';
 import { RotatingChevron } from './ProcessIcon';
 import { RecruiterThreadsPanel } from './RecruiterThreadsPanel';
+import { TrackScene } from './EmptyStateScene';
 
 function download(filename: string, content: string, mime: string) {
   const blob = new Blob([content], { type: mime });
@@ -176,8 +177,12 @@ export function ApplicationsDrawer({
               {filtered.length === 0 && (
                 <div className="flex flex-col items-center gap-3 py-14 text-center">
                   <Inbox size={28} className="text-[#475569]" strokeWidth={1.5} />
-                  <div className="text-sm text-[#475569]">
-                    {applications.length === 0 ? 'No applications yet — run a market scan and apply to see them here.' : 'No applications match your search.'}
+                  {applications.length === 0 && <div className="flex justify-center mb-2"><TrackScene /></div>}
+                  <div className="text-sm font-medium text-[#0F172A]">
+                    {applications.length === 0 ? 'Nothing here yet' : 'No matches'}
+                  </div>
+                  <div className="text-sm text-[#475569] mt-0.5">
+                    {applications.length === 0 ? 'Run a market scan and apply — every application lands here.' : 'No applications match your search.'}
                   </div>
                 </div>
               )}
