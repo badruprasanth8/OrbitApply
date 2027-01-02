@@ -13,6 +13,7 @@ import { analyzeJobSignals, LOW_FIT_THRESHOLD } from '../lib/jobSignals';
 import { RotatingChevron } from './ProcessIcon';
 import { JobInspectorDrawer } from './market/JobInspectorDrawer';
 import { useHostedMode } from './HostedAccountMenu';
+import { ScanScene } from './EmptyStateScene';
 import {
   PORTAL_PILLS,
   loadSavedSearches,
@@ -742,8 +743,10 @@ export function ResultsStage({
       {view === 'cards' && (
         <div className="space-y-2.5">
           {filtered.length === 0 && (
-            <div className="surface-card p-8 text-center text-sm text-[#475569]">
-              No jobs match the current filters.
+            <div className="surface-card p-8 text-center" data-testid="results-empty-filters">
+              <ScanScene />
+              <div className="text-sm font-medium text-[#0F172A] mt-2">No jobs match the current filters</div>
+              <div className="text-xs text-[#475569] mt-1">Loosen the filters or scan again — inventory refreshes continuously</div>
             </div>
           )}
           {filtered.map((job, idx) => {
@@ -829,13 +832,16 @@ export function ResultsStage({
               <tbody>
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="py-10 text-center text-sm text-[#475569]">No jobs match the current filters.</td>
+                    <td colSpan={8} className="py-10 text-center">
+                        <ScanScene />
+                        <div className="text-sm font-medium text-[#0F172A] mt-2">No jobs match the current filters</div>
+                        <div className="text-xs text-[#475569] mt-1">Loosen the filters or scan again — inventory refreshes continuously</div>
+                      </td>
                   </tr>
                 )}
                 {filtered.map((job) => {
                   const expanded = expandedId === job.id;
                   const rel = formatRelativeDate(job.postedAt);
-                  const matchColor = job.matchScore >= 75 ? 'text-[#10B981]' : job.matchScore >= 55 ? 'text-[#0052CC]' : job.matchScore >= 40 ? 'text-[#D97706]' : 'text-[#475569]';
                   return [
                     <tr
                       key={job.id}
@@ -845,7 +851,7 @@ export function ResultsStage({
                       <td className="py-2.5 pl-3 pr-2" onClick={(e) => e.stopPropagation()}>
                         <input type="checkbox" checked={selectedIds.has(job.id)} onChange={() => toggleSelect(job.id)} className="accent-violet-400" />
                       </td>
-                      <td className={`py-2.5 px-2 font-mono text-xs font-bold tabular-nums ${matchColor}`}>{Math.round(job.matchScore)}%</td>
+                      <td className="py-1.5 px-2"><MatchRing score={job.matchScore} size={36} /></td>
                       <td className="py-2.5 px-2 max-w-[280px]">
                         <div className="text-xs font-medium text-[#0F172A] truncate">{job.title}</div>
                         <div className="text-[11px] text-[#475569] truncate"><TierBadge tier={job.companyTier} /><CompanyIcon site={job.companySite} company={job.company} />{job.company} · {job.location}{job.remote ? ' · Remote' : ''}</div>
