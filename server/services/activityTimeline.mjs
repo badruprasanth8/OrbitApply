@@ -125,3 +125,12 @@ export function queryActivity({
     facets: { portals, locations },
   };
 }
+
+export function clearApplicationsTimeline() {
+  const db = openDb();
+  const n = db.prepare('SELECT COUNT(*) AS n FROM applications').get().n;
+  db.prepare('DELETE FROM snapshots').run();
+  db.prepare('DELETE FROM applications').run();
+  db.close();
+  return n;
+}

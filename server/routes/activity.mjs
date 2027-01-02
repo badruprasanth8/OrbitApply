@@ -55,4 +55,20 @@ app.get('/api/activity/session-events', async (req, res) => {
     res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'session events query failed' });
   }
 });
+app.delete('/api/activity', async (req, res) => {
+  try {
+    // user-requested data control (#489): the activity timeline merges the
+    // applications ledger and the extension-session event log. clearing is a
+    // deliberate, destructive privacy action — both tables empty, nothing
+    // else in the workspace is touched. the applied tracker rides its own
+    // ledger and is unaffected.
+    const { clearActivityEvents } = await import('../services/activityEvents.mjs');
+    const { clearApplicationsTimeline } = await import('../services/activityTimeline.mjs');
+    const events = clearActivityEvents();
+    const apps = clearApplicationsTimeline();
+    res.json({ ok: true, cleared: { sessionEvents: events, applicationEvents: apps } });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err instanceof Error ? err.message : 'activity clear failed' });
+  }
+});
 }
