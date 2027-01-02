@@ -55,7 +55,7 @@ const LANE_STATUS_CLS: Record<WorkerLaneState['status'], string> = {
 const WF_STAGES = ['queued', 'filling', 'review', 'done'] as const;
 function wfStageIndex(status: string): number {
   if (status === 'completed' || status === 'submitted') return 3;
-  if (status === 'awaiting_human_review' || status === 'awaiting_human_captcha' || status === 'awaiting_input') return 2;
+  if (status.startsWith('awaiting')) return 2;
   if (status === 'running' || status === 'filling' || status === 'in_progress') return 1;
   if (status === 'failed') return -1;
   return 0; // queued, deferred, everything else
@@ -63,7 +63,7 @@ function wfStageIndex(status: string): number {
 function WfStepper({ status }: { status: string }) {
   const idx = wfStageIndex(status);
   if (status === 'failed') {
-    return <span className="text-[10px] font-mono text-[#BE123C]" data-testid="wf-stepper-failed">failed — retry queued</span>;
+    return <span className="text-[10px] font-mono text-[#BE123C]" data-testid="wf-stepper-failed">failed</span>;
   }
   return (
     <div className="flex items-center gap-0" role="list" aria-label={`Application progress: ${WF_STAGES[Math.max(0, idx)]}`} data-testid="wf-stepper">
