@@ -1071,7 +1071,7 @@ function ManageProfilesModal(props: {
   }, [onClose]);
   return (
     <div
-      className="fixed inset-0 z-[90] bg-[#0F172A]/40 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-[90] bg-[#0F172A]/40 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4"
       onClick={onClose}
       data-testid="manage-profiles-modal"
     >
@@ -1079,7 +1079,7 @@ function ManageProfilesModal(props: {
         role="dialog"
         aria-modal="true"
         aria-label="Manage profiles"
-        className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-[#E2E8F0] overflow-hidden"
+        className="w-full max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-[#E2E8F0] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-[#F1F5F9]">

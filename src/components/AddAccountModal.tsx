@@ -69,14 +69,14 @@ export function AddAccountModal({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.15 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/20 backdrop-blur-[1px]"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#0F172A]/20 backdrop-blur-[1px]"
       onClick={onClose}
     >
       <motion.div
         initial={{ scale: 0.96, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-        className="w-[520px] max-w-[calc(100vw-24px)] max-h-[90vh] overflow-y-auto rounded-lg surface-elevated p-4 sm:p-6"
+        className="w-[520px] max-w-[calc(100vw-24px)] max-h-[90vh] overflow-y-auto rounded-t-2xl sm:rounded-lg surface-elevated p-4 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between mb-5">
