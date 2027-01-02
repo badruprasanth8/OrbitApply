@@ -1,0 +1,36 @@
+# Auto-tag releases (cloud#31): the release pipeline triggers on v* tags, but
+# tagging was a manual step — after v1.1.84 it got dropped and five versions
+# merged without ever deploying. This workflow makes the tag a consequence of
+# the merge instead of a human step: whenever main's package.json version has
+# no matching tag, the tag appears. Push events only — tag pushes do not
+# retrigger this workflow, so no recursion.
+name: Auto-tag release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tag package.json version if missing
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag="v${version}"
+          if git rev-parse "$tag" >/dev/null 2>&1 || git ls-remote --tags origin | grep -q "refs/tags/${tag}$"; then
+            echo "tag $tag already exists — nothing to do"
+            exit 0
+          fi
+          echo "creating missing tag $tag at HEAD"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "$tag — automated release tag"
+          git push origin "$tag"
