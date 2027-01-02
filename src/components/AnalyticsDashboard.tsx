@@ -292,11 +292,16 @@ function MatchScoreStats({ jobs, applications }: { jobs: JobListing[]; applicati
  *  no chart dependency. */
 function PipelineFunnel({ metrics }: { metrics: ReturnType<typeof computeFunnelMetrics> }) {
   const stages = useMemo(() => {
+    // statuses are mutually exclusive buckets, but the funnel is cumulative:
+    // everyone interviewing or awaiting first applied. counting only the
+    // 'applied' bucket drops applications the moment they advance, which
+    // prints impossible conversion rates (e.g. 1-of-2 interviewing = 100%+).
     const interviewing = metrics.byStatus.interviewing;
+    const everApplied = Math.max(metrics.applied, metrics.byStatus.applied + metrics.byStatus.awaiting + metrics.byStatus.interviewing);
     const rows = [
       { key: 'scanned', label: 'Scanned', count: metrics.scanned, color: '#0052CC' },
       { key: 'matched', label: 'Matched', count: metrics.matched, color: '#0747A6' },
-      { key: 'applied', label: 'Applied', count: metrics.applied, color: '#10B981' },
+      { key: 'applied', label: 'Applied', count: everApplied, color: '#10B981' },
       { key: 'interviewing', label: 'Interviewing', count: interviewing, color: '#F59E0B' },
     ];
     return rows;
