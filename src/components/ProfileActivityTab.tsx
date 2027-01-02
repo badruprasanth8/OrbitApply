@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Search, ChevronLeft, ChevronRight, ChevronDown, FileText, GitCommitHorizontal } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, ChevronDown, FileText, GitCommitHorizontal, Trash2 } from 'lucide-react';
 
 interface ActivityEvent {
   id: string;
@@ -68,6 +68,8 @@ export function ProfileActivityTab() {
   const [pageSize, setPageSize] = useState(25);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
+  const [clearing, setClearing] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedSearch(search), 260);
@@ -97,6 +99,23 @@ export function ProfileActivityTab() {
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { setPage(1); }, [debouncedSearch, status, portal, location, mode, dateFrom, dateTo, pageSize]);
+
+  const clearActivity = async () => {
+    // user-requested data control (#489): destructive by design — wipes the
+    // merged timeline (application events + extension-session milestones).
+    // the applied tracker's own ledger is a separate store and survives.
+    setClearing(true);
+    try {
+      const res = await fetch('/api/activity', { method: 'DELETE' });
+      const data = await res.json();
+      if (data?.ok) {
+        setConfirmClear(false);
+        setResult({ events: [], total: 0, page: 1, pageSize, pages: 1, facets: { portals: [], locations: [] } });
+      }
+    } catch { /* surface nothing — the timeline simply stays */ } finally {
+      setClearing(false);
+    }
+  };
 
   const toggleExpand = (id: string) => {
     setExpanded((s) => {
@@ -145,6 +164,31 @@ export function ProfileActivityTab() {
         </select>
         <input data-testid="filter-date-from" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={selectCls} />
         <input data-testid="filter-date-to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={selectCls} />
+        {!confirmClear ? (
+          <button
+            data-testid="activity-clear"
+            onClick={() => setConfirmClear(true)}
+            className="ml-auto flex items-center gap-1 text-[11px] text-[#475569] hover:text-[#B91C1C] transition-colors px-2 py-1"
+            title="Clear activity history"
+          >
+            <Trash2 size={12} /> Clear
+          </button>
+        ) : (
+          <span className="ml-auto flex items-center gap-1.5 text-[11px]" data-testid="activity-clear-confirm">
+            <span className="text-[#B91C1C]">Erase all activity history?</span>
+            <button
+              data-testid="activity-clear-yes"
+              onClick={() => void clearActivity()}
+              disabled={clearing}
+              className="bg-[#B91C1C] text-white rounded px-2 py-0.5 font-semibold disabled:opacity-50"
+            >{clearing ? 'Clearing…' : 'Erase'}</button>
+            <button
+              data-testid="activity-clear-no"
+              onClick={() => setConfirmClear(false)}
+              className="text-[#475569] px-1 py-0.5"
+            >Cancel</button>
+          </span>
+        )}
       </div>
 
       {/* timeline */}

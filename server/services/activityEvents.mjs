@@ -84,3 +84,11 @@ export function queryActivityEvents({ limit = 100, type = '' } = {}) {
   db.close();
   return rows;
 }
+
+export function clearActivityEvents() {
+  const db = openDb();
+  const n = db.prepare('SELECT COUNT(*) AS n FROM activity_events').get().n;
+  db.prepare('DELETE FROM activity_events').run();
+  db.close();
+  return n;
+}
