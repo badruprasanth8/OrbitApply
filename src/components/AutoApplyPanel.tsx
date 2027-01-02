@@ -105,6 +105,19 @@ export function AutoApplyPanel({
   const visibleWfs = runFilter === 'active' ? activeWfs : runFilter === 'queued' ? queuedWfs : runFilter === 'completed' ? completedWfs : archivedWfs;
   const sandboxCount = workflowPool.filter((wf) => isSandboxWf(wf) && !(wf as { archived?: boolean }).archived).length;
 
+  const resolveWfExternal = async (workflowId: string, outcome: 'submitted' | 'abandoned') => {
+    // same attestation endpoint the banner uses — honest close-outs recorded
+    // server-side; the banner's own poll picks the state change up within
+    // seconds and both surfaces agree.
+    try {
+      await fetch(`/api/workflows/${workflowId}/resolve-external`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ outcome }),
+      });
+    } catch { /* the row simply stays — no false success */ }
+  };
+
   const clearFinished = async () => {
     setClearing(true);
     try {
@@ -391,6 +404,35 @@ export function AutoApplyPanel({
                 <span className="text-xs font-semibold text-[#0F172A]">{wf.company}</span>
                 <span className="text-[11px] text-[#475569] truncate flex-1">{wf.jobTitle}</span>
                 <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[10px] font-mono text-[#475569]">{wf.status}</span>
+                {((wf.status as string) === 'awaiting_human_review' || (wf.status as string) === 'awaiting_human_captcha') && (
+                  // close-out affordances on the row itself (#371) — the banner
+                  // above carried them but the row read as a dead-end; a paused
+                  // workflow the user finished in the browser was uncompletable
+                  // from the queue they were looking at.
+                  <span className="flex items-center gap-1 shrink-0">
+                    {(wf as { jobUrl?: string }).jobUrl && /^https?:\/\//.test((wf as { jobUrl?: string }).jobUrl ?? '') && (
+                      <a
+                        href={(wf as { jobUrl?: string }).jobUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        data-testid={`wf-open-${wf.workflowId}`}
+                        className="px-2 py-1 rounded bg-[#1D4ED8] text-[10px] font-semibold text-white hover:bg-[#1E40AF]"
+                      >Open →</a>
+                    )}
+                    <button
+                      type="button"
+                      data-testid={`wf-submitted-${wf.workflowId}`}
+                      onClick={() => void resolveWfExternal(wf.workflowId, 'submitted')}
+                      className="px-2 py-1 rounded bg-[#047857] text-[10px] font-semibold text-white hover:bg-[#065F46]"
+                    >Submitted ✓</button>
+                    <button
+                      type="button"
+                      data-testid={`wf-abandoned-${wf.workflowId}`}
+                      onClick={() => void resolveWfExternal(wf.workflowId, 'abandoned')}
+                      className="px-2 py-1 rounded border border-[#E2E8F0] text-[10px] font-medium text-[#64748B] hover:bg-[#F1F3F5]"
+                    >Abandoned</button>
+                  </span>
+                )}
               </div>
             )
           ))}
