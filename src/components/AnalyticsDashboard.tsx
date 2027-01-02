@@ -349,7 +349,7 @@ function PipelineFunnel({ metrics }: { metrics: ReturnType<typeof computeFunnelM
 }
 
 /** Donut ring of application status mix — applied/awaiting/interviewing/failed. */
-function StatusDonut({ byStatus }: { byStatus: { applied: number; awaiting: number; interviewing: number; failed: number } }) {
+export function StatusDonut({ byStatus }: { byStatus: { applied: number; awaiting: number; interviewing: number; failed: number } }) {
   const total = byStatus.applied + byStatus.awaiting + byStatus.interviewing + byStatus.failed;
   if (total === 0) {
     return (
