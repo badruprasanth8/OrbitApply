@@ -592,6 +592,16 @@ export function ScannerWorkspace({
           }).then((r) => r.json()).then((data) => {
             if (!data?.ok || !Array.isArray(data.results)) return;
             const dead = data.results.filter((x: { liveness: string }) => x.liveness === 'dead');
+            // persist durably (#436): the toast is transient but a closed
+            // posting is a fact about the tracker's world — the pipeline
+            // cards read this map and flag themselves until the row leaves.
+            try {
+              const KEY = 'orbit-dead-postings';
+              const cur = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, number>;
+              for (const d of dead) cur[(d as { url: string }).url] = Date.now();
+              localStorage.setItem(KEY, JSON.stringify(cur));
+              window.dispatchEvent(new CustomEvent('orbit-dead-postings-updated'));
+            } catch { /* quota — the toast still fires */ }
             if (dead.length > 0) {
               const companies = (applicationsRef.current ?? [])
                 .filter((a) => dead.some((d: { url: string }) => d.url === a.applyUrl))

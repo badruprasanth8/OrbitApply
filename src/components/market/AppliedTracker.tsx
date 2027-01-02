@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ChevronLeft, ChevronRight, Clock, GraduationCap } from 'lucide-react';
 import type { ApplicationRecord, JobListing, ResumeProfile } from '../../types';
@@ -34,6 +34,21 @@ export function AppliedTracker({
 }) {
   const [overrides, setOverrides] = useState<Record<string, PipelineStage>>(() => loadStageOverrides());
   const [prepBrief, setPrepBrief] = useState<InterviewPrepBrief | null>(null);
+
+  // ghost flags (#436): postings proven dead at the source during scan-time
+  // revalidation. durable in localStorage because the fact outlives the
+  // toast; refreshed live via the custom event so a scan mid-session flags
+  // cards without a reload.
+  const [deadPostings, setDeadPostings] = useState<Record<string, number>>(() => {
+    try { return JSON.parse(localStorage.getItem('orbit-dead-postings') ?? '{}'); } catch { return {}; }
+  });
+  useEffect(() => {
+    const refresh = () => {
+      try { setDeadPostings(JSON.parse(localStorage.getItem('orbit-dead-postings') ?? '{}')); } catch { /* corrupted — ignore */ }
+    };
+    window.addEventListener('orbit-dead-postings-updated', refresh);
+    return () => window.removeEventListener('orbit-dead-postings-updated', refresh);
+  }, []);
 
   const openPrep = (card: PipelineCard) => {
     if (!profile) {
@@ -214,6 +229,18 @@ export function AppliedTracker({
                     </div>
                     <div className="flex items-center gap-1.5 mt-2.5 flex-wrap">
                       <span className="px-1.5 py-0.5 rounded bg-[#F1F3F5] text-[11px] font-mono text-[#475569]">{card.source}</span>
+                      {(() => {
+                        const url = card.application?.applyUrl ?? card.job?.url ?? '';
+                        return url && deadPostings[url] ? (
+                          <span
+                            data-testid="closed-at-source-chip"
+                            className="px-1.5 py-0.5 rounded bg-[#FEE2E2] text-[10px] font-medium text-[#B91C1C]"
+                            title="Confirmed closed at the source — the employer's own ATS returned a definitive not-found for this requisition. Employers often repost the same role under a new id: check the careers page before writing this off."
+                          >
+                            closed at source
+                          </span>
+                        ) : null;
+                      })()}
                       {isLikelyDelisted(card.jobId) && (
                         <span
                           className="px-1.5 py-0.5 rounded bg-[#FEF3C7] text-[10px] font-medium text-[#B45309]"
