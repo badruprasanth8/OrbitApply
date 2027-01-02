@@ -184,6 +184,56 @@ export function OnboardingWizard({
     onComplete();
   };
 
+
+/** Named stepper in the resume-now builder pattern — connected circles that
+ *  fill as stages complete, labels always visible so the user knows where
+ *  they are. Replaces the anonymous dashes: progress you can read. */
+const WIZARD_STAGES = [
+  { n: 1, label: 'Upload' },
+  { n: 2, label: 'Verify details' },
+  { n: 3, label: 'Choose design' },
+] as const;
+
+function WizardStepper({ step, testId }: { step: 1 | 2 | 3; testId?: string }) {
+  return (
+    <div className="flex items-center gap-0" role="list" aria-label="Onboarding progress" data-testid={testId ?? 'wizard-stepper'}>
+      {WIZARD_STAGES.map((s, i) => {
+        const done = step > s.n;
+        const active = step === s.n;
+        return (
+          <div key={s.n} className="flex items-center" data-testid={`wizard-stage-${s.n}${active ? '-active' : done ? '-done' : ''}`}>
+            {i > 0 && (
+              <div className={`h-0.5 w-6 sm:w-10 mx-1 rounded-full transition-colors ${step > s.n - 1 ? 'bg-[#10B981]' : 'bg-[#D7DCE2]'}`} />
+            )}
+            <div
+              role="listitem"
+              className="flex flex-col items-center gap-1"
+              aria-current={active ? 'step' : undefined}
+            >
+              <span className="sr-only">{`${s.label} — ${done ? 'completed' : active ? 'current step' : 'upcoming'}`}</span>
+              <span
+                aria-hidden="true"
+                className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold transition-all ${
+                  done
+                    ? 'bg-[#10B981] text-white'
+                    : active
+                      ? 'bg-[#0052CC] text-white ring-4 ring-[#0052CC]/15'
+                      : 'bg-white border-2 border-[#D7DCE2] text-[#94A3B8]'
+                }`}
+              >
+                {done ? <Check size={13} strokeWidth={3} /> : s.n}
+              </span>
+              <span className={`text-[9.5px] font-medium whitespace-nowrap ${active ? 'text-[#0F172A]' : done ? 'text-[#10B981]' : 'text-[#94A3B8]'}`}>
+                {s.label}
+              </span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
   /* ------- Step 3: multi-template masonry gallery ------- */
   if (step === 3) {
     return (
@@ -192,7 +242,10 @@ export function OnboardingWizard({
           <DottedProgressRing pct={100} size={64} />
           <div className="flex-1">
             <h2 className="text-lg font-bold text-[#0F172A]">Choose your resume design</h2>
-            <p className="text-xs text-[#475569] mt-0.5">Step 3 — every variant below is rendered live with your verified career data. Click to select, then continue to market role prediction.</p>
+            <p className="text-xs text-[#475569] mt-0.5">Every variant below is rendered live with your verified career data. Click to select, then continue to market role prediction.</p>
+            <div className="mt-2.5">
+              <WizardStepper step={3} />
+            </div>
           </div>
         </div>
         <TemplateGallery
@@ -216,12 +269,10 @@ export function OnboardingWizard({
           <div>
             <h2 className="text-lg font-bold text-[#0F172A]">Build your profile</h2>
             <p className="text-xs text-[#475569] mt-0.5">
-              {step === 1 ? 'Step 1 of 2 — upload a resume to auto-extract your career graph' : 'Step 2 of 2 — review extracted fields and fill the gaps'}
+              {step === 1 ? 'Upload a resume to auto-extract your career graph' : 'Review extracted fields and fill the gaps'}
             </p>
-            <div className="mt-2 flex items-center gap-1.5">
-              {[1, 2].map((s) => (
-                <span key={s} className={`h-1.5 rounded-full transition-all ${s === step ? 'w-8 bg-[#0052CC]' : s < step ? 'w-4 bg-[#10B981]' : 'w-4 bg-[#D7DCE2]'}`} />
-              ))}
+            <div className="mt-2.5">
+              <WizardStepper step={step} />
             </div>
           </div>
         </div>

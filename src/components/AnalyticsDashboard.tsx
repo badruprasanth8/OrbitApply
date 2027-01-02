@@ -5,6 +5,7 @@ import { computeFunnelMetrics, readStageOverrides, classifyApplication } from '.
 import { isPracticeApplication } from './ApplicationsDrawer';
 import { AppliedTracker } from './market/AppliedTracker';
 import { ProfileActivityTab } from './ProfileActivityTab';
+import { ChartScene, TrackScene } from './EmptyStateScene';
 
 function KpiCard({ label, value, sub, icon, tone = 'cobalt' }: { label: string; value: string | number; sub: string; icon: React.ReactNode; tone?: 'cobalt' | 'emerald' | 'amber' | 'rose' }) {
   const tones = {
@@ -308,7 +309,13 @@ function PipelineFunnel({ metrics }: { metrics: ReturnType<typeof computeFunnelM
   }, [metrics]);
   const max = Math.max(1, ...stages.map((s) => s.count));
   if (metrics.scanned === 0 && metrics.applied === 0) {
-    return <div className="text-xs text-[#475569] py-3 text-center">Scan the market and apply — the funnel fills in as your pipeline moves</div>;
+    return (
+      <div className="py-2 text-center" data-testid="pipeline-funnel-empty">
+        <ChartScene />
+        <div className="text-xs font-medium text-[#0F172A] mt-1">Scan the market and apply</div>
+        <div className="text-[11px] text-[#475569] mt-0.5">The funnel fills in as your pipeline moves</div>
+      </div>
+    );
   }
   return (
     <div data-testid="pipeline-funnel">
@@ -345,7 +352,13 @@ function PipelineFunnel({ metrics }: { metrics: ReturnType<typeof computeFunnelM
 function StatusDonut({ byStatus }: { byStatus: { applied: number; awaiting: number; interviewing: number; failed: number } }) {
   const total = byStatus.applied + byStatus.awaiting + byStatus.interviewing + byStatus.failed;
   if (total === 0) {
-    return <div className="text-xs text-[#475569] py-3 text-center">No applications yet — the ring fills in as you apply</div>;
+    return (
+      <div className="py-2 text-center" data-testid="status-donut-empty">
+        <TrackScene />
+        <div className="text-xs font-medium text-[#0F172A] mt-1">No applications yet</div>
+        <div className="text-[11px] text-[#475569] mt-0.5">The ring fills in as you apply</div>
+      </div>
+    );
   }
   const segments = [
     { label: 'applied', count: byStatus.applied, color: '#10B981' },
