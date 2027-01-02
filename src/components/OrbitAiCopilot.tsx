@@ -18,6 +18,8 @@ export interface CopilotPatch {
     polishBullets?: { experienceId: string | null };
     rewriteBullets?: Record<string, string[]>;
     showPhoto?: boolean;
+    summaryOp?: { text?: string; tighten?: boolean };
+    reorderHighlights?: { experienceIndex: number; order: number[] };
   };
 }
 
