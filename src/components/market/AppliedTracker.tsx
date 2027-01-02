@@ -7,6 +7,7 @@ import { InterviewPrepModal } from '../InterviewPrepModal';
 import { AnimatePresence } from 'framer-motion';
 import { isLikelyDelisted } from '../../lib/delisting';
 import { TrackScene } from '../EmptyStateScene';
+import { CelebrationBurst } from '../CelebrationBurst';
 import {
   PIPELINE_STAGES,
   loadStageOverrides,
@@ -121,6 +122,18 @@ export function AppliedTracker({
     return out.map((c) => ({ ...c, stage: overrides[c.application?.id ?? c.id] ?? c.stage }));
   }, [applications, jobs, overrides, activeProfileName]);
 
+  // Warmth beat (#511): the FIRST time a card reaches interviewing or offer
+  // in this browser, celebrate — these are the moments the whole product
+  // exists for. localStorage-gated so it fires once ever, not per move.
+  const [celebrating, setCelebrating] = useState<string | null>(null);
+  const celebrateOnce = (key: string, label: string) => {
+    try {
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+    } catch { /* storage unavailable — celebrate anyway */ }
+    setCelebrating(label);
+  };
+
   const advance = (card: PipelineCard) => {
     const idx = stageIndex(card.stage);
     if (idx >= PIPELINE_STAGES.length - 1) return;
@@ -134,6 +147,8 @@ export function AppliedTracker({
     }
     setOverrides(updated);
     notify(`${card.title} @ ${card.company} → ${PIPELINE_STAGES[idx + 1].label}`);
+    if (next === 'interviewing') celebrateOnce('rs-celebrated-first-interview', `First interview — ${card.company} wants to talk`);
+    if (next === 'offer') celebrateOnce('rs-celebrated-first-offer', `Offer from ${card.company} — this is what it was all for`);
   };
 
   const retreat = (card: PipelineCard) => {
@@ -177,6 +192,7 @@ export function AppliedTracker({
   return (
     <>
       <AnimatePresence>{prepBrief && <InterviewPrepModal brief={prepBrief} onClose={() => setPrepBrief(null)} />}</AnimatePresence>
+      {celebrating && <CelebrationBurst label={celebrating} onDone={() => setCelebrating(null)} />}
       <div className="grid grid-cols-1 md:grid-cols-2 min-[1400px]:grid-cols-4 gap-4">
       {PIPELINE_STAGES.map((stage) => {
         const stageCards = cards.filter((c) => c.stage === stage.key && c.stage !== 'rejected' && c.stage !== 'ghosted');
